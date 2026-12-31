@@ -6,12 +6,16 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
 export { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import * as ServerConfig from "../config.ts";
 import type * as ServerSettings from "../serverSettings.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import type { ProjectionStoreV2Error, ProjectionStoreV2Shape } from "./ProjectionStore.ts";
@@ -150,6 +154,31 @@ const plannedStarts = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => {
   return { created, working };
 };
 
+const SentJobs = Schema.fromJsonString(Schema.Array(Schema.String));
+const decodeSentJobs = Schema.decodeEffect(SentJobs);
+const encodeSentJobs = Schema.encodeEffect(SentJobs);
+
+/** The jobs that started work in a linked environment, kept in a file across restarts. */
+export const makeSentJobsFile = Effect.gen(function* () {
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const filePath = path.join(stateDir, "sent-jobs.json");
+  return {
+    load: fileSystem.readFileString(filePath).pipe(
+      Effect.flatMap(decodeSentJobs),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    ),
+    save: (jobs: ReadonlyArray<string>) =>
+      encodeSentJobs(jobs).pipe(
+        Effect.flatMap((contents) => writeFileStringAtomically({ filePath, contents })),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.ignore({ log: true }),
+      ),
+  };
+});
+
 export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (options: {
   readonly projectionStore: Pick<
     ProjectionStoreV2Shape,
@@ -162,14 +191,15 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   >;
   readonly serverSettings: ServerSettings.ServerSettingsService["Service"];
   readonly jobUsageState: EventSinkV2Shape["jobUsageState"];
+  readonly sentJobsFile: Effect.Success<typeof makeSentJobsFile>;
 }): Effect.fn.Return<HelperPlaces> {
-  const { projectionStore, serverSettings, jobUsageState } = options;
+  const { projectionStore, serverSettings, jobUsageState, sentJobsFile } = options;
   const lock = yield* Semaphore.make(1);
   let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
   const reserved = new Map<string, { readonly job: string; readonly calls: number }>();
   // A thread launched in a linked environment leaves no record here, so its job is remembered.
-  const sentJobs = new Set<string>();
+  const sentJobs = new Set(yield* sentJobsFile.load);
   const stoppingJobs = new Map<string, number>();
   const checkStopping = (key: string, count: number) =>
     stoppingJobs.has(key)
@@ -446,7 +476,9 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
           if (held === undefined) yield* assertRoom(threadId, 1);
           const job = held?.job ?? jobKey(yield* jobOf(threadId));
           reserved.set(id, { job, calls: (held?.calls ?? 0) + 1 });
+          if (sentJobs.has(job)) return;
           sentJobs.add(job);
+          yield* sentJobsFile.save([...sentJobs]);
         }),
       );
       return Effect.sync(() => {

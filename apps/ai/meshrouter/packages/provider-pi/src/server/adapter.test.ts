@@ -1015,6 +1015,33 @@ describe("PiAdapter", () => {
   );
 
   piTest(
+    "sets an API account's model that is named default",
+    Effect.gen(function* () {
+      const { fake, thread } = yield* openPi({
+        model: "first",
+        setup: (f) => {
+          f.queueState({
+            sessionFile: FAKE_SESSION_FILE,
+            model: { provider: "meshrouter", id: "first" },
+          });
+          f.queueModels([
+            { provider: "meshrouter", id: "first" },
+            { provider: "meshrouter", id: "default" },
+          ]);
+        },
+      });
+      const turn = yield* thread.startTurn("Hello", { modelSelection: sel("default") });
+      yield* fake.takeRequest("prompt");
+      yield* fake.emitTurnEnd();
+      yield* turn.awaitTerminal();
+      assert.deepInclude(fake.requestsOf("set_model").at(-1)!, {
+        provider: "meshrouter",
+        modelId: "default",
+      });
+    }),
+  );
+
+  piTest(
     "budgets legacy native history with Pi's selected model capacity",
     Effect.gen(function* () {
       const { fake, harness, thread } = yield* openPi({

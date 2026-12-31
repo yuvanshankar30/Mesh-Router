@@ -39,6 +39,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { makeProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ApiBridge from "./ApiBridge.ts";
+import { savedApiAccountVariables } from "./apiAccountSettings.ts";
 import * as ApiProviderCheck from "./ApiProviderCheck.ts";
 import { makePrepareApiAccount, type PrepareApiAccount } from "./prepareApiAccount.ts";
 
@@ -391,6 +392,36 @@ describe("launching an API account", () => {
       const second = yield* run(edited);
       assert.include(second.models, '"other"');
       assert.notInclude(second.models, "z-ai/glm-5.4");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("leaves Claude Code's files alone when the account moves to Pi", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prepare = yield* makePrepare([]);
+      const start = (instance: ProviderInstanceConfig) =>
+        prepare({
+          instanceId: ID,
+          entry: instance,
+          environment: instance.environment as ResolvedProviderInstanceEnvironment,
+          config: instance.config,
+        });
+      const onClaude = yield* start(account());
+      const home = (onClaude.config as { readonly homePath: string }).homePath;
+      const settings = path.join(home, "settings.json");
+      yield* fileSystem.writeFileString(settings, '{"permissions":{"deny":["Bash(rm *)"]}}');
+
+      const onPi = yield* start(account({}, "pi"));
+      assert.include(yield* fileSystem.readFileString(settings), "Bash(rm *)");
+      const folder = onPi.environment.find(({ name }) => name === "PI_CODING_AGENT_DIR")?.value;
+      assert.notStrictEqual(folder, home);
+      // Reading its chats later has to find the same folder from the saved entry.
+      const stateDir = path.dirname(path.dirname(home));
+      assert.deepInclude(savedApiAccountVariables(path, stateDir, ID, account({}, "pi")), {
+        PI_CODING_AGENT_DIR: folder,
+      });
+      assert.deepStrictEqual(savedApiAccountVariables(path, stateDir, ID, account()), {});
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

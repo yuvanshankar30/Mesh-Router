@@ -3,8 +3,8 @@
  * Backup and restore of one computer's chats.
  *
  * A backup is a folder: a manifest, the database, attachments, keyboard shortcuts, themes, and the
- * Claude and Codex chat files. What goes in is an allow-list (`isAllowedBackupPath`), applied both when writing and
- * when restoring, so sign-in files and keys beside the chats are never copied.
+ * chat files of Claude, Codex and Pi's API accounts. What goes in is an allow-list (`isAllowedBackupPath`), applied
+ * both when writing and when restoring, so sign-in files and keys beside the chats are never copied.
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -92,6 +92,17 @@ function isCodexChatFile(segments: ReadonlyArray<string>): boolean {
   return /^rollout-.*\.jsonl(\.zst)?$/.test(segments[segments.length - 1]!);
 }
 
+/** An API account's Pi has its own folder. Before it did, its chats were beside Codex's. */
+function isPiChatFile(segments: ReadonlyArray<string>): boolean {
+  const inside = segments[0] === "pi" ? segments.slice(1) : segments;
+  return (
+    inside.length === 3 &&
+    inside[0] === "sessions" &&
+    /^--.*--$/.test(inside[1]!) &&
+    inside[2]!.endsWith(".jsonl")
+  );
+}
+
 /** The only files a backup may hold. Anything else is neither written nor restored. */
 export function isAllowedBackupPath(relativePath: string): boolean {
   const [top, ...rest] = relativePath.split("/");
@@ -111,7 +122,11 @@ export function isAllowedBackupPath(relativePath: string): boolean {
     case "codex":
       return isCodexChatFile(rest.slice(1));
     case "api":
-      return isClaudeChatFile(rest.slice(1)) || isCodexChatFile(rest.slice(1));
+      return (
+        isClaudeChatFile(rest.slice(1)) ||
+        isCodexChatFile(rest.slice(1)) ||
+        isPiChatFile(rest.slice(1))
+      );
     default:
       return false;
   }
@@ -628,6 +643,8 @@ async function listSources(options: CreateBackupOptions) {
   for (const home of options.homes) {
     const roots =
       home.kind === "claude" ? ["projects"] : ["sessions", "archived_sessions", "projects"];
+    // An API account's Pi has a folder of its own.
+    if (home.kind === "api") roots.push("pi/sessions");
     for (const root of roots) {
       await addTree(`${home.kind}/${home.id}/${root}`, NodePath.join(home.path, root), approved);
     }

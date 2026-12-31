@@ -7,8 +7,9 @@
 #
 # Set these. None is stored in this repo.
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter
-#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com
 #   MESHROUTER_TEAM      your 10-character Apple team id
+#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
+#                        none: the app then connects straight to your computers, without the Watch app
 # MESHROUTER_BUILD_NUMBER is optional. Without it the build number is the UTC time, so it rises.
 set -euo pipefail
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
@@ -32,8 +33,11 @@ if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f "$mobile/../../../settings.json" ];
   gate=$(node "$mobile/../../../gate/scripts/settings.mjs" get origin)
   app_id=$(node "$mobile/../../../gate/scripts/settings.mjs" get appBundleId)
 fi
-# With no website the app connects straight to your computers, and carries the example address.
-if [ -n "$gate" ]; then export MESHROUTER_GATE_URL=$gate; else unset MESHROUTER_GATE_URL; fi
+# With no website the app connects straight to your computers, and carries the example address. The
+# Watch app has nothing to talk to then.
+if [ -n "$gate" ]; then export MESHROUTER_GATE_URL=$gate
+else unset MESHROUTER_GATE_URL; export MESHROUTER_NO_WATCH=1; fi
+no_watch() { [ "${MESHROUTER_NO_WATCH:-}" = 1 ]; }
 export MESHROUTER_APP_ID=$app_id
 mkdir -p "$work"
 
@@ -50,7 +54,7 @@ check_settings() {
     no "MESHROUTER_APP_ID: com.example ids are placeholders; use your own"
   else ok "MESHROUTER_APP_ID"; fi
   if [ -z "$gate" ]; then
-    ok "No website: the app connects straight to your computers"
+    ok "No website: the app connects straight to your computers, and the Watch app is left out"
   elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]]; then
@@ -70,7 +74,8 @@ check_tools() {
   sdks=$(xcodebuild -showsdks 2>/dev/null) || sdks=
   if grep -q -- '-sdk iphoneos' <<<"$sdks"; then ok "iOS SDK"
   else no "iOS platform: Xcode > Settings > Components"; fi
-  if grep -q -- '-sdk watchos' <<<"$sdks"; then ok "watchOS SDK"
+  if no_watch; then :
+  elif grep -q -- '-sdk watchos' <<<"$sdks"; then ok "watchOS SDK"
   else no "watchOS platform: Xcode > Settings > Components"; fi
   if [ -x "$node/node" ]; then ok "Node 26.15.1"; else no "Node: nvm install 26.15.1"; fi
   if [ -x "$mobile/node_modules/.bin/expo" ]; then ok "Packages"
@@ -179,19 +184,22 @@ verify_archive() {
   [ "$(ls "$archive/Products")" = Applications ] && [ "$(ls "$archive/Products/Applications")" = MeshRouter.app ] \
     || stop "The archive holds more than the app, so App Store Connect would not take it."
   local watch_app="$app/Watch/MeshRouterWatch.app"
-  [ -d "$watch_app" ] || stop "The watch app is missing from the archive."
+  if no_watch; then
+    [ ! -d "$watch_app" ] || stop "The archive has a watch app, which needs a website."
+    watch_app=
+  else [ -d "$watch_app" ] || stop "The watch app is missing from the archive."; fi
   [ -d "$app/PlugIns/MeshRouterKeyboard.appex" ] || stop "The keyboard is missing from the archive."
   version=$(plist_value "$app" CFBundleShortVersionString)
   number=$(plist_value "$app" CFBundleVersion)
-  for bundle in "$app"/PlugIns/*.appex "$watch_app"; do
+  for bundle in "$app"/PlugIns/*.appex ${watch_app:+"$watch_app"}; do
     [ "$(plist_value "$bundle" CFBundleShortVersionString)" = "$version" ] &&
       [ "$(plist_value "$bundle" CFBundleVersion)" = "$number" ] ||
       stop "$(basename "$bundle") does not have version $version ($number)."
   done
-  for bundle in "$app" "$app"/PlugIns/*.appex "$watch_app"; do
+  for bundle in "$app" "$app"/PlugIns/*.appex ${watch_app:+"$watch_app"}; do
     [ -f "$bundle/PrivacyInfo.xcprivacy" ] || stop "$(basename "$bundle") has no privacy manifest."
   done
-  for bundle in "$app" "$watch_app"; do
+  for bundle in "$app" ${watch_app:+"$watch_app"}; do
     [ "$(plist_value "$bundle" MeshRouterGateURL)" = "${gate:-https://meshrouter.example.com}" ] ||
       stop "$(basename "$bundle") does not use MESHROUTER_GATE_URL."
   done

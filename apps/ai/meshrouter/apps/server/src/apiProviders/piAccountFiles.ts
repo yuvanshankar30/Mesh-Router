@@ -19,6 +19,10 @@ export interface PiAccountModel {
 }
 
 const DEFAULT_CONTEXT_TOKENS = 128_000;
+/** Pi's own default. Pi always sends a limit; the bridge drops this one, so the provider decides. */
+export const PI_UNSET_OUTPUT_TOKENS = 16_384;
+// Anthropic's format has to name a limit. The same one Claude Code starts from.
+const ANTHROPIC_OUTPUT_TOKENS = 32_000;
 
 const modelsJson = (input: {
   readonly endpoint: ApiProviderEndpoint;
@@ -54,6 +58,7 @@ const modelsJson = (input: {
           },
           input: info?.images === false ? ["text"] : ["text", "image"],
           contextWindow: info?.contextWindow ?? DEFAULT_CONTEXT_TOKENS,
+          maxTokens: anthropic ? ANTHROPIC_OUTPUT_TOKENS : PI_UNSET_OUTPUT_TOKENS,
           ...(anthropic ? { compat: { forceAdaptiveThinking: true } } : {}),
           // OpenAI keeps nothing, so its reasoning has to come back with each reply.
           ...(endpoint.provider.id === "openai"

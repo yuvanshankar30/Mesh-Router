@@ -91,7 +91,8 @@ export const makePiTextGeneration = Effect.fn("makePiTextGeneration")(function* 
         env: launch.env,
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
 
-      if (modelSelection.model !== "default") {
+      // An API account's own model can be named "default".
+      if (modelSelection.model !== "default" || environment.MESHROUTER_API_ACCOUNT === "1") {
         // Reject unusable custom slugs; silently using Pi's default would misreport the requested model.
         const inventory = yield* connection
           .request({ type: "get_available_models" })

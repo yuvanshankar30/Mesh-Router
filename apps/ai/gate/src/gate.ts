@@ -570,6 +570,18 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const { storage } = this.ctx;
       const { sql } = storage;
       storage.transactionSync(() => {
+        // Trimming reads all of the person's rows, so only a save that adds one pays for it.
+        const adds = upsert.some(
+          ({ computer, sessionId }) =>
+            sql
+              .exec(
+                "SELECT 1 FROM saved WHERE person = ? AND computer = ? AND session = ?",
+                person,
+                computer,
+                sessionId,
+              )
+              .toArray().length === 0,
+        );
         for (const row of upsert)
           sql.exec(
             `INSERT INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)
@@ -588,7 +600,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
             computer,
             sessionId,
           );
-        if (upsert.length > 0)
+        if (adds)
           sql.exec(
             `DELETE FROM saved WHERE rowid IN
              (SELECT rowid FROM saved WHERE person = ? ORDER BY updated DESC LIMIT -1 OFFSET ?)`,

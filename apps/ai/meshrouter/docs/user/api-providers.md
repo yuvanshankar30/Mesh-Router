@@ -41,7 +41,7 @@ Claude Code and Codex send long instructions and about 100 tool descriptions wit
 - **Install.** Each computer needs Pi once. When it is missing, MeshRouter shows the command for that computer. Run it in a terminal there, or select **Open terminal** in the browser or Mac app.
 - **Switch a saved account.** Open **Manage account**, choose **Pi** under **Run it with**, and save. Do this for each account you want on Pi. No account changes by itself.
 - **Old chats** carry on in the new program. The next message starts a new conversation there with a summary of the chat so far. A reply that is running when you switch may stop.
-- **Your own Pi.** An API account has a Pi folder of its own, so the sign-ins, extensions, skills and settings in your own Pi are not used, and neither are a project's Pi settings.
+- **Your own Pi.** An API account has a Pi folder of its own, so the sign-ins, extensions, skills and settings in your own Pi are not used, and neither are a project's Pi settings. One exception: Pi always loads the skills in `~/.agents/skills`.
 
 Pi does less than Claude Code and Codex:
 

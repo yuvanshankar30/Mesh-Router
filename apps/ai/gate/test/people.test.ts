@@ -687,6 +687,10 @@ describe("the saved chat list", () => {
     expect(stored.match(/"session":"n\d+"/g)).toHaveLength(5000);
     expect(stored).not.toContain('"session":"n49"');
     expect(stored).toContain('"session":"n50"');
+    // A new row trims, which reads them all. A change to a row that is there must not.
+    expect(Number(await control("saved-reads"))).toBeGreaterThan(5000);
+    expect((await save(a, [row("a-mac", "n5049", { updatedAt: at(5049) })])).status).toBe(204);
+    expect(Number(await control("saved-reads"))).toBeLessThan(20);
     expect(await ids(b)).toContain("ancient");
   });
 });

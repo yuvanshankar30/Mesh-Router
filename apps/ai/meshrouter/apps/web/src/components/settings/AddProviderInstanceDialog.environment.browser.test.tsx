@@ -2,6 +2,7 @@ import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import * as Cause from "effect/Cause";
 import * as Atom from "effect/reactivity/Atom";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -13,6 +14,7 @@ import { act, render } from "../../../test/render";
 const actions = vi.hoisted(() => ({
   toast: vi.fn(),
   onOpenChange: vi.fn(),
+  confirm: vi.fn(async (_question: string) => true),
   canManageProviders: true,
 }));
 const settingsHooks = vi.hoisted(() => ({
@@ -61,6 +63,10 @@ vi.mock(import("../../state/session"), async (original) => {
     readEnvironmentScope: hasScope as never,
   };
 });
+vi.mock(import("../../localApi"), async (original) => ({
+  ...(await original()),
+  readLocalApi: (() => ({ dialogs: { confirm: actions.confirm } })) as never,
+}));
 vi.mock(import("../ui/toast"), async (original) => {
   const actual = await original();
   return { ...actual, toastManager: { ...actual.toastManager, add: actions.toast } };
@@ -113,7 +119,9 @@ vi.mock(import("../../state/server"), async (original) => {
     serverEnvironment: {
       ...actual.serverEnvironment,
       providersValueAtom: ((id: EnvironmentId) =>
-        accounts.on ? accounts.providers : actual.serverEnvironment.providersValueAtom(id)) as never,
+        accounts.on
+          ? accounts.providers
+          : actual.serverEnvironment.providersValueAtom(id)) as never,
       configValueAtom: ((id: EnvironmentId) =>
         accounts.on ? accounts.config : actual.serverEnvironment.configValueAtom(id)) as never,
       providerAuthState: ((target: never) =>
@@ -540,6 +548,113 @@ it("keeps an unsaved account name when returning from sign-in", async () => {
   await expect.element(name).toHaveValue("Work");
   expect(settingsHooks.mutate).not.toHaveBeenCalled();
   expect(actions.onOpenChange).not.toHaveBeenCalled();
+});
+
+describe("ManageAccountDialog", () => {
+  const work = ProviderInstanceId.make("codex_work");
+  const saved = { driver: "codex", displayName: "Work", enabled: true };
+  const showSettings = (providerInstances: Record<string, unknown>) =>
+    settingsHooks.read.mockReturnValue({
+      providerInstances,
+      textGenerationModelSelection: { instanceId: "claudeAgent", model: "any" },
+    } as never);
+  const manage = (instanceId: ProviderInstanceId = work) => (
+    <ManageAccountDialog
+      environmentId={remoteEnvironmentId}
+      environmentLabel="Remote device"
+      instanceId={instanceId}
+      onClose={actions.onOpenChange}
+    />
+  );
+  const setupWork = () => {
+    setupAccounts({ providers: [snapshot("codex", "codex"), snapshot(work, "codex")] });
+    actions.confirm.mockReset().mockResolvedValue(true);
+    showSettings({ [work]: saved });
+  };
+  /** A server that has published the change and has not answered the request yet. */
+  const holdAnswer = () => {
+    const answer = Promise.withResolvers<unknown>();
+    settingsHooks.mutate.mockReset().mockReturnValue(answer.promise);
+    return answer;
+  };
+
+  it("saves only what was changed here, over a change made on another device", async () => {
+    setupWork();
+    await using screen = await render(manage());
+    showSettings({ [work]: { ...saved, displayName: "Renamed elsewhere", enabled: false } });
+    await screen.rerender(manage());
+    await expect
+      .element(page.getByRole("textbox", { name: "Name" }))
+      .toHaveValue("Renamed elsewhere");
+    expect(button("Save").disabled).toBe(true);
+    await page.getByRole("switch").click();
+    await click("Save");
+    expect(settingsHooks.mutate.mock.calls[0]?.[0]).toEqual({
+      operation: "upsert",
+      instanceId: work,
+      instance: { driver: "codex", displayName: "Renamed elsewhere", enabled: true },
+    });
+    expect(actions.onOpenChange).toHaveBeenCalled();
+  });
+
+  it("keeps an API account's name and switch from another device too", async () => {
+    const instanceId = setupApiAccount();
+    const account = (settingsHooks.read() as { providerInstances: Record<string, object> })
+      .providerInstances[instanceId]!;
+    await using screen = await render(manage(instanceId));
+    showSettings({
+      [instanceId]: { ...account, displayName: "Renamed elsewhere", enabled: false },
+    });
+    await screen.rerender(manage(instanceId));
+    expect(button("Save").disabled).toBe(true);
+    await page.getByRole("switch").click();
+    await click("Save");
+    expect(settingsHooks.mutate.mock.calls[0]?.[0]).toMatchObject({
+      instance: { displayName: "Renamed elsewhere", enabled: true, accentColor: "#ff5555" },
+    });
+  });
+
+  it("turns the built-in account off and removes an added one, once confirmed", async () => {
+    setupWork();
+    actions.confirm.mockResolvedValueOnce(false);
+    await using screen = await render(manage());
+    await click("Remove account");
+    expect(actions.confirm.mock.calls[0]?.[0]).toContain("Remove Work?");
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+    await click("Remove account");
+    expect(settingsHooks.mutate.mock.calls[0]?.[0]).toEqual({
+      operation: "remove",
+      instanceId: work,
+    });
+    settingsHooks.mutate.mockClear();
+    await screen.rerender(<div key="codex">{manage(ProviderInstanceId.make("codex"))}</div>);
+    await click("Remove account");
+    expect(settingsHooks.mutate.mock.calls[0]?.[0]).toMatchObject({
+      operation: "upsert",
+      instanceId: "codex",
+      instance: { enabled: false },
+    });
+  });
+
+  it.each(["agent", "API"])("keeps the %s form on screen while the account goes", async (kind) => {
+    const instanceId = kind === "API" ? setupApiAccount() : work;
+    if (kind === "agent") setupWork();
+    const before = settingsHooks.read();
+    const answer = holdAnswer();
+    await using screen = await render(manage(instanceId));
+    await click("Remove account");
+    showSettings({});
+    accounts.providers = Atom.make([]);
+    await screen.rerender(manage(instanceId));
+    expect(text()).not.toContain("no longer");
+    expect(button("Remove account").disabled).toBe(true);
+    // The server refused after all.
+    settingsHooks.read.mockReturnValue(before);
+    await act(async () => answer.resolve({ _tag: "Failure", cause: Cause.fail("refused") }));
+    expect(text()).toContain("The settings update failed.");
+    expect(button("Remove account").disabled).toBe(false);
+    expect(actions.onOpenChange).not.toHaveBeenCalled();
+  });
 });
 
 describe("AddProviderInstanceDialog accounts", () => {

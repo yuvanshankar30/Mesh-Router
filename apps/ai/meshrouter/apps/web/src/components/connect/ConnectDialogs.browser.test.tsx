@@ -1,6 +1,7 @@
 import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 import type { AuthClientSession } from "@t3tools/contracts/auth";
 import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MESHROUTER_WEBSITE_COMPUTERS_URL } from "@t3tools/contracts/meshrouterLinks";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -80,15 +81,18 @@ describe("Connect a phone", () => {
     await using _screen = await render(phoneView({ endpoints: [], createCredential }));
 
     await expect.element(page.getByText("Phones can't reach this computer yet.")).toBeVisible();
-    for (const command of ["meshrouter.sh lan on", "serve --lan"]) {
+    for (const command of ["meshrouter.sh lan on", "C:\\meshrouter\\lan", "serve --lan"]) {
       await expect.element(page.getByText(command, { exact: false })).toBeVisible();
     }
     // With the background server's data folder, and without for one started by hand.
     for (const end of [
       'pair --tailscale --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"',
+      "pair --tailscale --base-dir C:\\meshrouter\\t3",
       "pair --tailscale",
     ]) {
-      await expect.element(page.getByText(new RegExp(`${end.replace("$", "\\$")}$`))).toBeVisible();
+      await expect
+        .element(page.getByText(new RegExp(`${end.replace(/[$\\]/g, "\\$&")}$`)))
+        .toBeVisible();
     }
     expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
     expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
@@ -158,7 +162,7 @@ describe("the Connect a computer button", () => {
     await expect.element(page.getByRole("dialog", { name: "Computers" })).toBeVisible();
   });
 
-  it("goes to the website's connect page on the website", async () => {
+  it("says how a computer is added on the website, which cannot add one itself", async () => {
     const meta = document.createElement("meta");
     meta.name = "meshrouter-gate";
     meta.content = "1";
@@ -166,8 +170,9 @@ describe("the Connect a computer button", () => {
     using _gate = { [Symbol.dispose]: () => meta.remove() };
     await using _screen = await render(<ConnectComputerButton />);
     await expect
-      .element(page.getByRole("link", { name: "Connect a computer" }))
-      .toHaveAttribute("href", "/signin/connect");
+      .element(page.getByRole("link", { name: "How to add a computer to your website" }))
+      .toHaveAttribute("href", MESHROUTER_WEBSITE_COMPUTERS_URL);
+    expect(page.getByText("Connect a computer").query()).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as LogLevel from "effect/LogLevel";
 import * as Redactable from "effect/Redactable";
 import * as References from "effect/References";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
@@ -18,9 +19,23 @@ const redactingCredentials = <Output>(logger: Logger.Logger<unknown, Output>) =>
     logger.log({ ...options, cause: SharedObservability.redactCauseCredentials(options.cause) }),
   );
 
+/**
+ * Warnings and errors go to stderr, which is all a background server keeps (`server.log`). The rest
+ * stays on stdout, or that file would grow with every line.
+ */
+const problemsToStderr = (logger: Logger.Logger<unknown, void>) =>
+  Logger.make<unknown, void>((options) => {
+    if (!LogLevel.isGreaterThanOrEqualTo(options.logLevel, "Warn")) return logger.log(options);
+    const { fiber } = options;
+    // The logger asks its fiber where to write.
+    const getRef: typeof fiber.getRef = (ref) =>
+      Object.is(ref, References.LogToStderr) ? (true as never) : fiber.getRef(ref);
+    logger.log({ ...options, fiber: Object.create(fiber, { getRef: { value: getRef } }) });
+  });
+
 // consolePretty collapses Cause fields via util.inspect; render them with Cause.pretty like standalone arguments.
 const consolePretty = (): Logger.Logger<unknown, void> => {
-  const pretty = redactingCredentials(Logger.consolePretty());
+  const pretty = problemsToStderr(redactingCredentials(Logger.consolePretty()));
   return Logger.make((options) =>
     pretty.log({
       ...options,

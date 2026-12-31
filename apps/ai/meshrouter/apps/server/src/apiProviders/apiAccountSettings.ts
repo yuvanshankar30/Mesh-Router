@@ -20,6 +20,30 @@ export const apiAccountHomePath = (
   id: ProviderInstanceId,
 ): string => path.join(stateDir, "api-accounts", id);
 
+/**
+ * Where Pi keeps an API account's files. Its own subfolder, so it never replaces the `settings.json`
+ * or moves the `commands` Claude Code keeps in the account's folder.
+ */
+export const apiAccountPiVariables = (path: Path.Path, homePath: string) => ({
+  PI_CODING_AGENT_DIR: path.join(homePath, "pi"),
+  // Empty means unset: the sessions belong in this account's folder.
+  PI_CODING_AGENT_SESSION_DIR: "",
+});
+
+/**
+ * The variables that say where a saved account keeps its chats, for reading them without a launch.
+ * Only Pi's are missing from the saved entry; Claude Code and Codex save theirs as `homePath`.
+ */
+export const savedApiAccountVariables = (
+  path: Path.Path,
+  stateDir: string,
+  id: ProviderInstanceId,
+  entry: ProviderInstanceConfig,
+): Readonly<Record<string, string>> =>
+  entry.apiProvider !== undefined && apiHarnessOf(entry.driver) === "pi"
+    ? apiAccountPiVariables(path, apiAccountHomePath(path, stateDir, id))
+    : {};
+
 // These ids are the person's own accounts even before anything is saved for them.
 const DEFAULT_ACCOUNT_IDS: ReadonlySet<string> = new Set(["claudeAgent", "codex", "pi"]);
 

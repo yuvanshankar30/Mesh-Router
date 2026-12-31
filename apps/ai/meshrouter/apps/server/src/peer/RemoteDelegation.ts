@@ -817,7 +817,7 @@ const make = Effect.gen(function* () {
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
           ...(input.sessionType === undefined ? {} : { sessionType: input.sessionType }),
-          // Fetching again here could move the base beyond the commit the lead checked.
+          // The check fetched it. Fetching again here could move the base beyond the commit the lead checked.
           // Shared is explicit so the peer's own new-thread default (possibly worktree) does not apply.
           workspaceStrategy:
             input.isolation === "worktree"

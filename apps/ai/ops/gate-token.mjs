@@ -169,8 +169,10 @@ async function renew() {
   // Asked for a Worker that does not exist, "secret put" makes an empty one and reports success.
   const found = wrangler(gate, ["secret", "list"]);
   if (found.status !== 0) {
+    // It lists only names, never a value, so its own words are safe to show.
+    const said = [found.stdout, found.stderr, found.error?.message].filter(Boolean).join("\n").trim();
     console.error(
-      "\nThe gate's Worker was not found, so nothing was changed. If Cloudflare asks you to sign in, run\n" +
+      `${said}\n\nCould not read the gate's Worker, so nothing was changed. If Cloudflare asks you to sign in, run\n` +
         "`npx wrangler login` in apps/ai/gate. Also check the Worker's name in wrangler.jsonc there.",
     );
     process.exit(1);

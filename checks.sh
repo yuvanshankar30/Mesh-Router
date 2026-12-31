@@ -67,6 +67,8 @@ part_gate() {
 # Uses its own temporary HOME, so nothing on this computer is installed or stopped.
 part_install() {
   python3 "$root/apps/ai/ops/test/voice-key.test.py"
+  # Its stand-ins still use the Mac's own tools.
+  [[ $(uname) != Darwin ]] || python3 "$root/apps/ai/ops/install-iphone.test.py"
   "$root/apps/ai/ops/test/install.test.sh"
 }
 part_scripts() {

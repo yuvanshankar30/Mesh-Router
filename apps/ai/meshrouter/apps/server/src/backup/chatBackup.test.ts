@@ -276,8 +276,17 @@ describe("chat backup", () => {
       "app/settings.json",
       "app/themes/key.txt",
       "claude/../projects/p/s.jsonl",
+      "api/a/pi/models.json",
+      "api/a/pi/auth.json",
+      "api/a/sessions/notes/s.jsonl",
     ]) {
       expect(isAllowedBackupPath(path), path).toBe(false);
+    }
+    for (const path of [
+      "api/a/pi/sessions/--work-demo--/2026-12-30T10-00-00-000Z_0199.jsonl",
+      "api/a/sessions/--work-demo--/2026-12-30T10-00-00-000Z_0199.jsonl",
+    ]) {
+      expect(isAllowedBackupPath(path), path).toBe(true);
     }
   });
 

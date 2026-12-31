@@ -50,7 +50,9 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    ```
 
    No website? Leave `MESHROUTER_GATE_URL` out. The app then connects only to computers you add, and
-   the Watch app is not installed. If you had it installed before, expect iOS to remove it.
+   the Watch app is not installed. If you had it installed before, expect iOS to remove it. Did you
+   install with a website before? That one is remembered, so write `MESHROUTER_GATE_URL=` with nothing
+   after it, once.
 
    If this copy has your website's `apps/ai/settings.json`, both values come from there: run only
    `apps/ai/ops/install-iphone.sh`.

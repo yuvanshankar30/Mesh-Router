@@ -30,7 +30,11 @@ import { useTheme } from "../../hooks/useTheme";
 import { toastManager } from "../ui/toast";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  useIssuesSupported,
+  usePrimaryEnvironmentId,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -252,7 +256,14 @@ function SidebarPageRow({
 }
 
 /** Theme, Wrapped and sign-out, opened from the account's name. */
-function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
+export function SidebarAccountMenu({
+  hasOwnComputer,
+  onOpenWrapped,
+}: {
+  /** A computer serves this page. It makes the code a phone scans. */
+  hasOwnComputer: boolean;
+  onOpenWrapped: () => void;
+}) {
   const gt = useGT();
   const { appearanceMode, setAppearanceMode } = useTheme();
   const m = useMessages();
@@ -358,9 +369,11 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
             </>
           ) : (
             <>
-              <MenuItem onClick={openConnectPhone}>
-                <T>Connect a phone</T>
-              </MenuItem>
+              {hasOwnComputer && (
+                <MenuItem onClick={openConnectPhone}>
+                  <T>Connect a phone</T>
+                </MenuItem>
+              )}
               <MenuItem onClick={openComputers}>
                 <T>Computers</T>
               </MenuItem>
@@ -422,6 +435,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
 });
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+  const hasOwnComputer = usePrimaryEnvironmentId() !== null;
   const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -452,6 +466,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {/* Keep room for undo and updates at the minimum sidebar width. */}
       <li className="flex list-none items-center">
         <SidebarAccountMenu
+          hasOwnComputer={hasOwnComputer}
           onOpenWrapped={() => {
             closeMobileSidebar();
             void navigate({ to: "/wrapped" });

@@ -111,6 +111,9 @@ must be running, and the phone must be able to reach it.
    - Same Wi-Fi, with MeshRouter kept running in the background on a Mac by the
      [one command](../../apps/ai/ops/README.md#install-and-update): `apps/ai/ops/mac/meshrouter.sh lan on`.
      `lan off` turns it off again.
+   - Same Wi-Fi, with MeshRouter kept running in the background on Windows: make an empty file named `lan`
+     in `C:\meshrouter`, then restart the task `MeshRouter Server`. Delete the file and restart the task to
+     turn it off again.
    - Same Wi-Fi, when you start MeshRouter yourself: stop it, then
      `node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan`.
    - Anywhere, with [Tailscale](https://tailscale.com) on both devices: leave MeshRouter running and run

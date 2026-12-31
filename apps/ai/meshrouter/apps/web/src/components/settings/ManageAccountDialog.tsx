@@ -54,19 +54,24 @@ export function ManageAccountDialog(props: ManageProps) {
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS;
   const settings = useEnvironmentSettings(environmentId);
   const [signingIn, setSigningIn] = useState(false);
-  if (settings.providerInstances[instanceId]?.apiProvider) {
+  // The server drops a removed account before it answers, so the form keeps what it last showed.
+  const [removing, setRemoving] = useState<ProviderInstanceDescription | null>(null);
+  const saved = settings.providerInstances[instanceId];
+  const [openedOnApi] = useState(saved?.apiProvider !== undefined);
+  if (saved ? saved.apiProvider : openedOnApi) {
     return <ManageApiAccountDialog {...props} />;
   }
   const row = deriveProviderInstanceRows(settings, providers, instanceId).find(
     (candidate) => candidate.instanceId === instanceId,
   );
   const description =
-    row && config
+    removing ??
+    (row && config
       ? describeProviderInstance(
           { config: { ...config, settings }, providers, row, projectIds: null },
           m,
         )
-      : null;
+      : null);
   return (
     <Dialog
       open
@@ -81,6 +86,7 @@ export function ManageAccountDialog(props: ManageProps) {
             description={description}
             providers={providers}
             onSignIn={() => setSigningIn(true)}
+            onRemoving={setRemoving}
           />
         ) : (
           <>
@@ -117,10 +123,13 @@ function ManageForm({
   providers,
   onClose,
   onSignIn,
+  onRemoving,
 }: ManageProps & {
   readonly description: ProviderInstanceDescription;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly onSignIn: () => void;
+  /** What to keep showing while the account is removed; null once that failed. */
+  readonly onRemoving: (description: ProviderInstanceDescription | null) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -135,9 +144,13 @@ function ManageForm({
   const savedName = instance.displayName ?? "";
   const savedColor = instance.accentColor ?? "";
   const savedEnabled = description.enablement.enabled;
-  const [name, setName] = useState(savedName);
-  const [accentColor, setAccentColor] = useState(savedColor);
-  const [enabled, setEnabled] = useState(savedEnabled);
+  // Only what the person changed here, so a change made on another device meanwhile stays.
+  const [nameDraft, setName] = useState<string>();
+  const [colorDraft, setAccentColor] = useState<string>();
+  const [enabledDraft, setEnabled] = useState<boolean>();
+  const name = nameDraft ?? savedName;
+  const accentColor = colorDraft ?? savedColor;
+  const enabled = enabledDraft ?? savedEnabled;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changed =
@@ -190,8 +203,10 @@ function ManageForm({
     if (!confirmed) return;
     setBusy(true);
     setError(null);
+    onRemoving(description);
     const result = await persist(plan.providerInstanceMutation, plan.patch);
     if (result._tag === "Failure") {
+      onRemoving(null);
       setBusy(false);
       return setError(providerInstanceFailureText(result, m));
     }

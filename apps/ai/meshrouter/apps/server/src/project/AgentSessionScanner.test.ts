@@ -639,6 +639,50 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
       }),
     );
 
+    it.effect("reads a Pi API account's chats from its own folder", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
+        const codexHomePath = yield* makeTempDir("t3code-codex-home-");
+        const workspace = yield* makeTempDir("t3code-pi-api-workspace-");
+        const id = ProviderInstanceId.make("api-deepseek");
+        const result = yield* Effect.gen(function* () {
+          const { stateDir } = yield* ServerConfig.ServerConfig;
+          yield* writeTranscript({
+            filePath: path.join(
+              stateDir,
+              "api-accounts",
+              id,
+              "pi",
+              "sessions",
+              "--work--",
+              "2026-08-24T12-00-00-000Z_0199.jsonl",
+            ),
+            contents: `${JSON.stringify({ type: "session", version: 3, id: "0199", cwd: workspace })}\n`,
+            mtimeMs: Date.parse("2026-01-01T00:00:00.000Z"),
+          });
+          const scanner = yield* AgentSessionScanner.AgentSessionScanner;
+          return yield* scanner.scan;
+        }).pipe(
+          Effect.provide(
+            layerScannerTest({
+              claudeHomePath,
+              codexHomePath,
+              providerInstances: {
+                [id]: {
+                  driver: ProviderDriverKind.make("pi"),
+                  enabled: true,
+                  apiProvider: { id: "deepseek" },
+                  config: {},
+                },
+              },
+            }),
+          ),
+        );
+        expect(result.candidates.map((candidate) => candidate.path)).toEqual([workspace]);
+      }),
+    );
+
     it.effect("drops candidates whose directory no longer exists", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

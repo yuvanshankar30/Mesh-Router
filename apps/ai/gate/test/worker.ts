@@ -36,6 +36,27 @@ export class Gate extends Production {
   forgetEmails() {
     this.ctx.storage.sql.exec("DELETE FROM emails");
   }
+  /** Rows the last save of the chat list read, which Cloudflare counts. */
+  private lastSaveRead = 0;
+  override saveRows(...input: Parameters<InstanceType<typeof Production>["saveRows"]>) {
+    const { sql } = this.ctx.storage;
+    const cursors: { rowsRead: number }[] = [];
+    const exec = sql.exec;
+    sql.exec = ((...query: Parameters<typeof exec>) => {
+      const cursor = exec.apply(sql, query);
+      cursors.push(cursor);
+      return cursor;
+    }) as typeof exec;
+    try {
+      return super.saveRows(...input);
+    } finally {
+      sql.exec = exec;
+      this.lastSaveRead = cursors.reduce((sum, { rowsRead }) => sum + rowsRead, 0);
+    }
+  }
+  savedReads() {
+    return this.lastSaveRead;
+  }
   /** Every table but the request counts, as text. */
   stored() {
     const { sql } = this.ctx.storage;
@@ -61,6 +82,8 @@ export default {
     if (url.pathname === "/__test/rearm") await stub.rearm();
     if (url.pathname === "/__test/rename") await stub.rename(value);
     if (url.pathname === "/__test/forget-emails") await stub.forgetEmails();
+    if (url.pathname === "/__test/saved-reads")
+      return new Response(String(await stub.savedReads()));
     if (url.pathname === "/__test/stored") return new Response(await stub.stored());
     // A live connection as the Worker would ask for it, without the Worker's own check.
     if (url.pathname.startsWith("/__test/relay/"))
