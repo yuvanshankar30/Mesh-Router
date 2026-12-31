@@ -1,4 +1,4 @@
-import { OLD_WORKTREE_NOTE } from "@meshrouter/contracts/legacyNames";
+import { OLD_BRANCH_CONFIG, OLD_WORKTREE_NOTE } from "@meshrouter/contracts/legacyNames";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { EventId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
@@ -293,7 +293,7 @@ it.effect(
             scenario,
           );
         }
-        assert.equal(yield* branchConfig("mesh-merge-base"), expected.base, scenario);
+        assert.equal(yield* branchConfig(`${OLD_BRANCH_CONFIG}merge-base`), expected.base, scenario);
       }
     }).pipe(Effect.provide(layerTest)),
 );

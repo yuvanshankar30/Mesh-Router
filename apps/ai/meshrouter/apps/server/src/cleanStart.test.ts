@@ -6,6 +6,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { NOT_OUR_RELEASES, OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
 import { chromium } from "playwright-core";
 import { expect, it, onTestFinished } from "vite-plus/test";
 
@@ -13,7 +14,8 @@ import { LOOPBACK, RECORDER } from "../testkit/LoopbackOnly.ts";
 
 const serverDir = NodePath.resolve(import.meta.dirname, "..");
 const webDir = NodePath.resolve(serverDir, "../web");
-const MESHROUTER = /\bt3\.(?:codes|chat|gg|tools)\b|meshrouter|acme|\/meshrouter(?:@|\/|$)/i;
+// The original project's own addresses, and its package.
+const NOT_OURS = new RegExp(`${NOT_OUR_RELEASES.source}|/${OLD_COMMAND}(?:@|/|$)`, "i");
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -24,7 +26,7 @@ const freePort = () =>
     });
   });
 
-it("a clean start of server and web contacts no MeshRouter service", async () => {
+it("a clean start of server and web contacts no service of the original project", async () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-clean-start-"));
   const log = NodePath.join(dir, "outgoing.log");
   const recorder = NodePath.join(dir, "recorder.mjs");
@@ -138,5 +140,5 @@ it("a clean start of server and web contacts no MeshRouter service", async () =>
   const outgoing = [...asked, ...NodeFS.readFileSync(log, "utf8").split("\n").filter(Boolean)];
   // The model list is read at every start, so an empty record would mean the recorder is broken.
   expect(outgoing).toContainEqual(expect.stringContaining("model-manifest.json"));
-  expect(outgoing.filter((address) => MESHROUTER.test(address))).toEqual([]);
+  expect(outgoing.filter((address) => NOT_OURS.test(address))).toEqual([]);
 });
