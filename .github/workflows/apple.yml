@@ -51,7 +51,7 @@ jobs:
       # With stand-in tools and their own home folder, so nothing is installed here.
       - name: Mac install scripts
         if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' }}
-        run: python3 ../ops/test/voice-key.test.py && python3 ../ops/install-iphone.test.py && ../ops/test/install.test.sh
+        run: python3 ../ops/test/voice-key.test.py && python3 ../ops/install-iphone.test.py && ../ops/test/install.test.sh && ../ops/test/linux-install.test.sh
       # Found by name, so a new script runs without an edit here.
       - name: Swift test scripts
         if: ${{ !cancelled() }}
