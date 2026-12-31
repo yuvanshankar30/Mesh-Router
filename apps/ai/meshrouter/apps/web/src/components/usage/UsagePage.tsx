@@ -1430,8 +1430,8 @@ function UsageEnvironmentFilter({
       : gt`${plural(
           { count: selectedEnvironments.length },
           {
-            one: part`${{ count: selectedEnvironments.length }} environments`,
-            other: part`${{ count: selectedEnvironments.length }} environments`,
+            one: part`${{ count: selectedEnvironments.length }} computers`,
+            other: part`${{ count: selectedEnvironments.length }} computers`,
           },
         )}`;
   const hasIssue =

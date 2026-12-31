@@ -93,9 +93,16 @@ function showsRow(area: HTMLElement): boolean {
 export class TimelineHoldover extends Component<TimelineHoldoverProps> {
   private readonly frame = createRef<HTMLDivElement>();
   private release: (() => void) | null = null;
+  /** While a picture shows: gives it the whole time again, for the chat asked for next. */
+  private extend: (() => void) | null = null;
 
   override getSnapshotBeforeUpdate(previous: TimelineHoldoverProps): Picture | null {
     if (previous.threadKey === this.props.threadKey) return null;
+    // Still on the way to a chat that has not come: the picture of the last one shown stays.
+    if (this.extend && this.props.rows === "waiting") {
+      this.extend();
+      return null;
+    }
     this.release?.();
     const area = this.frame.current?.parentElement;
     if (!area || previous.rows !== "ready" || this.props.rows !== "waiting") return null;
@@ -123,15 +130,20 @@ export class TimelineHoldover extends Component<TimelineHoldoverProps> {
       view.clearTimeout(timer);
       view.cancelAnimationFrame(check);
       element.remove();
-      if (this.release === release) this.release = null;
+      this.release = null;
+      this.extend = null;
     };
     const releaseOnceRowsShow = () => {
       if (this.props.rows === "ready" && showsRow(area)) release();
       else check = view.requestAnimationFrame(releaseOnceRowsShow);
     };
-    const timer = view.setTimeout(release, HOLD_MS);
+    let timer = view.setTimeout(release, HOLD_MS);
     let check = view.requestAnimationFrame(releaseOnceRowsShow);
     this.release = release;
+    this.extend = () => {
+      view.clearTimeout(timer);
+      timer = view.setTimeout(release, HOLD_MS);
+    };
   }
 
   override render() {

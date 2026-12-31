@@ -16,6 +16,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
+import { Skeleton } from "../ui/skeleton";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { accountLimitSections, type AccountLimitSection, limitWindows } from "./accountLimits";
 import { AccountLimitTable, type LimitTableRow } from "./AccountLimitViews";
@@ -137,15 +138,33 @@ function ProviderSection({
   );
 }
 
+/** The table's shape while the computers have not answered yet. */
+function LimitsOutline() {
+  return (
+    <div aria-busy data-limits-outline className="flex flex-col gap-2">
+      <Skeleton className="h-5 w-24" />
+      <div className="divide-y divide-border/60 rounded-lg border border-border/60">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex h-14 items-center gap-8 px-4">
+            <Skeleton className="h-4 w-28 shrink-0" />
+            <Skeleton shape="pill" className="h-1.5 flex-1" />
+            <Skeleton shape="pill" className="h-1.5 flex-1" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function UsageLimitsPooled({
   presentations,
   now,
-  showEmpty = true,
+  empty = "message",
 }: {
   readonly presentations: LimitPresentations;
   readonly now: number;
-  /** Off while something else on the page says why there are no limits yet. */
-  readonly showEmpty?: boolean;
+  /** In place of limits when there are none: hidden while something else on the page says why. */
+  readonly empty?: "message" | "loading" | "hidden";
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -160,18 +179,20 @@ export function UsageLimitsPooled({
   const unplacedLinks = externalLinks.filter(
     (link) => !sections.some((section) => section.driver === link.driver),
   );
+  const nothing =
+    sections.length === 0 &&
+    notices.length === 0 &&
+    externalLinks.length === 0 &&
+    withoutLimits.length === 0 &&
+    quotaSources.length === 0;
   return (
     <div className="@container/limits flex flex-col gap-6">
-      {showEmpty &&
-      sections.length === 0 &&
-      notices.length === 0 &&
-      externalLinks.length === 0 &&
-      withoutLimits.length === 0 &&
-      quotaSources.length === 0 ? (
+      {nothing && empty === "message" ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected computers reports subscription limits.</T>
         </p>
       ) : null}
+      {nothing && empty === "loading" ? <LimitsOutline /> : null}
       {sections.map((section) => (
         <ProviderSection
           key={section.driver}

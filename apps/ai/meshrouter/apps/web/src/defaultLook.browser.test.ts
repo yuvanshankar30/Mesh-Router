@@ -106,12 +106,19 @@ describe.each(["light", "dark"] as const)("default look, %s", (appearance) => {
 });
 
 describe("no endless motion", () => {
-  it.each(["animate-status-pulse", "animate-status-ping", "animate-skeleton", "animate-pulse"])(
+  it.each(["animate-status-pulse", "animate-skeleton", "animate-pulse"])(
     "%s does not run",
     (className) => {
       expect(element(className).animationName).toBe("none");
     },
   );
+
+  it("bursts once for a click of the agent's cursor and leaves nothing", () => {
+    using _page = page();
+    const ripple = element("animate-click-ripple");
+    expect(ripple.animationName).toBe("click-ripple");
+    expect(ripple.animationIterationCount).toBe("1");
+  });
 
   it("leaves the sweep over a working line out", () => {
     using _page = page();

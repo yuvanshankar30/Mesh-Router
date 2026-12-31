@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 
+import { useComposerDraftStore } from "../composerDraftStore";
 import { isElectron } from "../env";
 import { createChatCanvasStore } from "./chat/canvasStore";
 import { ChatCanvas } from "./chat/ChatCanvas";
@@ -12,11 +13,20 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 // No thread has this id, so the canvas keeps the room a new chat gives its details card.
 const NEW_CHAT_REF = scopeThreadRef(EnvironmentId.make("home"), ThreadId.make("home"));
 
+/** The saved draft that is about to open again, as its details card may have been closed. */
+function savedNewChatRef() {
+  const [latest] = Object.values(useComposerDraftStore.getState().draftThreadsByThreadKey)
+    .filter((draft) => draft.promotedTo == null && draft.group === undefined)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  return latest ? scopeThreadRef(latest.environmentId, latest.threadId) : NEW_CHAT_REF;
+}
+
 /**
  * Stands where the new chat is about to open, with its composer's outline, so the page is never
  * empty and nothing moves when the real one arrives. Follows ChatView's new-chat layout.
  */
 export function HomeFrame() {
+  const [threadRef] = useState(savedNewChatRef);
   const [canvasStore] = useState(createChatCanvasStore);
   const [overlay, setOverlay] = useState<HTMLElement | null>(null);
   return (
@@ -28,7 +38,7 @@ export function HomeFrame() {
       <WorkspacePageHeader electron={isElectron} />
       <ChatCanvas
         store={canvasStore}
-        threadRef={NEW_CHAT_REF}
+        threadRef={threadRef}
         preview={null}
         composerOverlayElement={overlay}
         rightPanelOpen={false}

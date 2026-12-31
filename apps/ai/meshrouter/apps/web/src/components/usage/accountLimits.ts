@@ -45,8 +45,10 @@ export function limitTone(remaining: number): LimitTone {
 const providerName = (driver: LimitAccount["driver"]): string =>
   PROVIDER_DISPLAY_NAMES[driver] ?? driver;
 
-// A whole address stays out of view, so only the part before the "@" ever names an account.
-const localPart = (value: string) => value.split("@")[0]!;
+// A whole address stays out of view, so only the part before the "@" ever names an account. A name
+// such as "Sam @ Work" is no address and stays as typed.
+const localPart = (value: string) =>
+  /^[^\s@]+@[^\s@]+$/.test(value) ? value.split("@")[0]! : value;
 
 /** The person's own name for the account, else the part of its email before the "@". */
 function accountName(account: LimitAccount): string {

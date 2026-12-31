@@ -106,6 +106,16 @@ describe("accountLimitSections", () => {
     ).toEqual(["claude-b", "Work"]);
   });
 
+  it("keeps a name with an @ in it that is no address", () => {
+    expect(
+      names([
+        account("1", [session(1)], { displayName: "Sam @ Work", email: "a@example.com" }),
+        account("2", [session(1)], { displayName: "Sam @ Home", email: "b@example.com" }),
+        account("3", [session(1)], { displayName: "@lab" }),
+      ]).toSorted(),
+    ).toEqual(["@lab", "Sam @ Home", "Sam @ Work"]);
+  });
+
   it("keeps the order of accounts when a reset passes", () => {
     const accounts = [
       account("kim", [weekly(50, "2026-10-30T13:00:00.000Z")]),

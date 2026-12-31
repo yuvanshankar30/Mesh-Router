@@ -510,6 +510,36 @@ describe("Spec: Server Config Cache and Provider Catalog Digests", () => {
     );
   });
 
+  it.effect("keeps the hubs' last limits for the next launch", () => {
+    const host = Server.host("env-config-hubs", {
+      label: "Hub Host",
+      httpBaseUrl: "https://hub-cache.example.test",
+      serverConfig: { providers: providersFor("d1") },
+    });
+    return Story.make({ name: "config-cache-keeps-hubs", hosts: [host] })(
+      Server.connect(host, { atomOptions: { usageLimitSources: true } }),
+      Server.pushConfigSnapshot(host, (current) => ({
+        ...current,
+        usageLimitSources: [
+          {
+            id: UsageLimitSourceId.make("hub"),
+            kind: "cliproxy",
+            label: "Hub",
+            checkedAt: "2026-01-01T00:00:00.000Z",
+            accounts: [],
+          },
+        ],
+      })),
+      Server.expectConfig(host, "the hub arrived", () => {}, {
+        awaitPredicate: (config) => config.usageLimitSources?.length === 1,
+      }),
+      Story.advance("10 seconds"),
+      Server.expectConfigCache(host, {
+        check: (cached) => expect(cached?.usageLimitSources?.[0]?.id).toBe("hub"),
+      }),
+    );
+  });
+
   it.effect(
     "caches provider machine catalogs by digest across reconnects and buffers newer digests until config advances",
     () => {

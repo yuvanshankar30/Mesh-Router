@@ -271,7 +271,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
      compositor updates discrete frames instead of every vsync. */
   --animate-status-pulse: none;
-  --animate-status-ping: none;
   --animate-pulse: none;
   /* Stash pulses hold a highlight for 1.2s; the row then eases back over 200ms, the count snaps.
      The row alternates two identical keyframes so each stash restarts it without a remount. */
@@ -282,6 +281,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-step-in: step-in 180ms ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
   --animate-check-draw: check-draw 200ms ease-out;
+  --animate-click-ripple: click-ripple 600ms ease-out;
   /* The voice level's bars grow in once when its capsule appears. */
   --animate-voice-level-in: voice-level-in 240ms ease-out;
   --color-warning-foreground: var(--warning-foreground);
@@ -378,6 +378,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     to {
       opacity: 0;
       scale: 1.45;
+    }
+  }
+  @keyframes click-ripple {
+    from {
+      opacity: 0.9;
+      scale: 0.75;
+    }
+    to {
+      opacity: 0;
+      scale: 2;
     }
   }
   @keyframes check-draw {

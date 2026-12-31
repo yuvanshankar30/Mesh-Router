@@ -156,6 +156,21 @@ describe("account menu", () => {
     expect(popup.getBoundingClientRect().width).toBe(240);
   });
 
+  it("draws the knob of a switched-off sound switch lighter than its track in the dark", async () => {
+    using _fresh = fresh();
+    document.documentElement.classList.add("dark");
+    using _dark = {
+      [Symbol.dispose]: () => document.documentElement.classList.remove("dark"),
+    };
+    await using _screen = await openMenu();
+    const item = page.getByRole("menuitemcheckbox").element();
+    await expect.element(page.getByRole("menuitemcheckbox")).not.toBeChecked();
+    const knob = item.querySelector(":scope > span:last-child > span")!;
+    // "oklab(0.708 0 0)": the first number is the lightness, 0 for the black of the page.
+    const [lightness] = getComputedStyle(knob).backgroundColor.match(/[\d.]+/)!;
+    expect(Number(lightness)).toBeGreaterThan(0.5);
+  });
+
   it("asks before signing out, with a Sign out button", async () => {
     using _fresh = fresh();
     using _website = website();

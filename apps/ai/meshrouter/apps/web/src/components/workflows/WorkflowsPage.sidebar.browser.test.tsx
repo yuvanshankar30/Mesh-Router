@@ -29,12 +29,16 @@ it("a sidebar opened and closed by hand inside Workflows is saved as usual", asy
   await page.viewport(1440, 900);
   localStorage.removeItem(OPEN_KEY);
   using _environment = installFakeEnvironment([]);
-  await using _app = await openApp("/workflows");
+  await using app = await openApp("/workflows");
   await vi.waitFor(() => expect(sidebarState()).toBe("collapsed"));
   const toggle = () => userEvent.keyboard("{ControlOrMeta>}b{/ControlOrMeta}");
   await toggle();
   await vi.waitFor(() => expect(sidebarState()).toBe("expanded"));
   await toggle();
   await vi.waitFor(() => expect(localStorage.getItem(OPEN_KEY)).toBe("false"));
+  // On screen as it was saved, so a reload changes nothing.
+  await act(() => app.router.navigate({ to: "/" }));
+  await vi.waitFor(() => expect(app.router.state.location.pathname).not.toBe("/workflows"));
+  expect(sidebarState()).toBe("collapsed");
   localStorage.removeItem(OPEN_KEY);
 });

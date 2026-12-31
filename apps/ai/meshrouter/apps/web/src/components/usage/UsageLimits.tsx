@@ -213,7 +213,7 @@ export function UsageLimitsSection({
 }: {
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
-  /** Agents still waiting for an answer; the question stands above what is already known. */
+  /** Agents still waiting for an answer; the question stands below what is already known. */
   readonly accessPrompts: readonly UsageAccessPrompt[];
 }) {
   const now = useLimitClock();
@@ -254,12 +254,13 @@ export function UsageLimitsSection({
   });
   return (
     <div className="flex flex-col gap-6">
-      {accessPrompts.length > 0 ? <UsageAccessQuestion prompts={accessPrompts} compact /> : null}
       <UsageLimitsPooled
         presentations={selected}
         now={now}
-        showEmpty={accessPrompts.length === 0 && !loading}
+        empty={loading ? "loading" : accessPrompts.length > 0 ? "hidden" : "message"}
       />
+      {/* Below: it comes with a later answer, and nothing already read may move for it. */}
+      {accessPrompts.length > 0 ? <UsageAccessQuestion prompts={accessPrompts} compact /> : null}
     </div>
   );
 }

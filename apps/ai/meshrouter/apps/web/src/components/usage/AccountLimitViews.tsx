@@ -142,7 +142,7 @@ export function LimitWindowBlock({
         className={cn(
           "block overflow-hidden rounded-full",
           compact ? "h-1" : "h-1.5",
-          words.percent !== null && "bg-muted forced-colors:outline",
+          words.percent !== null && "bg-foreground/10 forced-colors:outline",
         )}
       >
         {words.percent === null ? null : (

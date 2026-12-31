@@ -97,6 +97,20 @@ it("goes after 300 ms without an answer, and at once for a chat without rows", a
   expect(pictures()).toHaveLength(0);
 });
 
+it("keeps the picture through a second switch, with the whole time for the chat asked for last", async () => {
+  using _timers = fakeTimers();
+  await using screen = await renderChat("old", "ready");
+  await screen.rerender(<Chat chat="passed" rows="waiting" />);
+  vi.advanceTimersByTime(200);
+  await screen.rerender(<Chat chat="wanted" rows="waiting" />);
+  expect(pictures()).toHaveLength(1);
+  expect(pictures()[0]!.textContent).toContain("old row 0");
+  vi.advanceTimersByTime(299);
+  expect(pictures()).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  expect(pictures()).toHaveLength(0);
+});
+
 it("takes no picture for loaded or empty chats, and never keeps two", async () => {
   using _timers = fakeTimers();
   await using screen = await renderChat("one", "ready");

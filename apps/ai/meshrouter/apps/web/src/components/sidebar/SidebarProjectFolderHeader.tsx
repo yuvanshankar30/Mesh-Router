@@ -18,11 +18,14 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
 
+/** An open ring for a chat at work, so it never looks like the filled dot of a finished one. */
+export const WORKING_DOT_CLASS_NAME = "border-[1.5px] border-info";
+
 const FOLDER_DOT_CLASS_NAME = {
   attention: "bg-warning",
   failed: "bg-error",
   unread: "bg-info",
-  working: "bg-info motion-safe:animate-status-pulse",
+  working: WORKING_DOT_CLASS_NAME,
 } as const;
 
 const FOLDER_DOT_LABEL = {

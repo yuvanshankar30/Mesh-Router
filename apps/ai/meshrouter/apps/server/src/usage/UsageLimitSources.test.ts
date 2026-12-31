@@ -173,6 +173,12 @@ it.effect("shares one hub read between automatic asks, and always reads when ask
     last = reads;
     yield* sources.refresh;
     expect(reads - last).toBe(perRead);
+
+    // A client's five-minute tick that lands a moment early still gets new numbers.
+    last = reads;
+    yield* TestClock.adjust("299 seconds");
+    yield* sources.automaticRefresh;
+    expect(reads - last).toBe(perRead);
   }).pipe(
     Effect.provide(
       layerUsageTestEnv(

@@ -9,7 +9,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
@@ -196,7 +196,7 @@ it("shows the tightest window of any account on a ring that keeps its size", asy
   expect(dialog.element().querySelectorAll("[data-account-row]")).toHaveLength(3);
 });
 
-it("asks about agent usage above the limits already known, not instead of them", async () => {
+it("asks about agent usage below the limits already known, so they do not move", async () => {
   publish([claude("alex", 10, 20)]);
   await using screen = await render(
     withRegistry(
@@ -217,7 +217,37 @@ it("asks about agent usage above the limits already known, not instead of them",
   await expect.element(screen.getByRole("heading", { name: "Show agent usage?" })).toBeVisible();
   await expect.poll(() => rows().length).toBe(1);
   const question = screen.getByRole("heading", { name: "Show agent usage?" }).element();
-  expect(rows()[0]!.getBoundingClientRect().top).toBeGreaterThan(
-    question.getBoundingClientRect().bottom,
+  expect(rows()[0]!.getBoundingClientRect().bottom).toBeLessThan(
+    question.getBoundingClientRect().top,
   );
+});
+
+it("draws the table's outline, not an empty page, until a computer has answered", async () => {
+  appAtomRegistry.set(
+    environmentPresentations.presentationsWithProvidersAtom as never,
+    new Map([
+      [
+        EnvironmentId.make("primary"),
+        {
+          entry: { target: { label: "Studio" } },
+          connection: { phase: "connecting" },
+          serverConfig: null,
+        },
+      ],
+    ]) as never,
+  );
+  await using screen = await render(
+    withRegistry(
+      <UsageLimitsSection
+        selectedEnvironmentIds={null}
+        hiddenProviders={new Set()}
+        accessPrompts={[]}
+      />,
+    ),
+  );
+  const outline = () => screen.container.querySelector("[data-limits-outline]");
+  expect(outline()).not.toBeNull();
+  await act(() => publish([claude("alex", 10, 20)]));
+  expect(outline()).toBeNull();
+  expect(rows()).toHaveLength(1);
 });

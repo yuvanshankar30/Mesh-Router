@@ -174,8 +174,9 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
     : "Could not read the management key from its secret provider.";
 }
 
-// Each hub read makes management calls for every account, so minute-long health checks read it less often.
-const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
+// Each hub read makes management calls for every account, so minute-long health checks read it less
+// often. Under the clients' five-minute timers, or a tick a moment early would get the old numbers.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 4 * 60_000;
 
 /** @public */
 export const make = Effect.gen(function* () {

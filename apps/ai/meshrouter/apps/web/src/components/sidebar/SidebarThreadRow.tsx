@@ -161,6 +161,7 @@ import {
   SidebarThreadHostPressureIcon,
   SidebarThreadHostPressureLine,
 } from "./SidebarThreadHostPressure";
+import { WORKING_DOT_CLASS_NAME } from "./SidebarProjectFolderHeader";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   resolveSidebarRowLines,
@@ -870,7 +871,7 @@ export function resolveSidebarThreadStatus(
   return { status, topStatus, isWoke, isUnread };
 }
 
-/** A one-line folder row's status: a dot, after the running time while the chat works. */
+/** A one-line folder row's status: a dot, a ring while it works, after the running time while the chat works. */
 function FolderRowStatus(props: {
   topStatus: ReturnType<typeof resolveSidebarThreadStatus>["topStatus"];
   status: ThreadListStatus;
@@ -891,14 +892,15 @@ function FolderRowStatus(props: {
         aria-hidden
         className={cn(
           "size-2 shrink-0 rounded-full",
-          working || topStatus.icon === "done" || topStatus.icon === "woke"
-            ? "bg-info"
-            : topStatus.icon === "connection" || topStatus.icon === "waiting"
-              ? "bg-muted-foreground/50"
-              : topStatus.icon === "failed" && status !== "limited"
-                ? "bg-error"
-                : "bg-warning",
-          working && "motion-safe:animate-status-pulse",
+          working
+            ? WORKING_DOT_CLASS_NAME
+            : topStatus.icon === "done" || topStatus.icon === "woke"
+              ? "bg-info"
+              : topStatus.icon === "connection" || topStatus.icon === "waiting"
+                ? "bg-muted-foreground/50"
+                : topStatus.icon === "failed" && status !== "limited"
+                  ? "bg-error"
+                  : "bg-warning",
         )}
       />
     </span>

@@ -56,6 +56,7 @@ vi.mock("../../state/environments", async (importOriginal) => ({
   usePullRequestsSupported: () => true,
   useIssuesSupported: () => mocks.issues,
   usePrimaryEnvironment: () => mocks.computer,
+  usePrimaryEnvironmentId: () => "studio",
   useConnectedEnvironmentIds: () => mocks.connected,
 }));
 vi.mock("../../state/entities", async (importOriginal) => ({
