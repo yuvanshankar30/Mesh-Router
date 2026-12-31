@@ -58,6 +58,25 @@ December 28, 2026, MacBook with an Apple M5 and 16 GB, 500 chats, 400 turns in t
 | Page memory (MB)                                |      78 |    77 |   200 |
 | Server memory (MB)                              |     327 |   388 |  1000 |
 
+December 30, 2026, the same Mac: version 1 before this work and with all of its parts joined, one round each
+with 500 chats, 5 working agents and two 20-second windows. These are counts, so other work on the Mac does
+not move them much.
+
+| What                                                   | Before | Joined |
+| :----------------------------------------------------- | -----: | -----: |
+| First load: requests                                   |    128 |    138 |
+| First load: gate to browser (KB)                       |   3678 |   3554 |
+| First load: computer to gate, socket (KB)              |    346 |     29 |
+| First load: messages the page sends to the computer    |     25 |     23 |
+| Open the very long chat: computer to gate, socket (KB) |    103 |     12 |
+| Watching one working chat (KB a minute)                |    233 |     17 |
+| Back online: messages the page sends to the computer   |     39 |     37 |
+| Server start: processor time (ms), second of three     |   1882 |   1741 |
+| Server left alone for a minute: timers that fired      |    368 |    364 |
+
+The ten more requests are small shared parts of the page, which the browser keeps. The new name of the
+project file had made each opened chat ask for it twice; the computer now looks for both names in one read.
+
 **What was wrong:** the gate dropped the browser's request for a compressed live connection and made none of its own, so a computer sent every chat list and answer uncompressed over its home internet line. Now the gate asks for it. The test is "forwards text and binary in order with only the computer's token" in `apps/ai/gate/test/gate.test.ts`.
 
 **Not measured:** the same through a real Cloudflare tunnel. After the first deploy with this change, check that chats open and update on the site.
