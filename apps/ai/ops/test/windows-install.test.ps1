@@ -58,3 +58,59 @@ foreach ($lan in $false, $true) {
   }
 }
 'Windows server address passed.'
+
+# link and lan: the script's own functions, with stand-ins for the server, the files and the tasks.
+$ast = [System.Management.Automation.Language.Parser]::ParseFile("$windows/meshrouter.ps1", [ref]$null, [ref]$null)
+$ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) |
+  Where-Object Name -in 'Show-Choices', 'Show-Link', 'Show-Offer', 'Set-Lan' |
+  ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+
+$command = 'meshrouter'
+$files = @{}
+function Test-Path($Path) { $files.ContainsKey("$Path") }
+function New-Item { $files["$($args[-1])"] = $true }
+function Remove-Item($Path) { $files.Remove("$Path") }
+function Test-Server { $script:answers }
+function Invoke-Server([string[]]$Arguments) { $script:pairs += , ($Arguments -join ' '); $global:LASTEXITCODE = $script:pairExit }
+function Restart-Server { $script:restarts++; $script:answers }
+function Write-Host($Text) { $script:said += "$Text`n" }
+function Stop-Here($Text) { throw $Text }
+
+function Reset {
+  $script:answers = $true; $script:pairExit = 0; $script:pairs = @(); $script:restarts = 0; $script:said = ''
+  $files.Clear()
+  $script:Tailscale = $false; $script:Address = ''; $env:MESHROUTER_NO_LINK = $null
+}
+function Check($What, $Ok) { if (-not $Ok) { throw "$What. Said: $script:said Pairs: $script:pairs" } }
+$pair = 'pair --base-dir C:\example\t3'
+
+Reset; Show-Link
+Check 'link with nothing open shows the choices' (-not $linked -and -not $pairs -and $said -like '*link -Tailscale*lan on*link -Address*')
+Reset; $Tailscale = $true; Show-Link
+Check 'link -Tailscale asks pair for Tailscale' ($linked -and $pairs[0] -eq "$pair --tailscale")
+Reset; $Address = 'https://vm.example.com'; Show-Link
+Check 'link -Address passes it on' ($linked -and $pairs[0] -eq "$pair --address https://vm.example.com")
+Reset; $files["$root\lan"] = $true; Show-Link
+Check 'with lan on, link needs no switch' ($linked -and $pairs[0] -eq $pair)
+Reset; $answers = $false; $Tailscale = $true; Show-Link
+Check 'link with the server down says where to look' (-not $linked -and -not $pairs -and $said -like '*not running*status*')
+
+Reset; Show-Offer
+Check 'a plain install gives the choices and no code' (-not $pairs -and $said -like '*For a phone:*link -Tailscale*')
+Reset; $files["$root\secrets\tunnel-token"] = $true; Show-Offer
+Check 'a website install gives no choices' (-not $pairs -and -not $said)
+Reset; $files["$root\lan"] = $true; Show-Offer
+Check 'install with lan on ends with a code' ($pairs[0] -eq $pair)
+Reset; $files["$root\lan"] = $true; $env:MESHROUTER_NO_LINK = '1'; Show-Offer
+Check 'update shows no code' (-not $pairs)
+Reset; $Tailscale = $true; $pairExit = 1; Show-Offer
+Check 'a failed link says the server is installed' ($said -like '*installed, but there is no code yet*link -Tailscale*')
+
+Reset; Set-Lan $true
+Check 'lan on writes the file and restarts the server' ($files.ContainsKey("$root\lan") -and $restarts -eq 1 -and $said -like '*For a code:*')
+$said = ''; Set-Lan $false
+Check 'lan off removes it and restarts the server' (-not $files.ContainsKey("$root\lan") -and $restarts -eq 2 -and $said -like '*Only this PC*')
+Reset; $answers = $false; $failed = ''
+try { Set-Lan $true } catch { $failed = "$_" }
+Check 'lan on with a server that does not start fails' ($failed -like '*did not start*')
+'Windows link and lan passed.'

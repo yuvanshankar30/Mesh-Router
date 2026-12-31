@@ -20,6 +20,8 @@ function Remove-Folder([string]$Path) {
   & "$env:SystemRoot\System32\cmd.exe" /d /c rd /s /q "$Path"
 }
 if ($RemoveProgram) { foreach ($dir in 'app', 'node', 'bin', 'dl', 'logs') { Remove-Folder "$root\$dir" } }
+# A new install is for this PC only again.
+if ($RemoveProgram -or $RemoveFiles) { Remove-Item -LiteralPath "$root\lan" -Force -ErrorAction SilentlyContinue }
 if ($RemoveFiles) { foreach ($dir in 'app', 'claude', 'node', 'bin', 'dl', 'logs', 'secrets', 'accounts', 'tools') { Remove-Folder "$root\$dir" } }
 if ($RemoveData) {
   # T3 keeps new projects, threads without a project, workflows and worktrees here, so they stay.
