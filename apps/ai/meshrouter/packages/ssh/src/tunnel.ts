@@ -692,7 +692,8 @@ t3_is_meshrouter() {
   T3_IDENTITY="$("$1" --version 2>/dev/null)" && [ "$T3_IDENTITY" = "MeshRouter v$T3_ARCHIVE_VERSION" ]
 }
 # The remote user can explicitly trust a source launcher by naming its absolute path.
-T3_CONFIGURED_ENTRY="$HOME/${OLD_FOLDER}/ssh-executable"
+T3_CONFIGURED_ENTRY="$HOME/${FOLDER}/ssh-executable"
+[ -f "$T3_CONFIGURED_ENTRY" ] || T3_CONFIGURED_ENTRY="$HOME/${OLD_FOLDER}/ssh-executable"
 if [ -f "$T3_CONFIGURED_ENTRY" ]; then
   T3_ENTRY="$(cat "$T3_CONFIGURED_ENTRY")"
   if [ "\${T3_ENTRY#/}" != "$T3_ENTRY" ] && [ -f "$T3_ENTRY" ] && [ -x "$T3_ENTRY" ] &&

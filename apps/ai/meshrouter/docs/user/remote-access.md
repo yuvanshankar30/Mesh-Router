@@ -41,7 +41,7 @@ MeshRouter learns which machines stay online. A machine that is online less than
 In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). MeshRouter starts or reuses a server and manages port forwarding automatically.
 
 For a source install, put the absolute path of your executable MeshRouter launcher in
-`~/.t3/ssh-executable` on the remote host. The launcher must report the requested MeshRouter
+`~/.meshrouter/ssh-executable` on the remote host. The launcher must report the requested MeshRouter
 version when run with `--version`. MeshRouter downloads a runtime only when a release mirror is configured.
 
 - Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).

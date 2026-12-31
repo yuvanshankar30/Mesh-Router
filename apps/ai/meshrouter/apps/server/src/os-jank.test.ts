@@ -2,6 +2,7 @@ import * as NodeNet from "node:net";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CommandAvailability,
@@ -46,6 +47,26 @@ eval "$2"
       yield* fixPath().pipe(Effect.provideService(HostProcess.Environment, env));
 
       assert.equal(env.PATH?.split(":")[0], "/opt/tools/bin");
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "takes feature flags from a profile that exports either name",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped();
+      const shell = `${directory}/login-shell`;
+      for (const name of envNamesOf("T3CODE_FEATURE_FLAGS")) {
+        yield* fileSystem.writeFileString(
+          shell,
+          `#!/bin/sh\nexport ${name}=home_widgets\neval "$2"\n`,
+          { mode: 0o755 },
+        );
+        const env: NodeJS.ProcessEnv = { HOME: "/home/user", SHELL: shell, PATH: "/usr/bin" };
+        yield* fixPath().pipe(Effect.provideService(HostProcess.Environment, env));
+        assert.equal(env.T3CODE_FEATURE_FLAGS, "home_widgets", name);
+      }
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 

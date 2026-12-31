@@ -1,3 +1,4 @@
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
@@ -50,8 +51,9 @@ const LOGIN_SHELL_ENV_NAMES = [
   "__MISE_DIFF",
   "FNM_MULTISHELL_PATH",
   "JAVA_HOME",
-  "T3CODE_FEATURE_FLAGS",
-] as const;
+  // A profile from before the new name still exports the old one.
+  ...envNamesOf("T3CODE_FEATURE_FLAGS"),
+];
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
 const SLOW_LOGIN_SHELL_TIMEOUT = Duration.seconds(20);
 
@@ -102,8 +104,11 @@ function applyLoginShellEnvironment(
     env.JAVA_HOME = shellEnvironment.JAVA_HOME;
   }
   // A headless server (systemd, launchd) reads no profile, yet flags belong where users export them.
-  if (env.T3CODE_FEATURE_FLAGS === undefined && shellEnvironment.T3CODE_FEATURE_FLAGS) {
-    env.T3CODE_FEATURE_FLAGS = shellEnvironment.T3CODE_FEATURE_FLAGS;
+  const featureFlags = envNamesOf("T3CODE_FEATURE_FLAGS")
+    .map((name) => shellEnvironment[name])
+    .find(Boolean);
+  if (env.T3CODE_FEATURE_FLAGS === undefined && featureFlags) {
+    env.T3CODE_FEATURE_FLAGS = featureFlags;
   }
 }
 

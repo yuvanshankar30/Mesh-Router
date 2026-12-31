@@ -91,6 +91,8 @@ export const OLD_THREAD_SERVER = "t3u-";
 export const OLD_TOOL = "t3_";
 /** What the server calls itself and Codex. Approvals and OpenAI's model list go by it. */
 export const OLD_APP_NAME = "T3 Code";
+/** Claude Code calls itself this in each request. People have it in the settings of their model hubs. */
+export const OLD_CLAUDE_ENTRYPOINT = "t3-code";
 export const OLD_MUSE_CLIENT = "t3_code";
 
 // In people's repositories.

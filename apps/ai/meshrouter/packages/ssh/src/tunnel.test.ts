@@ -11,6 +11,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@t3tools/shared/databaseMigrationLog";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
@@ -220,10 +221,10 @@ describe("ssh tunnel scripts", () => {
     }
   });
 
-  it("accepts a configured source launcher running the real MeshRouter entry", () => {
+  it.each([FOLDER, OLD_FOLDER])("accepts a source launcher configured in %s", (folder) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-ssh-source-"));
     try {
-      const home = NodePath.join(root, OLD_FOLDER);
+      const home = NodePath.join(root, folder);
       NodeFS.mkdirSync(home);
       const launcher = NodePath.join(root, "source launcher");
       const entry = new URL("../../../apps/server/src/bin.ts", import.meta.url);
