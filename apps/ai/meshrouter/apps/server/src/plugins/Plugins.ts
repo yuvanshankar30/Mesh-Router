@@ -69,7 +69,14 @@ import {
   registryItem,
   registryMcpServer,
 } from "./mcpRegistry.ts";
-import { addSkill, checkSkill, listSkills, removeSkill, skillPlaces } from "./ownSkills.ts";
+import {
+  addSkill,
+  checkSkill,
+  listSkills,
+  removeSkill,
+  sharedSkillReaders,
+  skillPlaces,
+} from "./ownSkills.ts";
 import { type PluginAccount, pluginAccounts, toPluginsError } from "./pluginAccounts.ts";
 import { dependencyIds, folderPluginFiles, readPluginContents } from "./pluginFiles.ts";
 import { layerIconFetches, makePluginIcons } from "./pluginIcons.ts";
@@ -536,12 +543,10 @@ const make = Effect.gen(function* () {
 
   const turn = yield* Semaphore.make(1);
 
-  const refreshAccounts = (touched: ReadonlyArray<PluginAccount>) =>
-    Effect.forEach(
-      touched.flatMap(({ id, others }) => [id, ...others.map((other) => other.id)]),
-      (id) => providers.refreshInstance(id),
-      { discard: true },
-    ).pipe(
+  const idsOf = (touched: ReadonlyArray<PluginAccount>) =>
+    touched.flatMap(({ id, others }) => [id, ...others.map((other) => other.id)]);
+  const rescanAccounts = (ids: Iterable<ProviderInstanceId>) =>
+    Effect.forEach(new Set(ids), (id) => providers.rescanInstance(id), { discard: true }).pipe(
       Effect.catchCause(() => Effect.logDebug("An agent could not be read again after a change.")),
       Effect.forkIn(scope),
     );
@@ -559,7 +564,7 @@ const make = Effect.gen(function* () {
           message: failed.message ?? "It did not work.",
         });
       }
-      yield* refreshAccounts(yield* accounts);
+      yield* rescanAccounts([...idsOf(yield* accounts), ...sharedSkillReaders(yield* settings)]);
       return { name, results, connect: [] } satisfies PluginsChangeResult;
     }
     const outcome = yield* runAgentChange(change, {
@@ -572,7 +577,7 @@ const make = Effect.gen(function* () {
     if (change.type !== "configure") for (const agent of agents) yield* store.outdate(agent);
     // The page goes to the marketplace next, so its rows have to be there.
     if (change.type.startsWith("marketplace.") && agents.size > 0) yield* store.upToDate;
-    yield* refreshAccounts(outcome.touched);
+    yield* rescanAccounts(idsOf(outcome.touched));
     return outcome.failure === undefined ? outcome.result : yield* outcome.failure;
   });
 

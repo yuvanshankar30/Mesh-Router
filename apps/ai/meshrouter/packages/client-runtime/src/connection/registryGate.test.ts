@@ -17,6 +17,7 @@ import {
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
   registerConnectionInCatalog,
   removeConnectionFromCatalog,
+  setConnectionEnabledInCatalog,
   setRoutesInCatalog,
 } from "../platform/storageDocument.ts";
 import {
@@ -96,7 +97,8 @@ const openRegistry = Effect.fn(function* (disk: { document: ConnectionCatalogDoc
         setRoutes: (id, routes) => update((document) => setRoutesInCatalog(document, id, routes)),
         remove: (id, options) =>
           update((document) => removeConnectionFromCatalog(document, id, options)),
-        setEnabled: () => Effect.void,
+        setEnabled: (id, enabled) =>
+          update((document) => setConnectionEnabledInCatalog(document, id, enabled)),
         forgetRemoved: Effect.void,
         setPinned: () => Effect.void,
         setLastConnectedRoute: () => Effect.void,
@@ -303,6 +305,25 @@ describe("a computer the person added themselves", () => {
       // It is the person's own now, so they can remove it.
       yield* registry.remove(ID);
       expect(disk.document.targets).toEqual([]);
+    }),
+  );
+
+  it.effect("stays on after a restart when the website's copy was switched off before", () =>
+    Effect.gen(function* () {
+      const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+      const first = yield* openRegistry(disk);
+      yield* first.registry.reconcilePlatform([website]);
+      yield* first.registry.setEnabled(ID, false);
+      expect(disk.document.disabledEnvironmentIds).toEqual([ID]);
+
+      yield* first.registry.register(direct, { replaceListed: ID });
+      yield* first.registry.setEnabled(ID, true);
+      expect((yield* first.entry)?.enabled).toBe(true);
+      expect(disk.document.disabledEnvironmentIds).toEqual([]);
+
+      const second = yield* openRegistry(disk);
+      yield* second.registry.start;
+      expect((yield* second.entry)?.enabled).toBe(true);
     }),
   );
 

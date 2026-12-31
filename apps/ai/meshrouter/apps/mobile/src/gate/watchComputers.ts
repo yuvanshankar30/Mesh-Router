@@ -36,6 +36,8 @@ interface WatchComputer {
   readonly ends: string;
   /** The key before this one, which a Watch out of the iPhone's reach still uses until it ends. */
   readonly previous?: string;
+  /** This iPhone's own session there when it made the key. The key ends with it. */
+  readonly madeBy?: string;
   /** Someone removed "Apple Watch" on that computer. No new key until the computer is added again. */
   readonly removed?: true;
 }
@@ -104,6 +106,33 @@ const revokeSession = createRuntimeCommand(connectionAtomRuntime, {
   }),
 });
 
+/** This iPhone's own session on a computer. */
+const readOwnSession = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mobile:watch-computers:own-session",
+  execute: Effect.fn("watchComputers.ownSession")(function* (prepared: PreparedConnection) {
+    return yield* executeAuthenticatedEnvironmentHttpRequest({
+      prepared,
+      signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
+      remoteAuthorization: yield* Effect.serviceOption(
+        RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+      ),
+      group: "auth",
+      method: "GET",
+      url: (urls) => urls.session(),
+      timeoutMs: TIMEOUT_MS,
+      request: ({ client, headers }) => client.session({ headers }),
+    });
+  }),
+});
+
+/** Undefined while the computer does not say. */
+async function ownSessionId(prepared: PreparedConnection): Promise<string | undefined> {
+  const session = await runAtomCommand(appAtomRegistry, readOwnSession, prepared, {
+    reportFailure: false,
+  });
+  return session._tag === "Success" ? session.value.sessionId : undefined;
+}
+
 /** Never sends this phone's own cookies, and never throws what it sent. */
 async function ask(address: string, path: string, init: RequestInit): Promise<any> {
   const response = await fetch(`${address}${path}`, {
@@ -127,7 +156,8 @@ async function isRefused(address: string, key: string): Promise<boolean | null> 
   }
 }
 
-async function makeKey(id: EnvironmentId, address: string) {
+async function makeKey(id: EnvironmentId, address: string, connection: PreparedConnection) {
+  const madeBy = await ownSessionId(connection);
   const code = await runAtomCommand(
     appAtomRegistry,
     authEnvironment.createPairingCredential,
@@ -152,7 +182,7 @@ async function makeKey(id: EnvironmentId, address: string) {
     });
     const { sessionId, expiresAt } = await sessionOf(address, key);
     return typeof key === "string" && typeof sessionId === "string" && typeof expiresAt === "string"
-      ? { key, sessionId, ends: expiresAt }
+      ? { key, sessionId, ends: expiresAt, madeBy }
       : null;
   } catch {
     return null;
@@ -232,15 +262,24 @@ export function installWatchComputers(): () => void {
     const address = watchAddress(connection);
     const saved = read()?.find((one) => one.id === id);
     if (address === null || saved?.removed) return;
-    const left = saved ? Date.parse(saved.ends) - Date.now() : 0;
+    let left = saved ? Date.parse(saved.ends) - Date.now() : 0;
+    // Made by a session this iPhone no longer has, so it would not end with this iPhone.
+    let outdated = false;
     if (saved && left > 0 && !accepted.has(id)) {
       const refused = await isRefused(address, saved.key);
+      const own = refused === null ? undefined : await ownSessionId(connection);
+      outdated = own !== undefined && own !== saved.madeBy;
+      if (refused === true) {
+        // Before its last day only a person ends a key. Making another would undo that, unless
+        // they removed this iPhone and connected it again.
+        if (saved.madeBy !== undefined && own === undefined) return;
+        if (saved.madeBy === undefined || !outdated) return markRemoved(saved, connection);
+        left = 0;
+      }
       if (refused === false) accepted.add(id);
-      // Before its last day only a person ends a key. Making another would undo that.
-      if (refused === true) return markRemoved(saved, connection);
     }
-    const renew = left <= 0 || (left < RENEW_BEFORE_MS && accepted.has(id));
-    const made = renew ? await makeKey(id, address) : null;
+    const renew = left <= 0 || (accepted.has(id) && (outdated || left < RENEW_BEFORE_MS));
+    const made = renew ? await makeKey(id, address, connection) : null;
     // Read again: the computer or the list may have changed while it was asked.
     const list = read();
     const still = directNow()?.some((one) => one.id === id) === true;

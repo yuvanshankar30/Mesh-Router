@@ -135,6 +135,10 @@ export const marketplaceSource = Effect.fn("Plugins.marketplaceSource")(function
 const FILES_UNREAD = "It is installed, but MeshRouter could not check its files.";
 const OTHER_FILES =
   "It came with other files than the ones you saw, so it is switched off. Look at it again before you switch it on.";
+const stillOn = (agent: PluginAccount["agent"], pluginIds: ReadonlyArray<string>) => {
+  const names = pluginIds.map((id) => id.slice(0, id.lastIndexOf("@"))).join(", ");
+  return `It came with other files than the ones you saw, and ${AGENT_NAMES[agent]} could not switch these off: ${names}. Switch them off or remove them in ${AGENT_NAMES[agent]}.`;
+};
 
 /** What this account has installed, and the folder each runs from. */
 export const listInstalled = (account: PluginAccount, scope: Scope.Scope) =>
@@ -192,14 +196,39 @@ const checkedAfter = Effect.fnUntraced(function* <E, R>(
     }
   }
   if (wrong.length === 0) return { ...done, ...more };
-  for (const one of new Set([pluginId, ...wrong])) {
-    yield* perAgent(
-      account,
-      () => Claude.changeClaudePlugin(account, "disable", one),
-      () => Effect.asVoid(Codex.changeCodexPlugin(account, scope, "disable", one)),
-    );
+  const unseen = new Set([pluginId, ...wrong]);
+  /** Tries each, and again those refused, until none gives way. Returns the ones refused. */
+  const switchOff = Effect.fnUntraced(function* (pluginIds: Iterable<string>) {
+    let left = [...pluginIds];
+    for (let before = left.length + 1; left.length > 0 && left.length < before;) {
+      before = left.length;
+      left = yield* Effect.filter(left, (one) =>
+        perAgent(
+          account,
+          () => Claude.changeClaudePlugin(account, "disable", one),
+          () => Effect.asVoid(Codex.changeCodexPlugin(account, scope, "disable", one)),
+        ).pipe(Effect.isFailure),
+      );
+    }
+    return left;
+  });
+  let refused = yield* switchOff(unseen);
+  // An agent keeps a plugin on while another needs it, so those that came along go off too.
+  if (refused.length > 0 && also.length > 0) {
+    refused = yield* switchOff(new Set([...refused, ...also.map((plugin) => plugin.pluginId)]));
   }
-  return { ...done, ...more, message: OTHER_FILES };
+  const now = yield* Effect.option(listInstalled(account, scope));
+  const on =
+    now._tag === "None"
+      ? refused.filter((one) => unseen.has(one))
+      : now.value
+          .filter((plugin) => plugin.enabled && unseen.has(plugin.pluginId))
+          .map((plugin) => plugin.pluginId);
+  return {
+    ...done,
+    ...more,
+    message: on.length === 0 ? OTHER_FILES : stillOn(account.agent, on),
+  };
 });
 
 /** What an account has of a plugin and of those that come with it. */

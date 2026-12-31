@@ -12,8 +12,12 @@ import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { SpeechStreamEvent, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
-import type { SpeechService, SpeechStream } from "./SpeechService.ts";
-import { runSpeechSocket } from "./stream.ts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import { SpeechService, type SpeechStream } from "./SpeechService.ts";
+import { runSpeechSocket, speechStreamRouteLayer } from "./stream.ts";
 import type * as NetAddress from "effect/net/NetAddress";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamEvent));
@@ -203,6 +207,63 @@ it.live("processes pipelined audio before the finish command", () => {
     },
   ).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest));
 });
+
+it.live("closes with its session while audio still comes in", () =>
+  Effect.gen(function* () {
+    const removed = yield* Deferred.make<void>();
+    const released = yield* Deferred.make<void>();
+    let revision = 0;
+    const stream: SpeechStream = {
+      feed: () => Effect.sync(() => ({ revision: ++revision, text: null })),
+      finish: Effect.never,
+    };
+    const sessionId = AuthSessionId.make("phone");
+    yield* Layer.build(
+      HttpRouter.serve(speechStreamRouteLayer, {
+        disableLogger: true,
+        disableListenLog: true,
+      }).pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.succeed(EnvironmentAuth.EnvironmentAuth, {
+              authenticateWebSocketUpgrade: () =>
+                Effect.succeed({ sessionId, scopes: [AuthOrchestrationOperateScope] }),
+            } as unknown as EnvironmentAuth.EnvironmentAuth["Service"]),
+            Layer.succeed(SessionStore.SessionStore, {
+              awaitInvalidation: (id: string) =>
+                id === sessionId ? Deferred.await(removed) : Effect.never,
+            } as unknown as SessionStore.SessionStore["Service"]),
+            Layer.succeed(SpeechService, {
+              startStream: () =>
+                Effect.acquireRelease(Effect.succeed(stream), () =>
+                  Deferred.succeed(released, undefined),
+                ),
+            } as unknown as SpeechService["Service"]),
+          ),
+        ),
+      ),
+    );
+    const { address } = yield* HttpServer.HttpServer;
+    const { port } = address as NetAddress.InetAddress;
+    const connection = client(`ws://127.0.0.1:${port}/ws/voice`);
+    const closed = new Promise<void>((resolve) =>
+      connection.socket.addEventListener("close", () => resolve()),
+    );
+    yield* Effect.promise(async () => {
+      expect(await connection.next()).toEqual({ type: "ready" });
+      connection.socket.send(new Float32Array([0.25]));
+      expect(await connection.next()).toMatchObject({ type: "update", revision: 1 });
+      // Every answer is followed by more audio, so silence never ends it.
+      connection.socket.addEventListener("message", () =>
+        connection.socket.send(new Float32Array([0.25])),
+      );
+      connection.socket.send(new Float32Array([0.25]));
+    });
+    yield* Deferred.succeed(removed, undefined);
+    yield* Deferred.await(released);
+    yield* Effect.promise(() => closed);
+  }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest)),
+);
 
 it.effect("releases the stream when a started client goes silent", () =>
   Effect.gen(function* () {

@@ -10,7 +10,7 @@ import {
   type PluginsSkillCheck,
   type SkillPlace,
 } from "@t3tools/contracts/plugins";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { resolveProviderInstanceEnabled, type ServerSettings } from "@t3tools/contracts/settings";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -34,7 +34,16 @@ const DESCRIPTION_MAX_CHARS = 1_024;
 const SCRIPTS = /\.(?:sh|bash|zsh|fish|py|rb|pl|js|mjs|cjs|ts|ps1|bat|cmd|exe|php|lua)$/i;
 const LEFT_OUT = new Set([".git", ".DS_Store"]);
 /** Agents that load `~/.agents/skills`. */
-const SHARED_FOLDER_READERS = ["codex", "opencode"];
+const SHARED_FOLDER_READERS: ReadonlyArray<string> = ["codex", "opencode"];
+
+/** The accounts of those agents that are switched on. */
+export const sharedSkillReaders = (settings: ServerSettings) =>
+  Object.entries(deriveProviderInstanceConfigMap(settings))
+    .filter(
+      ([, instance]) =>
+        SHARED_FOLDER_READERS.includes(instance.driver) && resolveProviderInstanceEnabled(instance),
+    )
+    .map(([id]) => ProviderInstanceId.make(id));
 
 const invalid = (message: string) => new PluginsError({ reason: "invalid", message });
 

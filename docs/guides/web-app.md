@@ -275,6 +275,8 @@ computers from the website the next time it is online.
 
 This does not end a connection the device made straight to a computer. End that on each computer: open the
 account menu, choose **Connect a phone** and click **Remove** next to the device under **Connected devices**.
+Its Apple Watch is signed out there too. If an **Apple Watch** of that iPhone is still listed, remove it as well: a key
+made by an older version stays until you do.
 
 An iPhone keeps the Groq key you typed in its **Dictation** tab and its saved dictations: removing it
 or signing it out does not delete them. If you don't get it back, also do step 3 below.

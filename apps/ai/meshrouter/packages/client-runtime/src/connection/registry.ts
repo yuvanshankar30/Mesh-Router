@@ -776,6 +776,11 @@ export const make = Effect.gen(function* () {
           persistedRoutes(entry),
           options?.sshTunnelClaim,
         );
+        // The website's copy may have been switched off. This one is on, after a restart too.
+        if (entry.enabled && disabledEnvironmentIds.has(environmentId)) {
+          yield* registrations.setEnabled(environmentId, true);
+          disabledEnvironmentIds.delete(environmentId);
+        }
         yield* Ref.update(platformEnvironmentIds, (current) => {
           const next = new Set(current);
           next.delete(environmentId);

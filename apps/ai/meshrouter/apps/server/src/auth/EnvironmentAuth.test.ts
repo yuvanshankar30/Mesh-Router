@@ -380,6 +380,65 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
+    it.effect("removing an iPhone ends the key it made for its Apple Watch, and no other", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const admin = yield* serverAuth.issueSession({ label: "Owner" });
+        const pair = Effect.fnUntraced(function* (
+          label: string,
+          by: (typeof admin)["sessionId"],
+          proofKeyThumbprint?: string,
+        ) {
+          const code = yield* serverAuth.issuePairingCredential({ label }, undefined, by);
+          const { access_token: token } =
+            yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
+              code.credential,
+              undefined,
+              requestMetadata,
+              proofKeyThumbprint ? { proofKeyThumbprint } : undefined,
+            );
+          return { token, sessionId: (yield* sessions.verify(token)).sessionId };
+        });
+        const left = Effect.map(serverAuth.listClientSessions(admin.sessionId), (list) =>
+          list.map((session) => session.sessionId).toSorted(),
+        );
+        for (const key of [undefined, makeDpopKey().thumbprint]) {
+          const phone = yield* pair("iPhone", admin.sessionId, key);
+          const watch = yield* pair("Apple Watch", phone.sessionId);
+          const laptop = yield* pair("Laptop", phone.sessionId);
+          const otherWatch = yield* pair("Apple Watch", laptop.sessionId);
+          const unspent = yield* serverAuth.issuePairingCredential(
+            { label: "Apple Watch" },
+            undefined,
+            phone.sessionId,
+          );
+
+          expect(yield* serverAuth.revokeClientSession(admin.sessionId, phone.sessionId)).toBe(
+            true,
+          );
+          expect(yield* left).toEqual(
+            [admin.sessionId, laptop.sessionId, otherWatch.sessionId].toSorted(),
+          );
+          expect(
+            yield* serverAuth
+              .authenticateHttpRequest(makeBearerRequest(watch.token))
+              .pipe(Effect.flip),
+          ).toMatchObject({ credentialFailureReason: "session_revoked" });
+          const late = yield* serverAuth
+            .exchangeBootstrapCredentialForAccessToken(
+              unspent.credential,
+              undefined,
+              requestMetadata,
+            )
+            .pipe(Effect.flip);
+          expect(late._tag).toBe("ServerAuthInvalidCredentialError");
+          yield* serverAuth.revokeClientSession(admin.sessionId, laptop.sessionId);
+          expect(yield* left).toEqual([admin.sessionId]);
+        }
+      }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+    );
+
     it.effect("a pairing code bound to a device key pairs only that device, renewably", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;

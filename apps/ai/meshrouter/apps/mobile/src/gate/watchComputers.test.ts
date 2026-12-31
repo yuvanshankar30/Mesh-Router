@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   minted: [] as Array<{ environmentId: string; input: unknown }>,
   canMint: true,
   revoked: [] as Array<{ from: string; sessionId: string }>,
+  /** This iPhone's own session on the computers. */
+  own: "phone-1" as string | undefined,
 }));
 
 vi.mock("expo", () => ({
@@ -54,8 +56,10 @@ vi.mock("react-native", () => ({
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: "runtime" }));
 vi.mock("../state/auth", () => ({ authEnvironment: { createPairingCredential: "mint" } }));
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
-  createRuntimeCommand: () => "revoke",
+  createRuntimeCommand: (_runtime: unknown, { label }: { label: string }) =>
+    label.endsWith("own-session") ? "own" : "revoke",
   runAtomCommand: async (_registry: unknown, command: unknown, input: any) => {
+    if (command === "own") return { _tag: "Success", value: { sessionId: mocks.own } };
     if (command === "revoke") {
       mocks.log.push(`end ${input.sessionId}`);
       mocks.revoked.push({ from: input.prepared.httpBaseUrl, sessionId: input.sessionId });
@@ -146,7 +150,7 @@ const attic: Saved = { id: "b", label: "Attic", address: "https://attic.example.
 
 beforeEach(() => {
   Object.assign(mocks, { ready: true, list: null, locked: false, canMint: true });
-  Object.assign(mocks, { log: [], minted: [], revoked: [] });
+  Object.assign(mocks, { log: [], minted: [], revoked: [], own: "phone-1" });
   keys = 0;
   lifetime = 30 * DAY;
   sessions = new Map();
@@ -277,6 +281,31 @@ describe("the Watch's own keys", () => {
     app.show([studio]);
     await vi.waitFor(() => expect(list()[0]!.key).toBe("key-2"));
     expect(list()[0]).not.toHaveProperty("removed");
+  });
+
+  it("makes a new one after this iPhone was removed there and connected again", async () => {
+    await launch([studio]);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    // The computer ended both.
+    sessions.clear();
+    mocks.own = "phone-2";
+    mocks.appState!("active");
+    await vi.waitFor(() => expect(list()[0]).toMatchObject({ key: "key-2", madeBy: "phone-2" }));
+    expect(list()[0]).not.toHaveProperty("removed");
+  });
+
+  it("replaces a good one that would not end with this iPhone", async () => {
+    await launch([studio]);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    // Paired again after its own 30 days, or a key from before the phone noted who made it.
+    mocks.own = "phone-2";
+    mocks.appState!("active");
+    await vi.waitFor(() =>
+      expect(list()[0]).toMatchObject({ key: "key-2", madeBy: "phone-2", previous: "session-1" }),
+    );
+    mocks.appState!("active");
+    await settled();
+    expect(mocks.minted).toHaveLength(2);
   });
 
   it("does not take a key in its last days for a removed one, nor the other way round", async () => {
