@@ -71,10 +71,10 @@ not move them much.
 | Open the very long chat: computer to gate, socket (KB) |    103 |     12 |
 | Watching one working chat (KB a minute)                |    233 |     17 |
 | Back online: messages the page sends to the computer   |     39 |     37 |
-| Server start: processor time (ms), second of three     |   1882 |   1741 |
 | Server left alone for a minute: timers that fired      |    368 |    364 |
 
-The ten more requests are small shared parts of the page, which the browser keeps. The new name of the
+One count got worse: the web app loads 21 JavaScript files at startup, not 16 (the limit is 24), and they are a
+little larger. The ten more requests are small shared parts of the page, which the browser keeps. The new name of the
 project file had made each opened chat ask for it twice; the computer now looks for both names in one read.
 
 **What was wrong:** the gate dropped the browser's request for a compressed live connection and made none of its own, so a computer sent every chat list and answer uncompressed over its home internet line. Now the gate asks for it. The test is "forwards text and binary in order with only the computer's token" in `apps/ai/gate/test/gate.test.ts`.
