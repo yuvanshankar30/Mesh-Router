@@ -104,6 +104,9 @@ const methods = {
       NodePath.join(plugin.source.path, ".claude-plugin", "plugin.json"),
       {},
     );
+    const [name, market] = plugin.id.split("@");
+    const place = NodePath.join(home, "plugins", "cache", market, name, version ?? "local");
+    NodeFS.cpSync(plugin.source.path, place, { recursive: true });
     state.plugins[plugin.id] = { enabled: true, version };
     save();
     return { authPolicy: "ON_INSTALL", appsNeedingAuth: behaviour.connect ?? [] };

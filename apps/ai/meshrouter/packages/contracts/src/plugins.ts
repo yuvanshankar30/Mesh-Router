@@ -36,7 +36,7 @@ export const PluginItem = Schema.Struct({
   name: Schema.String,
   /** The publisher's own words, cut to 240 characters. */
   description: Schema.optionalKey(Schema.String),
-  /** As the marketplace names it; for the registry, the proven namespace such as `com.example`. */
+  /** As the marketplace names it; for the registry, the site or GitHub owner it proved. */
   publisher: Schema.optionalKey(Schema.String),
   /** `owner/name` on GitHub, else the address without its scheme. */
   repository: Schema.optionalKey(Schema.String),
@@ -88,6 +88,8 @@ export const PluginsOverview = Schema.Struct({
   categories: Schema.Array(PluginCategory),
   marketplaces: Schema.Array(Schema.Struct({ name: Schema.String, count: Schema.Number })),
   total: Schema.Number,
+  /** For connectors and skills: how many more are left out because nobody has looked inside. */
+  unknown: Schema.optionalKey(Schema.Number),
   /** The day the install counts are from. */
   installsAsOf: Schema.optionalKey(IsoDateTime),
   /** One per agent that has plugins and is switched on here. Empty: this computer has none. */
@@ -115,6 +117,8 @@ export type PluginsSearchInput = typeof PluginsSearchInput.Type;
 export const PluginsSearchResult = Schema.Struct({
   items: Schema.Array(PluginItem),
   total: Schema.Number,
+  /** As `PluginsOverview.unknown`, among those that match. */
+  unknown: Schema.optionalKey(Schema.Number),
 });
 export type PluginsSearchResult = typeof PluginsSearchResult.Type;
 
@@ -156,12 +160,14 @@ export const PluginOption = Schema.Struct({
 });
 export type PluginOption = typeof PluginOption.Type;
 
-export const PluginContents = Schema.Struct({
+const contentsFields = {
   /**
-   * False when only names are known, so what hooks and servers run is not. The files were read for
-   * a complete one; nothing of the plugin has run.
+   * False when something could not be read, so what it runs is not known. The files were read for a
+   * complete one; nothing of the plugin has run.
    */
   complete: Schema.Boolean,
+  /** What could not be read, by file or name. */
+  unread: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The commit whose files were read. */
   commit: Schema.optionalKey(Schema.String),
   hooks: Schema.Array(
@@ -178,12 +184,32 @@ export const PluginContents = Schema.Struct({
   lspServers: Schema.Array(
     Schema.Struct({ name: Schema.String, runs: Schema.optionalKey(Schema.String) }),
   ),
-  /** Files it adds to the agent's PATH, and monitors it keeps running. */
+  /** Files it adds to the agent's PATH, and commands that make a sign-in for its servers. */
   programs: Schema.Array(Schema.String),
   skills: Schema.Array(NamedPart),
   commands: Schema.Array(NamedPart),
   agents: Schema.Array(NamedPart),
+  workflows: Schema.optionalKey(Schema.Array(NamedPart)),
   options: Schema.Array(PluginOption),
+};
+
+export const PluginContents = Schema.Struct({
+  ...contentsFields,
+  /** Other plugins the agent installs with it, theirs included. */
+  dependencies: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        /** The agent's own name for it, `plugin@marketplace`. */
+        pluginId: Schema.String,
+        ...contentsFields,
+      }),
+    ),
+  ),
+  /**
+   * Stands for exactly these files, dependencies included. Sent back with an install or update,
+   * which is refused when other files would come.
+   */
+  digest: Schema.optionalKey(Schema.String),
 });
 export type PluginContents = typeof PluginContents.Type;
 
@@ -208,6 +234,13 @@ export type PluginMcpServer = typeof PluginMcpServer.Type;
 
 export const PluginsItemInput = Schema.Struct({ id: PluginItemId });
 export type PluginsItemInput = typeof PluginsItemInput.Type;
+
+export const PluginsInspectInput = Schema.Struct({
+  id: PluginItemId,
+  /** Reads the copy this account has installed instead of the newest one. */
+  installedOn: Schema.optionalKey(ProviderInstanceId),
+});
+export type PluginsInspectInput = typeof PluginsInspectInput.Type;
 
 /** Why an account can't install it. */
 export const PluginBlock = Schema.Literals([
@@ -294,6 +327,8 @@ export const InstalledPlugin = Schema.Struct({
   canChange: Schema.Boolean,
   /** It asks for values the account does not have yet. */
   needsSetup: Schema.Boolean,
+  /** Whether it has values to fill in at all. */
+  hasSettings: Schema.optionalKey(Schema.Boolean),
 });
 export type InstalledPlugin = typeof InstalledPlugin.Type;
 
@@ -384,9 +419,18 @@ export const PluginsChange = Schema.Union([
     targets: Targets,
     /** `PluginDetail.commit` as the person saw it. */
     commit: Schema.optionalKey(Schema.String),
+    /** `PluginContents.digest` as the person saw it. Absent when the files could not be read. */
+    seen: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
-    type: Schema.Literals(["enable", "disable", "update", "remove"]),
+    type: Schema.Literal("update"),
+    targetId: ProviderInstanceId,
+    pluginId: TrimmedNonEmptyString,
+    /** As for an install. */
+    seen: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    type: Schema.Literals(["enable", "disable", "remove"]),
     targetId: ProviderInstanceId,
     pluginId: TrimmedNonEmptyString,
   }),
@@ -427,7 +471,10 @@ export const PluginsChangeResult = Schema.Struct({
       /** The installed plugin's name there. */
       pluginId: Schema.optionalKey(Schema.String),
       ok: Schema.Boolean,
+      /** Why it failed, or what a person should know although it worked. */
       message: Schema.optionalKey(Schema.String),
+      /** Other plugins that came with it, `plugin@marketplace`. */
+      also: Schema.optionalKey(Schema.Array(Schema.String)),
       needsSetup: Schema.optionalKey(Schema.Boolean),
     }),
   ),

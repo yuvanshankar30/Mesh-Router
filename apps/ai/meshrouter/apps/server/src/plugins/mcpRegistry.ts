@@ -113,13 +113,37 @@ const splitName = (name: string) => {
     : { publisher: name.slice(0, at), last: name.slice(at + 1) };
 };
 
+const GENERIC_NAME = /^(?:mcp|server|mcp-server)$/i;
+
+/**
+ * Who the registry proved the publisher to be: `com.example` owns the site example.com, and
+ * `io.github.somebody` the GitHub account.
+ */
+const readPublisher = (publisher: string | undefined) => {
+  if (publisher === undefined) return undefined;
+  const parts = publisher.split(".");
+  const github = /^io\.github\../i.test(publisher);
+  const name = parts.at(-1)!;
+  return {
+    github,
+    name: GENERIC_NAME.test(name) ? (parts.at(-2) ?? name) : name,
+    label: github ? `github.com/${parts.slice(2).join(".")}` : parts.toReversed().join("."),
+  };
+};
+
+/** "com.example/mcp" is better known by its publisher. */
+const plainName = (name: string) => {
+  const { publisher, last } = splitName(name);
+  return (GENERIC_NAME.test(last) ? readPublisher(publisher)?.name : undefined) ?? last;
+};
+
 export function registryItem(server: RegistryServer): PluginItem {
-  const { publisher, last } = splitName(server.name);
+  const publisher = readPublisher(splitName(server.name).publisher)?.label;
   const description = shortDescription(server.description);
   return {
     id: `mcp:${server.name}`,
     kind: "mcp",
-    name: server.title ?? last,
+    name: server.title ?? plainName(server.name),
     ...(description === undefined ? {} : { description }),
     ...(publisher === undefined ? {} : { publisher }),
     ...(server.repository === undefined ? {} : { repository: repositoryLabel(server.repository) }),
@@ -129,12 +153,15 @@ export function registryItem(server: RegistryServer): PluginItem {
   };
 }
 
-/** The publisher's own server before the many that only mention its name. */
+/** The server of the site with this name, then others called so, then those that mention it. */
 function rank(server: RegistryServer, query: string) {
   const { publisher, last } = splitName(server.name.toLowerCase());
+  const from = readPublisher(publisher);
   const title = server.title?.toLowerCase();
-  if (last === query || publisher?.split(".").at(-1) === query || publisher === query) return 0;
-  if (title === query) return 1;
+  const own = from?.name === query || from?.label === query;
+  // Anybody can have a GitHub account of any name.
+  if (own && !from.github) return 0;
+  if (own || last === query || title === query) return 1;
   return title?.startsWith(query) ? 2 : 3;
 }
 
@@ -280,10 +307,7 @@ export function registryMcpServer(
   server: RegistryServer,
   taken: ReadonlySet<string>,
 ): PluginMcpServer {
-  const { publisher, last } = splitName(server.name);
-  // "com.example/mcp" is better known by its publisher.
-  const plain = /^(?:mcp|server|mcp-server)$/i.test(last) ? publisher?.split(".").at(-1) : last;
-  const suggestedName = suggestMcpServerName(plain ?? last, taken);
+  const suggestedName = suggestMcpServerName(plainName(server.name), taken);
   const remotes = server.remotes.filter(isRecord);
   const streaming = remotes.filter(({ type }) => type === "streamable-http").map(convertRemote);
   const packages = server.packages.filter(isRecord).map(convertPackage);

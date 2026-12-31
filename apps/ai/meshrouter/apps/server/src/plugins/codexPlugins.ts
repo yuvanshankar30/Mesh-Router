@@ -22,6 +22,7 @@ import {
   type AccountMarketplace,
   type AgentLibrary,
   folderKey,
+  isPluginName,
   longDescription,
   type PluginEntry,
   repositoryLabel,
@@ -183,7 +184,7 @@ const codexEntry = Effect.fnUntraced(function* (
     if (isInside(path, place.root, real)) {
       folder = path.relative(place.root, real).split(path.sep).join("/");
       location = { type: "folder", root: place.root, path: folder };
-      const inside = yield* lookInFolder(place.root, folder);
+      const inside = yield* lookInFolder(place.root, folder, "codex");
       parts = inside?.parts;
       manifest = inside?.manifest ?? {};
       if (added !== undefined && !added.local) repository = gitAddress(added.source);
@@ -279,7 +280,8 @@ export const readCodexLibrary = Effect.fn("Plugins.codex.library")(function* (
           ? undefined
           : yield* clonedCommit(place.root);
       for (const summary of market.plugins) {
-        if (entries.has(summary.id)) continue;
+        // No change could name it.
+        if (entries.has(summary.id) || !isPluginName(summary.name)) continue;
         entries.set(summary.id, yield* codexEntry(market, summary, place, from, commit));
       }
       shown.push({
@@ -362,13 +364,20 @@ export const listCodexInstalled = Effect.fn("Plugins.codex.installed")(function*
   account: PluginAccount,
   within: Scope.Scope,
 ) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const plugins = yield* withCodex(account, within, LIST_TIMEOUT, installedPlugins);
   const found = new Map<string, InstalledHere>();
-  for (const { summary } of plugins) {
+  for (const { market, summary } of plugins) {
     if (found.has(summary.id)) continue;
     const inside =
-      summary.source.type === "local" ? yield* lookInFolder(summary.source.path, "") : undefined;
+      summary.source.type === "local"
+        ? yield* lookInFolder(summary.source.path, "", "codex")
+        : undefined;
     const version = textOf(summary.localVersion) ?? textOf(summary.version);
+    // Its answers name the marketplace's folder, and it runs its own copy.
+    const cache = path.join(account.home, "plugins", "cache", market.name, summary.name);
+    const copy = version === undefined ? undefined : path.join(cache, version);
     found.set(summary.id, {
       pluginId: summary.id,
       name: textOf(summary.interface?.displayName) ?? summary.name,
@@ -382,6 +391,9 @@ export const listCodexInstalled = Effect.fn("Plugins.codex.installed")(function*
         ),
       ...(inside === undefined ? {} : { parts: inside.parts }),
       asks: false,
+      ...(copy !== undefined && (yield* fs.exists(copy).pipe(Effect.orElseSucceed(() => false)))
+        ? { folder: copy }
+        : {}),
     });
   }
   return [...found.values()];
@@ -424,7 +436,6 @@ export const changeCodexPlugin = Effect.fn("Plugins.codex.change")(function* (
   action: "enable" | "disable" | "update" | "remove",
   pluginId: string,
 ) {
-  const added = yield* addedMarketplaces(account);
   return yield* withCodex(
     account,
     within,
@@ -445,8 +456,6 @@ export const changeCodexPlugin = Effect.fn("Plugins.codex.change")(function* (
           if (had === undefined) {
             return yield* agentFailed("codex", "This plugin is not installed any more.");
           }
-          const from = added.get(had.market.name);
-          if (from !== undefined && !from.local) yield* upgrade(codex, had.market.name);
           const done = yield* install(codex, {
             pluginId,
             name: had.summary.name,
@@ -478,6 +487,17 @@ export const addCodexMarketplace = Effect.fn("Plugins.codex.addMarketplace")(fun
     }),
   );
   return marketplaceName;
+});
+
+/** As `updateCodexMarketplace`, for one that may be Codex's own. */
+export const renewCodexMarketplace = Effect.fnUntraced(function* (
+  account: PluginAccount,
+  within: Scope.Scope,
+  name: string,
+) {
+  const from = (yield* addedMarketplaces(account)).get(name);
+  if (from === undefined || from.local) return;
+  yield* withCodex(account, within, INSTALL_TIMEOUT, (codex) => upgrade(codex, name));
 });
 
 export const updateCodexMarketplace = Effect.fn("Plugins.codex.updateMarketplace")(function* (

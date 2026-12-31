@@ -15,6 +15,12 @@ import { makePluginIcons } from "./pluginIcons.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 
+/** Where GitHub sends somebody who asks for an owner's picture. */
+const pictures: Readonly<Record<string, string>> = {
+  "/example.png": "https://avatars.githubusercontent.com/u/42?v=4&s=64",
+  "/elsewhere.png": "https://pictures.example.com/u/42",
+};
+
 const makeIcons = Effect.fnUntraced(function* (
   iconFor: (url: string) => Effect.Effect<string | undefined> = () => Effect.undefined,
   body: Uint8Array<ArrayBuffer> = PNG,
@@ -38,7 +44,12 @@ const makeIcons = Effect.fnUntraced(function* (
         return Effect.succeed(
           HttpClientResponse.fromWeb(
             request,
-            new Response(body, { headers: { "content-type": "image/png" } }),
+            url.hostname === "github.com"
+              ? new Response(null, {
+                  status: 302,
+                  headers: { location: pictures[url.pathname] ?? "https://github.com/404" },
+                })
+              : new Response(body, { headers: { "content-type": "image/png" } }),
           ),
         );
       }),
@@ -82,6 +93,7 @@ it.effect("shows a site's own picture, else its repository owner's, never the ag
           homepage: "https://claude.com/x",
           repository: "https://github.com/anthropics/x",
         },
+        { name: "elsewhere", repository: "https://github.com/elsewhere/tools" },
         { name: "nothing" },
       ),
     );
@@ -91,7 +103,9 @@ it.effect("shows a site's own picture, else its repository owner's, never the ag
     });
     assert.sameMembers(asked, [
       "https://notes.example.com/",
-      "https://avatars.githubusercontent.com/example?s=64",
+      "https://github.com/example.png?size=64",
+      "https://avatars.githubusercontent.com/u/42?v=4&s=64",
+      "https://github.com/elsewhere.png?size=64",
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

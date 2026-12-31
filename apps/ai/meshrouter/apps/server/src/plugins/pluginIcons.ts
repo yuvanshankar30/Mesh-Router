@@ -6,6 +6,7 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -14,6 +15,7 @@ import * as McpServerIcons from "../mcp/McpServerIcons.ts";
 import { cappedFetch } from "./cappedFetch.ts";
 import type { LibraryRow, PluginEntry } from "./library.ts";
 import { isInside } from "./pluginFiles.ts";
+import { layerPublicHttp } from "./publicHttp.ts";
 
 const MAX_ICON_BYTES = 24 * 1024;
 const AT_ONCE = 6;
@@ -36,6 +38,9 @@ const LOGO_TYPES: Readonly<Record<string, string>> = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
 };
+
+/** What the pictures are fetched with: publishers choose these addresses. */
+export const layerIconFetches = McpServerIcons.layer.pipe(Layer.provideMerge(layerPublicHttp));
 
 export const makePluginIcons = Effect.fn("Plugins.makeIcons")(function* (scope: Scope.Scope) {
   const http = yield* HttpClient.HttpClient;
@@ -60,12 +65,16 @@ export const makePluginIcons = Effect.fn("Plugins.makeIcons")(function* (scope: 
   });
 
   const ownerPicture = Effect.fnUntraced(function* (owner: string) {
-    const { status, headers, bytes } = yield* cappedFetch({
-      url: `https://avatars.githubusercontent.com/${encodeURIComponent(owner)}?s=64`,
-      accept: "image/*",
-      limit: MAX_ICON_BYTES,
-      timeout: ANSWER_AFTER,
-    }).pipe(Effect.provideService(HttpClient.HttpClient, http));
+    const get = (url: string) =>
+      cappedFetch({ url, accept: "image/*", limit: MAX_ICON_BYTES, timeout: ANSWER_AFTER }).pipe(
+        Effect.provideService(HttpClient.HttpClient, http),
+      );
+    // Asked for by name, the picture host answers GitHub's own mark for every organization.
+    const asked = yield* get(`https://github.com/${encodeURIComponent(owner)}.png?size=64`);
+    const picture = asked.headers.location ?? "";
+    if (!/^https:\/\/avatars\.githubusercontent\.com\/u\/\d+(?:\?|$)/.test(picture))
+      return undefined;
+    const { status, headers, bytes } = yield* get(picture);
     const type = (headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
     return status === 200 &&
       /^image\/[\w.+-]+$/.test(type) &&

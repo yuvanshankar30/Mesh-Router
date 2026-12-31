@@ -72,6 +72,22 @@ const findPlugin = (id) => {
   const place = NodePath.join(folder, entry.source);
   return { place, manifest: readJson(NodePath.join(place, ".claude-plugin", "plugin.json"), {}) };
 };
+/** Copies the plugin and those it needs, as the real one does. Returns how many came along. */
+const installCopy = (id, found) => {
+  const [name, market] = id.split("@");
+  const version = found.manifest.version ?? "unknown";
+  const place = NodePath.join(config, "plugins", "cache", market, name, version);
+  // Another folder, for a source that changes at the last moment.
+  NodeFS.cpSync(behaviour.instead?.[id] ?? found.place, place, { recursive: true });
+  state.plugins[id] = { enabled: true, version, place };
+  let more = 0;
+  for (const needed of [...(found.manifest.dependencies ?? []), ...(behaviour.brings ?? [])]) {
+    const other = needed.includes("@") ? needed : `${needed}@${market}`;
+    if (state.plugins[other] || !findPlugin(other)) continue;
+    more += 1 + installCopy(other, findPlugin(other));
+  }
+  return more;
+};
 const unconfigured = (id) =>
   Object.keys(findPlugin(id)?.manifest.userConfig ?? {}).filter(
     (name) => !(name in (state.saved[id] ?? {})),
@@ -110,7 +126,7 @@ if (words[0] === "marketplace") {
       version: plugin.version,
       scope: "user",
       enabled: plugin.enabled,
-      installPath: found?.place,
+      installPath: plugin.place,
       hasUserConfig: found?.manifest.userConfig !== undefined,
       // What the real one says too, secrets included.
       mcpServers: { notes: { command: "notes", env: { NOTES_KEY: "made-up-env-secret" } } },
@@ -156,7 +172,7 @@ if (words[0] === "marketplace") {
   if (action === "install") {
     if (behaviour.failInstall) fail(behaviour.failInstall);
     if (!found) fail(`Plugin "${id}" not found`);
-    state.plugins[id] = { enabled: true, version: found.manifest.version ?? "unknown" };
+    installCopy(id, found);
     done({ unsetOptionCount: unconfigured(id).length });
   } else if (!state.plugins[id]) {
     fail(`Plugin "${id}" is not installed`);
@@ -168,7 +184,9 @@ if (words[0] === "marketplace") {
     state.plugins[id].enabled = enabled;
     done({});
   } else if (action === "update") {
-    state.plugins[id].version = found?.manifest.version ?? "unknown";
+    const { enabled } = state.plugins[id];
+    if (found) installCopy(id, found);
+    state.plugins[id].enabled = enabled;
     done({ updateOutcome: "updated" });
   } else if (action === "uninstall") {
     delete state.plugins[id];

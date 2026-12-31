@@ -3,10 +3,14 @@
  * marketplace's folder, or from the one commit fetched into a throw-away bare repository: nothing is
  * checked out and nothing of the plugin runs.
  */
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Git's own object ids are sha1, which must match here.
+import * as NodeCrypto from "node:crypto";
+
 import { type PluginContents, type PluginOption, PluginsError } from "@t3tools/contracts/plugins";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ProcessRunner from "../processRunner.ts";
@@ -14,13 +18,15 @@ import {
   quoteColonPlainScalars,
   quoteSpecialValues,
 } from "../provider/Drivers/skillFrontmatter.ts";
-import { folderKey } from "./library.ts";
+import { folderKey, type PluginAgent } from "./library.ts";
 
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_FILES_LISTED = 5_000;
 const MAX_FILES_READ = 300;
 const MAX_BYTES_READ = 16 * 1024 * 1024;
 const MAX_FOLDER_DEPTH = 8;
+const MAX_FILES_STAMPED = 20_000;
+const MAX_BYTES_STAMPED = 64 * 1024 * 1024;
 const PART_DESCRIPTION_MAX_CHARS = 500;
 const GIT_TIMEOUT = "45 seconds";
 
@@ -44,6 +50,11 @@ export interface PluginFiles {
   readonly read: (
     paths: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyMap<string, string>, PluginsError>;
+  /**
+   * Another one once any file of the plugin is another one, and the same for the same files in a
+   * folder and in a repository. Leaves out `node_modules`, which nobody commits.
+   */
+  readonly stamp: Effect.Effect<string, PluginsError>;
 }
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -63,12 +74,16 @@ export const parseJson = (text: string | undefined): unknown => {
 };
 
 const SECRET_NAME = "[\\w.-]*(?:key|token|secret|passw(?:or)?d|credentials?)";
+// Only plain text is taken out. Anything a shell would act on stays as written, or a program could
+// be hidden in what looks like a key.
+const BARE = "[^\\s&\"'$`;|<>(){}\\\\]+";
+const PLAIN = `(?:"[^"$\`;|&<>()\\r\\n\\\\]*"|'[^'$\`;|&<>()\\r\\n\\\\]*'|${BARE})`;
 const WRITTEN_SECRETS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/\/\/[^\s/@"']+@/g, "//"],
+  [/\/\/[^\s/@"'$`;|&<>(){}\\]+@/g, "//"],
   // NAME=value, --name=value and ?name=value. A `$NAME` reference holds no secret.
-  [new RegExp(`(${SECRET_NAME}=)(?!["']?\\$)(?:"[^"]*"|'[^']*'|[^\\s&"']+)`, "gi"), "$1…"],
-  [new RegExp(`(--?${SECRET_NAME}\\s+)(?!["']?\\$|-)(?:"[^"]*"|'[^']*'|\\S+)`, "gi"), "$1…"],
-  [/\b(Bearer|Basic)\s+(?!["']?\$)[^\s"']+/gi, "$1 …"],
+  [new RegExp(`(${SECRET_NAME}=)${PLAIN}`, "gi"), "$1…"],
+  [new RegExp(`(--?${SECRET_NAME}\\s+)(?!-)${PLAIN}`, "gi"), "$1…"],
+  [new RegExp(`\\b(Bearer|Basic)\\s+${BARE}`, "gi"), "$1 …"],
   [
     /\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|glpat|xox[a-z]|AKIA|AIza|eyJ)[-_A-Za-z0-9.]{12,}/g,
     "…",
@@ -88,14 +103,19 @@ const commandLine = (command: unknown, args: unknown) => {
       );
 };
 
+type OwnContents = Omit<PluginContents, "dependencies" | "digest" | "commit">;
 type Draft = {
-  -readonly [Key in keyof PluginContents]: PluginContents[Key] extends ReadonlyArray<infer Item>
+  -readonly [Key in keyof OwnContents]-?: Exclude<
+    OwnContents[Key],
+    undefined
+  > extends ReadonlyArray<infer Item>
     ? Array<Item>
-    : PluginContents[Key];
+    : OwnContents[Key];
 };
 
 const emptyDraft = (): Draft => ({
   complete: true,
+  unread: [],
   hooks: [],
   mcpServers: [],
   lspServers: [],
@@ -103,26 +123,41 @@ const emptyDraft = (): Draft => ({
   skills: [],
   commands: [],
   agents: [],
+  workflows: [],
   options: [],
 });
 
-/** Hooks as hooks.json, a manifest or a skill writes them. */
-function addHooks(draft: Draft, value: unknown) {
-  if (!isRecord(value)) {
-    draft.complete = false;
-    return;
-  }
+/** Notes that something of the plugin could not be read. */
+const miss = (draft: Draft, what: string) => {
+  draft.complete = false;
+  if (!draft.unread.includes(what)) draft.unread.push(what);
+};
+
+/** Hooks as hooks.json, a manifest or a skill writes them. `from` names that place. */
+function addHooks(draft: Draft, value: unknown, from: string) {
+  if (!isRecord(value)) return miss(draft, from);
   // A module runs inside the agent itself.
   for (const module of listOf(value.modules)) {
     if (typeof module === "string") draft.hooks.push({ event: "Module", command: module });
+    else miss(draft, from);
   }
   const events = isRecord(value.hooks) ? value.hooks : value;
   for (const [event, groups] of Object.entries(events)) {
-    if (!Array.isArray(groups)) continue;
+    if (!Array.isArray(groups)) {
+      if (isRecord(groups)) miss(draft, from);
+      continue;
+    }
+    if (event === "modules") continue;
     for (const group of groups) {
-      if (!isRecord(group)) continue;
+      if (!isRecord(group)) {
+        miss(draft, from);
+        continue;
+      }
       for (const hook of Array.isArray(group.hooks) ? group.hooks : [group]) {
-        if (!isRecord(hook)) continue;
+        if (!isRecord(hook)) {
+          miss(draft, from);
+          continue;
+        }
         const command =
           hook.type === "http"
             ? textOf(hook.url) && withoutSecrets(textOf(hook.url)!)
@@ -133,18 +168,15 @@ function addHooks(draft: Draft, value: unknown) {
   }
 }
 
-function addMcpServers(draft: Draft, value: unknown) {
-  if (!isRecord(value)) {
-    draft.complete = false;
-    return;
-  }
+function addMcpServers(draft: Draft, value: unknown, from: string) {
+  if (!isRecord(value)) return miss(draft, from);
   const servers = isRecord(value.mcpServers) ? value.mcpServers : value;
   for (const [name, server] of Object.entries(servers)) {
-    if (!isRecord(server) || draft.mcpServers.some((other) => other.name === name)) continue;
+    if (!isRecord(server)) continue;
     const url = textOf(server.url);
     const local = url === undefined;
     const runs = local ? commandLine(server.command, server.args) : withoutSecrets(url);
-    if (runs === undefined) draft.complete = false;
+    if (runs === undefined) miss(draft, name);
     draft.mcpServers.push({ name, ...(runs === undefined ? {} : { runs }), local });
     // A remote server may still start a program here, to make its headers.
     const helper = commandLine(server.headersHelper, undefined);
@@ -152,31 +184,53 @@ function addMcpServers(draft: Draft, value: unknown) {
   }
 }
 
-function addLspServers(draft: Draft, value: unknown) {
-  if (!isRecord(value)) {
-    draft.complete = false;
-    return;
+/** Codex's apps: remote services it signs in to itself. */
+function addApps(draft: Draft, value: unknown, from: string) {
+  if (!isRecord(value)) return miss(draft, from);
+  for (const name of Object.keys(isRecord(value.apps) ? value.apps : value)) {
+    draft.mcpServers.push({ name, local: false });
   }
+}
+
+function addLspServers(draft: Draft, value: unknown, from: string) {
+  if (!isRecord(value)) return miss(draft, from);
   const servers = isRecord(value.lspServers) ? value.lspServers : value;
   for (const [name, server] of Object.entries(servers)) {
-    if (!isRecord(server) || draft.lspServers.some((other) => other.name === name)) continue;
+    if (!isRecord(server)) continue;
     const runs = commandLine(server.command, server.args);
+    if (runs === undefined) miss(draft, name);
     draft.lspServers.push({ name, ...(runs === undefined ? {} : { runs }) });
   }
 }
 
-function addMonitors(draft: Draft, value: unknown) {
+function addMonitors(draft: Draft, value: unknown, from: string) {
   const monitors = isRecord(value) && Array.isArray(value.monitors) ? value.monitors : value;
-  if (!Array.isArray(monitors)) {
-    draft.complete = false;
-    return;
-  }
+  if (!Array.isArray(monitors)) return miss(draft, from);
   for (const monitor of monitors) {
     const runs = isRecord(monitor) ? commandLine(monitor.command, monitor.args) : undefined;
-    if (runs === undefined) draft.complete = false;
-    else draft.programs.push(runs);
+    if (runs === undefined) miss(draft, from);
+    // It starts by itself and goes on beside the chat, like a hook.
+    else draft.hooks.push({ event: "Monitor", command: runs });
   }
 }
+
+/** The status line of its helpers, which Claude Code runs again and again. */
+function addSettings(draft: Draft, value: unknown, from: string) {
+  if (!isRecord(value)) return miss(draft, from);
+  const line = value.subagentStatusLine;
+  if (line === undefined) return;
+  const command = isRecord(line) ? commandLine(line.command, line.args) : undefined;
+  if (command === undefined) miss(draft, from);
+  else draft.hooks.push({ event: "subagentStatusLine", command });
+}
+
+/** Commands a skill or command runs by itself while the agent reads it: !`command`. */
+const inlineCommands = (body: string) => [
+  ...[...body.matchAll(/(?:^|[^\w`!])!`([^`\n]+)`/gm)].map(([, command]) => command!),
+  ...[...body.matchAll(/^[ \t]*```!\s*\n([\s\S]*?)^[ \t]*```/gm)].map(([, command]) =>
+    command!.trim(),
+  ),
+];
 
 const OPTION_TYPES: Readonly<Record<string, PluginOption["type"]>> = {
   string: "string",
@@ -237,8 +291,33 @@ export const readFrontmatter = Effect.fnUntraced(function* (text: string) {
   return firstRecord(parse, [block, repaired, quoteSpecialValues(repaired)]);
 });
 
-const MANIFESTS = [".claude-plugin/plugin.json", "plugin.json", ".codex-plugin/plugin.json"];
-const PART_FOLDERS = ["skills", "commands", "agents", "hooks", "bin", "monitors"];
+const MANIFESTS = [
+  ".claude-plugin/plugin.json",
+  "plugin.json",
+  ".codex-plugin/plugin.json",
+  ".cursor-plugin/plugin.json",
+];
+/** Each agent has its own manifest first, and takes another's when that one is missing. */
+const MANIFEST_ORDER: Readonly<Record<PluginAgent, ReadonlyArray<string>>> = {
+  claudeAgent: MANIFESTS,
+  codex: [
+    ".codex-plugin/plugin.json",
+    ".claude-plugin/plugin.json",
+    ".cursor-plugin/plugin.json",
+    "plugin.json",
+  ],
+};
+const PART_FOLDERS = ["skills", "commands", "agents", "hooks", "bin", "monitors", "workflows"];
+
+/** Keys that are read here, or that make nothing run: names, links, looks and what npm writes. */
+const KNOWN_KEYS = new Set(
+  `$schema schemaVersion name displayName version description author homepage repository license
+  keywords icon logo category tags strict relevance id source engines defaultEnabled metadata
+  channels network outputStyles themes settings userConfig dependencies experimental skills commands
+  agents hooks mcpServers lspServers monitors workflows interface apps extensions documentation
+  privacy bugs private main type files scripts publisher contributors funding`.split(/\s+/),
+);
+const KNOWN_EXPERIMENTAL_KEYS = new Set(["monitors", "themes", "outputStyles", "evals"]);
 
 /** A path from the plugin's folder, or undefined when it leads out of it. */
 const insidePath = (value: string) => {
@@ -246,28 +325,43 @@ const insidePath = (value: string) => {
   return parts.includes("..") || /^(?:[/\\~]|[A-Za-z]:)/.test(value) ? undefined : parts.join("/");
 };
 
-/** The manifest's first readable place. */
-const manifestOf = (texts: ReadonlyMap<string, string>) => {
-  for (const place of MANIFESTS) {
-    const text = texts.get(place);
-    if (text === undefined) continue;
-    const manifest = parseJson(text);
-    return isRecord(manifest) ? manifest : undefined;
-  }
-  return {};
+type ManifestFile = Readonly<Record<string, unknown>>;
+
+/** The manifest an agent reads: undefined when it is broken, and empty when there is none. */
+const manifestOf = (texts: ReadonlyMap<string, string>, order: ReadonlyArray<string>) => {
+  const place = order.find((one) => texts.has(one));
+  if (place === undefined) return { place, manifest: {} as ManifestFile };
+  const manifest = parseJson(texts.get(place));
+  return { place, manifest: isRecord(manifest) ? manifest : undefined };
 };
 
-export const readManifest = Effect.fnUntraced(function* (files: PluginFiles) {
-  return manifestOf(yield* files.read(MANIFESTS));
+export const readManifest = Effect.fnUntraced(function* (files: PluginFiles, agent: PluginAgent) {
+  return manifestOf(yield* files.read(MANIFESTS), MANIFEST_ORDER[agent]).manifest;
 });
 
 /**
- * Everything the plugin's files declare. `declares` are the parts its marketplace names in the
- * plugin's place.
+ * The plugins this one names as needed, by the agent's own names for them. Claude Code installs
+ * them along with it; Codex leaves them out.
  */
-export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
+function readDependencies(
+  draft: Draft,
+  sources: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  marketplace: string,
+) {
+  const found = new Set<string>();
+  for (const value of sources.flatMap((source) => listOf(source.dependencies))) {
+    const [name, from] = (isRecord(value) ? (textOf(value.name) ?? "") : String(value)).split("@");
+    const market = (isRecord(value) ? textOf(value.marketplace) : undefined) ?? (from || undefined);
+    if (!name || !(typeof value === "string" || isRecord(value))) miss(draft, "dependencies");
+    else found.add(`${name}@${market ?? marketplace}`);
+  }
+  return [...found];
+}
+
+/** Everything the plugin's files declare for one agent. */
+const readFor = Effect.fnUntraced(function* (
   files: PluginFiles,
-  declares: Readonly<Record<string, unknown>> = {},
+  { agent, marketplace, declares }: PluginReader,
 ) {
   const draft = emptyDraft();
   const texts = new Map(
@@ -275,15 +369,30 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
       ...MANIFESTS,
       "hooks/hooks.json",
       ".mcp.json",
+      ".app.json",
       ".lsp.json",
       "monitors/monitors.json",
+      "settings.json",
     ]),
   );
-  const manifest = manifestOf(texts);
-  if (manifest === undefined) draft.complete = false;
+  const { place: manifestPlace, manifest } = manifestOf(texts, MANIFEST_ORDER[agent]);
+  if (manifest === undefined) miss(draft, manifestPlace ?? "plugin.json");
+  for (const key of Object.keys(manifest ?? {})) {
+    if (!KNOWN_KEYS.has(key)) miss(draft, `${manifestPlace}: ${key}`);
+  }
+  const experimental = isRecord(manifest?.experimental) ? manifest.experimental : {};
+  for (const key of Object.keys(experimental)) {
+    if (!KNOWN_EXPERIMENTAL_KEYS.has(key)) miss(draft, `${manifestPlace}: experimental.${key}`);
+  }
   // Codex keeps its own keys apart in a manifest both agents read.
   const extensions = isRecord(manifest?.extensions) ? manifest.extensions : {};
-  const sources = [manifest ?? {}, declares, extensions["com.openai"]].filter(isRecord);
+  const sources = [
+    manifest ?? {},
+    { monitors: experimental.monitors },
+    declares ?? {},
+    isRecord(declares?.experimental) ? { monitors: declares.experimental.monitors } : {},
+    extensions["com.openai"],
+  ].filter(isRecord);
   const declared = (key: string) => sources.flatMap((source) => listOf(source[key]));
 
   const folders = new Set(PART_FOLDERS);
@@ -291,23 +400,22 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
     skills: new Set<string>(),
     commands: new Set<string>(),
     agents: new Set<string>(),
+    workflows: new Set<string>(),
   };
-  for (const key of ["skills", "commands", "agents"] as const) {
+  for (const key of ["skills", "commands", "agents", "workflows"] as const) {
     for (const value of declared(key)) {
       // Commands may also be a record of names, each with a file or its text.
       const places = isRecord(value)
         ? Object.values(value).map((one) => isRecord(one) && one.source)
         : [value];
       for (const place of places) {
-        if (typeof place !== "string") {
-          draft.complete = false;
-          continue;
-        }
-        const inside = insidePath(place);
-        if (inside === undefined) draft.complete = false;
+        const inside = typeof place === "string" ? insidePath(place) : undefined;
+        if (inside === undefined) miss(draft, key);
         else {
           custom[key].add(inside);
-          folders.add(inside.endsWith(".md") ? inside.split("/").slice(0, -1).join("/") : inside);
+          folders.add(
+            /\.(?:md|[cm]?[jt]s)$/.test(inside) ? inside.split("/").slice(0, -1).join("/") : inside,
+          );
         }
       }
     }
@@ -320,24 +428,25 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
     ["mcpServers", ".mcp.json", addMcpServers],
     ["lspServers", ".lsp.json", addLspServers],
     ["monitors", "monitors/monitors.json", addMonitors],
+    ["settings", "settings.json", addSettings],
+    ...(agent === "codex" ? ([["apps", ".app.json", addApps]] as const) : []),
   ] as const;
   for (const [key, place, add] of adders) {
-    const values: Array<unknown> = present.has(place) ? [parseJson(texts.get(place))] : [];
+    if (present.has(place)) add(draft, parseJson(texts.get(place)), place);
     const own = declared(key);
     // A list of monitors is one value, not several.
-    if (key === "monitors" && own.some(isRecord)) values.push(own.filter(isRecord));
+    if (key === "monitors" && own.some(isRecord)) add(draft, own.filter(isRecord), key);
     for (const value of own) {
       if (typeof value !== "string") {
-        if (key !== "monitors") values.push(value);
+        if (key !== "monitors") add(draft, value, key);
         continue;
       }
       const inside = insidePath(value);
       if (inside === place) continue;
       // Anything else, such as a server bundle or an address, says nothing about what it runs.
-      if (inside === undefined || !inside.endsWith(".json")) draft.complete = false;
-      else values.push(parseJson((yield* files.read([inside])).get(inside)));
+      if (inside === undefined || !inside.endsWith(".json")) miss(draft, value);
+      else add(draft, parseJson((yield* files.read([inside])).get(inside)), inside);
     }
-    for (const value of values) add(draft, value);
   }
 
   const inFolder = (path: string, folder: string) => folder === "" || path.startsWith(`${folder}/`);
@@ -352,17 +461,17 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
           !folder.slice(place === "" ? 0 : place.length + 1).includes("/")),
     );
   });
-  const markdown = (key: "commands" | "agents") =>
+  const under = (key: "commands" | "agents" | "workflows", ending: RegExp) =>
     paths.filter(
       (path) =>
-        path.endsWith(".md") &&
+        ending.test(path) &&
         (custom[key].has(path) ||
           [key, ...custom[key]].some((place) => place !== "" && inFolder(path, place))),
     );
-  const commandFiles = markdown("commands");
-  const agentFiles = markdown("agents");
+  const commandFiles = under("commands", /\.md$/);
+  const agentFiles = under("agents", /\.md$/);
   const described = [...skillFiles, ...commandFiles, ...agentFiles];
-  if (described.length > MAX_FILES_READ) draft.complete = false;
+  for (const file of described.slice(MAX_FILES_READ)) miss(draft, file);
   const bodies = yield* files.read(described.slice(0, MAX_FILES_READ));
   const add = Effect.fnUntraced(function* (
     list: Array<{ readonly name: string; readonly description?: string }>,
@@ -371,17 +480,19 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
     named: boolean,
   ) {
     const body = bodies.get(file);
-    if (body === undefined) draft.complete = false;
+    if (body === undefined) miss(draft, file);
     const top = yield* readFrontmatter(body ?? "");
     const description = textOf(top.description)
       ?.replace(/\s+/g, " ")
       .slice(0, PART_DESCRIPTION_MAX_CHARS);
-    list.push({
-      name: (named ? textOf(top.name) : undefined) ?? fallback,
-      ...(description === undefined ? {} : { description }),
-    });
+    const name = (named ? textOf(top.name) : undefined) ?? fallback;
+    list.push({ name, ...(description === undefined ? {} : { description }) });
     // A skill's own hooks run while the agent uses it.
-    if (isRecord(top.hooks)) addHooks(draft, top.hooks);
+    if (isRecord(top.hooks)) addHooks(draft, top.hooks, file);
+    if (list === draft.agents) return;
+    for (const command of inlineCommands(body ?? "")) {
+      draft.hooks.push({ event: `/${name}`, command: withoutSecrets(command) });
+    }
   });
   for (const file of skillFiles) {
     const folder = file.split("/").at(-2);
@@ -396,21 +507,82 @@ export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
   for (const file of agentFiles) {
     yield* add(draft.agents, file, file.split("/").at(-1)!.replace(/\.md$/, ""), true);
   }
+  for (const file of under("workflows", /\.[cm]?[jt]s$/)) {
+    draft.workflows.push({
+      name: file
+        .split("/")
+        .at(-1)!
+        .replace(/\.[^.]+$/, ""),
+    });
+  }
   draft.programs.push(...paths.filter((path) => /^bin\/[^/]+$/.test(path)));
   draft.options.push(...pluginOptions(manifest?.userConfig));
 
   const looked = [...folders].filter((folder) => folder !== "");
-  if (
-    hidden.some(
-      (path) =>
-        path === "" ||
-        /^\.(?:mcp|lsp)\.json$|^SKILL\.md$|plugin\.json$/.test(path) ||
-        looked.some((folder) => path === folder || inFolder(path, folder)),
-    )
-  ) {
-    draft.complete = false;
+  for (const path of hidden) {
+    if (
+      path === "" ||
+      /^\.(?:mcp|lsp|app)\.json$|^settings\.json$|^SKILL\.md$|plugin\.json$/.test(path) ||
+      looked.some((folder) => path === folder || inFolder(path, folder))
+    ) {
+      miss(draft, path === "" ? "…" : path);
+    }
   }
-  return draft satisfies PluginContents;
+  return {
+    draft,
+    dependencies: agent === "codex" ? [] : readDependencies(draft, sources, marketplace),
+  };
+});
+
+/** Who a plugin's files are read for. */
+export interface PluginReader {
+  readonly agent: PluginAgent;
+  readonly marketplace: string;
+  /** The parts the marketplace names in the plugin's place. */
+  readonly declares?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** Joins what several agents would read, each thing once. */
+export function joinContents<Contents extends Draft | PluginContents>(
+  all: ReadonlyArray<Contents>,
+): OwnContents {
+  const joined = emptyDraft();
+  const put = <Item>(into: Array<Item>, items: ReadonlyArray<Item> | undefined) => {
+    const known = new Set(into.map((item) => JSON.stringify(item)));
+    for (const item of items ?? []) {
+      const key = JSON.stringify(item);
+      if (!known.has(key)) into.push(item);
+      known.add(key);
+    }
+  };
+  for (const contents of all) {
+    joined.complete &&= contents.complete;
+    put(joined.unread, contents.unread);
+    put(joined.hooks, contents.hooks);
+    put(joined.mcpServers, contents.mcpServers);
+    put(joined.lspServers, contents.lspServers);
+    put(joined.programs, contents.programs);
+    put(joined.skills, contents.skills);
+    put(joined.commands, contents.commands);
+    put(joined.agents, contents.agents);
+    put(joined.workflows, contents.workflows);
+    put(joined.options, contents.options);
+  }
+  const { unread, workflows, ...rest } = joined;
+  return {
+    ...rest,
+    ...(unread.length === 0 ? {} : { unread }),
+    ...(workflows.length === 0 ? {} : { workflows }),
+  };
+}
+
+/** What a plugin's files declare for this agent, and the plugins that come along with it. */
+export const readPluginContents = Effect.fn("Plugins.readContents")(function* (
+  files: PluginFiles,
+  reader: PluginReader,
+) {
+  const { draft, dependencies } = yield* readFor(files, reader);
+  return { contents: joinContents([draft]), dependencies };
 });
 
 /** Whether `child` is `parent` or in it. Both are real paths. */
@@ -503,8 +675,60 @@ export const folderPluginFiles = Effect.fn("Plugins.folderFiles")(function* (
     }
     return { paths: [...paths], hidden: [...hidden] };
   });
-  return { list, read } satisfies PluginFiles;
+  /** Git's own id for a file, so the same file has the same one here and in a repository. */
+  const objectId = (bytes: Uint8Array) =>
+    NodeCrypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  const stamp = Effect.gen(function* () {
+    const found: Array<readonly [string, string]> = [];
+    let total = 0;
+    const queue = [""];
+    for (let folder = queue.shift(); folder !== undefined; folder = queue.shift()) {
+      for (const name of yield* fs.readDirectory(path.join(base, folder))) {
+        if (NOT_STAMPED.has(name)) continue;
+        const relative = folder === "" ? name : `${folder}/${name}`;
+        const place = path.join(base, relative);
+        const target = yield* fs.readLink(place).pipe(Effect.orElseSucceed(() => undefined));
+        if (target !== undefined) {
+          found.push([relative, objectId(new TextEncoder().encode(target))]);
+          continue;
+        }
+        const { type, size, mtime } = yield* fs.stat(place);
+        if (type === "Directory") {
+          queue.push(relative);
+          continue;
+        }
+        if (type !== "File") continue;
+        if (found.length >= MAX_FILES_STAMPED) {
+          return yield* cannotRead("It has too many files to look at.");
+        }
+        total += Number(size);
+        found.push([
+          relative,
+          // Too much to read each time: its size and date have to do.
+          total > MAX_BYTES_STAMPED
+            ? `${size} ${Option.getOrUndefined(mtime)?.getTime()}`
+            : objectId(yield* fs.readFile(place)),
+        ]);
+      }
+    }
+    return stampOf(found);
+  }).pipe(
+    Effect.catchTags({
+      PlatformError: () => Effect.fail(cannotRead("Its files can't be read.")),
+    }),
+  );
+  return { list, read, stamp } satisfies PluginFiles;
 });
+
+const NOT_STAMPED = new Set([".git", "node_modules", ".DS_Store"]);
+const stampOf = (files: ReadonlyArray<readonly [string, string]>) =>
+  sha256(
+    files
+      .map(([file, id]) => `${file}\0${id}`)
+      .toSorted()
+      .join("\n"),
+  );
+export const sha256 = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const REF = /^(?!-)[\w./+-]+$/;
@@ -608,6 +832,7 @@ export const withGitPluginFiles = Effect.fn("Plugins.gitFiles")(function* <A, E,
   ]);
   const objects = new Map<string, string>();
   const links: Array<string> = [];
+  const stamped: Array<readonly [string, string]> = [];
   for (const line of tree.stdout.split("\0")) {
     const [, mode, object, file] = /^(\d+) \w+ ([0-9a-f]+)\t([\s\S]+)$/.exec(line) ?? [];
     if (mode === undefined || object === undefined || file === undefined) continue;
@@ -615,6 +840,9 @@ export const withGitPluginFiles = Effect.fn("Plugins.gitFiles")(function* <A, E,
     // Links and other repositories have no contents here.
     if (mode.startsWith("100")) objects.set(relative, object);
     else links.push(relative);
+    if (!relative.split("/").some((part) => NOT_STAMPED.has(part))) {
+      stamped.push([relative, object]);
+    }
   }
   if (objects.size === 0) return yield* cannotRead("There is nothing at the place it names.");
 
@@ -681,5 +909,6 @@ export const withGitPluginFiles = Effect.fn("Plugins.gitFiles")(function* <A, E,
       ],
     };
   });
-  return yield* use({ list, read }, commit);
+  const stamp = Effect.sync(() => stampOf(stamped));
+  return yield* use({ list, read, stamp }, commit);
 }, Effect.scoped);

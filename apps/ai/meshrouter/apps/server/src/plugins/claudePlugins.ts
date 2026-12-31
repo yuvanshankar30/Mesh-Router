@@ -18,7 +18,9 @@ import {
   type AccountMarketplace,
   type AgentLibrary,
   folderKey,
+  isPluginName,
   longDescription,
+  type PluginAgent,
   type PluginEntry,
   type PluginLocation,
   repositoryLabel,
@@ -187,6 +189,10 @@ const DECLARED_KEYS = [
   "skills",
   "commands",
   "agents",
+  "workflows",
+  "settings",
+  "experimental",
+  "dependencies",
 ];
 const FOLDER_PARTS: Readonly<Record<string, PluginPart>> = {
   ".mcp.json": "mcp",
@@ -213,9 +219,9 @@ const declaredParts = (declared: Readonly<Record<string, unknown>>) =>
 
 /** The parts a plugin's folder has, and what its manifest adds, without reading every file. */
 export const lookInFolder = Effect.fnUntraced(
-  function* (root: string, folder: string) {
+  function* (root: string, folder: string, agent: PluginAgent) {
     const files = yield* folderPluginFiles(root, folder);
-    const manifest = (yield* readManifest(files)) ?? {};
+    const manifest = (yield* readManifest(files, agent)) ?? {};
     const { paths } = yield* files.list(["skills", "commands", "agents", "hooks"]);
     const parts = new Set(declaredParts(manifest));
     for (const file of paths) {
@@ -340,7 +346,7 @@ export function marketplaceEntry(
   market: Parameters<typeof locate>[1],
 ): PluginEntry | undefined {
   const name = textOf(entry.name);
-  if (name === undefined || /[\s@]/.test(name)) return undefined;
+  if (name === undefined || !isPluginName(name)) return undefined;
   const { byCommand, ...place } = locate(entry.source, market);
   const author = isRecord(entry.author) ? textOf(entry.author.name) : textOf(entry.author);
   const title = textOf(entry.displayName);
@@ -396,7 +402,9 @@ const readMarketplaceFolder = Effect.fn("Plugins.readMarketplaceFolder")(functio
     }
     looked += 1;
     const inside =
-      looked > MAX_FOLDERS_LOOKED_IN ? undefined : yield* lookInFolder(root, entry.location.path);
+      looked > MAX_FOLDERS_LOOKED_IN
+        ? undefined
+        : yield* lookInFolder(root, entry.location.path, "claudeAgent");
     // The folder says what the marketplace leaves out.
     const own = marketplaceEntry({ ...inside?.manifest, name: entry.name }, input.name, {
       root,
@@ -634,19 +642,25 @@ export const readClaudeLibrary = Effect.fn("Plugins.claude.library")(function* (
   return library;
 });
 
-/** One marketplace's entry for a plugin, as this account has it right now. */
-export const currentClaudeEntry = Effect.fn("Plugins.claude.currentEntry")(function* (
+/** The entries this account has right now, each marketplace read when it is first asked for. */
+export const currentClaudeEntries = Effect.fn("Plugins.claude.currentEntries")(function* (
   account: PluginAccount,
-  marketplace: string,
-  pluginId: string,
 ) {
-  const market = (yield* listMarketplaces(account)).find(({ name }) => name === marketplace);
-  if (market === undefined) return { added: false as const };
-  const place = yield* marketplacePlace(market);
-  const entries =
-    place &&
-    (yield* readMarketplaceFolder({ name: market.name, repository: market.repository, ...place }));
-  return { added: true as const, entry: entries?.find((entry) => entry.pluginId === pluginId) };
+  const markets = yield* listMarketplaces(account);
+  const read = new Map<string, ReadonlyArray<PluginEntry>>();
+  return Effect.fnUntraced(function* (pluginId: string) {
+    const name = pluginId.slice(pluginId.lastIndexOf("@") + 1);
+    const market = markets.find((one) => one.name === name);
+    if (market === undefined) return { added: false as const };
+    let entries = read.get(name);
+    if (entries === undefined) {
+      const { repository } = market;
+      const place = yield* marketplacePlace(market);
+      entries = (place && (yield* readMarketplaceFolder({ name, repository, ...place }))) ?? [];
+      read.set(name, entries);
+    }
+    return { added: true as const, entry: entries.find((entry) => entry.pluginId === pluginId) };
+  });
 });
 
 export interface InstalledHere {
@@ -681,7 +695,8 @@ export const listClaudeInstalled = Effect.fn("Plugins.claude.installed")(functio
     // The person's own copy is the one this page changes.
     if (found.has(pluginId) && !canChange) continue;
     const folder = textOf(plugin.readFromFolder) ?? textOf(plugin.installPath);
-    const inside = folder === undefined ? undefined : yield* lookInFolder(folder, "");
+    const inside =
+      folder === undefined ? undefined : yield* lookInFolder(folder, "", "claudeAgent");
     const servers = isRecord(plugin.mcpServers) && Object.keys(plugin.mcpServers).length > 0;
     const parts = new Set([...(inside?.parts ?? []), ...(servers ? (["mcp"] as const) : [])]);
     const version = textOf(plugin.folderVersion) ?? textOf(plugin.version);
@@ -754,20 +769,26 @@ export const installClaudePlugin = Effect.fn("Plugins.claude.install")(function*
   return { needsSetup: unset && (yield* needsSetup(account, pluginId)) };
 });
 
+/**
+ * Brings the plugin's marketplace up to date: without this the newest version is the one its list
+ * had last.
+ */
+export const renewClaudeMarketplace = Effect.fnUntraced(function* (
+  account: PluginAccount,
+  marketplace: string,
+) {
+  const market = (yield* listMarketplaces(account)).find(({ name }) => name === marketplace);
+  if (market !== undefined && !market.shown.local) {
+    yield* updateClaudeMarketplace(account, marketplace);
+  }
+});
+
 /** Turns a plugin on or off, updates or removes it. Already being so is no failure. */
 export const changeClaudePlugin = Effect.fn("Plugins.claude.change")(function* (
   account: PluginAccount,
   action: "enable" | "disable" | "update" | "remove",
   pluginId: string,
 ) {
-  if (action === "update") {
-    const marketplace = pluginId.slice(pluginId.lastIndexOf("@") + 1);
-    const market = (yield* listMarketplaces(account)).find(({ name }) => name === marketplace);
-    // Without this the newest version is the one its list had last.
-    if (market !== undefined && !market.shown.local) {
-      yield* updateClaudeMarketplace(account, marketplace);
-    }
-  }
   const command = action === "remove" ? "uninstall" : action;
   const { answer, ok } = yield* runClaude(account, [command, pluginId, ...CHANGE], {
     timeout: action === "update" ? "300 seconds" : "60 seconds",

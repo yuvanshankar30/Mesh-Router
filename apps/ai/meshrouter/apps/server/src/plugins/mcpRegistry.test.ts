@@ -246,6 +246,8 @@ it.effect("searches names, best match first, and leaves withdrawn servers out", 
           listed("io.github.somebody/better-notes-server"),
           listed("io.github.somebody/one", { title: "Notes for all" }),
           listed("io.github.somebody/two", { title: "Notes" }),
+          listed("io.github.notes/mcp"),
+          listed("io.github.somebody/notes"),
           listed("com.notes/mcp"),
           listed("io.github.somebody/gone", {}, "deleted"),
           "odd",
@@ -255,12 +257,19 @@ it.effect("searches names, best match first, and leaves withdrawn servers out", 
     }));
     const result = yield* registry.search({ query: " Notes " });
     assert.deepStrictEqual(
-      result.items.map(({ id, publisher }) => [id, publisher]),
+      result.items.map(({ id, name, publisher }) => [id, name, publisher]),
       [
-        ["mcp:com.notes/mcp", "com.notes"],
-        ["mcp:io.github.somebody/two", "io.github.somebody"],
-        ["mcp:io.github.somebody/one", "io.github.somebody"],
-        ["mcp:io.github.somebody/better-notes-server", "io.github.somebody"],
+        // Only the owner of notes.com can use this name.
+        ["mcp:com.notes/mcp", "notes", "notes.com"],
+        ["mcp:io.github.somebody/two", "Notes", "github.com/somebody"],
+        ["mcp:io.github.notes/mcp", "notes", "github.com/notes"],
+        ["mcp:io.github.somebody/notes", "notes", "github.com/somebody"],
+        ["mcp:io.github.somebody/one", "Notes for all", "github.com/somebody"],
+        [
+          "mcp:io.github.somebody/better-notes-server",
+          "better-notes-server",
+          "github.com/somebody",
+        ],
       ],
     );
     assert.strictEqual(result.nextCursor, "more");

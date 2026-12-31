@@ -18,7 +18,7 @@ import type * as Scope from "effect/Scope";
 
 import * as Claude from "./claudePlugins.ts";
 import * as Codex from "./codexPlugins.ts";
-import type { LibraryRow, PluginAgent, PluginEntry } from "./library.ts";
+import { isPluginName, type LibraryRow, type PluginEntry } from "./library.ts";
 import type { CurrentLibrary } from "./libraryStore.ts";
 import {
   AGENT_NAMES,
@@ -27,6 +27,8 @@ import {
   type PluginAgentError,
   toPluginsError,
 } from "./pluginAccounts.ts";
+import { folderPluginFiles, readPluginContents } from "./pluginFiles.ts";
+import { type PluginLook, type PluginLooks, sameForAgent, whatRuns } from "./pluginLook.ts";
 
 type Result = PluginsChangeResult["results"][number];
 type Connect = PluginsChangeResult["connect"];
@@ -35,6 +37,8 @@ interface Done {
   readonly needsSetup?: boolean;
   readonly connect?: Connect;
   readonly name?: string | undefined;
+  readonly message?: string | undefined;
+  readonly also?: ReadonlyArray<string>;
 }
 
 /** The same question for either agent. */
@@ -43,9 +47,6 @@ const perAgent = <A, E1, R1, E2, R2>(
   claude: () => Effect.Effect<A, E1, R1>,
   codex: () => Effect.Effect<A, E2, R2>,
 ): Effect.Effect<A, E1 | E2, R1 | R2> => (agent === "claudeAgent" ? claude() : codex());
-
-const PLUGIN_ID = /^[^\s@\-/\\][^\s@/\\]*@[^\s@\-/\\][^\s@/\\]*$/;
-const MARKETPLACE_NAME = /^[^\s@\-/\\][^\s@/\\]*$/;
 
 const invalid = (message: string) => new PluginsError({ reason: "invalid", message });
 const changed = () =>
@@ -65,7 +66,7 @@ const blocked = (block: PluginBlock) =>
 
 /** Refuses anything an agent could take for an option of its command. */
 export const checkPluginId = (pluginId: string) =>
-  PLUGIN_ID.test(pluginId)
+  pluginId.split("@").length === 2 && pluginId.split("@").every(isPluginName)
     ? Effect.succeed(pluginId)
     : Effect.fail(invalid("This is not the name of a plugin."));
 
@@ -131,53 +132,248 @@ export const marketplaceSource = Effect.fn("Plugins.marketplaceSource")(function
   return yield* invalid("Enter owner/name, an https or ssh git address, or a folder.");
 });
 
+const FILES_UNREAD = "It is installed, but MeshRouter could not check its files.";
+const OTHER_FILES =
+  "It came with other files than the ones you saw, so it is switched off. Look at it again before you switch it on.";
+
+/** What this account has installed, and the folder each runs from. */
+export const listInstalled = (account: PluginAccount, scope: Scope.Scope) =>
+  perAgent(
+    account,
+    () => Claude.listClaudeInstalled(account),
+    () => Codex.listCodexInstalled(account, scope),
+  );
+
+/**
+ * Runs an install or update, then compares what came with what the person saw: a branch or a folder
+ * can change until the last moment. Anything else that came is switched off again.
+ */
+const checkedAfter = Effect.fnUntraced(function* <E, R>(
+  account: PluginAccount,
+  entry: PluginEntry,
+  look: PluginLook | undefined,
+  scope: Scope.Scope,
+  run: Effect.Effect<Done, E, R>,
+) {
+  const { pluginId } = entry;
+  const before = yield* Effect.option(listInstalled(account, scope));
+  const done = yield* run;
+  const after = yield* Effect.option(listInstalled(account, scope));
+  if (before._tag === "None" || after._tag === "None") return { ...done, message: FILES_UNREAD };
+  const had = new Map(before.value.map((plugin) => [plugin.pluginId, plugin.folder]));
+  const also = after.value.filter(
+    (plugin) => plugin.pluginId !== pluginId && !had.has(plugin.pluginId),
+  );
+  const more: Done = also.length === 0 ? {} : { also: also.map((plugin) => plugin.pluginId) };
+  if (look === undefined) return { ...done, ...more };
+  const wrong: Array<string> = [];
+  for (const plugin of after.value) {
+    if (plugin.pluginId !== pluginId && !also.includes(plugin)) continue;
+    // Still the copy it had: nothing came.
+    if (plugin.folder !== undefined && plugin.folder === had.get(plugin.pluginId)) continue;
+    const shown = look.parts.get(plugin.pluginId);
+    if (shown === undefined) {
+      wrong.push(plugin.pluginId);
+      continue;
+    }
+    // One that could not be read whole was not promised to be only this.
+    if (!shown.complete || plugin.folder === undefined) continue;
+    const came = yield* Effect.option(
+      Effect.flatMap(folderPluginFiles(plugin.folder, ""), (files) =>
+        readPluginContents(files, {
+          agent: account.agent,
+          marketplace: entry.marketplace,
+          declares: look.declares.get(plugin.pluginId),
+        }),
+      ),
+    );
+    if (came._tag === "None" || whatRuns(came.value.contents) !== whatRuns(shown)) {
+      wrong.push(plugin.pluginId);
+    }
+  }
+  if (wrong.length === 0) return { ...done, ...more };
+  for (const one of new Set([pluginId, ...wrong])) {
+    yield* perAgent(
+      account,
+      () => Claude.changeClaudePlugin(account, "disable", one),
+      () => Effect.asVoid(Codex.changeCodexPlugin(account, scope, "disable", one)),
+    );
+  }
+  return { ...done, ...more, message: OTHER_FILES };
+});
+
+/** What an account has of a plugin and of those that come with it. */
+interface OwnEntries {
+  readonly own: PluginEntry | undefined;
+  /** False when the account doesn't have the plugin's marketplace. */
+  readonly added: boolean;
+  readonly find: (
+    pluginId: string,
+  ) => Effect.Effect<
+    PluginEntry | undefined,
+    PluginAgentError,
+    Effect.Services<ReturnType<typeof Claude.listClaudeInstalled>>
+  >;
+}
+
+const ownEntries = Effect.fnUntraced(function* (
+  account: PluginAccount,
+  pluginId: string,
+  { library }: CurrentLibrary,
+  scope: Scope.Scope,
+) {
+  const listed = (id: string) => library.byPluginId[account.agent].get(id)?.entries[account.agent];
+  if (account.agent === "codex") {
+    // Codex installs from a file, and each account has its own.
+    const { entries } = yield* Codex.readCodexLibrary([account], scope);
+    const own = entries.find((entry) => entry.pluginId === pluginId);
+    return { own, added: true, find: () => Effect.undefined } satisfies OwnEntries;
+  }
+  const current = yield* Claude.currentClaudeEntries(account);
+  const read = yield* current(pluginId);
+  return {
+    // Claude Code's own directory is no marketplace anybody adds.
+    own: read.added ? read.entry : listed(pluginId),
+    added: read.added,
+    find: (id) => Effect.map(current(id), (found) => (found.added ? found.entry : listed(id))),
+  } satisfies OwnEntries;
+});
+
+interface ChangeInput {
+  readonly accounts: ReadonlyArray<PluginAccount>;
+  readonly upToDate: Effect.Effect<CurrentLibrary, PluginsError>;
+  readonly looks: PluginLooks;
+  readonly scope: Scope.Scope;
+}
+
+/** Looks at what this account would get now. Undefined when only the agent can fetch it. */
+const lookFor = (
+  account: PluginAccount,
+  entry: PluginEntry,
+  find: OwnEntries["find"],
+  looks: PluginLooks,
+) => looks.look({ [account.agent]: entry }, find);
+
 /** Installs for one account, adding the marketplace there first when it has to. */
 const installFor = Effect.fnUntraced(function* (
   account: PluginAccount,
   row: LibraryRow,
-  commit: string | undefined,
-  libraries: CurrentLibrary["libraries"],
-  scope: Scope.Scope,
+  { commit, seen }: { readonly commit?: string | undefined; readonly seen?: string | undefined },
+  current: CurrentLibrary,
+  { looks, scope }: ChangeInput,
 ) {
   const listed = row.entries[account.agent];
   if (listed === undefined) return yield* blocked("agent");
   if (listed.blocked !== undefined) return yield* blocked(listed.blocked);
-  // The other agent can have its own, older copy of the marketplace.
-  if (listed.commit !== commit) {
+  const pluginId = yield* checkPluginId(listed.pluginId);
+  const lists = current.libraries[account.agent]?.marketplaces ?? [];
+  const holds = ({ list }: (typeof lists)[number]) =>
+    list.some(({ name }) => name === listed.marketplace);
+  if (
+    listed.addFrom !== undefined &&
+    !lists.some((one) => one.home === account.home && holds(one))
+  ) {
+    yield* perAgent(
+      account,
+      () => Claude.addClaudeMarketplace(account, listed.addFrom!),
+      () => Codex.addCodexMarketplace(account, scope, listed.addFrom!),
+    );
+  }
+  const { own, added, find } = yield* ownEntries(account, pluginId, current, scope);
+  if (listed.addFrom !== undefined && !added) {
     return yield* new PluginsError({
-      reason: "changed",
-      message: `${AGENT_NAMES[account.agent]} lists another version of it. Update its marketplace first.`,
+      reason: "failed",
+      message: `${AGENT_NAMES[account.agent]} did not keep the marketplace ${listed.marketplace}.`,
     });
   }
-  const has = (library: CurrentLibrary["libraries"][PluginAgent]) =>
-    library?.marketplaces
-      .find(({ home }) => home === account.home)
-      ?.list.some(({ name }) => name === listed.marketplace) === true;
-  const add = listed.addFrom !== undefined && !has(libraries[account.agent]);
-  /** The entry this account installs from, which must be what the person saw. */
-  const same = (entry: PluginEntry | undefined) =>
-    entry === undefined || entry.commit !== commit
-      ? Effect.fail(changed())
-      : entry.blocked !== undefined
-        ? Effect.fail(blocked(entry.blocked))
-        : Effect.succeed(entry);
-
-  if (account.agent === "claudeAgent") {
-    if (add) yield* Claude.addClaudeMarketplace(account, listed.addFrom!);
-    if (listed.addFrom !== undefined) {
-      const now = yield* Claude.currentClaudeEntry(account, listed.marketplace, listed.pluginId);
-      if (!now.added) return yield* changed();
-      yield* same(now.entry);
-    }
-    const { needsSetup } = yield* Claude.installClaudePlugin(account, listed.pluginId);
-    return { pluginId: listed.pluginId, needsSetup } satisfies Done;
+  /** Each account has its own copy of a marketplace, and one can be older than the one shown. */
+  const other = Effect.gen(function* () {
+    const shown =
+      seen === undefined
+        ? undefined
+        : yield* lookFor(
+            account,
+            listed,
+            (id) =>
+              Effect.succeed(
+                current.library.byPluginId[account.agent].get(id)?.entries[account.agent],
+              ),
+            looks,
+          );
+    const stillShown =
+      seen === undefined
+        ? listed.commit === commit
+        : sameForAgent(seen, shown?.contents.digest, account.agent);
+    return yield* stillShown && lists.some(holds)
+      ? new PluginsError({
+          reason: "not-ready",
+          message: `${account.name} lists another version of it. Update the marketplace ${listed.marketplace} first.`,
+        })
+      : changed();
+  });
+  if (own === undefined) return yield* other;
+  if (own.blocked !== undefined) return yield* blocked(own.blocked);
+  const look = yield* lookFor(account, own, find, looks).pipe(
+    // Without `seen` the person was told that nobody could look inside.
+    Effect.catch((error) => (seen === undefined ? Effect.undefined : Effect.fail(error))),
+  );
+  if (
+    seen === undefined
+      ? own.commit !== commit
+      : !sameForAgent(seen, look?.contents.digest, account.agent)
+  ) {
+    return yield* other;
   }
-  if (add) yield* Codex.addCodexMarketplace(account, scope, listed.addFrom!);
-  // Codex installs from a file, and each account has its own.
-  const own = yield* Codex.readCodexLibrary([account], scope);
-  const entry = yield* same(own.entries.find(({ pluginId }) => pluginId === listed.pluginId));
-  const { connect } = yield* Codex.installCodexPlugin(account, scope, entry);
-  return { pluginId: listed.pluginId, connect } satisfies Done;
+  return yield* checkedAfter(
+    account,
+    own,
+    seen === undefined ? undefined : look,
+    scope,
+    perAgent(
+      account,
+      () =>
+        Effect.map(Claude.installClaudePlugin(account, pluginId), ({ needsSetup }): Done => ({
+          pluginId,
+          needsSetup,
+        })),
+      () =>
+        Effect.map(Codex.installCodexPlugin(account, scope, own), ({ connect }): Done => ({
+          pluginId,
+          connect,
+        })),
+    ),
+  );
+});
+
+/** Renews the marketplace, then updates only when the newest files are the ones the person saw. */
+const updateFor = Effect.fnUntraced(function* (
+  account: PluginAccount,
+  pluginId: string,
+  seen: string | undefined,
+  { upToDate, looks, scope }: ChangeInput,
+) {
+  const marketplace = pluginId.slice(pluginId.lastIndexOf("@") + 1);
+  yield* perAgent(
+    account,
+    () => Claude.renewClaudeMarketplace(account, marketplace),
+    () => Codex.renewCodexMarketplace(account, scope, marketplace),
+  );
+  const update = perAgent(
+    account,
+    () => Effect.as(Claude.changeClaudePlugin(account, "update", pluginId), { pluginId } as Done),
+    () =>
+      Effect.map(
+        Codex.changeCodexPlugin(account, scope, "update", pluginId),
+        ({ connect }): Done => ({ pluginId, connect }),
+      ),
+  );
+  const { own, find } = yield* ownEntries(account, pluginId, yield* upToDate, scope);
+  if (own === undefined) return seen === undefined ? yield* update : yield* changed();
+  const look = seen === undefined ? undefined : yield* lookFor(account, own, find, looks);
+  if (seen !== undefined && !sameForAgent(seen, look?.contents.digest, account.agent)) {
+    return yield* changed();
+  }
+  return yield* checkedAfter(account, own, look, scope, update);
 });
 
 export interface ChangeOutcome {
@@ -226,6 +422,8 @@ const forAccounts = Effect.fnUntraced(function* <R>(
       ok: true,
       ...(value.pluginId === undefined ? {} : { pluginId: value.pluginId }),
       ...(value.needsSetup === undefined ? {} : { needsSetup: value.needsSetup }),
+      ...(value.message === undefined ? {} : { message: value.message }),
+      ...(value.also === undefined ? {} : { also: value.also }),
     });
   }
   if (failure !== undefined && results.every(({ ok }) => !ok)) {
@@ -238,17 +436,13 @@ const forAccounts = Effect.fnUntraced(function* <R>(
 /** One change to an agent's plugins or marketplaces. */
 export const runAgentChange = Effect.fn("Plugins.runChange")(function* (
   change: Exclude<PluginsChange, { readonly type: "skill.add" | "skill.remove" }>,
-  input: {
-    readonly accounts: ReadonlyArray<PluginAccount>;
-    readonly upToDate: Effect.Effect<CurrentLibrary, PluginsError>;
-    readonly scope: Scope.Scope;
-  },
+  input: ChangeInput,
 ) {
   const { accounts, scope } = input;
   switch (change.type) {
     case "install": {
-      const { library, libraries } = yield* input.upToDate;
-      const row = library.byId.get(change.id);
+      const current = yield* input.upToDate;
+      const row = current.library.byId.get(change.id);
       if (row === undefined) {
         return yield* new PluginsError({
           reason: "not-found",
@@ -256,14 +450,19 @@ export const runAgentChange = Effect.fn("Plugins.runChange")(function* (
         });
       }
       const shown = (row.entries.claudeAgent ?? row.entries.codex)!;
-      if (shown.commit !== change.commit) return yield* changed();
+      if (change.seen === undefined && shown.commit !== change.commit) return yield* changed();
       return yield* forAccounts(accounts, change.targets, (account) =>
-        installFor(account, row, change.commit, libraries, scope),
+        installFor(account, row, change, current, input),
+      );
+    }
+    case "update": {
+      const pluginId = yield* checkPluginId(change.pluginId);
+      return yield* forAccounts(accounts, [change.targetId], (account) =>
+        updateFor(account, pluginId, change.seen, input),
       );
     }
     case "enable":
     case "disable":
-    case "update":
     case "remove": {
       const pluginId = yield* checkPluginId(change.pluginId);
       return yield* forAccounts(accounts, [change.targetId], (account) =>
@@ -319,7 +518,7 @@ export const runAgentChange = Effect.fn("Plugins.runChange")(function* (
     case "marketplace.update":
     case "marketplace.remove": {
       const { name, type } = change;
-      if (!MARKETPLACE_NAME.test(name)) {
+      if (!isPluginName(name)) {
         return yield* invalid("This is not the name of a marketplace.");
       }
       const remove = type === "marketplace.remove";

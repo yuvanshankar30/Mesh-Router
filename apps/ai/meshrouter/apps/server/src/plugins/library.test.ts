@@ -286,3 +286,19 @@ describe("search", () => {
     assert.strictEqual(page.items.length, 10);
   });
 });
+
+it("says how many plugins a kind leaves out because nothing says what is in them", () => {
+  const library = claudeOnly(
+    entry("example-notes", { parts: ["skills"] }),
+    entry("example-board", { parts: ["mcp"] }),
+    entry("example-secret-notes"),
+    entry("example-closed"),
+  );
+  assert.strictEqual(libraryOverview(library, "all", NOW).unknown, undefined);
+  assert.strictEqual(libraryOverview(library, "connectors", NOW).unknown, 2);
+  const search = (more: object) =>
+    searchLibrary(library, { kind: "skills", offset: 0, ...more }, NOW);
+  assert.strictEqual(search({}).unknown, 2);
+  assert.strictEqual(search({ query: "notes" }).unknown, 1);
+  assert.strictEqual(search({ query: "board" }).unknown, undefined);
+});

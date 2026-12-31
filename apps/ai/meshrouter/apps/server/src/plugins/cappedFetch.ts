@@ -33,6 +33,11 @@ export const cappedFetch = Effect.fnUntraced(function* (input: {
         return size <= input.limit;
       }),
       Stream.runDrain,
+      // A redirect may come without a body.
+      Effect.catchIf(
+        ({ reason }) => reason._tag === "EmptyBodyError",
+        () => Effect.void,
+      ),
     );
     return {
       status: response.status,

@@ -13,6 +13,7 @@ import {
   PluginsError,
   type PluginsIcons,
   type PluginsIconsInput,
+  type PluginsInspectInput,
   type PluginsInstalled,
   type PluginsItemInput,
   type PluginsOptions,
@@ -46,15 +47,14 @@ import type * as ProcessRunner from "../processRunner.ts";
 import type * as CodexInstallation from "../provider/CodexInstallation.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { checkPluginId, marketplaceSource, runAgentChange } from "./changes.ts";
+import { checkPluginId, listInstalled, marketplaceSource, runAgentChange } from "./changes.ts";
 import {
   claudeNeedsSetup,
   claudePluginOptions,
   type InstalledHere,
-  listClaudeInstalled,
   readClaudeLibrary,
 } from "./claudePlugins.ts";
-import { listCodexInstalled, readCodexContents, readCodexLibrary } from "./codexPlugins.ts";
+import { readCodexContents, readCodexLibrary } from "./codexPlugins.ts";
 import {
   type LibraryRow,
   libraryOverview,
@@ -71,12 +71,11 @@ import {
 } from "./mcpRegistry.ts";
 import { addSkill, checkSkill, listSkills, removeSkill, skillPlaces } from "./ownSkills.ts";
 import { type PluginAccount, pluginAccounts, toPluginsError } from "./pluginAccounts.ts";
-import { folderPluginFiles, readPluginContents, withGitPluginFiles } from "./pluginFiles.ts";
-import { makePluginIcons } from "./pluginIcons.ts";
+import { folderPluginFiles, readPluginContents } from "./pluginFiles.ts";
+import { layerIconFetches, makePluginIcons } from "./pluginIcons.ts";
+import { makePluginLooks } from "./pluginLook.ts";
 
 const INSTALLED_KEPT_MS = 30_000;
-const CONTENTS_KEPT_MS = 60 * 60_000;
-const CONTENTS_KEPT = 50;
 const RELEASE_AFTER_MS = 15 * 60_000;
 const REGISTRY_ID = "mcp:";
 
@@ -97,7 +96,7 @@ export class Plugins extends Context.Service<
     readonly icons: (input: PluginsIconsInput) => Effect.Effect<PluginsIcons, PluginsError>;
     readonly refresh: Effect.Effect<void, PluginsError>;
     readonly installed: Effect.Effect<PluginsInstalled, PluginsError>;
-    readonly inspect: (input: PluginsItemInput) => Effect.Effect<PluginContents, PluginsError>;
+    readonly inspect: (input: PluginsInspectInput) => Effect.Effect<PluginContents, PluginsError>;
     readonly options: (input: PluginsOptionsInput) => Effect.Effect<PluginsOptions, PluginsError>;
     readonly skillCheck: (
       input: PluginsSkillCheckInput,
@@ -203,12 +202,14 @@ const make = Effect.gen(function* () {
       provided(agent === "claudeAgent" ? readClaudeLibrary(own) : readCodexLibrary(own, scope)),
   });
   const registry = yield* makeMcpRegistry(scope);
-  const pluginIcons = yield* makePluginIcons(scope);
+  const pluginIcons = yield* makePluginIcons(scope).pipe(
+    Effect.provide(yield* Layer.build(layerIconFetches)),
+  );
 
   // ── Memory ─────────────────────────────────────────────────────────
 
   let installedKept: { readonly at: number; readonly value: InstalledState } | undefined;
-  const contentsKept = new Map<string, { readonly at: number; readonly value: PluginContents }>();
+  const looks = makePluginLooks();
   let lastUsedAt = 0;
   let releasing = false;
   /** Lets go of everything a quarter of an hour after the page was last used. */
@@ -224,51 +225,37 @@ const make = Effect.gen(function* () {
       }
       releasing = false;
       installedKept = undefined;
-      contentsKept.clear();
-      yield* Effect.all([store.release, registry.release, pluginIcons.release], { discard: true });
+      yield* Effect.all([store.release, registry.release, pluginIcons.release, looks.release], {
+        discard: true,
+      });
     }).pipe(Effect.forkIn(scope));
   });
   const request = <A, E>(effect: Effect.Effect<A, E, AgentServices>): Effect.Effect<A, E> =>
     used.pipe(Effect.andThen(provided(effect)));
 
-  const rowOf = Effect.fnUntraced(function* (id: string) {
-    const { library } = yield* store.current;
-    return library.byId.get(id) ?? (yield* notFound());
-  });
   const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
   // ── Inside a plugin ────────────────────────────────────────────────
 
-  const contentsKey = (row: LibraryRow) => {
-    const entry = mainEntry(row);
-    // A folder can change at any time, and a branch is no fixed place.
-    return entry.commit === undefined || entry.location.type === "folder"
-      ? undefined
-      : `${entry.repository}#${entry.folder}@${entry.commit}`;
-  };
-  const keptContents = Effect.fnUntraced(function* (row: LibraryRow) {
-    const key = contentsKey(row);
-    const kept = key === undefined ? undefined : contentsKept.get(key);
-    return kept !== undefined && (yield* Clock.currentTimeMillis) - kept.at < CONTENTS_KEPT_MS
-      ? kept.value
-      : undefined;
+  /** Another plugin of the library, by Claude Code's own name for it. */
+  const listedAs = (library: CurrentLibrary["library"]) => (pluginId: string) =>
+    Effect.succeed(library.byPluginId.claudeAgent.get(pluginId)?.entries.claudeAgent);
+  const keptContents = Effect.fnUntraced(function* (
+    row: LibraryRow,
+    library: CurrentLibrary["library"],
+  ) {
+    return (yield* looks
+      .kept(row.entries, listedAs(library))
+      .pipe(Effect.orElseSucceed(() => undefined)))?.contents;
   });
 
-  const readContents = Effect.fnUntraced(function* (row: LibraryRow) {
+  const readContents = Effect.fnUntraced(function* (
+    row: LibraryRow,
+    library: CurrentLibrary["library"],
+  ) {
+    const look = yield* looks.look(row.entries, listedAs(library));
+    if (look !== undefined) return look.contents;
     const entry = mainEntry(row);
-    const { location, declares } = entry;
-    if (location.type === "folder") {
-      const contents = yield* readPluginContents(
-        yield* folderPluginFiles(location.root, location.path),
-        declares,
-      );
-      return entry.commit === undefined ? contents : { ...contents, commit: entry.commit };
-    }
-    if (location.type === "git") {
-      return yield* withGitPluginFiles(location, (files, commit) =>
-        Effect.map(readPluginContents(files, declares), (contents) => ({ ...contents, commit })),
-      );
-    }
     const account = (yield* accounts).find(({ agent }) => agent === "codex");
     if (row.entries.codex !== undefined && account !== undefined) {
       return yield* readCodexContents(account, scope, row.entries.codex).pipe(
@@ -284,19 +271,35 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const inspect = Effect.fn("Plugins.inspect")(function* ({ id }: PluginsItemInput) {
-    const row = yield* rowOf(id);
-    const kept = yield* keptContents(row);
-    if (kept !== undefined) return kept;
-    const contents: PluginContents = yield* readContents(row);
-    const key = contentsKey(row);
-    if (key !== undefined) {
-      contentsKept.set(key, { at: yield* Clock.currentTimeMillis, value: contents });
-      for (const oldest of contentsKept.keys()) {
-        if (contentsKept.size <= CONTENTS_KEPT) break;
-        contentsKept.delete(oldest);
-      }
-    }
+  /** The copy an account runs now, to compare a newer one with. */
+  const readInstalledCopy = Effect.fnUntraced(function* (
+    row: LibraryRow,
+    installedOn: ProviderInstanceId,
+  ) {
+    const account = (yield* accounts).find(({ id }) => id === installedOn);
+    const entry = account && row.entries[account.agent];
+    if (account === undefined || entry === undefined) return yield* notFound();
+    const list: ReadonlyArray<InstalledHere> = yield* listInstalled(account, scope).pipe(
+      Effect.mapError(toPluginsError),
+    );
+    const folder = list.find(({ pluginId }) => pluginId === entry.pluginId)?.folder;
+    if (folder === undefined) return yield* notFound();
+    const { agent } = account;
+    const { marketplace, declares } = entry;
+    const files = yield* folderPluginFiles(folder, "");
+    const { contents } = yield* readPluginContents(files, { agent, marketplace, declares });
+    return contents satisfies PluginContents;
+  });
+
+  const inspect = Effect.fn("Plugins.inspect")(function* ({
+    id,
+    installedOn,
+  }: PluginsInspectInput) {
+    const { library } = yield* store.current;
+    const row = library.byId.get(id);
+    if (row === undefined) return yield* notFound();
+    if (installedOn !== undefined) return yield* readInstalledCopy(row, installedOn);
+    const contents: PluginContents = yield* readContents(row, library);
     if (row.item.parts === undefined) yield* store.saw(id, contentsParts(contents));
     return contents;
   }, request);
@@ -365,7 +368,7 @@ const make = Effect.gen(function* () {
       ) as PluginDetail["links"],
       targets,
       // What a folder on this computer holds is for those who may inspect it.
-      contents: (yield* keptContents(row)) ?? namedContents(entry),
+      contents: (yield* keptContents(row, library)) ?? namedContents(entry),
     };
     return result;
   }, request);
@@ -384,14 +387,7 @@ const make = Effect.gen(function* () {
       name: account.name,
       alsoFor: account.others.map(({ name }) => name),
     };
-    const list: Effect.Effect<
-      ReadonlyArray<InstalledHere>,
-      Effect.Error<ReturnType<typeof listClaudeInstalled>>,
-      AgentServices
-    > = account.agent === "claudeAgent"
-      ? listClaudeInstalled(account)
-      : listCodexInstalled(account, scope);
-    const found = yield* list.pipe(
+    const found = yield* listInstalled(account, scope).pipe(
       Effect.map((plugins) => ({ plugins })),
       Effect.catch((error) => Effect.succeed({ error })),
     );
@@ -422,6 +418,7 @@ const make = Effect.gen(function* () {
           ...(parts === undefined ? {} : { parts }),
           enabled: plugin.enabled,
           canChange: plugin.canChange,
+          hasSettings: plugin.asks,
           needsSetup: plugin.asks && (yield* claudeNeedsSetup(account, plugin.pluginId)),
         };
         return installed;
@@ -550,6 +547,7 @@ const make = Effect.gen(function* () {
     const outcome = yield* runAgentChange(change, {
       accounts: yield* accounts,
       upToDate: store.upToDate,
+      looks,
       scope,
     });
     const agents = new Set(outcome.touched.map(({ agent }) => agent));
@@ -624,7 +622,14 @@ const make = Effect.gen(function* () {
       );
       return yield* pluginIcons.icons(wanted);
     }, request),
-    refresh: request(store.refresh),
+    refresh: request(
+      Effect.suspend(() => {
+        // Somebody may have changed the plugins in the agent itself.
+        changesMade += 1;
+        installedKept = undefined;
+        return store.refresh;
+      }),
+    ),
     installed: request(installed),
     inspect,
     options,

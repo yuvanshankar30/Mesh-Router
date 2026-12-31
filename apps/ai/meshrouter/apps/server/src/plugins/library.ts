@@ -22,6 +22,9 @@ import type * as Types from "effect/Types";
 export const PLUGIN_AGENTS = ["claudeAgent", "codex"] as const;
 export type PluginAgent = (typeof PLUGIN_AGENTS)[number];
 
+/** Refuses a name an agent could take for an option of its command, or for a path. */
+export const isPluginName = (name: string) => /^[^\s@\-/\\][^\s@/\\]*$/.test(name);
+
 const DESCRIPTION_MAX_CHARS = 240;
 /** Leaves room in an item id for what goes around it. */
 const PLUGIN_ID_MAX_CHARS = 480;
@@ -391,6 +394,10 @@ const has = ({ item }: LibraryRow, ...parts: ReadonlyArray<PluginPart>) =>
 const isKind = (row: LibraryRow, kind: PluginKindFilter) =>
   kind === "all" || (kind === "connectors" ? has(row, "mcp") : has(row, "skills", "commands"));
 
+/** Rows a kind leaves out only because nothing says what is in them. */
+const unknownRows = (library: Library, kind: PluginKindFilter) =>
+  kind === "all" ? [] : library.rows.filter(({ item }) => item.parts === undefined);
+
 /** A section's rows in its own order. */
 function sectionRows(
   library: Library,
@@ -459,7 +466,9 @@ export function libraryOverview(
   const categories: ReadonlyArray<PluginCategory> = [...counts]
     .map(([id, count]) => ({ id, name: library.categories.get(id) ?? id, count }))
     .toSorted((left, right) => right.count - left.count || collator.compare(left.name, right.name));
+  const unknown = unknownRows(library, kind).length;
   return {
+    ...(unknown === 0 ? {} : { unknown }),
     sections,
     categories,
     marketplaces: library.marketplaces,
@@ -503,23 +512,23 @@ export function searchLibrary(
     .replace(/\s+/g, " ")
     .trim();
   const words = query === "" ? [] : query.split(" ");
-  const rows = (
+  const matching = (rows: ReadonlyArray<LibraryRow>) =>
+    rows.flatMap((row) => {
+      const { item } = row;
+      const wanted =
+        (input.category === undefined || item.category === input.category) &&
+        (input.marketplace === undefined || item.marketplace === input.marketplace) &&
+        (input.agent === undefined || item.agents.includes(input.agent));
+      const score = !wanted ? NOT_FOUND : words.length === 0 ? 0 : matchScore(row, query, words);
+      return score === NOT_FOUND ? [] : [{ row, score }];
+    });
+  const scored = matching(
     input.section === undefined
       ? library.rows.filter((row) => isKind(row, input.kind))
-      : sectionRows(library, input.section, input.kind, now)
-  ).filter(
-    ({ item }) =>
-      (input.category === undefined || item.category === input.category) &&
-      (input.marketplace === undefined || item.marketplace === input.marketplace) &&
-      (input.agent === undefined || item.agents.includes(input.agent)),
+      : sectionRows(library, input.section, input.kind, now),
   );
-  const scored =
-    words.length === 0
-      ? rows.map((row) => ({ row, score: 0 }))
-      : rows.flatMap((row) => {
-          const score = matchScore(row, query, words);
-          return score === NOT_FOUND ? [] : [{ row, score }];
-        });
+  const unknown =
+    input.section === undefined ? matching(unknownRows(library, input.kind)).length : 0;
   const sort = input.sort ?? "best";
   // Without a query, the best match is the list's own order.
   const found =
@@ -535,5 +544,6 @@ export function searchLibrary(
   return {
     items: found.slice(input.offset, input.offset + PLUGINS_PAGE_SIZE).map(({ row }) => row.item),
     total: found.length,
+    ...(unknown === 0 ? {} : { unknown }),
   };
 }

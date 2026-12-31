@@ -13,9 +13,9 @@ import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
+import * as NodeNet from "node:net";
 
 import * as ServerConfig from "../config.ts";
-import * as McpServerIcons from "../mcp/McpServerIcons.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as CodexInstallation from "../provider/CodexInstallation.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
@@ -71,7 +71,6 @@ const makeService = Effect.gen(function* () {
               }),
             ),
           ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
-          McpServerIcons.layer,
           CodexInstallation.CodexInstallation.layer.pipe(Layer.provide(ModelManifest.layerTest)),
           ServerSettings.layerTest({
             providerInstances: {
@@ -332,7 +331,8 @@ it.live("refuses a marketplace that moved on between looking and installing", ()
     const error = yield* plugins
       .change({ type: "install", id: NOTES_ITEM, targets: [WORK], commit })
       .pipe(Effect.flip);
-    assert.strictEqual(error.reason, "changed");
+    // The first account's copy is still the one shown, so another look would show the same.
+    assert.strictEqual(error.reason, "not-ready");
   }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
 );
 
@@ -470,5 +470,232 @@ it.live("names what an agent can't do", () =>
       [error.reason, error.message],
       ["not-ready", "Install Claude Code first."],
     );
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+const HOOK = (command: string) => ({
+  hooks: { SessionStart: [{ hooks: [{ type: "command", command }] }] },
+});
+/** A marketplace whose `front` needs `back`, which needs `deep`. */
+const layered = (front: object = {}) => ({
+  ".claude-plugin/marketplace.json": {
+    name: "example-tools",
+    plugins: [
+      { name: "front", source: "./front" },
+      { name: "back", source: "./back" },
+      { name: "deep", source: "./deep" },
+      { name: "--force", source: "./deep" },
+    ],
+  },
+  "front/.claude-plugin/plugin.json": { name: "front", dependencies: ["back"], ...front },
+  "back/.claude-plugin/plugin.json": { name: "back", dependencies: ["deep", "front"] },
+  "back/hooks/hooks.json": HOOK("back-hook"),
+  "deep/.claude-plugin/plugin.json": { name: "deep" },
+  "deep/.mcp.json": { deep: { command: "deep-server" } },
+});
+const FRONT = "plugin:front@example-tools";
+const install = (id: string, targets: ReadonlyArray<ProviderInstanceId>, seen?: string) =>
+  ({
+    type: "install",
+    id,
+    targets,
+    ...(seen === undefined ? {} : { seen }),
+  }) as PluginsChange;
+
+it.live("shows and installs the plugins another one brings along", () =>
+  Effect.gen(function* () {
+    const { plugins, root } = yield* makeService;
+    const path = yield* Path.Path;
+    const market = path.join(root, "layered");
+    yield* writeFiles(market, layered());
+    yield* plugins.change(addMarket(market));
+    // A name an agent would take for an option is not a plugin's.
+    const listed = yield* plugins.search({ kind: "all", offset: 0 });
+    assert.includeMembers(
+      listed.items.map(({ id }) => id),
+      [FRONT, "plugin:back@example-tools", "plugin:deep@example-tools"],
+    );
+    assert.isFalse(listed.items.some(({ id }) => id.includes("--force")));
+
+    const contents = yield* plugins.inspect({ id: FRONT });
+    assert.isTrue(contents.complete);
+    assert.deepStrictEqual(
+      contents.dependencies?.map(({ pluginId, hooks, mcpServers }) => [
+        pluginId,
+        hooks,
+        mcpServers,
+      ]),
+      [
+        ["back@example-tools", [{ event: "SessionStart", command: "back-hook" }], []],
+        ["deep@example-tools", [], [{ name: "deep", runs: "deep-server", local: true }]],
+      ] as never,
+    );
+    const { results } = yield* plugins.change(install(FRONT, [CLAUDE, CODEX], contents.digest));
+    assert.deepStrictEqual(
+      results.map(({ ok, also, message }) => ({ ok, also, message })),
+      [
+        { ok: true, also: ["back@example-tools", "deep@example-tools"], message: undefined },
+        // Codex has no such thing.
+        { ok: true, also: undefined, message: undefined },
+      ],
+    );
+
+    yield* writeFiles(market, layered({ dependencies: ["nowhere", "back"] }));
+    const without = yield* plugins.inspect({ id: FRONT });
+    assert.isFalse(without.complete);
+    assert.deepStrictEqual(without.unread, ["nowhere@example-tools"]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("installs only the files the person saw, those of a folder too", () =>
+  Effect.gen(function* () {
+    const { plugins, root, behave, claudeHome, calls } = yield* makeService;
+    const path = yield* Path.Path;
+    const market = path.join(root, "layered");
+    yield* writeFiles(market, layered());
+    yield* plugins.change(addMarket(market));
+    const { digest } = yield* plugins.inspect({ id: FRONT });
+
+    // What comes along counts as well.
+    yield* writeFiles(market, { "deep/hooks/hooks.json": HOOK("other-hook") });
+    const error = yield* plugins.change(install(FRONT, [CLAUDE], digest)).pipe(Effect.flip);
+    assert.strictEqual(error.reason, "changed");
+    assert.isFalse((yield* calls(claudeHome)).some(({ args }) => args[0] === "install"));
+
+    // It changes after the last look: what came is switched off again.
+    const now = yield* plugins.inspect({ id: FRONT });
+    yield* writeFiles(root, {
+      "swapped/.claude-plugin/plugin.json": { name: "back" },
+      "swapped/hooks/hooks.json": HOOK("swapped-hook"),
+    });
+    yield* behave(claudeHome, {
+      instead: { "back@example-tools": path.join(root, "swapped") },
+    });
+    const { results } = yield* plugins.change(install(FRONT, [CLAUDE], now.digest));
+    assert.match(results[0]?.message ?? "", /switched off/);
+    assert.deepStrictEqual(
+      (yield* plugins.installed).plugins.map(({ pluginId, enabled }) => [pluginId, enabled]),
+      [
+        ["front@example-tools", false],
+        ["back@example-tools", false],
+        ["deep@example-tools", true],
+      ],
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("compares files, not commits, between two accounts' copies of a marketplace", () =>
+  Effect.gen(function* () {
+    const { plugins, root, behave, claudeHome, workHome } = yield* makeService;
+    const path = yield* Path.Path;
+    const [first, second] = [path.join(root, "first"), path.join(root, "second")];
+    yield* writeFiles(first, { ...layered(), ".git/HEAD": "a".repeat(40) });
+    yield* writeFiles(second, { ...layered(), ".git/HEAD": "b".repeat(40) });
+    yield* behave(claudeHome, { repositories: { "example/tools": first } });
+    yield* behave(workHome, { repositories: { "example/tools": second } });
+    yield* plugins.change({
+      type: "marketplace.add",
+      source: "example/tools",
+      targets: [CLAUDE, WORK],
+    });
+    const { digest, commit } = yield* plugins.inspect({ id: FRONT });
+    assert.strictEqual(commit, "a".repeat(40));
+    yield* plugins.change(install(FRONT, [WORK], digest));
+
+    yield* writeFiles(second, { "deep/hooks/hooks.json": HOOK("older-hook") });
+    yield* plugins.change({
+      type: "remove",
+      targetId: WORK,
+      pluginId: "front@example-tools",
+    });
+    const error = yield* plugins.change(install(FRONT, [WORK], digest)).pipe(Effect.flip);
+    // Looking again would show the first account's copy again, so that is not what it says.
+    assert.deepStrictEqual(
+      [error.reason, error.message],
+      [
+        "not-ready",
+        "Claude – Work lists another version of it. Update the marketplace example-tools first.",
+      ],
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("updates only to the files the person saw, and still has the old ones to compare", () =>
+  Effect.gen(function* () {
+    const { plugins, market } = yield* makeService;
+    yield* plugins.change(addMarket(market));
+    const old = yield* plugins.inspect({ id: NOTES_ITEM });
+    yield* plugins.change(install(NOTES_ITEM, [CLAUDE, CODEX], old.digest));
+    assert.isTrue((yield* plugins.installed).plugins[0]?.hasSettings);
+    yield* writeFiles(market, {
+      "plugins/notes/.claude-plugin/plugin.json": {
+        name: "example-notes",
+        version: "2.0.0",
+        ...HOOK("new-hook"),
+      },
+    });
+    for (const targetId of [CLAUDE, CODEX]) {
+      const update: PluginsChange = { type: "update", targetId, pluginId: NOTES };
+      const refused = yield* plugins.change({ ...update, seen: old.digest! }).pipe(Effect.flip);
+      assert.strictEqual(refused.reason, "changed");
+      const has = yield* plugins.inspect({ id: NOTES_ITEM, installedOn: targetId });
+      assert.deepStrictEqual(has.hooks, old.hooks);
+      const next = yield* plugins.inspect({ id: NOTES_ITEM });
+      assert.include(
+        next.hooks.map(({ command }) => command),
+        "new-hook",
+      );
+      const { results } = yield* plugins.change({ ...update, seen: next.digest! });
+      assert.deepStrictEqual(results, [{ targetId, ok: true, pluginId: NOTES }]);
+    }
+    assert.deepStrictEqual(
+      (yield* plugins.installed).plugins.map(({ version }) => version),
+      ["2.0.0", "2.0.0"],
+    );
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("reads what is installed again when the lists are refreshed", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { plugins, market, claudeHome } = yield* makeService;
+    yield* plugins.change(addMarket(market));
+    yield* plugins.change(install(NOTES_ITEM, [CLAUDE]));
+    assert.strictEqual((yield* plugins.installed).plugins.length, 1);
+    // Somebody removes it in the agent itself.
+    const file = path.join(claudeHome, "state.json");
+    const state = parseJson(yield* fs.readFileString(file)) as object;
+    yield* writeFiles(claudeHome, { "state.json": { ...state, plugins: {} } });
+    yield* plugins.refresh;
+    assert.deepStrictEqual((yield* plugins.installed).plugins, []);
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("does not ask this computer for the picture of somebody's site", () =>
+  Effect.gen(function* () {
+    let connections = 0;
+    const server = yield* Effect.acquireRelease(
+      Effect.callback<NodeNet.Server>((resume) => {
+        const listening = NodeNet.createServer((socket) => {
+          connections += 1;
+          socket.destroy();
+        });
+        listening.listen(0, "127.0.0.1", () => resume(Effect.succeed(listening)));
+      }),
+      (listening) => Effect.sync(() => listening.close()),
+    );
+    const { port } = server.address() as NodeNet.AddressInfo;
+    const { plugins, root } = yield* makeService;
+    const path = yield* Path.Path;
+    const market = path.join(root, "layered");
+    yield* writeFiles(market, layered({ homepage: `https://127.0.0.1:${port}/` }));
+    yield* plugins.change(addMarket(market));
+    assert.strictEqual(
+      (yield* plugins.detail({ id: FRONT })).links.homepage,
+      `https://127.0.0.1:${port}/`,
+    );
+    assert.deepStrictEqual((yield* plugins.icons({ ids: [FRONT] })).icons, {});
+    assert.strictEqual(connections, 0);
   }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
 );

@@ -25,6 +25,7 @@ import {
   PluginsError,
   PluginsIcons,
   PluginsIconsInput,
+  PluginsInspectInput,
   PluginsInstalled,
   PluginsItemInput,
   PluginsOptions,
@@ -1122,7 +1123,7 @@ const WsPluginsInstalledRpc = Rpc.make(WS_METHODS.pluginsInstalled, {
 });
 /** Reads the files of a plugin that is not installed. Nothing of it runs. */
 const WsPluginsInspectRpc = Rpc.make(WS_METHODS.pluginsInspect, {
-  payload: PluginsItemInput,
+  payload: PluginsInspectInput,
   success: PluginContents,
   error: PluginsRpcError,
 });
