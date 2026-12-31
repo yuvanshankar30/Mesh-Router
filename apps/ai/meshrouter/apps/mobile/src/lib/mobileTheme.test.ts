@@ -4,6 +4,7 @@ import {
   T3_CHAT_THEME,
   MOBILE_THEME_IDS,
   getThemeColorsForAppearance,
+  shownThemeId,
 } from "@t3tools/shared/themePalettes";
 import {
   readDefaultMobileThemeVariables,
@@ -146,7 +147,7 @@ describe("mobile themes", () => {
   it.each(MOBILE_THEME_IDS)("separates %s filled groups from their sheets", (themeId) => {
     for (const appearance of ["light", "dark"] as const) {
       const generated = readGeneratedMobileThemeVariables(
-        themeId === DEFAULT_MOBILE_THEME_ID ? appearance : `${themeId}-${appearance}`,
+        themeId === DEFAULT_MOBILE_THEME_ID ? appearance : `${shownThemeId(themeId)}-${appearance}`,
       );
       expect(generated).toEqual(getMobileThemeVariables(themeId, appearance));
       for (const platform of ["ios", "android"]) {
