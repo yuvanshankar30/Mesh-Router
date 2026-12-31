@@ -402,6 +402,16 @@ it("reads no agent history until Find my projects is pressed, which can also all
   await vi.waitFor(() => button("Import 2 projects and start"));
 });
 
+it("says so when Find my projects finds nothing", async () => {
+  using _now = setup();
+  state.candidates = Atom.make<ReadonlyArray<AgentSessionProjectCandidate>>([]).pipe(
+    Atom.keepAlive,
+  );
+  await using _screen = await mountWelcome();
+
+  await vi.waitFor(() => expect(pageText()).toContain("No projects found"));
+});
+
 it("completes accepted imports when permission is revoked after the final server write", async () => {
   using _now = setup();
   appAtomRegistry.set(candidatesAtom(), [candidate("/projects/first")]);
