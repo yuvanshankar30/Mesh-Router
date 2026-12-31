@@ -2,7 +2,7 @@
 
 Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
-**Commands for a background server.** A server installed with the one install command keeps its data in its own folder. Add that folder to every `node apps/server/dist/bin.mjs` command on this page, or the command reads other, empty data: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir C:\meshrouter\t3` on Windows.
+**Commands for a background server.** A server installed with the one install command keeps its data in its own folder. Add that folder to every `node apps/server/dist/bin.mjs` command on this page except `serve`, which starts another server, or the command reads other, empty data: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir C:\meshrouter\t3` on Windows.
 
 ## Name your environments
 
