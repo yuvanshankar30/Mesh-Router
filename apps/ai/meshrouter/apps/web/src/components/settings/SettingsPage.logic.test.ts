@@ -38,6 +38,14 @@ describe("settingsEnvironment", () => {
     const result = settingsEnvironment(environments, null, primary);
     expect(result.environment).toBeUndefined();
     expect(result.offline).toEqual([]);
+    // The page waits for it, and only while there is something to wait for.
+    expect(result.unanswered).toBe(true);
+    const unanswered = (entry: ReturnType<typeof computer>) =>
+      settingsEnvironment([entry], null, primary).unanswered;
+    expect(unanswered(computer(primary, "connecting", null))).toBe(true);
+    expect(unanswered(computer(primary, "connected"))).toBe(false);
+    expect(unanswered(computer(primary, "offline", null))).toBe(false);
+    expect(settingsEnvironment([], null, null).unanswered).toBe(false);
   });
 
   it("lists saved computers that are off, but not the one still shown", () => {

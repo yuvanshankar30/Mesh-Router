@@ -196,6 +196,28 @@ it("shows the tightest window of any account on a ring that keeps its size", asy
   expect(dialog.element().querySelectorAll("[data-account-row]")).toHaveLength(3);
 });
 
+it("keeps the name of a limit whole when its reset time has no room", async () => {
+  publish([claude("alex", 10, 20)]);
+  await using screen = await render(
+    withRegistry(
+      <div style={{ width: 210 }}>
+        <UsageLimitsSection
+          selectedEnvironmentIds={null}
+          hiddenProviders={new Set()}
+          accessPrompts={[]}
+        />
+      </div>,
+    ),
+  );
+  const name = screen.getByText("5-hour").element();
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  const reset = screen
+    .getByText(/^Resets/)
+    .first()
+    .element();
+  expect(reset.scrollWidth).toBeGreaterThan(reset.clientWidth);
+});
+
 it("asks about agent usage below the limits already known, so they do not move", async () => {
   publish([claude("alex", 10, 20)]);
   await using screen = await render(
@@ -220,6 +242,35 @@ it("asks about agent usage below the limits already known, so they do not move",
   expect(rows()[0]!.getBoundingClientRect().bottom).toBeLessThan(
     question.getBoundingClientRect().top,
   );
+});
+
+it("draws the limits once the accounts from usage sources are in, so nothing moves down", async () => {
+  appAtomRegistry.set(
+    environmentPresentations.presentationsWithProvidersAtom as never,
+    new Map([
+      [
+        EnvironmentId.make("primary"),
+        {
+          entry: { target: { label: "Studio" } },
+          connection: { phase: "connected" },
+          serverConfig: { providers: [claude("alex", 10, 20)] },
+        },
+      ],
+    ]) as never,
+  );
+  await using screen = await render(
+    withRegistry(
+      <UsageLimitsSection
+        selectedEnvironmentIds={null}
+        hiddenProviders={new Set()}
+        accessPrompts={[]}
+      />,
+    ),
+  );
+  expect(screen.container.querySelector("[data-limits-outline]")).not.toBeNull();
+  expect(rows()).toHaveLength(0);
+  // An older server never sends them.
+  await expect.poll(() => rows().length).toBe(1);
 });
 
 it("draws the table's outline, not an empty page, until a computer has answered", async () => {

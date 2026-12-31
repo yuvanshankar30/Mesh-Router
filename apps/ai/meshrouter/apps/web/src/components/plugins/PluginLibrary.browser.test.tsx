@@ -365,25 +365,35 @@ it("names an agent that does not answer once, not in two places", async () => {
       { driver: CODEX, state: "failed", message: "no answer" },
     ],
   });
+  // The computer names its agents only after the lists are on screen.
+  const listsShown = Promise.withResolvers<void>();
   using _installed = answerRpc(WS_METHODS.pluginsInstalled, () =>
-    Effect.succeed({
-      targets: [
-        {
-          id: ProviderInstanceId.make("codex"),
-          driver: CODEX,
-          name: "ChatGPT",
-          alsoFor: [],
-          state: "failed",
-          message: "Codex did not finish.",
-        },
-      ],
-      plugins: [],
-      marketplaces: [],
-      skillPlaces: [],
-      skills: [],
-      running: [],
-    }),
+    Effect.promise(() => listsShown.promise).pipe(
+      Effect.as({
+        targets: [
+          {
+            id: ProviderInstanceId.make("codex"),
+            driver: CODEX,
+            name: "ChatGPT",
+            alsoFor: [],
+            state: "failed" as const,
+            message: "Codex did not finish.",
+          },
+        ],
+        plugins: [],
+        marketplaces: [],
+        skillPlaces: [],
+        skills: [],
+        running: [],
+      }),
+    ),
   );
+  let shownTwice = false;
+  const watch = new MutationObserver(() => {
+    shownTwice ||= document.body.textContent.includes("Codex's list didn't load.");
+    if (document.body.textContent.includes("Popular plugins")) listsShown.resolve();
+  });
+  watch.observe(document.body, { childList: true, subtree: true, characterData: true });
   await page.viewport(1400, 900);
   await using _app = await openApp("/plugins");
 
@@ -391,7 +401,9 @@ it("names an agent that does not answer once, not in two places", async () => {
     .element(text("Couldn't read the plugins of ChatGPT. Codex did not finish."))
     .toBeVisible();
   await expect.element(text("Claude's list didn't load.")).toBeVisible();
-  await expect.element(text("Codex's list didn't load.")).not.toBeInTheDocument();
+  watch.disconnect();
+  // Not even for a moment: it would push the page down and pull it up again.
+  expect(shownTwice).toBe(false);
 });
 
 it("says what a computer without an agent with plugins can still do", async () => {

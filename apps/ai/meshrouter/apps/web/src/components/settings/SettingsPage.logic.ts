@@ -19,6 +19,8 @@ export function settingsEnvironment<E extends SettingsEnvironment>(
   readonly online: ReadonlyArray<E>;
   readonly offline: ReadonlyArray<E>;
   readonly environment: E | undefined;
+  /** Computers are known, but none has sent its settings or turned out to be off yet. */
+  readonly unanswered: boolean;
 } {
   const known = environments.filter(({ serverConfig }) => serverConfig !== null);
   const online = known.filter(({ connection }) => connection.phase === "connected");
@@ -37,5 +39,6 @@ export function settingsEnvironment<E extends SettingsEnvironment>(
       candidate !== environment &&
       ["offline", "error", "reconnecting"].includes(candidate.connection.phase),
   );
-  return { online, offline, environment };
+  const unanswered = !environment && offline.length === 0 && environments.length > 0;
+  return { online, offline, environment, unanswered };
 }

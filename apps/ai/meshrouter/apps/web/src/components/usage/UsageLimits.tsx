@@ -31,6 +31,7 @@ import {
 import { Button } from "../ui/button";
 import { useLimitClock } from "./AccountLimitViews";
 import { UsageAccessQuestion } from "./UsageAccessDialog";
+import { useSlow } from "../plugins/usePluginChange";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { resetCreditChoices } from "@meshrouter/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
@@ -206,6 +207,8 @@ export function ResetCredits({
   );
 }
 
+const NO_PRESENTATIONS = new Map<never, never>();
+
 export function UsageLimitsSection({
   selectedEnvironmentIds,
   hiddenProviders,
@@ -222,6 +225,16 @@ export function UsageLimitsSection({
     [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
   );
   const isVisible = (driver: ServerProvider["driver"]) => !hiddenDrivers.has(driver);
+  // The accounts from usage sources come a moment after the settings. Both are drawn at once, so
+  // nothing moves down for them. An older server never sends them, so this does not wait for long.
+  const partial = [...presentations].some(
+    ([id, { serverConfig }]) =>
+      (selectedEnvironmentIds === null || selectedEnvironmentIds.has(id)) &&
+      serverConfig !== null &&
+      serverConfig.usageLimitSources === undefined,
+  );
+  const partialSlow = useSlow(partial);
+  const waiting = partial && !partialSlow;
   const selected = new Map(
     [...presentations].flatMap(([id, presentation]) => {
       if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
@@ -255,9 +268,9 @@ export function UsageLimitsSection({
   return (
     <div className="flex flex-col gap-6">
       <UsageLimitsPooled
-        presentations={selected}
+        presentations={waiting ? NO_PRESENTATIONS : selected}
         now={now}
-        empty={loading ? "loading" : accessPrompts.length > 0 ? "hidden" : "message"}
+        empty={waiting || loading ? "loading" : accessPrompts.length > 0 ? "hidden" : "message"}
       />
       {/* Below: it comes with a later answer, and nothing already read may move for it. */}
       {accessPrompts.length > 0 ? <UsageAccessQuestion prompts={accessPrompts} compact /> : null}

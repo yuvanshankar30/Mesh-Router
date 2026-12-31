@@ -183,11 +183,21 @@ export function PluginLibrary({
     canManage && !results && shown.view === undefined
       ? (installedQuery.data?.targets.filter((target) => target.state === "failed") ?? [])
       : [];
+  // Which agents it names is known a moment after the lists, so the lines here wait for that.
+  const naming =
+    !denied &&
+    !results &&
+    shown.view === undefined &&
+    installedQuery.data === null &&
+    installedQuery.error === null;
+  const namingSlow = useSlow(naming);
   const stale =
-    overview?.sources.filter(
-      (source) =>
-        source.state !== "fresh" && !named.some((target) => target.driver === source.driver),
-    ) ?? [];
+    naming && !namingSlow
+      ? []
+      : (overview?.sources.filter(
+          (source) =>
+            source.state !== "fresh" && !named.some((target) => target.driver === source.driver),
+        ) ?? []);
   const bothAgents = (overview?.sources.length ?? 0) > 1;
 
   return (

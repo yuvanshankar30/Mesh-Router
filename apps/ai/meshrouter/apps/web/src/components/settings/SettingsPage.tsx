@@ -28,6 +28,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { PluginsSettingsRow } from "../plugins/PluginRow";
+import { useSlow } from "../plugins/usePluginChange";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -46,11 +47,13 @@ export function SettingsPage() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const [chosenId, setChosenId] = useState<EnvironmentId | null>(null);
-  const { online, offline, environment } = settingsEnvironment(
+  const { online, offline, environment, unanswered } = settingsEnvironment(
     environments,
     chosenId,
     primaryEnvironmentId,
   );
+  // What stands below a computer's settings waits a moment for them, so it does not jump.
+  const late = useSlow(unanswered, 2000);
   // Stays on the first one shown: another coming online must not close an account being edited.
   // So must the first one coming back, once this page has moved on from it.
   if (environment && chosenId !== environment.environmentId) setChosenId(environment.environmentId);
@@ -93,7 +96,7 @@ export function SettingsPage() {
                 environmentId={environment.environmentId}
                 environmentLabel={environment.label}
               />
-            ) : offline.length === 0 ? (
+            ) : offline.length === 0 && (!unanswered || late) ? (
               <p className="text-sm text-muted-foreground">
                 {gt`Connect a computer to see its providers.`}
               </p>
@@ -115,7 +118,7 @@ export function SettingsPage() {
                 </Button>
               </div>
             ))}
-            <LanguageSettings />
+            {unanswered && !late ? null : <LanguageSettings />}
           </WorkspacePageContainer>
         </ScrollArea>
       </div>

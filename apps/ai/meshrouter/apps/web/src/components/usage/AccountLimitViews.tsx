@@ -130,8 +130,9 @@ export function LimitWindowBlock({
             </span>
           </>
         )}
+        {/* Without room for both, this long text gives way before the name of the window does. */}
         {words.reset ? (
-          <span className="ms-auto shrink-0 ps-1.5 text-muted-foreground tabular-nums">
+          <span className="ms-auto min-w-0 shrink-[99] truncate ps-1.5 text-muted-foreground tabular-nums">
             {words.reset}
           </span>
         ) : null}
