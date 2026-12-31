@@ -1388,6 +1388,16 @@ function UsageCoverageNotice({
   );
 }
 
+/** "All computers" does not fit beside the other filters on a phone, "Computers" does. */
+function AllLabel({ long, short }: { readonly long: string; readonly short: string }) {
+  return (
+    <>
+      <span className="@max-md/usage-header:hidden">{long}</span>
+      <span className="hidden @max-md/usage-header:inline">{short}</span>
+    </>
+  );
+}
+
 function UsageEnvironmentFilter({
   environments,
   selectedEnvironments,
@@ -1441,7 +1451,9 @@ function UsageEnvironmentFilter({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger render={<InlineButton />} className="group/usage-environment min-w-0 max-w-full">
-        <WorkspaceBreadcrumbText>{label}</WorkspaceBreadcrumbText>
+        <WorkspaceBreadcrumbText>
+          {allSelected ? <AllLabel long={label} short={gt`Computers`} /> : label}
+        </WorkspaceBreadcrumbText>
         <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
           {showUsageStatus && hasIssue ? (
             <CircleAlertIcon
@@ -1599,7 +1611,13 @@ function UsageProviderFilter({
   return (
     <Menu>
       <MenuTrigger render={<InlineButton />} className="group/usage-provider min-w-0 max-w-full">
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 truncate">
+          {visible.length === PROVIDER_ORDER.length ? (
+            <AllLabel long={label} short={gt`Providers`} />
+          ) : (
+            label
+          )}
+        </span>
         <ChevronDownIcon
           className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/usage-provider:opacity-100 group-focus-visible/usage-provider:opacity-100 group-data-popup-open/usage-provider:opacity-100"
           aria-hidden
