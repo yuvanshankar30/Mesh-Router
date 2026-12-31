@@ -8215,7 +8215,6 @@
   "9f42ea1a264a99bd": ["Öppnades ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
   "dd64ea6549b72a54": ["Stängdes ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
   "0ae5631a48a3f69f": ["Uppdaterades ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
-  "9da2c420fd6b4f71": ["Begärd ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
   "6788f89a9d8b676d": ["frågade ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
   "82db057fe2984d62": ["besvarades ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],
   "87b26e723e2264c4": ["av dig, ", ["unit", "select", { "hours": ["för ", ["count"], " h sedan"], "minutes": ["för ", ["count"], " min sedan"], "now": "nyss", "other": ["för ", ["count"], " d sedan"] }]],

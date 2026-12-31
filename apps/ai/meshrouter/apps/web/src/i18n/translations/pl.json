@@ -8992,7 +8992,6 @@
   "9f42ea1a264a99bd": ["Otwarto ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
   "dd64ea6549b72a54": ["Zamknięto ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
   "0ae5631a48a3f69f": ["Zaktualizowano ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
-  "9da2c420fd6b4f71": ["Żądanie ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
   "6788f89a9d8b676d": ["zapytano ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
   "82db057fe2984d62": ["odpowiedziano ", ["unit", "select", { "hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"] }]],
   "87b26e723e2264c4": ["przez Ciebie, ", ["unit", "select", {"hours": [["count"], "h temu"], "minutes": [["count"], "m temu"], "now": "właśnie teraz", "other": [["count"], "d temu"]}]],

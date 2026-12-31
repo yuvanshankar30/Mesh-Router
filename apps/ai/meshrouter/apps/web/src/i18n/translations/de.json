@@ -8532,7 +8532,6 @@
   "9f42ea1a264a99bd": ["Geöffnet ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
   "dd64ea6549b72a54": ["Geschlossen ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
   "0ae5631a48a3f69f": ["Aktualisiert ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
-  "9da2c420fd6b4f71": ["Angefragt ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
   "6788f89a9d8b676d": ["gefragt ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
   "82db057fe2984d62": ["beantwortet ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],
   "87b26e723e2264c4": ["von dir, ", ["unit", "select", { "hours": ["vor ", ["count"], " Std."], "minutes": ["vor ", ["count"], " Min."], "now": "gerade eben", "other": ["vor ", ["count"], " T."] }]],

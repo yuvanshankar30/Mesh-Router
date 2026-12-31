@@ -24,9 +24,6 @@ export const SERVICE_LABEL = "com.meshrouter.app.service";
 export const LOG_FOLDER = "MeshRouter";
 export const PROTECT_FILE = "90-meshrouter-protect.conf";
 export const TOKEN_SECRET = "MESH_TOKEN_";
-/** Processes and groups of agents on Linux. */
-export const AGENT_SCOPE = "meshrouter-";
-export const AGENT_SLICE = "app-meshrouter-agents";
 export const POLICY_PLIST = "com.meshrouter.app";
 export const POLICY_FOLDER_UNIX = "/etc/meshrouter/";
 export const POLICY_FOLDER = "MeshRouter";
