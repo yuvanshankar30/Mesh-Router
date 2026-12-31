@@ -1017,6 +1017,8 @@ describe("v2 thread shell lists", () => {
       const first = harness.registry.get(quietAtom);
       setThread({ ...running, updatedAt: at(1), itemCount: 4, visibleItemCount: 3 }, 2);
       expect(harness.registry.get(quietAtom)).toBe(first);
+      setThread({ ...running, itemCount: 4, activityLine: "Reading the store" }, 2);
+      expect(harness.registry.get(quietAtom)).toBe(first);
       expect(harness.registry.get(harness.threads.threadShellAtom(ref))?.itemCount).toBe(4);
 
       setThread({ ...running, updatedAt: at(2), itemCount: 5, title: "Renamed" }, 3);

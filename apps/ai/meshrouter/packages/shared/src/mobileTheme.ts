@@ -819,7 +819,7 @@ export function createMobileThemeVariables(
     "--color-danger-foreground": c.errorForeground,
     "--color-update": c.updateSurface,
     "--color-update-foreground": c.updateForeground,
-    "--color-input": c.surface,
+    "--color-input": c.secondary,
     "--color-input-border": c.input,
     "--color-sidebar-search": c.sidebarControlSurface,
     "--color-placeholder": themeColorWithContrast(c.placeholder, textSurfaces),

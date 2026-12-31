@@ -70,7 +70,7 @@ export function SettingsClientStorageRouteScreen() {
   };
 
   return (
-    <SettingsScreen title={gt`Client Storage`}>
+    <SettingsScreen title={gt`Storage on this phone`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -183,7 +183,6 @@ function CacheEnvironmentRow(props: {
         icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
         label={props.environmentLabel}
         description={gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }} of cached data`}
-        tone="danger"
         disabled={props.disabled}
         onPress={props.onClear}
       />

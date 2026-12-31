@@ -104,6 +104,27 @@
       ]
     },
     {
+      "bundles": ["mobile"],
+      "license": "SCOWL",
+      "name": "SCOWL word lists (changed, the keyboard's English words)",
+      "version": "1.2.1",
+      "sourceUrl": "https://www.npmjs.com/package/wordlist-english",
+      "noticeFile": "apps/keyboard/licenses/SCOWL.txt"
+    },
+    {
+      "bundles": ["mobile"],
+      "license": "MIT",
+      "name": "Emojibase (the keyboard's emoji list)",
+      "version": "18.0.0",
+      "sourceUrl": "https://github.com/milesj/emojibase",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2017-2019 Miles Johnson"]
+        }
+      ]
+    },
+    {
       "name": "opencode Office viewers",
       "bundles": ["web"],
       "license": "MIT",

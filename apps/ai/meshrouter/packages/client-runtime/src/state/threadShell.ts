@@ -362,9 +362,9 @@ export function childThreadInputsTitle(
 }
 
 // Quiet shells hold through recorded opens (which only rank search, read from live
-// shells) and, while a run streams, through timestamps, item counts and latest message.
-// Only the zero crossing of the counts says whether a running thread has started. Once
-// the run stops every other field counts again, so snooze wakes and failure times update.
+// shells) and, while a run streams, through timestamps, item counts, the activity line and
+// latest message. Only the zero crossing of the counts says whether a running thread has
+// started. A stopped run counts every other field, so snooze wakes and failure times update.
 function sameQuietThreadShell(
   previous: EnvironmentThreadShell,
   next: EnvironmentThreadShell,
@@ -440,6 +440,7 @@ const QUIET_IDLE_IGNORED_KEYS: ReadonlySet<string> = new Set(["opens"]);
 const QUIET_RUNNING_IGNORED_KEYS: ReadonlySet<string> = new Set([
   "opens",
   "updatedAt",
+  "activityLine",
   "itemCount",
   "visibleItemCount",
   "latestVisibleMessage",

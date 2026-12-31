@@ -35,6 +35,8 @@ export interface PhoneModelProgress {
 
 export interface PhoneModel extends PhoneModelProgress {
   readonly totalBytes: number;
+  /** What the model and the copies iOS makes of it take on this iPhone now. */
+  readonly usedBytes?: number | undefined;
   /** False on an iPhone with too little memory or without a Neural Engine. */
   readonly supported: boolean;
   /** Whether iOS gives the keyboard enough memory. Left out until the keyboard has measured it. */
@@ -47,6 +49,8 @@ export interface DictationState {
   /** "unreadable" is not "none": the iPhone can't read its Keychain now. */
   readonly key: "saved" | "none" | "unreadable";
   readonly settings: DictationSettings;
+  /** The tones that work now; any other writes like Clean. Left out: only those that need no model. */
+  readonly tones?: readonly Tone[] | undefined;
   /** Milliseconds since 1970. Left out until the keyboard has run with Full Access. */
   readonly keyboardSeenAt?: number | undefined;
   /** Milliseconds since 1970: the earliest end of the app's and keyboard's signing. Left out without one. */

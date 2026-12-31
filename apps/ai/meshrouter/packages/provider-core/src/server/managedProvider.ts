@@ -748,14 +748,18 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   );
 
   // Probes spawn provider CLIs; starting them during server startup slows the first client load.
-  yield* (host.awaitServerReady ?? Effect.void).pipe(
-    Effect.andThen(
-      // Read under the lock, so a settings check in flight cannot be overwritten with older settings.
-      refreshSemaphore.withPermits(1)(
-        Ref.get(settingsRef).pipe(
-          Effect.flatMap((settings) => applySnapshotBase(settings, { forceRefresh: true })),
-        ),
+  // Read under the lock, so a settings check in flight cannot be overwritten with older settings.
+  const runFirstCheck = refreshSemaphore
+    .withPermits(1)(
+      Ref.get(settingsRef).pipe(
+        Effect.flatMap((settings) => applySnapshotBase(settings, { forceRefresh: true })),
       ),
+    )
+    .pipe(Effect.ignoreCause({ log: true }));
+  yield* (host.awaitServerReady ?? Effect.void).pipe(
+    Effect.andThen(Ref.get(snapshotStateRef)),
+    Effect.flatMap(({ snapshot }) =>
+      host.paceFirstCheck ? host.paceFirstCheck(snapshot, runFirstCheck) : runFirstCheck,
     ),
     Effect.ignoreCause({ log: true }),
     Effect.ensuring(Deferred.succeed(firstCheck, undefined)),

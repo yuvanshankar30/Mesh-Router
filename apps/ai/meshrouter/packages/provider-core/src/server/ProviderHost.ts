@@ -1,6 +1,7 @@
 import type { BackgroundScope } from "@t3tools/contracts/background";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings, ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -45,6 +46,11 @@ export class ProviderHost extends Context.Service<
     readonly shouldRunBackgroundWork: (scope: BackgroundScope) => Effect.Effect<boolean>;
     /** Completes once server startup finishes; first provider checks wait for it. */
     readonly awaitServerReady?: Effect.Effect<void>;
+    /** Runs a provider's first check, perhaps later so that starting programs take turns. */
+    readonly paceFirstCheck?: (
+      provider: ServerProvider,
+      check: Effect.Effect<void>,
+    ) => Effect.Effect<void>;
     /** Whether another server is running on this base directory, sharing its tools and caches. */
     readonly isBaseDirShared?: Effect.Effect<boolean>;
     /** Absolute attachment path, or null if the ID does not resolve inside attachmentsDir. */

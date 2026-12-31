@@ -297,7 +297,7 @@ export function McpServerSheet(props: {
             }}
           >
             <ListSection
-              title={gt`Environments`}
+              title={gt`Computers`}
               separated
               problem={environmentProblem}
               {...(fixedNote === null ? {} : { footer: m(fixedNote) })}

@@ -141,9 +141,9 @@ struct PromptView: View {
                     Text(notice).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
-                if let plain = notices.plainWords {
+                if notices.plainWords != nil {
                     Button("Use plain words") {
-                        text = Dictation.adding(plain, to: text)
+                        text = notices.usingPlainWords(in: text)
                     }
                 }
                 if let problem = notices.problem {
@@ -235,7 +235,7 @@ struct PromptView: View {
             do {
                 let heard = try await dictation.transcribe(dictation.sound)
                 if let plain = heard.plainWords {
-                    notices.showNothingToWrite(plain)
+                    notices.showNothingToWrite(plain, joinsText: adding)
                     step = .checking
                     return AccessibilityNotification.Announcement("Nothing to write.").post()
                 }

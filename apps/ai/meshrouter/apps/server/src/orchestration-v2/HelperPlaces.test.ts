@@ -122,6 +122,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly persisted?: {
     readonly cwd: string;
     readonly database: string;
+    readonly home?: string;
     readonly reopen?: boolean;
   };
 }) {
@@ -208,6 +209,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         name: "helper-places",
         adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
         settings: limits,
+        ...(limits.persisted?.home === undefined ? {} : { home: limits.persisted.home }),
         ...(wakes === undefined ? {} : { continuationRequests: wakes }),
         ...(limits.persisted === undefined
           ? {}
@@ -1545,6 +1547,25 @@ describe("helper limits", () => {
       });
       assert.match(yield* server.refusal("delegate_task", server.task("one-more")), RUNNING);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("a job that sent work elsewhere is still known after a restart", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* checkpointWorkspace("sent-job-restart");
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "sent-job-home-" });
+      const persisted = { cwd, home, database: path.join(home, "state.sqlite") };
+      yield* Effect.gen(function* () {
+        const { helperPlaces } = (yield* makeServer({ persisted })).orchestrator;
+        assert.isFalse(yield* helperPlaces.startedElsewhere(lead));
+        yield* yield* helperPlaces.hold("sent", lead);
+      }).pipe(Effect.scoped);
+      const { helperPlaces } = (yield* makeServer({ persisted: { ...persisted, reopen: true } }))
+        .orchestrator;
+      assert.isTrue(yield* helperPlaces.startedElsewhere(lead));
+      assert.isFalse(yield* helperPlaces.startedElsewhere(ThreadId.make("thread:other")));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("Stop whole job stops the lead and its helpers, and nothing of another job", () =>

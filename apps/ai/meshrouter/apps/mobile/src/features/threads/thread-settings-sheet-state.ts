@@ -3,13 +3,18 @@ import {
   groupPickerAccounts,
   groupFavoriteModels,
   favoriteRowTarget,
+  tightestUsageWindow,
 } from "@t3tools/client-runtime/model-picker-accounts";
+import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { isProviderSnapshotPickerReady } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { pickerAccounts } from "../../lib/modelOptions";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { MessageResolver } from "../../i18n/messages";
+import { quotaLabel, usableWindows } from "../usage/usageLimitCards";
 
 export function isCatalogModelVisible(model: ModelOption): boolean {
   return !model.isRetired || model.isUnavailable === true;
@@ -154,4 +159,52 @@ export function providerSectionIsCollapsed(input: {
   readonly hasExpansionOverride: boolean;
 }): boolean {
   return input.defaultExpanded ? input.hasExpansionOverride : !input.hasExpansionOverride;
+}
+
+/** Where the model list opens: on the chosen model. A search, and a first row, start at the top. */
+export function initialModelScroll<Item extends { readonly kind: string }>(
+  items: ReadonlyArray<Item>,
+  isChosen: (item: Item) => boolean,
+  searching: boolean,
+) {
+  const index = searching ? -1 : items.findIndex((item) => item.kind === "model" && isChosen(item));
+  return index > 0 ? { index, viewPosition: 0.5 } : undefined;
+}
+
+/** The chosen model's name, and its id only when the catalog does not know it. */
+export function chosenModelName(
+  applied: { readonly shortName?: string | undefined; readonly label: string } | null,
+  selected: { readonly model: string } | null,
+): string | undefined {
+  return applied?.shortName ?? applied?.label ?? selected?.model;
+}
+
+/**
+ * An account's usage on one line: the 5-hour and the weekly allowance that apply to the model,
+ * or the tightest one of an account that reports neither.
+ */
+export function accountUsageLine(
+  provider: ServerProvider,
+  model: string | null,
+  now: number,
+  showUsed: boolean,
+  resolve: MessageResolver,
+): string | undefined {
+  const limits = provider.usageLimits;
+  if (!limits) return undefined;
+  const usable = usableWindows(provider.driver, limits, now);
+  const sides = (["session", "weekly"] as const).flatMap((kind) => {
+    const windows = usable.filter((window) => window.kind === kind);
+    const window = tightestUsageWindow(
+      { ...provider, usageLimits: { ...limits, windows } },
+      model,
+      now,
+    );
+    return window
+      ? [`${window.label} ${quotaLabel(remainingPercent(window), showUsed, resolve)}`]
+      : [];
+  });
+  if (sides.length > 0) return sides.join(" · ");
+  const tightest = tightestUsageWindow(provider, model, now);
+  return tightest ? quotaLabel(remainingPercent(tightest), showUsed, resolve) : undefined;
 }

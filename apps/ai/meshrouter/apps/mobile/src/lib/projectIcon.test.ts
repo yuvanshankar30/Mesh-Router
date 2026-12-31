@@ -1,7 +1,7 @@
 import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveProjectChipIcon } from "./projectIcon";
+import { projectIconColorClassNames, resolveProjectChipIcon } from "./projectIcon";
 
 const project = (title: string, projectIcon?: ProjectIconOverride) => ({
   title,
@@ -30,5 +30,15 @@ describe("resolveProjectChipIcon", () => {
         favicon,
       ),
     ).toEqual({ kind: "monogram", text: "LP", color: "emerald" });
+  });
+
+  it("draws letters the app made itself in grey, and picked letters in the picked color", () => {
+    const automatic = resolveProjectChipIcon(project("lucide proj"), null, () => null);
+    expect(automatic).toEqual({ kind: "monogram", text: "LP", color: null });
+    expect(projectIconColorClassNames(null)).toMatchObject({
+      text: "text-foreground-muted",
+      background: "bg-subtle",
+    });
+    expect(projectIconColorClassNames("violet").text).toBe("text-violet-500");
   });
 });

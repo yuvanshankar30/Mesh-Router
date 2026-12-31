@@ -207,8 +207,9 @@ Older versions kept this list in Firestore. Once your site runs a version that k
 `ai_mesh_sessions` collection in Firebase and let your Firestore rules refuse everything.
 
 The list has each chat's title, a one-line summary, its status, computer, AI provider, account name and times, never
-its messages. The gate keeps up to 5,000 chats per person and the apps show the newest 1,000. Connected computers fill
-it again by themselves. When someone else signs in, the apps first clear the chats and drafts they had saved.
+its messages. The gate keeps up to 5,000 chats per person and the apps show the newest 1,000. It fills again while the
+website or Mac app is open and a computer is connected. When someone else signs in, the apps first clear the chats
+and drafts they had saved.
 
 A browser, the Mac app and the Watch also clear them when your own sign-in ends, so send or copy unsent text first.
 The iPhone keeps yours if your sign-in only ran out and you connect it again with the same Google account.

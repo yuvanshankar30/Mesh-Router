@@ -42,6 +42,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isAbsolutePath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { repositoryPathFromRemoteUrl } from "@t3tools/source-control-core/server/SourceControlProvider";
 
+import { savedApiAccountVariables } from "../apiProviders/apiAccountSettings.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -2359,10 +2360,12 @@ export const make = Effect.gen(function* () {
 
         let homePath: string;
         if (source === "pi") {
-          const environment = yield* mergeProviderInstanceEnvironment(
-            instance.environment,
-            hostEnvironment,
-          ).pipe(Effect.provideService(HostProcess.HomeDirectory, homeDir));
+          const environment = {
+            ...(yield* mergeProviderInstanceEnvironment(instance.environment, hostEnvironment).pipe(
+              Effect.provideService(HostProcess.HomeDirectory, homeDir),
+            )),
+            ...savedApiAccountVariables(path, serverConfig.stateDir, instanceId, instance),
+          };
           homePath = yield* resolvePiSessionsDir(
             environment,
             piHome(environment, homeDir, platform),

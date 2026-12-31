@@ -296,7 +296,7 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt`New threads`}>
+    <SettingsSection title={gt`New chats`}>
       <SettingsSwitchRow
         icon="square.and.pencil"
         label={gt`Use last project`}

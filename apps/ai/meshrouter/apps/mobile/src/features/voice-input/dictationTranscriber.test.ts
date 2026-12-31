@@ -243,6 +243,26 @@ it("still tries a website that doesn't answer where Apple's dictation is missing
   await expect(run.record()).resolves.toBe("website");
 });
 
+it.each([
+  { why: "doesn't answer", website: "silent", result: "website", writers: ["website"] },
+  { why: "refuses", website: refused, result: "no language", writers: [] },
+] as const)(
+  "knows before the microphone opens that Apple's language is missing, where the website $why",
+  async ({ website, result, writers }) => {
+    const run = mic({ key: "none", website });
+    run.getApple.mockResolvedValue({
+      prepare: vi.fn(async () => ({
+        locale: "en",
+        start: () => Promise.reject(new Error("no language")),
+        transcribe: async () => "apple",
+      })),
+    });
+    const text = run.record().catch((error: Error) => error.message);
+    await expect(text).resolves.toBe(result);
+    expect(run.writers).toEqual(writers);
+  },
+);
+
 it("doesn't turn to Apple when the website fails after recording", async () => {
   const run = mic({ key: "none" });
   run.website.prepare.mockResolvedValue({

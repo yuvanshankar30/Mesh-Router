@@ -1,7 +1,7 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Dialog from "../../components/ui/Dialog";
-import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
@@ -12,6 +12,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { PullRequestSheetContent } from "./PullRequestSheetContent";
+import { useRefocusEffect } from "../../lib/useRefocusEffect";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { reviewPositionLabel } from "./pullRequestDiffComments";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
@@ -47,7 +48,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
     onChangeValue: setBody,
     support: detail.data?.capabilities ?? null,
   });
-  useFocusEffect(refreshDetail);
+  useRefocusEffect(refreshDetail);
   const permissions = usePullRequestPermissions(params, detail.data);
   const stale = detail.data && detail.data.headSha !== params.headSha;
   const pending = useRef(false);
@@ -130,7 +131,7 @@ export function PullRequestInlineCommentScreen({ route }: StaticScreenProps<Inli
         maxLength={65536}
         value={body}
         onChangeText={setBody}
-        className="min-h-32 rounded-[20px] bg-grouped-card p-4 text-base text-foreground"
+        className="min-h-32 bg-grouped-card p-4 text-base text-foreground"
         style={{ textAlignVertical: "top" }}
       />
       <Text className="text-xs text-foreground-muted">

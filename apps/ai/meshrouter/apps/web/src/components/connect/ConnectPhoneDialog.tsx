@@ -24,10 +24,12 @@ import { Spinner } from "../ui/spinner";
 
 // Commands, typed from the MeshRouter folder. They stay as they are in every language.
 const MAC_SERVICE_COMMAND = "apps/ai/ops/mac/meshrouter.sh lan on";
+const WINDOWS_LAN_FILE = String.raw`C:\meshrouter\lan`;
 const SERVE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan";
 const TAILSCALE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale";
-// The background Mac server keeps its data in its own folder, so `pair` has to be told.
+// A background server keeps its data in its own folder, so `pair` has to be told.
 const MAC_TAILSCALE_COMMAND = `${TAILSCALE_COMMAND} --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`;
+const WINDOWS_TAILSCALE_COMMAND = String.raw`${TAILSCALE_COMMAND} --base-dir C:\meshrouter\t3`;
 
 function Command({ children }: { children: string }) {
   return (
@@ -51,6 +53,13 @@ function Unreachable() {
       </p>
       <Command>{MAC_SERVICE_COMMAND}</Command>
       <p>
+        <T>
+          Same Wi-Fi, with MeshRouter running in the background on Windows. Make this empty file,
+          then restart the task "MeshRouter Server":
+        </T>
+      </p>
+      <Command>{WINDOWS_LAN_FILE}</Command>
+      <p>
         <T>Same Wi-Fi, when you start MeshRouter yourself. Stop it first:</T>
       </p>
       <Command>{SERVE_COMMAND}</Command>
@@ -61,6 +70,10 @@ function Unreachable() {
         <T>With MeshRouter running in the background on a Mac:</T>
       </p>
       <Command>{MAC_TAILSCALE_COMMAND}</Command>
+      <p>
+        <T>With MeshRouter running in the background on Windows:</T>
+      </p>
+      <Command>{WINDOWS_TAILSCALE_COMMAND}</Command>
       <p>
         <T>When you start MeshRouter yourself:</T>
       </p>

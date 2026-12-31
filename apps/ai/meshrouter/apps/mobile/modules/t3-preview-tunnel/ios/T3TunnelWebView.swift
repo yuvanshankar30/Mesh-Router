@@ -4,7 +4,7 @@ import WebKit
 
 /// A webview whose loopback is another environment's: `localhost` requests go to a SOCKS
 /// listener in this process, which carries each connection over the environment's tunnel.
-final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
+final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
   let onAccessRequest = EventDispatcher()
   let onNavigationChange = EventDispatcher()
   let onLoadError = EventDispatcher()
@@ -22,6 +22,11 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
   private var scrolledDistance: CGFloat = 0
   private var lastOffsetY: CGFloat = 0
   private var topInset: CGFloat = 0
+  private var keyboardShown = false
+  private var reportedProgress: Double = 0
+  private var lastCrash: Date?
+  /// Whether the load under way, or the last one, got as far as showing its page.
+  private var committed = false
 
   /// JavaScript remounts the view for another environment, so only the first one counts.
   func setEnvironment(_ environmentId: String) {
@@ -40,6 +45,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
       .store(proxyPort: proxyPort)
     let webView = WKWebView(frame: bounds, configuration: configuration)
     webView.navigationDelegate = self
+    webView.uiDelegate = self
     webView.allowsBackForwardNavigationGestures = true
     // The page scrolls under the browser bar, like Safari; `topInset` keeps its top clear.
     webView.scrollView.contentInsetAdjustmentBehavior = .never
@@ -52,6 +58,12 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
       webView.observe(\.url) { [weak self] _, _ in self?.reportNavigation() },
       webView.observe(\.title) { [weak self] _, _ in self?.reportNavigation() },
       webView.observe(\.isLoading) { [weak self] _, _ in self?.reportNavigation() },
+      webView.observe(\.estimatedProgress) { [weak self] webView, _ in
+        guard let self,
+          T3PreviewUrls.progressStep(webView.estimatedProgress) != self.reportedProgress
+        else { return }
+        self.reportNavigation()
+      },
       webView.observe(\.canGoBack) { [weak self] _, _ in self?.reportNavigation() },
       webView.observe(\.canGoForward) { [weak self] _, _ in self?.reportNavigation() },
       webView.observe(\.themeColor) { [weak self] _, _ in self?.reportNavigation() },
@@ -60,22 +72,39 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
         self?.reportScroll(scrollView)
       },
     ]
+    for name in [
+      UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification,
+    ] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(keyboardChanged(_:)), name: name, object: nil)
+    }
     if let pendingUrl { load(pendingUrl) }
+  }
+
+  /// WebKit makes room for the keyboard itself, so the home indicator's room goes away with it.
+  @objc private func keyboardChanged(_ notification: Notification) {
+    keyboardShown = notification.name == UIResponder.keyboardWillShowNotification
+    if let webView { applyBottomInsets(to: webView) }
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
     webView?.frame = bounds
-    if let webView { applyIndicatorInsets(to: webView) }
+    if let webView { applyBottomInsets(to: webView) }
   }
 
   override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
-    if let webView { applyIndicatorInsets(to: webView) }
+    if let webView { applyBottomInsets(to: webView) }
   }
 
-  /// The scroll indicator runs from under the bar to above the home indicator.
-  private func applyIndicatorInsets(to webView: WKWebView) {
+  /// The end of a page rests above the home indicator, and the scroll indicator runs from under
+  /// the bar to there.
+  private func applyBottomInsets(to webView: WKWebView) {
+    let bottom = keyboardShown ? 0 : safeAreaInsets.bottom
+    if webView.scrollView.contentInset.bottom != bottom {
+      webView.scrollView.contentInset.bottom = bottom
+    }
     let insets = UIEdgeInsets(top: topInset, left: 0, bottom: safeAreaInsets.bottom, right: 0)
     if webView.scrollView.verticalScrollIndicatorInsets != insets {
       webView.scrollView.verticalScrollIndicatorInsets = insets
@@ -91,6 +120,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     guard let target = URL(string: url).map(T3Loopback.standIn), webView.url != target else {
       return
     }
+    failedUrl = nil
     requestedUrl = target
     webView.load(URLRequest(url: target))
   }
@@ -102,6 +132,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
       return
     }
     guard let target = URL(string: url).map(T3Loopback.standIn) else { return }
+    failedUrl = nil
     requestedUrl = target
     webView.load(URLRequest(url: target))
   }
@@ -117,12 +148,13 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     let scrollView = webView.scrollView
     let atTop = scrollView.contentOffset.y <= -scrollView.contentInset.top + 1
     scrollView.contentInset.top = topInset
-    applyIndicatorInsets(to: webView)
+    applyBottomInsets(to: webView)
     if atTop { scrollView.contentOffset.y = -topInset }
   }
 
   func goBack() { webView?.goBack() }
   func goForward() { webView?.goForward() }
+  func stopLoading() { webView?.stopLoading() }
   // After a failed load the webview may show no page or the previous one, so retry what failed.
   func reload() {
     guard let environmentId else { return reloadPage() }
@@ -134,7 +166,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
   private func reloadPage() {
     guard let webView else { return }
     if let target = failedUrl ?? (webView.url == nil ? requestedUrl : nil) {
-      failedUrl = nil
+      // Stopping a retry before commit still leaves the previous page current.
       webView.load(URLRequest(url: target))
     } else {
       webView.reload()
@@ -162,12 +194,17 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     onPageScroll(["y": y])
   }
 
-  private func reportNavigation() {
+  /// `finished` marks a page that loaded well, which is what takes an error cover away.
+  private func reportNavigation(finished: Bool = false) {
     guard let webView else { return }
+    reportedProgress = T3PreviewUrls.progressStep(webView.estimatedProgress)
     onNavigationChange([
       "url": webView.url.map(T3Loopback.shown)?.absoluteString ?? "",
       "title": webView.title ?? "",
       "loading": webView.isLoading,
+      "progress": reportedProgress,
+      "finished": finished,
+      "committed": committed,
       "canGoBack": webView.canGoBack,
       "canGoForward": webView.canGoForward,
       // What Safari tints its bar with: the page's theme-color, else its background.
@@ -189,7 +226,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     withError error: Error
   ) {
     let nsError = error as NSError
-    if !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) {
+    if !T3PreviewUrls.isCancellation(domain: nsError.domain, code: nsError.code) {
       let failing = nsError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String
       failedUrl = failing.flatMap(URL.init(string:)) ?? requestedUrl
     }
@@ -204,24 +241,159 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
   ) {
-    guard let url = navigationAction.request.url,
-      let scheme = url.scheme?.lowercased(),
-      Self.allowedSchemes.contains(scheme)
-    else { return decisionHandler(.cancel) }
-    guard navigationAction.targetFrame?.isMainFrame ?? true,
-      T3Loopback.standIn(url) != url
-    else { return decisionHandler(.allow) }
+    guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+      return decisionHandler(.cancel)
+    }
+    if T3PreviewUrls.opensAnotherApp(url) {
+      // Only a tapped link leaves this app; a page cannot send the person away by itself.
+      if navigationAction.navigationType == .linkActivated { UIApplication.shared.open(url) }
+      return decisionHandler(.cancel)
+    }
+    guard Self.allowedSchemes.contains(scheme) else { return decisionHandler(.cancel) }
+    guard navigationAction.targetFrame?.isMainFrame ?? true else { return decisionHandler(.allow) }
+    if navigationAction.navigationType == .linkActivated || navigationAction.navigationType == .backForward {
+      failedUrl = nil
+    }
+    var target = T3Loopback.standIn(url)
+    if target == url {
+      // A form's body cannot be rewritten, so only a plain visit is.
+      guard navigationAction.request.httpMethod ?? "GET" == "GET",
+        let restored = T3PreviewUrls.restoringLocalhost(url)
+      else { return decisionHandler(.allow) }
+      target = restored
+    }
     decisionHandler(.cancel)
-    // The same request at the stand-in host, so a form keeps its method, headers and body.
+    // The same request at the new address, so a form keeps its method, headers and body.
     var request = navigationAction.request
-    let target = T3Loopback.standIn(url)
     request.url = target
     requestedUrl = target
     webView.load(request)
   }
 
+  func webView(
+    _ webView: WKWebView,
+    decidePolicyFor navigationResponse: WKNavigationResponse,
+    decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+  ) {
+    if navigationResponse.canShowMIMEType { return decisionHandler(.allow) }
+    decisionHandler(.cancel)
+    guard navigationResponse.isForMainFrame else { return }
+    onLoadError([
+      "code": 0,
+      "description": "",
+      "url": navigationResponse.response.url.map(T3Loopback.shown)?.absoluteString ?? "",
+      "cause": "download",
+    ])
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    let now = Date()
+    let reloads = T3PreviewUrls.reloadsAfterCrash(last: lastCrash, now: now)
+    lastCrash = now
+    committed = false
+    if reloads { return reload() }
+    onLoadError([
+      "code": 0,
+      "description": "",
+      "url": webView.url.map(T3Loopback.shown)?.absoluteString ?? "",
+      "cause": "crashed",
+    ])
+  }
+
+  /// A link or script that asks for a new window opens here: there is only this one.
+  func webView(
+    _ webView: WKWebView,
+    createWebViewWith configuration: WKWebViewConfiguration,
+    for navigationAction: WKNavigationAction,
+    windowFeatures: WKWindowFeatures
+  ) -> WKWebView? {
+    if T3PreviewUrls.isWeb(navigationAction.request.url) { webView.load(navigationAction.request) }
+    return nil
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptAlertPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable () -> Void
+  ) {
+    let reply = T3PanelReply<Bool>(unanswered: false) { _ in completionHandler() }
+    let alert = panel(from: frame, message: message)
+    alert.addAction(
+      UIAlertAction(title: Self.systemText("OK"), style: .default) { _ in reply.send(true) })
+    show(alert)
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptConfirmPanelWithMessage message: String,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+  ) {
+    let reply = T3PanelReply<Bool>(unanswered: false, completionHandler)
+    let alert = panel(from: frame, message: message)
+    alert.addAction(
+      UIAlertAction(title: Self.systemText("Cancel"), style: .cancel) { _ in reply.send(false) })
+    alert.addAction(
+      UIAlertAction(title: Self.systemText("OK"), style: .default) { _ in reply.send(true) })
+    show(alert)
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    runJavaScriptTextInputPanelWithPrompt prompt: String,
+    defaultText: String?,
+    initiatedByFrame frame: WKFrameInfo,
+    completionHandler: @escaping @MainActor @Sendable (String?) -> Void
+  ) {
+    let reply = T3PanelReply<String?>(unanswered: nil, completionHandler)
+    let alert = panel(from: frame, message: prompt)
+    alert.addTextField { $0.text = defaultText }
+    alert.addAction(
+      UIAlertAction(title: Self.systemText("Cancel"), style: .cancel) { _ in reply.send(nil) })
+    alert.addAction(
+      UIAlertAction(title: Self.systemText("OK"), style: .default) { [weak alert] _ in
+        reply.send(alert?.textFields?.first?.text ?? "")
+      })
+    show(alert)
+  }
+
+  private func panel(from frame: WKFrameInfo, message: String) -> UIAlertController {
+    UIAlertController(
+      title: T3PreviewUrls.panelTitle(host: frame.securityOrigin.host),
+      message: message,
+      preferredStyle: .alert
+    )
+  }
+
+  /// With nowhere to show it the alert is dropped, which answers the page at once.
+  private func show(_ alert: UIAlertController) {
+    var presenter = window?.rootViewController
+    while let next = presenter?.presentedViewController, !next.isBeingDismissed { presenter = next }
+    presenter?.present(alert, animated: true)
+  }
+
+  /// The button words iOS already has in the person's language.
+  private static func systemText(_ key: String) -> String {
+    Bundle(for: UIAlertController.self).localizedString(forKey: key, value: key, table: nil)
+  }
+
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    committed = false
+  }
+
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
     failedUrl = nil
+    committed = true
+    // Clear until now, so the app's sheet shows rather than a white flash. From here a page
+    // without its own colours needs white under its black text, also in dark mode.
+    webView.isOpaque = true
+    webView.backgroundColor = .white
+    reportNavigation()
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    reportNavigation(finished: true)
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -230,7 +402,8 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
 
   private func reportError(_ error: Error) {
     let error = error as NSError
-    if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
+    if T3PreviewUrls.isCancellation(domain: error.domain, code: error.code) { return }
+    committed = false
     let failingUrl = (error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String)
       .flatMap(URL.init(string:)).map(T3Loopback.shown)?.absoluteString
     onLoadError([
@@ -351,40 +524,30 @@ private final class T3EnvironmentProxy {
   }
 }
 
-private struct WeakView {
-  weak var view: T3TunnelWebView?
+/// WebKit crashes the app when a page's panel is never answered, so one that goes away without
+/// a button press answers itself.
+@MainActor
+private final class T3PanelReply<Value: Sendable> {
+  private var handler: (@MainActor @Sendable (Value) -> Void)?
+  private let unanswered: Value
+
+  init(unanswered: Value, _ handler: @escaping @MainActor @Sendable (Value) -> Void) {
+    self.unanswered = unanswered
+    self.handler = handler
+  }
+
+  func send(_ value: Value) {
+    handler?(value)
+    handler = nil
+  }
+
+  deinit {
+    guard let handler else { return }
+    let value = unanswered
+    Task { @MainActor in handler(value) }
+  }
 }
 
-/// Real iPhones never send loopback addresses to a webview's proxy (the simulator does), so the
-/// view loads them under a stand-in host the proxy does carry, and shows `localhost` instead.
-/// It is as long as `localhost`, so the proxy can swap the two in plain HTTP without
-/// changing a message's length.
-enum T3Loopback {
-  static let standInHost = "t3lo.test"
-
-  static func isLoopbackHost(_ host: String) -> Bool {
-    let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-    if host == "localhost" || host.hasSuffix(".localhost") { return true }
-    if let address = IPv4Address(host) { return address.rawValue.first == 127 }
-    if let address = IPv6Address(host) { return address.isLoopback }
-    return false
-  }
-
-  static func standIn(_ url: URL) -> URL {
-    guard let host = url.host(percentEncoded: false), isLoopbackHost(host) else { return url }
-    return replacingHost(url, with: standInHost)
-  }
-
-  static func shown(_ url: URL) -> URL {
-    guard url.host(percentEncoded: false)?.lowercased() == standInHost else { return url }
-    return replacingHost(url, with: "localhost")
-  }
-
-  private static func replacingHost(_ url: URL, with host: String) -> URL {
-    guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-      return url
-    }
-    components.host = host
-    return components.url ?? url
-  }
+private struct WeakView {
+  weak var view: T3TunnelWebView?
 }

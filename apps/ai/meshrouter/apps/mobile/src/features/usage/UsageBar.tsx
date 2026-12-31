@@ -1,12 +1,21 @@
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
+import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { UsageTone } from "../../lib/usageTone";
+import type { UsageLimitLine } from "./usageLimitCards";
 
 const FILL = {
   normal: "bg-bar-fill",
-  low: "bg-status-waiting",
+  low: "bg-status-waiting-dot",
   critical: "bg-status-failed",
+} as const satisfies Record<UsageTone, string>;
+
+const QUOTA = {
+  normal: "text-foreground",
+  low: "text-status-waiting",
+  critical: "text-status-failed",
 } as const satisfies Record<UsageTone, string>;
 
 const HEIGHT = 6;
@@ -25,6 +34,46 @@ export function UsageBar(props: { readonly percent: number; readonly tone: Usage
           className={cn("h-full rounded-full", FILL[props.tone])}
           style={{ width: `${props.percent}%`, minWidth: HEIGHT }}
         />
+      ) : null}
+    </View>
+  );
+}
+
+/** A window's name, how much of it is left and when it starts again, over its bar. */
+export function UsageLine({ line }: { readonly line: UsageLimitLine }) {
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  return (
+    <View>
+      <View className="flex-row flex-wrap items-baseline gap-x-[8px]">
+        {line.label ? <Text textRole="rowDetail">{line.label}</Text> : null}
+        <Text
+          textRole="rowDetail"
+          className={cn(
+            "shrink tabular-nums",
+            line.window ? cn("font-t3-medium", QUOTA[line.tone]) : "text-foreground-muted",
+          )}
+        >
+          {line.quota}
+        </Text>
+        {line.reset ? (
+          // Beside the quota when it fits, and on a line of its own when it does not.
+          <Text
+            textRole="rowDetail"
+            className={cn("tabular-nums text-foreground-muted", largeText ? "w-full" : "ml-auto")}
+          >
+            {line.reset}
+          </Text>
+        ) : null}
+      </View>
+      {line.description ? (
+        <Text textRole="rowDetail" className="text-foreground-muted">
+          {line.description}
+        </Text>
+      ) : null}
+      {line.window ? (
+        <View className="mt-[6px]">
+          <UsageBar percent={line.percent} tone={line.tone} />
+        </View>
       ) : null}
     </View>
   );

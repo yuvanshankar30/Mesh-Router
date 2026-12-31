@@ -1,7 +1,7 @@
 # Performance regression checks
 
-One benchmark per surface, a gate on wire size, and a startup profiler. The two CI rows name MeshRouter's
-workflows, which are not in this repo. `checks.sh server` still runs the payload budget tests; nothing
+One benchmark per surface, a gate on wire size, and a startup profiler. The two CI rows name the original
+project's workflows, which are not in this repo. `checks.sh server` still runs the payload budget tests; nothing
 here runs the startup chunk check:
 
 | Checks                     | Run                               | Source                                                                                                                               |
@@ -38,8 +38,7 @@ and client-side subscription, prefetch, Ack, and refetch efficiency is enforced 
 [`wireEfficiency.test.ts`](../../packages/client-runtime/benchmarks/wireEfficiency.test.ts). Run
 `vp run report:wire run --out <path>` and `vp run report:wire compare <before> <after>` locally
 whenever changing wire schemas, RPC streaming, compression, config/settings/shell sync, or client
-query/subscription wiring; MeshRouter's CI publishes all three measurements in the single PR comment managed by
-its `thread-transfer-report.yml`.
+query/subscription wiring; MeshRouter's own checks publish none of these measurements.
 
 Core wire invariants:
 

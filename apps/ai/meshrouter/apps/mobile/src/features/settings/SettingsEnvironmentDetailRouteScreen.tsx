@@ -216,7 +216,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   }
 
   return (
-    <SettingsScreen title={environment?.environmentLabel ?? gt`Environment`}>
+    <SettingsScreen title={environment?.environmentLabel ?? gt`Computer`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
@@ -232,6 +232,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
             <SettingsSection title={gt`Connection`}>
               <ConnectionEnvironmentRow
                 environment={environment}
+                wholeAddress
                 expanded={connectionExpanded}
                 onToggle={() => setConnectionExpanded((value) => !value)}
                 onReconnect={connections.onReconnectEnvironment}
@@ -351,8 +352,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     !supportsEnvironmentUpdate(config.environment.capabilities) ? (
                       <Text className="text-sm text-foreground-muted">
                         {capabilities?.serverSelfUpdate === "desktop-managed"
-                          ? gt`Update the desktop app on this machine.`
-                          : gt`Update and restart ${{ product: "MeshRouter" }} on this machine.`}
+                          ? gt`Update the desktop app on this computer.`
+                          : gt`Update and restart ${{ product: "MeshRouter" }} on this computer.`}
                       </Text>
                     ) : null}
                   </View>

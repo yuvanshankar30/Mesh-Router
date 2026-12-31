@@ -58,7 +58,12 @@ export function createDictationTranscriber(input: {
   readonly onOutcome: (outcome: DictationOutcome) => void;
   readonly newJobId: () => string;
 }): VoiceTranscriber {
-  type WithoutKey = { readonly writer: MicWriter; readonly transcriber: VoiceTranscriber };
+  type WithoutKey = {
+    readonly writer: MicWriter;
+    readonly transcriber: VoiceTranscriber;
+    /** Writes when Apple's dictation can't get its language. */
+    readonly otherwise?: WithoutKey;
+  };
   // From `check` to the `prepare` that follows it, so the website is asked once per recording.
   let chosen: WithoutKey | null = null;
 
@@ -73,10 +78,30 @@ export function createDictationTranscriber(input: {
     throwIfVoiceTranscriptionAborted(options.signal);
     const apple = await input.getApple();
     throwIfVoiceTranscriptionAborted(options.signal);
-    if (apple) return { writer: "apple", transcriber: apple };
+    if (apple) {
+      const otherwise = refusal === undefined ? { otherwise: website } : {};
+      return { writer: "apple", transcriber: apple, ...otherwise };
+    }
     if (refusal !== undefined) throw refusal;
     // No answer and no Apple dictation here: the website is the only one left to try.
     return website;
+  }
+
+  async function prepareWithoutKey(
+    { writer, transcriber, otherwise }: WithoutKey,
+    options: VoiceTranscriptionOptions,
+  ) {
+    try {
+      const prepared = await transcriber.prepare(options);
+      // Apple may still have to load the language. The microphone waits for it: a failure while the
+      // person talks would throw the recording away.
+      if (writer === "apple") await prepared.start?.("", options);
+      input.onWriter(writer);
+      return { writer, prepared };
+    } catch (error) {
+      if (!otherwise || options.signal.aborted) throw error;
+      return prepareWithoutKey(otherwise, options);
+    }
   }
 
   return {
@@ -151,9 +176,10 @@ export function createDictationTranscriber(input: {
       };
       if (!staysOnPhone(state)) {
         if (key === "none") {
-          const { writer, transcriber } = chosen ?? (await chooseWithoutKey(options));
-          input.onWriter(writer);
-          const prepared = await transcriber.prepare(options);
+          const { writer, prepared } = await prepareWithoutKey(
+            chosen ?? (await chooseWithoutKey(options)),
+            options,
+          );
           if (writer === "apple") return prepared;
           return {
             ...prepared,

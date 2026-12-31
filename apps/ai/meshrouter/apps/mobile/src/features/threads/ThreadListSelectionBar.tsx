@@ -485,7 +485,7 @@ function ThreadListSelectionBar(props: {
 
   const countLabel =
     selectedCount === 0
-      ? gt`Select threads`
+      ? gt`Select chats`
       : gt`${plural(
           { count: selectedCount },
           {

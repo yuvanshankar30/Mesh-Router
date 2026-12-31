@@ -1,14 +1,12 @@
-import { HStack, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
   accessibilityLabel,
   containerBackground,
   environment,
-  fixedSize,
   font,
   foregroundStyle,
   frame,
-  layoutPriority,
   lineLimit,
   progressViewStyle,
   tint,
@@ -37,8 +35,8 @@ function SubscriptionUsage(
   const accessory = family === "accessoryRectangular";
   const compact =
     family === "systemSmall" || accessory || widgetEnvironment.levelOfDetail === "simplified";
-  const dense = family === "systemSmall" || family === "systemMedium";
-  const limit = family === "systemExtraLarge" ? 6 : family === "systemLarge" ? 4 : 2;
+  // How many accounts fit.
+  const limit = compact ? 2 : family === "systemExtraLarge" ? 8 : family === "systemLarge" ? 7 : 3;
   const monochrome =
     widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
   const mode = props.theme?.mode;
@@ -60,15 +58,10 @@ function SubscriptionUsage(
     refresh: "Open T3 to refresh",
     noSessionLimit: "No session limit reported",
     noWeeklyLimit: "No weekly limit reported",
-    subscriptionRemaining: "Subscription remaining",
-    percentLeft: "{remaining}% left",
-    windowPercentLeft: "{window} · {remaining}% left",
-    notApplicable: "N/A",
-    openApp: "Open T3",
     noLimits: "No subscription limits available.",
     asOf: "As of {time}",
+    nextReset: "Next reset {time}",
     tapToConnect: "Tap to connect in T3",
-    providerAccessibility: "{provider}. {detail}.",
     windowAccessibility: "{provider}, {window}, {remaining} percent remaining. {reset}. {detail}.",
     moreInApp: {} as Record<string, string>,
   };
@@ -78,7 +71,24 @@ function SubscriptionUsage(
     // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
     { name: "Claude", detail: "Open T3 to connect", windows: [], expiresAt: 0 },
   ];
-  const columns = providers.map((provider) => {
+
+  type Cell = { label: string; remaining: number; reset?: string | undefined };
+  type Account = {
+    provider: string;
+    name: string;
+    detail: string;
+    /** Whether the widget shows both the 5-hour and the weekly limit, not one the person chose. */
+    both: boolean;
+    /** Its numbers are too old to show, although another account's are not. */
+    stale: boolean;
+    checkedAt?: number | undefined;
+    session?: Cell;
+    weekly?: Cell;
+    others: Cell[];
+  };
+  const accounts: Account[] = [];
+  const notes: { provider: string; detail: string }[] = [];
+  for (const provider of [...providers].sort((a, b) => a.name.localeCompare(b.name))) {
     const stale = provider.windows.length > 0 && now >= provider.expiresAt;
     const period =
       widgetEnvironment.configuration?.[
@@ -87,192 +97,216 @@ function SubscriptionUsage(
     const windows = stale
       ? []
       : provider.windows.filter((window) => period === "auto" || window.kind === period);
-    const tightest = windows.reduce<(typeof windows)[number] | undefined>(
-      (result, window) => (!result || window.remaining < result.remaining ? window : result),
-      undefined,
-    );
-    const compactWindows = [
-      windows.find((window) => window.kind === "session"),
-      windows.find((window) => window.kind === "weekly"),
-    ].filter((window) => window !== undefined);
-    const shown =
-      accessory || widgetEnvironment.levelOfDetail === "simplified"
-        ? tightest
-          ? [tightest]
-          : []
-        : family === "systemSmall" && compactWindows.length > 0
-          ? compactWindows
-          : period === "auto" && compactWindows.length > 0
-            ? [
-                ...compactWindows,
-                ...windows.filter((window) => !compactWindows.includes(window)),
-              ].slice(0, limit)
-            : windows.slice(0, limit);
-    const detail = stale
-      ? text.refresh
-      : period !== "auto" && windows.length === 0 && provider.windows.length > 0
-        ? period === "session"
-          ? text.noSessionLimit
-          : text.noWeeklyLimit
-        : provider.detail;
-    const hiddenCount =
-      (period === "auto" ? (provider.totalWindows ?? windows.length) : windows.length) - limit;
-    const barModifiers = [
-      progressViewStyle("linear"),
-      frame({ height: 4 }),
-      ...(monochrome ? [] : [tint(provider.name === "Claude" ? "#d97757" : "#8e8e93")]),
-    ];
-    if (accessory) {
-      return (
-        <VStack
-          key={provider.name}
-          alignment="leading"
-          spacing={2}
-          modifiers={[
-            accessibilityElement("ignore"),
-            accessibilityLabel(
-              tightest
-                ? text.windowAccessibility
-                    .replace("{provider}", provider.name)
-                    .replace("{window}", tightest.label)
-                    .replace("{remaining}", String(tightest.remaining))
-                    .replace("{reset}", tightest.reset)
-                    .replace("{detail}", provider.detail)
-                : text.providerAccessibility
-                    .replace("{provider}", provider.name)
-                    .replace("{detail}", detail),
-            ),
-          ]}
-        >
-          <HStack spacing={4}>
-            <Text
-              modifiers={[
-                font({ textStyle: "caption", weight: "semibold" }),
-                lineLimit(1),
-                foregroundStyle(primary),
-              ]}
-            >
-              {provider.name}
-              {tightest ? ` · ${tightest.label}` : ""}
-            </Text>
-            <Spacer />
-            <Text
-              modifiers={[
-                font({ textStyle: "caption", weight: "semibold" }),
-                lineLimit(1),
-                layoutPriority(1),
-                foregroundStyle(primary),
-              ]}
-            >
-              {tightest
-                ? text.percentLeft.replace("{remaining}", String(tightest.remaining))
-                : period !== "auto" && !stale && provider.windows.length > 0
-                  ? text.notApplicable
-                  : text.openApp}
-            </Text>
-          </HStack>
-          {tightest ? (
-            <ProgressView value={tightest.remaining / 100} modifiers={barModifiers} />
-          ) : null}
-        </VStack>
-      );
+    const byName = new Map<string, Account>();
+    // The snapshot lists accounts under each window; the widget lists windows under each account.
+    for (const window of windows) {
+      // A snapshot stored by an earlier version may have no accounts, only the total.
+      const members = window.accounts ?? [
+        {
+          name: "",
+          remaining: window.remaining,
+          reset: undefined,
+          checkedAt: undefined,
+          expiresAt: undefined,
+        },
+      ];
+      for (const member of members) {
+        if (member.remaining === undefined) continue;
+        const account = byName.get(member.name) ?? {
+          provider: provider.name,
+          name: member.name,
+          detail: provider.detail,
+          both: period === "auto",
+          stale: now >= (member.expiresAt ?? provider.expiresAt),
+          checkedAt: member.checkedAt,
+          others: [],
+        };
+        byName.set(member.name, account);
+        const cell = { label: window.label, remaining: member.remaining, reset: member.reset };
+        if (window.kind === "session" && !window.scoped && !account.session) account.session = cell;
+        else if (window.kind === "weekly" && !window.scoped && !account.weekly)
+          account.weekly = cell;
+        else account.others.push(cell);
+      }
     }
-    return (
-      <VStack
-        key={provider.name}
-        alignment="leading"
-        spacing={dense ? 1 : compact ? 2 : 4}
-        modifiers={[
-          frame({ maxWidth: Infinity, alignment: "leading" }),
-          fixedSize({ horizontal: false, vertical: true }),
-        ]}
-      >
-        <Text
-          modifiers={[
-            font({ textStyle: compact ? "caption" : "headline", weight: "bold" }),
-            lineLimit(1),
-            foregroundStyle(primary),
-          ]}
-        >
-          {provider.name}
-        </Text>
-        {!compact || shown.length === 0 ? (
+    if (byName.size === 0) {
+      notes.push({
+        provider: provider.name,
+        detail: stale
+          ? text.refresh
+          : period !== "auto" && provider.windows.length > 0
+            ? period === "session"
+              ? text.noSessionLimit
+              : text.noWeeklyLimit
+            : provider.detail,
+      });
+    }
+    accounts.push(...[...byName.values()].sort((a, b) => a.name.localeCompare(b.name)));
+  }
+  // The 5-hour and weekly limits; an account with neither, such as a free plan, shows its own.
+  const cellsOf = (account: Account) => {
+    const main = [account.session, account.weekly].filter((cell) => cell !== undefined);
+    return main.length > 0 ? main : account.others.slice(0, 2);
+  };
+  // One with old numbers comes last, so it only takes a place that is free.
+  const leastLeft = (account: Account) =>
+    account.stale ? 101 : Math.min(100, ...cellsOf(account).map((cell) => cell.remaining));
+  // The tightest accounts are never the hidden ones.
+  const tightest = [...accounts].sort((a, b) => leastLeft(a) - leastLeft(b)).slice(0, limit);
+  const shown = compact ? tightest : accounts.filter((account) => tightest.includes(account));
+  const hidden = accounts.length - shown.length;
+  const checks = shown.flatMap((account) => (account.stale ? [] : (account.checkedAt ?? [])));
+  const checkedAt = checks.length > 0 ? Math.min(...checks) : props.checkedAt;
+
+  const light = palette ? appearance === "light" : widgetEnvironment.colorScheme !== "dark";
+  const tintOf = (remaining: number) =>
+    monochrome || remaining > 30
+      ? undefined
+      : remaining > 10
+        ? light
+          ? "#8a5200"
+          : "#f0b429"
+        : (palette?.danger ?? (light ? "#b42318" : "#ff7a7a"));
+  const bar = (remaining: number) => (
+    <ProgressView
+      value={remaining / 100}
+      modifiers={[
+        progressViewStyle("linear"),
+        frame({ height: 4 }),
+        ...(monochrome ? [] : [tint(tintOf(remaining) ?? primary)]),
+      ]}
+    />
+  );
+  const spoken = (account: Account) =>
+    account.stale
+      ? [account.name, account.provider, text.refresh].filter(Boolean).join(", ")
+      : cellsOf(account)
+          .map((cell) =>
+            text.windowAccessibility
+              .replace("{provider}", [account.name, account.provider].filter(Boolean).join(", "))
+              .replace("{window}", cell.label)
+              .replace("{remaining}", String(cell.remaining))
+              .replace(
+                "{reset}",
+                cell.reset ? (text.nextReset ?? "{time}").replace("{time}", cell.reset) : "",
+              )
+              .replace("{detail}", account.detail),
+          )
+          .join(" ");
+  const small = (content: string, color: string, bold?: boolean) => (
+    <Text
+      modifiers={[
+        font({ textStyle: "caption2", ...(bold ? { weight: "semibold" as const } : {}) }),
+        lineLimit(1),
+        foregroundStyle(color),
+      ]}
+    >
+      {content}
+    </Text>
+  );
+  const compactRow = (account: Account) => (
+    <VStack
+      key={`${account.provider}:${account.name}`}
+      alignment="leading"
+      spacing={0}
+      modifiers={[
+        frame({ maxWidth: Infinity, alignment: "leading" }),
+        accessibilityElement("ignore"),
+        accessibilityLabel(spoken(account)),
+      ]}
+    >
+      {small([account.name, account.provider].filter(Boolean).join(" · "), primary, true)}
+      {account.stale ? small(text.refresh, secondary) : null}
+      <HStack spacing={3}>
+        {(account.stale ? [] : cellsOf(account)).flatMap((cell, index) => [
+          ...(index > 0
+            ? [
+                <Text
+                  key="between"
+                  modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary)]}
+                >
+                  ·
+                </Text>,
+              ]
+            : []),
           <Text
-            modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-          >
-            {detail === text.subscriptionRemaining ? " " : detail}
-          </Text>
-        ) : null}
-        {shown.map((window) => (
-          <VStack
-            key={window.label}
-            alignment="leading"
-            spacing={dense ? 1 : 2}
+            key={cell.label}
             modifiers={[
-              accessibilityElement("ignore"),
-              accessibilityLabel(
-                text.windowAccessibility
-                  .replace("{provider}", provider.name)
-                  .replace("{window}", window.label)
-                  .replace("{remaining}", String(window.remaining))
-                  .replace("{reset}", window.reset)
-                  .replace("{detail}", provider.detail),
-              ),
+              font({ textStyle: "caption2" }),
+              lineLimit(1),
+              foregroundStyle(tintOf(cell.remaining) ?? primary),
             ]}
           >
-            <HStack spacing={4}>
-              <Text
-                modifiers={[
-                  font({ textStyle: compact || dense ? "caption2" : "caption" }),
-                  foregroundStyle(secondary),
-                  lineLimit(1),
-                ]}
-              >
-                {window.label}
-              </Text>
-              <Spacer />
-              <Text
-                modifiers={[
-                  font({
-                    textStyle: compact || dense ? "caption2" : "caption",
-                    weight: "semibold",
-                  }),
-                  lineLimit(1),
-                  layoutPriority(1),
-                  foregroundStyle(
-                    window.remaining <= 10 && !monochrome
-                      ? (palette?.danger ??
-                          (widgetEnvironment.colorScheme === "light" ? "#b42318" : "#ff7a7a"))
-                      : primary,
-                  ),
-                ]}
-              >
-                {text.percentLeft.replace("{remaining}", String(window.remaining))}
-              </Text>
-            </HStack>
-            <ProgressView value={window.remaining / 100} modifiers={barModifiers} />
-            {!compact ? (
-              <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
-                {window.reset}
-              </Text>
-            ) : null}
-          </VStack>
-        ))}
-        {!compact && !stale && hiddenCount > 0 ? (
-          <Text
-            modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-          >
-            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text */}
-            {text.moreInApp[String(hiddenCount)] ?? `${hiddenCount} more in T3`}
+            {`${cell.label} ${cell.remaining}%`}
+          </Text>,
+        ])}
+      </HStack>
+    </VStack>
+  );
+  const column = (cell: Cell | undefined, missing: string) => (
+    <VStack
+      key={cell?.label ?? missing}
+      alignment="leading"
+      spacing={1}
+      modifiers={[frame({ maxWidth: Infinity, alignment: "leading" })]}
+    >
+      {cell ? (
+        <HStack spacing={4}>
+          {small(cell.label, secondary)}
+          <Spacer />
+          {small(`${cell.remaining}%`, tintOf(cell.remaining) ?? primary, true)}
+        </HStack>
+      ) : (
+        <Text
+          modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(2)]}
+        >
+          {missing}
+        </Text>
+      )}
+      {cell ? bar(cell.remaining) : null}
+      {cell?.reset ? (
+        <HStack spacing={2}>
+          <Image systemName="arrow.clockwise" size={8} modifiers={[foregroundStyle(secondary)]} />
+          <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
+            {cell.reset}
           </Text>
-        ) : null}
+        </HStack>
+      ) : null}
+    </VStack>
+  );
+  const wideRow = (account: Account) => (
+    <HStack
+      key={`${account.provider}:${account.name}`}
+      alignment="top"
+      spacing={8}
+      modifiers={[accessibilityElement("ignore"), accessibilityLabel(spoken(account))]}
+    >
+      <VStack
+        alignment="leading"
+        spacing={0}
+        modifiers={[frame({ width: 72, alignment: "leading" })]}
+      >
+        {small(account.name || account.provider, primary, true)}
+        {account.name ? small(account.provider, secondary) : null}
       </VStack>
-    );
-  });
+      {account.stale ? (
+        small(text.refresh, secondary)
+      ) : account.both && (account.session || account.weekly) ? (
+        <HStack alignment="top" spacing={8}>
+          {column(account.session, text.noSessionLimit)}
+          {column(account.weekly, text.noWeeklyLimit)}
+        </HStack>
+      ) : (
+        <HStack alignment="top" spacing={8}>
+          {cellsOf(account).map((cell) => column(cell, cell.label))}
+        </HStack>
+      )}
+    </HStack>
+  );
   return (
     <VStack
       alignment="leading"
-      spacing={accessory || dense ? 2 : 6}
+      spacing={accessory ? 2 : compact ? 6 : 4}
       modifiers={[
         ...(props.url ? [widgetURL(props.url)] : []),
         ...(palette
@@ -287,33 +321,34 @@ function SubscriptionUsage(
         <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle(secondary)]}>
           {text.noLimits}
         </Text>
-      ) : compact ? (
-        <VStack alignment="leading" spacing={accessory || dense ? 4 : 8}>
-          {columns}
-        </VStack>
-      ) : (
-        <HStack alignment="top" spacing={16}>
-          {columns}
-        </HStack>
-      )}
-      {!accessory ? <Spacer /> : null}
-      {!accessory ? (
-        <Text
-          modifiers={[font({ textStyle: "caption2" }), foregroundStyle(secondary), lineLimit(1)]}
-        >
-          {props.checkedAt
-            ? text.asOf.replace(
-                "{time}",
-                new Date(props.checkedAt).toLocaleString(undefined, {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  month: "short",
-                  day: "numeric",
-                }),
-              )
-            : text.tapToConnect}
-        </Text>
       ) : null}
+      {shown.map(compact ? compactRow : wideRow)}
+      {notes.slice(0, limit - shown.length).map((note) => (
+        <VStack key={note.provider} alignment="leading" spacing={0}>
+          {small(note.provider, primary, true)}
+          {small(note.detail, secondary)}
+        </VStack>
+      ))}
+      {!accessory && hidden > 0
+        ? small(text.moreInApp[String(hidden)] ?? `${hidden} more in T3`, secondary)
+        : null}
+      {!accessory ? <Spacer /> : null}
+      {!accessory
+        ? small(
+            checkedAt
+              ? text.asOf.replace(
+                  "{time}",
+                  new Date(checkedAt).toLocaleString(undefined, {
+                    hour: "numeric",
+                    minute: "2-digit",
+                    month: "short",
+                    day: "numeric",
+                  }),
+                )
+              : text.tapToConnect,
+            secondary,
+          )
+        : null}
     </VStack>
   );
 }

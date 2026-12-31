@@ -4,10 +4,11 @@ const path = require("node:path");
 // The dictation engine, which the keyboard and the Watch compile into themselves.
 const ENGINE_DIR = path.join(__dirname, "../../modules/meshrouter-dictation/ios/Engine");
 
+/** Also those in its folders. */
 function swiftFilesIn(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs
-    .readdirSync(dir)
+    .readdirSync(dir, { recursive: true })
     .filter((file) => file.endsWith(".swift"))
     .sort()
     .map((file) => path.join(dir, file));

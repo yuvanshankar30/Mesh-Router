@@ -79,7 +79,7 @@ final class LevelView: UIView {
         let step = (bounds.width - 2) / CGFloat(Self.count - 1)
         for bar in bars.indices {
             let level = isRunning ? shown(bar, at: drawnAt) : 0
-            let height = 2 + 30 * level
+            let height = 2 + max(0, bounds.height - 22) * level
             Palette.text.withAlphaComponent(0.22 + 0.78 * level).setFill()
             let frame = CGRect(x: CGFloat(bar) * step, y: bounds.midY - height / 2, width: 2, height: height)
             UIBezierPath(roundedRect: frame, cornerRadius: 1).fill()

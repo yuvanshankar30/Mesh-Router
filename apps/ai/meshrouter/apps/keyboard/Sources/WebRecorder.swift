@@ -14,9 +14,6 @@ import WebKit
 final class WebRecorder: NSObject, DictationRecorder {
     var onEvent: ((RecorderEvent) -> Void)?
 
-    /// Lockdown Mode was found while nothing was being recorded.
-    var onLocked: (() -> Void)?
-
     /// Real sound must come within this. AirPods need about 2 s, other headsets longer.
     private(set) var startLimit: TimeInterval = 3
 
@@ -240,7 +237,7 @@ final class WebRecorder: NSObject, DictationRecorder {
         }
         if type == "locked" {
             locked = true
-            if recording { report(.failed(.lockdownMode)) } else { onLocked?() }
+            if recording { report(.failed(.lockdownMode)) }
             return
         }
         guard recording, body["id"] as? Int == session else { return }

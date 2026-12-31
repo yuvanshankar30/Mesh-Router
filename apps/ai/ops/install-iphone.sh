@@ -8,15 +8,16 @@
 #
 # Set these the first time. After an install they are remembered on this Mac, outside this repo.
 #   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
-#                        none: the app then connects straight to your computers, without the Watch app
+#                        none: the app then connects straight to your computers, without the Watch app.
+#                        To stop using a site that is remembered, set it to nothing: MESHROUTER_GATE_URL=
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter. Keep the same one for good:
 #                        another id is another app, without your chats and sign-in.
 #   MESHROUTER_TEAM      only if Xcode has several teams
 # For one run only, never remembered:
 #   MESHROUTER_SITE_LATER=1  install although the site can't connect the app yet
 #   MESHROUTER_KEEP_PROJECT=1  build the project as it was made last, which is quicker.
-#                        Not together with MESHROUTER_NO_WATCH, and not for the weekly renewal: whether
-#                        Xcode makes new profiles in a kept project has not been tried
+#                        Not for the weekly renewal: whether Xcode makes new profiles in a kept
+#                        project has not been tried
 #   MESHROUTER_NO_WATCH=1    leave the Watch app out, if Apple refuses to sign it
 #
 # It never asks for a password. Xcode has the Apple ID. With a free one the app opens for 7 days;
@@ -37,6 +38,8 @@ work="$HOME/Library/Caches/MeshRouter-iphone"
 built="$work/rehearsal/build"
 saved="$HOME/Library/Application Support/MeshRouter/iphone-install.txt"
 log="$work/build.log"
+# Says whether the project was made last with the Watch app.
+made="$work/project-has-watch"
 node="$HOME/.nvm/versions/node/v26.15.1/bin"
 export PATH="$node:$PATH"
 mkdir -p "$work"
@@ -55,7 +58,8 @@ if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f "$ops/../settings.json" ]; then
   MESHROUTER_APP_ID=$(setting appBundleId)
 fi
 
-gate=${MESHROUTER_GATE_URL:-$(remembered site || true)}
+# Set to nothing means no website, whatever is remembered.
+gate=${MESHROUTER_GATE_URL-$(remembered site || true)}
 gate=${gate%/}
 app_id=${MESHROUTER_APP_ID:-$(remembered app || true)}
 if [ "$command" = rehearse ]; then
@@ -100,7 +104,8 @@ check_mac() {
   sdks=$(xcodebuild -showsdks 2>/dev/null) || sdks=
   if grep -q -- '-sdk iphoneos' <<<"$sdks"; then ok "iOS parts of Xcode"
   else no "iOS parts: Xcode > Settings > Components > iOS > Get"; fi
-  if grep -q -- '-sdk watchos' <<<"$sdks"; then ok "watchOS parts of Xcode"
+  if [ "${MESHROUTER_NO_WATCH:-}" = 1 ]; then :
+  elif grep -q -- '-sdk watchos' <<<"$sdks"; then ok "watchOS parts of Xcode"
   else no "watchOS parts: Xcode > Settings > Components > watchOS > Get"; fi
   if [ -x "$node/node" ]; then ok "Node 26.15.1"; else no "Node: run nvm install 26.15.1"; fi
   if [ -x "$mobile/node_modules/.bin/expo" ]; then ok "Packages"
@@ -329,8 +334,10 @@ explain() {
     # Seen with Xcode 27.3: xcodebuild makes the profiles without the app group, Xcode adds it.
     echo "Xcode itself has to make the signing files, once:"
     echo "  1. open $mobile/ios/MeshRouter.xcworkspace and choose your iPhone at the top."
+    local targets="MeshRouter, MeshRouterKeyboard and MeshRouterWatch"
+    [ "${MESHROUTER_NO_WATCH:-}" != 1 ] || targets="MeshRouter and MeshRouterKeyboard"
     echo "  2. Click MeshRouter at the top left, then Signing & Capabilities. For each of the targets"
-    echo "     MeshRouter, MeshRouterKeyboard and MeshRouterWatch: Team > your name (Personal Team)."
+    echo "     $targets: Team > your name (Personal Team)."
     echo "  3. Wait until no red text is left. Then run the same command again, with"
     echo "     MESHROUTER_KEEP_PROJECT=1 in front."
   elif has 'No Account for Team|Unable to log in with account|session has expired|No Accounts'; then
@@ -382,14 +389,17 @@ prepare() {
   # Xcode shortens /private/tmp to /tmp, and the bundler then finds no files.
   export PROJECT_ROOT=$mobile
   cd "$mobile"
-  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "${MESHROUTER_NO_WATCH:-}" = 1 ]; then
-    echo "Making the project again: without the Watch app it is another one. MESHROUTER_KEEP_PROJECT is ignored."
+  local has_watch=yes
+  [ "${MESHROUTER_NO_WATCH:-}" != 1 ] || has_watch=no
+  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "$(cat "$made" 2>/dev/null || echo yes)" != "$has_watch" ]; then
+    echo "Making the project again: with or without the Watch app it is another one. MESHROUTER_KEEP_PROJECT is ignored."
     MESHROUTER_KEEP_PROJECT=
   elif [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
     echo "Using the project as it is."
     : >"$log"
     return
   fi
+  echo "$has_watch" >"$made"
   # Higher each time, so that iOS sees an update.
   export MESHROUTER_BUILD_NUMBER=${MESHROUTER_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
   node_modules/.bin/expo prebuild --platform ios --no-install --clean >"$log" 2>&1 \

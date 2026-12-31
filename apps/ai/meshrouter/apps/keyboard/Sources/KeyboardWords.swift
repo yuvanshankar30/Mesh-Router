@@ -6,14 +6,15 @@ struct KeyboardButton: Equatable {
     var action: KeyboardAction
 }
 
-/// What stands in the zone beside or instead of Dictate.
+/// A message with its buttons.
 struct KeyboardNotice: Equatable {
+    /// Only said to VoiceOver: the bar shows it as Insert last.
     static let waiting = "Your last text is waiting."
 
     var text: String
     /// The main one last.
     var buttons: [KeyboardButton]
-    /// A note under Dictate. Otherwise a card in its place: Dictate can't work, or would delete the kept recording.
+    /// A line in the bar. Otherwise a card over the keys.
     var isNote = false
 }
 
@@ -139,11 +140,7 @@ extension KeyboardModel {
     }
 
     var notice: KeyboardNotice? {
-        guard state.phase == .idle else { return nil }
-        guard let messageText else {
-            return state.canInsertLast
-                ? KeyboardNotice(text: KeyboardNotice.waiting, buttons: [Self.insertLast], isNote: true) : nil
-        }
+        guard state.phase == .idle, let messageText else { return nil }
         switch state.message {
         case .plainWords, .nothingToWrite:
             return KeyboardNotice(text: messageText, buttons: buttons, isNote: true)
@@ -152,11 +149,10 @@ extension KeyboardModel {
         }
     }
 
-    /// A text waits behind a card that doesn't offer it. Writing the kept recording would replace that text,
-    /// so Insert last then stands in the bar.
+    /// A text waits, and no open card offers it.
     var barOffersLast: Bool {
-        guard let notice, state.canInsertLast else { return false }
-        return !notice.buttons.contains(Self.insertLast)
+        state.phase == .idle && state.canInsertLast
+            && !(isVoiceOpen && notice?.buttons.contains(Self.insertLast) == true)
     }
 }
 

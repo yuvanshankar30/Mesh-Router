@@ -103,30 +103,34 @@ const EMPTY_THREAD_CHIP_ICONS_ATOM = Atom.make(EMPTY_THREAD_CHIP_ICONS).pipe(
   Atom.withLabel("mobile-thread-chip-icons:empty"),
 );
 
-const threadChipIconAtom = Atom.family(
-  (chip: { readonly scheme: FaviconColorScheme; readonly target: ThreadChipTarget }) =>
-    Atom.make((get) => {
-      const { target } = chip;
-      const link = target.link ? parseThreadLinkHref(target.href) : null;
-      const ref =
-        (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
-        scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(ref));
-      return icon && readProjectChipImage(get, icon, chip.scheme);
-    }).pipe(Atom.withLabel("mobile-thread-chip-icon")),
+interface ChipColors {
+  readonly scheme: FaviconColorScheme;
+  readonly themeColors: string;
+}
+
+const threadChipIconAtom = Atom.family((chip: ChipColors & { readonly target: ThreadChipTarget }) =>
+  Atom.make((get) => {
+    const { target } = chip;
+    const link = target.link ? parseThreadLinkHref(target.href) : null;
+    const ref =
+      (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
+      scopeThreadRef(target.environmentId, target.threadId);
+    const icon = get(threadProjectChipIconAtom(ref));
+    return icon && readProjectChipImage(get, icon, chip.scheme, chip.themeColors);
+  }).pipe(Atom.withLabel("mobile-thread-chip-icon")),
 );
 
 const threadChipIconsAtom = Atom.family(
   ({
     scheme,
+    themeColors,
     targets,
-  }: {
-    readonly scheme: FaviconColorScheme;
+  }: ChipColors & {
     readonly targets: ReadonlyArray<ThreadChipTarget>;
   }) => {
     // Every link's answer reruns the read below, so it only collects what each link resolved.
     const chips = targets.map(
-      (target) => [target.href, threadChipIconAtom({ scheme, target })] as const,
+      (target) => [target.href, threadChipIconAtom({ scheme, themeColors, target })] as const,
     );
     return Atom.make((get) => {
       const icons = new Map<string, string>();
@@ -144,11 +148,15 @@ export function useThreadChipIcons(
   markdown: string,
   records?: ReadonlyArray<ComposerContextRecord>,
 ): ReadonlyMap<string, string> {
-  const { themeAppearance } = useAppearancePreferences();
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const themeColors = [
+    themeVariables["--color-foreground-muted"],
+    themeVariables["--color-subtle"],
+  ].join(" ");
   const targets = threadChipTargets(environmentId, markdown, records);
   return useAtomValue(
     targets.length === 0
       ? EMPTY_THREAD_CHIP_ICONS_ATOM
-      : threadChipIconsAtom({ scheme: themeAppearance, targets }),
+      : threadChipIconsAtom({ scheme: themeAppearance, themeColors, targets }),
   );
 }

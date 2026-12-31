@@ -29,7 +29,7 @@ import type * as Scope from "effect/Scope";
 
 import { CLAUDE_HOST_SESSION_VARIABLES } from "../provider/Drivers/ClaudeHome.ts";
 import type * as ApiBridge from "./ApiBridge.ts";
-import { apiAccountHomePath } from "./apiAccountSettings.ts";
+import { apiAccountHomePath, apiAccountPiVariables } from "./apiAccountSettings.ts";
 import { writePiAccountFiles } from "./piAccountFiles.ts";
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
@@ -191,10 +191,12 @@ export const makePrepareApiAccount = (services: {
     // Codex fails to start when CODEX_HOME does not exist.
     const folderProblem = "MeshRouter could not create this account's folder.";
     const homePath = apiAccountHomePath(services.path, services.stateDir, instanceId);
-    yield* services.fileSystem.makeDirectory(homePath, { recursive: true, mode: 0o700 }).pipe(
-      Effect.andThen(services.fileSystem.chmod(homePath, 0o700)),
-      Effect.catch(() => fail(folderProblem)),
-    );
+    const makePrivateFolder = (folder: string) =>
+      services.fileSystem.makeDirectory(folder, { recursive: true, mode: 0o700 }).pipe(
+        Effect.andThen(services.fileSystem.chmod(folder, 0o700)),
+        Effect.catch(() => fail(folderProblem)),
+      );
+    yield* makePrivateFolder(homePath);
 
     const info = entry.apiProvider.modelInfo ?? {};
     const address = yield* services.bridge
@@ -231,8 +233,10 @@ export const makePrepareApiAccount = (services: {
       const personDirectory =
         inherited.PI_CODING_AGENT_DIR?.trim() ||
         services.path.join(yield* HostProcess.HomeDirectory, ".pi", "agent");
+      const piVariables = apiAccountPiVariables(services.path, homePath);
+      yield* makePrivateFolder(piVariables.PI_CODING_AGENT_DIR);
       yield* writePiAccountFiles({
-        directory: homePath,
+        directory: piVariables.PI_CODING_AGENT_DIR,
         endpoint,
         origin: address.origin,
         tokenVariable: BRIDGE_TOKEN_VARIABLE,
@@ -252,9 +256,7 @@ export const makePrepareApiAccount = (services: {
       const path = yield* piPath(inherited);
       programVariables = {
         [BRIDGE_TOKEN_VARIABLE]: launch.token,
-        PI_CODING_AGENT_DIR: homePath,
-        // Empty means unset: the sessions belong in this account's folder.
-        PI_CODING_AGENT_SESSION_DIR: "",
+        ...piVariables,
         // Pi's own update checks and downloads are not this account's to make.
         PI_OFFLINE: "1",
         ...(path === undefined ? {} : { PATH: path }),

@@ -1534,6 +1534,75 @@ it.effect("a peer silent during the checks cannot hold the lead", () =>
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("one request cannot launch on two computers during a project check", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const checking = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      const launches: string[] = [];
+      const forwarding = {
+        call: (_scope: unknown, tool: { name: string }, destination: string) => {
+          if (tool.name === "orchestrator_capabilities") {
+            return Effect.succeed({
+              features: { threadManagement: true },
+              providers: [
+                {
+                  providerInstanceId: instanceId,
+                  driverKind: "codex",
+                  canRunChildTask: true,
+                  constraints: [],
+                  models: [{ id: modelSelection.model }],
+                },
+              ],
+            });
+          }
+          if (tool.name === "t3_delegated_project_check") {
+            return Deferred.succeed(checking, undefined).pipe(
+              Effect.andThen(Deferred.await(resume)),
+              Effect.as({ problems: [] }),
+            );
+          }
+          return Effect.sync(() => {
+            expect(tool.name).toBe("t3_thread_launch");
+            launches.push(destination);
+            return { threadId: ThreadId.make("thread:helper"), runId: null, modelSelection };
+          });
+        },
+        waitForThread: () => Effect.never,
+        readThread: () => Effect.never,
+      } as unknown as PeerForwarding.PeerForwarding["Service"];
+      const a = yield* makeLaptop(database, offers, undefined, undefined, { home, forwarding });
+      yield* seedParent(a);
+      const scope = yield* McpInvocationContext.requireThreadScope(parentScope, "delegate_task");
+      const ask = (environmentId: typeof box.environmentId) =>
+        a.remote.delegate(scope, {
+          task: suiteOnBox.task,
+          target: { ...suiteOnBox.target, environmentId, projectId: boxProject },
+          clientRequestId: suiteOnBox.clientRequestId,
+        });
+      const first = yield* ask(box.environmentId).pipe(Effect.forkChild);
+      yield* Deferred.await(checking);
+      const other = descriptorOf("environment-other", "Other");
+      const retry = yield* ask(other.environmentId).pipe(
+        Effect.result,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* Deferred.succeed(resume, undefined);
+      const recorded = yield* Fiber.join(first);
+      const result = yield* Fiber.join(retry);
+      expect(launches).toEqual([box.environmentId]);
+      expect(Result.isFailure(result) && result.failure.code).toBe("invalid_request");
+      expect(yield* ask(box.environmentId)).toEqual(recorded);
+      expect(launches).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a launch whose reply never comes is reported as unknown, then found and followed", () =>
   Effect.scoped(
     Effect.gen(function* () {

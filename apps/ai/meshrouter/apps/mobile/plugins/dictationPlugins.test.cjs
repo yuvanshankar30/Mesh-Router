@@ -164,6 +164,63 @@ test("the keyboard and the Watch both compile every Engine file", (t) => {
   }
 });
 
+test("Swift files are found in folders too, in a fixed order", (t) => {
+  const dir = temporary(t);
+  fs.mkdirSync(path.join(dir, "Words/Deep"), { recursive: true });
+  for (const file of [
+    "b.swift",
+    "Words/a.swift",
+    "Words/Deep/c.swift",
+    "a.swift",
+    "Words/README.md",
+  ]) {
+    fs.writeFileSync(path.join(dir, file), "");
+  }
+  assert.deepEqual(
+    swiftFilesIn(dir).map((file) => path.relative(dir, file)),
+    ["Words/Deep/c.swift", "Words/a.swift", "a.swift", "b.swift"],
+  );
+  assert.deepEqual(swiftFilesIn(path.join(dir, "gone")), []);
+
+  const root = temporary(t);
+  const project = parse(root, APP_PROJECT);
+  prebuild(project, {}, root);
+  assert.ok(sources(project, "MeshRouterKeyboard").includes("WordEngine.swift"));
+});
+
+test("the keyboard brings its word list, once", (t) => {
+  const root = temporary(t);
+  const project = parse(root, APP_PROJECT);
+  prebuild(project, {}, root);
+  prebuild(project, {}, root);
+  const again = parse(root, project.writeSync());
+  prebuild(again, {}, root);
+  const { objects } = again.hash.project;
+
+  const phases = target(again, "MeshRouterKeyboard").buildPhases.filter(
+    (phase) => phase.comment === "Copy Word Data",
+  );
+  assert.equal(phases.length, 1);
+  const phase = objects.PBXShellScriptBuildPhase[phases[0].value];
+  assert.match(phase.shellScript, /cp .*SCRIPT_INPUT_FILE_0.*SCRIPT_OUTPUT_FILE_0/);
+  assert.deepEqual(phase.outputPaths, [
+    '"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/English.bin"',
+  ]);
+  // The project is in `ios`, beside this folder.
+  const source = phase.inputPaths[0]
+    .replaceAll('"', "")
+    .replace("$(SRCROOT)", path.join(__dirname, "../ios"));
+  assert.ok(fs.statSync(path.resolve(source)).size > 0);
+});
+
+test("a missing word list stops the prebuild", (t) => {
+  const root = temporary(t);
+  const project = parse(root, APP_PROJECT);
+  const exists = fs.existsSync;
+  t.mock.method(fs, "existsSync", (file) => !`${file}`.endsWith("English.bin") && exists(file));
+  assert.throws(() => prebuild(project, {}, root), /word list is missing: .*English\.bin/);
+});
+
 test("the app and the keyboard link the speech package, and the Watch does not", (t) => {
   const root = temporary(t);
   const first = parse(root, APP_PROJECT);

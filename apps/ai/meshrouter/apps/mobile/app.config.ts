@@ -451,7 +451,8 @@ const config: ExpoConfig = {
       {
         backgroundColor: "#ffffff",
         dark: {
-          backgroundColor: "#0a0a0a",
+          // The dark theme's page color, so a dark start never shows black first.
+          backgroundColor: "#191919",
         },
         // The welcome animation starts from this exact frame (WelcomeIntro). The legacy
         // full-screen mode is the only way to fit it to the screen width.
@@ -461,7 +462,7 @@ const config: ExpoConfig = {
           enableFullScreenImage_legacy: true,
           dark: {
             image: "./assets/splash/welcome-dark.png",
-            backgroundColor: "#000000",
+            backgroundColor: "#191919",
           },
         },
       },

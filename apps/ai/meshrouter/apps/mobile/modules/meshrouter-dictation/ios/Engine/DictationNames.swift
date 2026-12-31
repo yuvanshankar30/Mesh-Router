@@ -45,6 +45,10 @@ public nonisolated enum DictationNames {
     public static let phoneModelFolder = "parakeet-ultra-95eaa59a"
     /// Written into that folder last, once every file is there and checked.
     public static let phoneModelMark = "complete"
+    static let appCompiledKey = "dictation.compiled.app"
+    static let keyboardCompiledKey = "dictation.compiled.keyboard"
+    /// In a process's own preferences: the install its compiled copies of the model belong to.
+    static let compiledForKey = "dictation.compiledFor"
     /// Before a model's name: until when Groq's limit on it lasts.
     static let cooldownKey = "dictation.cooldown."
 

@@ -26,6 +26,7 @@ export const LAUNCH_WAIT_MS = 3_000;
 export type GateSession =
   | { readonly state: "unknown" }
   | { readonly state: "signed-out" }
+  /** `email` is empty until the gate names the person of a sign-in from an older app. */
   | { readonly state: "signed-in"; readonly email: string };
 
 export const gateSessionAtom = Atom.make<GateSession>({ state: "unknown" }).pipe(Atom.keepAlive);
@@ -85,6 +86,7 @@ export function noteComputersRemoved(generation: number) {
  */
 type Owner = {
   readonly origin: string;
+  /** Empty for the sign-in of an older app, which kept no record of it. */
   readonly email: string;
   readonly ended?: boolean;
   readonly own?: ReadonlyArray<string>;
@@ -106,6 +108,14 @@ function readOwner(): Owner | null {
   return owner?.origin === GATE_ORIGIN ? owner : null;
 }
 
+/** The same, or a nameless one for computers that an older app saved. It wrote no record. */
+function readOwnerOrOlder(): Owner | null {
+  if (readKnownComputers() !== null && SecureStore.getItem(OWNER_KEY) === null) {
+    return { origin: GATE_ORIGIN, email: "" };
+  }
+  return readOwner();
+}
+
 const writeOwner = (owner: Owner) => SecureStore.setItem(OWNER_KEY, JSON.stringify(owner));
 
 let listOwnComputers: (() => Promise<ReadonlyArray<string>>) | undefined;
@@ -124,7 +134,7 @@ async function noteOwnComputers(): Promise<void> {
 /** From here on only the gate's answer opens this phone's chats. */
 function endOwner(): void {
   try {
-    const owner = readOwner();
+    const owner = readOwnerOrOlder();
     if (!owner || owner.ended) return;
     writeOwner({ ...owner, ended: true });
     // Without the list, the next account finds all of them removed.
@@ -142,7 +152,7 @@ function openWithoutAnswer(): boolean {
   if (appAtomRegistry.get(gateSessionAtom).state !== "unknown") return true;
   if (appAtomRegistry.get(removalAtom)) return true;
   try {
-    const owner = readKnownComputers() ? readOwner() : null;
+    const owner = readKnownComputers() ? readOwnerOrOlder() : null;
     if (!owner || owner.ended) return false;
     appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email: owner.email });
     return true;
@@ -285,11 +295,15 @@ export async function checkGateSession(): Promise<void> {
     const { email } = (await response.json()) as { email?: unknown };
     if (check !== checkNumber || typeof email !== "string" || !email) return;
     const previous = appAtomRegistry.get(gateSessionAtom);
+    const switched =
+      previous.state === "signed-in" && previous.email !== "" && previous.email !== email;
+    const saved = readOwner();
     if (
-      (previous.state === "signed-in" && previous.email !== email) ||
-      // No record at all: an older app, which wrote none, saved these computers. They are kept.
+      switched ||
+      // No record, or a nameless one: an older app saved these computers. They are kept.
       (SecureStore.getItem(OWNER_KEY) !== null &&
-        readOwner()?.email !== email &&
+        saved?.email !== "" &&
+        saved?.email !== email &&
         SecureStore.getItem(COMPUTERS_KEY) !== null)
     ) {
       await forgetComputers();
@@ -298,12 +312,11 @@ export async function checkGateSession(): Promise<void> {
     if (check !== checkNumber) return;
     const last = readOwnerRecord();
     const lastEmail = last?.email;
-    if (
-      (previous.state === "signed-in" && previous.email !== email) ||
-      (lastEmail !== undefined && lastEmail !== email)
-    ) {
-      // A failure keeps this person out, and the last one on record for the next try.
-      await onOwnerChanged?.(last?.ended ? last.own : undefined);
+    if (switched || (lastEmail && lastEmail !== email)) {
+      // A failure keeps this person out, and the last one on record for the next try. So does a
+      // hook nobody set: without it the last person's own computers would stay.
+      if (!onOwnerChanged) throw new Error("Nothing removes the last account's computers.");
+      await onOwnerChanged(last?.ended ? last.own : undefined);
       if (check !== checkNumber) return;
     }
     const owner = readOwner();

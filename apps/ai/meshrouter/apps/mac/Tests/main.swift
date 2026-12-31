@@ -164,6 +164,20 @@ check(lastShownAfterThisMac(site: .unavailable, showedSite: true) == "site", "an
 check(lastShownAfterThisMac(site: .unavailable, showedSite: false) == "mac", "offline, used this Mac")
 check(lastShownAfterThisMac(site: .signedOut, showedSite: true) == "mac", "signed out")
 check(lastShownAfterThisMac(site: nil, showedSite: false) == "mac", "no website")
+check(!notesSite(lastShown: "mac"), "the site standing in for this Mac is not the person's choice")
+check(notesSite(lastShown: "site") && notesSite(lastShown: nil), "the site is noted")
+
+// When this Mac's server is opened again by itself
+var reopening = Reopening()
+check((0..<7).map { _ in reopening.nextPause() } == [2, 4, 8, 16, 32, 60, 60], "asked less and less often")
+reopening.pageLoaded()
+check(reopening.nextPause() == 2, "a page that loaded starts over")
+check(reopening.opens(.running), "a server that is back is opened")
+reopening.pageFailed(serverAnswered: true, isSite: true)
+check(reopening.opens(.running), "a website that failed does not hold this Mac's server back")
+reopening.pageFailed(serverAnswered: true, isSite: false)
+check(!reopening.opens(.running) && !reopening.opens(.running), "a server whose page fails is not opened again")
+check(!reopening.opens(.none) && reopening.opens(.running), "until it was restarted")
 
 // Navigation
 func decide(_ text: String, main: Bool = true, new: Bool = false, download: Bool = false) -> NavigationDecision {
@@ -450,9 +464,10 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     let here = Origin(url: url("http://127.0.0.1:\(listener.port!.rawValue)"))!
     let controller = WebController(gate: here, dataStore: .nonPersistent())
     var (loaded, failed, asked) = (0, 0, 0)
+    var answered: Bool?
     var said: [String] = []
     controller.onPageLoaded = { loaded += 1 }
-    controller.onLoadFailed = { failed += 1 }
+    controller.onLoadFailed = { failed += 1; answered = $0 }
     controller.tell = { said.append($0) }
     controller.chooseDestination = { _ in asked += 1; return nil }
     controller.webView.loadHTMLString("<a href='/env/mac/f' download='f.txt'>f</a>", baseURL: here.url("/"))
@@ -468,8 +483,14 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
 
     _ = try? await controller.webView.evaluateJavaScript("location.href = '/'; 1")
     await wait { failed == 1 }
-    check(failed == 1 && said.count == 2, "the gate itself out of reach: \(failed) \(said)")
+    check(failed == 1 && said.count == 2 && answered == true, "the gate itself out of reach: \(failed) \(said)")
     listener.cancel()
+
+    controller.webView.load(URLRequest(url: here.url("/")))
+    await wait { failed == 2 }
+    check(answered == false, "nothing answers")
+    for _ in 0..<4 { controller.webViewWebContentProcessDidTerminate(controller.webView) }
+    check(failed == 3 && answered == true, "a page that keeps dying: \(failed)")
 }
 
 /// A server on this Mac's loopback. It answers each request and keeps what it was asked.
@@ -514,7 +535,7 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         var (signedOut, loaded, failed) = (0, 0, 0)
         controller.onSignedOut = { signedOut += 1 }
         controller.onPageLoaded = { loaded += 1 }
-        controller.onLoadFailed = { failed += 1 }
+        controller.onLoadFailed = { _ in failed += 1 }
         controller.loadApp()
         await wait { signedOut + loaded == 1 }
         try? await Task.sleep(for: .milliseconds(200))

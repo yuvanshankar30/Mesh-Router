@@ -82,23 +82,30 @@ export function environmentIdsKey(environmentIds: Iterable<EnvironmentId>): stri
 }
 
 const limitsRefreshAfter = new Map<EnvironmentId, number>();
+const limitsTimerAfter = new Map<EnvironmentId, number>();
 const limitsRefreshes = new Map<
   EnvironmentId,
   { readonly done: Promise<unknown>; readonly automatic: boolean }
 >();
 
+/**
+ * `automatic` for a read nobody pressed a button for, `timer` for one nobody is looking at either.
+ * The server may put a timer's read off, so it does not hold back the one a person's look starts.
+ */
 export async function refreshUsageLimits<A>(
   environmentId: EnvironmentId,
   refresh: () => Promise<A>,
   automatic = false,
+  timer = false,
 ): Promise<A | undefined> {
   const pending = limitsRefreshes.get(environmentId);
   if (pending !== undefined && (automatic || !pending.automatic)) {
     return automatic ? undefined : ((await pending.done) as A);
   }
-  const refreshAfter = limitsRefreshAfter.get(environmentId) ?? 0;
+  const refreshAfter = (timer ? limitsTimerAfter : limitsRefreshAfter).get(environmentId) ?? 0;
   // oxlint-disable-next-line effecttsgo/global-date -- plain async function that throttles automatic refreshes against a wall-clock cooldown
-  if (automatic && Date.now() < refreshAfter) return;
+  const startedAt = Date.now();
+  if (automatic && startedAt < refreshAfter) return;
   // A manual refresh asks providers to read again, so it runs after an automatic one, not with it.
   const entry = {
     done: (pending?.done.catch(() => undefined) ?? Promise.resolve()).then(refresh),
@@ -109,8 +116,10 @@ export async function refreshUsageLimits<A>(
     return await entry.done;
   } finally {
     if (limitsRefreshes.get(environmentId) === entry) limitsRefreshes.delete(environmentId);
+    // From the start and under its five minutes, or a timer would skip every second tick.
+    limitsTimerAfter.set(environmentId, startedAt + 4 * 60_000);
     // oxlint-disable-next-line effecttsgo/global-date -- plain async function that stamps the next allowed automatic refresh
-    limitsRefreshAfter.set(environmentId, Date.now() + 5 * 60_000);
+    if (!timer) limitsRefreshAfter.set(environmentId, Date.now() + 5 * 60_000);
   }
 }
 

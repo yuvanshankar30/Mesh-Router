@@ -3,7 +3,12 @@ import UIKit
 /// The keyboard's colours. The background stays clear: iOS draws its own behind it.
 enum Palette {
     static let text = color(0x27272A, 0xF5F5F5)
-    static let key = color(0xFFFFFF, 0xF5F5F5, darkAlpha: 0.18)
+    /// The same fill as a letter key.
+    static let key = color(0xFFFFFF, 0xFFFFFF, darkAlpha: 0.27)
+    static let suggestion = color(0x4A4A4C, 0xE5E5E7)
+    static let line = color(0x000000, 0xFFFFFF, lightAlpha: 0.1, darkAlpha: 0.15)
+    /// iOS drops touches on fully clear points in a keyboard.
+    static let touchable = UIColor(white: 0.5, alpha: 1 / 255)
     static let card = color(0xFFFFFF, 0x1A1B1B)
     /// A grey button on a card.
     static let inner = color(0xF4F4F5, 0xF5F5F5, darkAlpha: 0.18)
@@ -32,6 +37,46 @@ enum Palette {
             return UIColor(red: part(16), green: part(8), blue: part(0), alpha: alpha)
         }
         return UIColor { $0.userInterfaceStyle == .dark ? plain(dark, darkAlpha) : plain(light, lightAlpha) }
+    }
+}
+
+/// Apple's body text at each setting. `UIFontMetrics` does the same on a phone but nothing on a Mac,
+/// where the layout is tested.
+enum TextScale {
+    private static let bodySizes: [UIContentSizeCategory: CGFloat] = [
+        .extraSmall: 14, .small: 15, .medium: 16, .large: 17, .extraLarge: 19, .extraExtraLarge: 21,
+        .extraExtraExtraLarge: 23, .accessibilityMedium: 28, .accessibilityLarge: 33,
+    ]
+
+    /// The bar, the list and the buttons stop at `limit`, as the keyboard's height never changes.
+    static func points(
+        _ value: CGFloat, _ traits: UITraitCollection, upTo limit: UIContentSizeCategory = .extraExtraLarge
+    ) -> CGFloat {
+        let wanted = traits.preferredContentSizeCategory
+        let category = wanted == .unspecified ? .large : min(wanted, limit)
+        return value * (bodySizes[category] ?? 17) / 17
+    }
+
+    static func font(
+        _ value: CGFloat, _ weight: UIFont.Weight, _ traits: UITraitCollection,
+        upTo limit: UIContentSizeCategory = .extraExtraLarge
+    ) -> UIFont {
+        .systemFont(ofSize: points(value, traits, upTo: limit), weight: weight)
+    }
+}
+
+extension UIView {
+    /// Fades in or out. Off to touches at once, so a second tap never lands on what is leaving.
+    func setShown(_ shows: Bool, animated: Bool) {
+        isUserInteractionEnabled = shows
+        accessibilityElementsHidden = !shows
+        let alpha: CGFloat = shows ? 1 : 0
+        guard self.alpha != alpha else { return }
+        guard animated else { return self.alpha = alpha }
+        let time = shows && !UIAccessibility.isReduceMotionEnabled ? 0.2 : 0.15
+        UIView.animate(
+            withDuration: time, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
+        ) { self.alpha = alpha }
     }
 }
 
@@ -98,6 +143,12 @@ final class KeyButton: UIControl {
         set { face.outlined = newValue }
     }
 
+    /// The face's fill. A raised face keeps its own white.
+    var color: UIColor? {
+        get { face.backgroundColor }
+        set { face.backgroundColor = newValue }
+    }
+
     private let face = FaceView()
     private let label = UILabel()
     private let icon = UIImageView()
@@ -136,9 +187,9 @@ final class KeyButton: UIControl {
     private func fill() {
         label.text = title
         icon.image = symbol.flatMap { UIImage(systemName: $0) }
+        if !named { accessibilityLabel = title }
         largeContentTitle = accessibilityLabel ?? title
         largeContentImage = icon.image
-        if !named { accessibilityLabel = title }
         setNeedsLayout()
     }
 

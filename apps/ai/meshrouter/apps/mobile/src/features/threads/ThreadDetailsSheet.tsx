@@ -307,7 +307,7 @@ function EnvironmentSection(props: {
       : () => props.openPage("ThreadFiles", { environmentId, threadId });
 
   return (
-    <DetailSection title={gt`Environment`} first>
+    <DetailSection title={gt`Computer`} first>
       <DetailRow
         key="computer"
         leading={

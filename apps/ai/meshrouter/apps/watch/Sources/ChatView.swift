@@ -5,6 +5,8 @@ struct ChatView: View {
 
     @Environment(Model.self) private var model
     @State private var chat: Chat?
+    /// The computer has answered since this screen opened. Until then the chat may show an old model.
+    @State private var fresh = false
     @State private var problem: String?
     @State private var speaking = false
     @State private var stopping = false
@@ -59,7 +61,7 @@ struct ChatView: View {
                     Button("Stop", systemImage: "stop.fill") { stop() }.tint(.red).disabled(stopping)
                 }
                 Spacer()
-                Button("Model", systemImage: "slider.horizontal.3") { choosing = true }.disabled(chat == nil)
+                Button("Model", systemImage: "slider.horizontal.3") { choosing = true }.disabled(!fresh)
                 Button("Reply", systemImage: "mic.fill") { speaking = true }.disabled(chat == nil)
             }
         }
@@ -94,6 +96,7 @@ struct ChatView: View {
         while !Task.isCancelled {
             do {
                 chat = try await model.chat(link.id, on: link.computer)
+                fresh = true
                 problem = nil
             } catch {
                 if let message = model.explain(error) { problem = message }

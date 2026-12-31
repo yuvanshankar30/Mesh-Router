@@ -9,8 +9,10 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   answerAccessRequest,
   createLocalPortAccess,
+  parsePort,
   readConnected,
   threadLocalServers,
+  typedAddress,
 } from "./localServers";
 
 const computer = EnvironmentId.make("computer-1");
@@ -120,4 +122,23 @@ it("lists the chat's own servers once each, in port order", () => {
     server(9000, {}),
   ];
   expect(threadLocalServers(servers, chat).map((entry) => entry.port)).toEqual([5173, 8000]);
+});
+
+it("reads a bare port, with or without a path, as the computer's localhost", () => {
+  expect(typedAddress("5173")).toBe("http://localhost:5173");
+  expect(typedAddress(" 5173/admin?tab=1 ")).toBe("http://localhost:5173/admin?tab=1");
+  expect(typedAddress("65535")).toBe("http://localhost:65535");
+  expect(typedAddress("0")).toBeNull();
+  expect(typedAddress("65536/admin")).toBeNull();
+  // Anything else is left for the address rules.
+  expect(typedAddress("localhost:5173")).toBe("localhost:5173");
+  expect(typedAddress("10.0.0.1")).toBe("10.0.0.1");
+});
+
+it("takes a port from 1 to 65535 and nothing else", () => {
+  expect(parsePort(" 8080 ")).toBe(8080);
+  expect(parsePort("1")).toBe(1);
+  for (const text of ["", "0", "65536", "-1", "80.5", "1e3", "port"]) {
+    expect(parsePort(text), text).toBeNull();
+  }
 });

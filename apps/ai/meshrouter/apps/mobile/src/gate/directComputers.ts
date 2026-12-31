@@ -75,14 +75,17 @@ export const signOutRemovingDirect = (
   onRemoveFailed: (error: unknown) => void,
 ): Promise<void> => signOutOfGate(everywhere, () => removeDirectComputers().catch(onRemoveFailed));
 
-setOwnComputersList(async () => {
-  await catalogReady();
-  return directIds();
-});
+/** Called before the app first asks who is signed in. */
+export function installDirectComputerHooks(): void {
+  setOwnComputersList(async () => {
+    await catalogReady();
+    return directIds();
+  });
 
-// One person's chats never show for the next one.
-setOwnerChangedHook(async (only) => {
-  if ((await removeDirectComputers(only)) === 0) return;
-  const m = await getMessages();
-  Dialog.alert(m(msg("Computers added by the last account were removed from this iPhone.")));
-});
+  // One person's chats never show for the next one.
+  setOwnerChangedHook(async (only) => {
+    if ((await removeDirectComputers(only)) === 0) return;
+    const m = await getMessages();
+    Dialog.alert(m(msg("Computers added by the last account were removed from this iPhone.")));
+  });
+}

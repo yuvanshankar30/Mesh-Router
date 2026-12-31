@@ -12,7 +12,7 @@ final class WebController: NSObject {
     /// A page of the gate finished loading, or the gate refused one.
     var onPageLoaded: () -> Void = {}
     /// The page cannot be loaded.
-    var onLoadFailed: () -> Void = {}
+    var onLoadFailed: (_ serverAnswered: Bool) -> Void = { _ in }
     /// The person pressed "Restart now" in the page.
     var onRestart: () -> Void = {}
     /// The site answered with its sign-in page.
@@ -212,7 +212,7 @@ extension WebController: WKNavigationDelegate {
             if http.url?.path().hasPrefix("/env/") == true {
                 say(problem(with: http, otherwise: "That page didn't load.") ?? "")
             } else {
-                onLoadFailed()
+                onLoadFailed(true)
             }
             return .cancel
         }
@@ -233,14 +233,14 @@ extension WebController: WKNavigationDelegate {
         // Cancelled, or turned into a download.
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain", error.code == 102 { return }
-        onLoadFailed()
+        onLoadFailed(false)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard webView === self.webView else { return discard(webView) }
         // A page that keeps dying must not reload forever.
         crashes = crashes.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
-        if crashes.count > 3 { onLoadFailed() } else if isSite { loadApp() } else { onLocalReload() }
+        if crashes.count > 3 { onLoadFailed(true) } else if isSite { loadApp() } else { onLocalReload() }
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {

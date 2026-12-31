@@ -56,7 +56,7 @@ export function SecretTextInput({
     <View
       className={cn(
         "flex-row items-center gap-1",
-        plain ? "flex-1" : "min-h-13.5 rounded-2xl border border-input-border bg-input pl-3.5",
+        plain ? "flex-1" : "min-h-13.5 rounded-[16px] bg-input pl-3.5",
         !plain && (secret ? "pr-1.5" : "pr-3.5"),
       )}
     >

@@ -306,7 +306,7 @@ function ServerSections(props: {
       ) : null}
       <SettingsSection
         separated
-        {...(single ? {} : { title: gt`Environments` })}
+        {...(single ? {} : { title: gt`Computers` })}
         {...(environmentsFooter.length > 0 ? { footer: environmentsFooter.join("\n") } : {})}
       >
         {shownEnvironments.flatMap((environment) => {

@@ -152,6 +152,11 @@ END
 cat >"$repo/apps/ai/gate/node_modules/wrangler/bin/wrangler.js" <<'END'
 const { readFileSync, writeFileSync } = require("node:fs");
 const [, verb, name] = process.argv.slice(2);
+if (verb === "list" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/no-network`)) {
+  console.log("listing the names");
+  console.error("the network is down");
+  process.exit(1);
+}
 if (verb === "put") writeFileSync(`${process.env.FAKE_DIR}/secrets/${name}`, readFileSync(0));
 // The secret is saved, but the answer never arrives.
 if (verb === "put" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/answer-lost`)) {
@@ -286,6 +291,12 @@ check "and issues nothing" absent "$runner/t3/sessions.json"
 echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew 'mac; rm -rf /'
 check "renew refuses an unsafe name" failed
+touch "$fake/no-network"
+run renew
+check "renew stops when it can't ask Cloudflare" failed
+check "and says what Cloudflare's program said" says "the network is down"
+check "and issues nothing then" absent "$runner/t3/sessions.json"
+rm "$fake/no-network"
 touch "$fake/bad-reply"
 run renew
 check "renew stops on a broken server reply" failed

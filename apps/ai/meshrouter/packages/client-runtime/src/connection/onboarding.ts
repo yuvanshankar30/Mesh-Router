@@ -42,6 +42,7 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
+  isGateTarget,
   SshConnectionTarget,
   type ConnectionAttemptError,
 } from "./model.ts";
@@ -175,9 +176,16 @@ const preparePairingRegistration = Effect.fn(
       wsBaseUrl: target.wsBaseUrl,
     }),
   };
-  // The registry checks again under its lease; this early check keeps a refused code unspent.
+  // The registry checks again under its lease; these early checks keep a refused code unspent.
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const saved = (yield* SubscriptionRef.get(registry.entries)).get(descriptor.environmentId);
+  if (saved !== undefined && isGateTarget(saved.target)) {
+    return yield* new ConnectionBlockedError({
+      reason: "configuration",
+      ...translatableDetail(msg("That computer is already connected through your website.")),
+    });
+  }
   if (input.expectedEnvironmentId === undefined) {
-    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
   }
   const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);

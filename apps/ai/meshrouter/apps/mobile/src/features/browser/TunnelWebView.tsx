@@ -21,9 +21,22 @@ export interface TunnelNavigation {
   readonly canGoForward: boolean;
   /** iOS only: the page's theme-color, else its background, as #rrggbb; empty when unknown. */
   readonly pageColor?: string;
+  /** iOS only: how much of the load is done, 0 to 1 in steps of 0.05. */
+  readonly progress?: number;
+  /** iOS only: the page asked for is showing, although parts of it may still load. */
+  readonly committed?: boolean;
+  /** iOS only: a page just loaded well. */
+  readonly finished?: boolean;
 }
 
-const TUNNEL_FAILURE_CAUSES = ["environment", "port", "outdated", "blocked"] as const;
+const TUNNEL_FAILURE_CAUSES = [
+  "environment",
+  "port",
+  "outdated",
+  "blocked",
+  "crashed",
+  "download",
+] as const;
 type TunnelFailureCause = (typeof TUNNEL_FAILURE_CAUSES)[number];
 
 export interface TunnelWebViewRef {
@@ -31,6 +44,8 @@ export interface TunnelWebViewRef {
   readonly goBack: () => Promise<void>;
   readonly goForward: () => Promise<void>;
   readonly reload: () => Promise<void>;
+  /** iOS only. */
+  readonly stopLoading: () => Promise<void>;
 }
 
 const PreviewTunnel = requireNativeModule<{
@@ -89,9 +104,9 @@ export function TunnelWebView({
     /** What the native proxy saw, shown with the error so a report carries it. iOS only. */
     readonly debug?: string;
     /**
-     * Whether the environment itself was out of reach (`environment`), answered that nothing
-     * listens on the port (`port`), or runs a MeshRouter server without the tunnel (`outdated`);
-     * `blocked` when this device refused the port.
+     * The environment was out of reach (`environment`), nothing listens (`port`), its server has
+     * no tunnel (`outdated`) or this device refused the port (`blocked`). iOS only: the page
+     * keeps dying (`crashed`), or a file cannot be shown (`download`) and the page stays.
      */
     readonly cause?: TunnelFailureCause;
   }) => void;

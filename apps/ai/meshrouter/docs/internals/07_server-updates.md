@@ -1,12 +1,12 @@
 # Server updates
 
 **MeshRouter turns all of this off.** It publishes no releases, and the server package is still named
-`t3`, so every published build and every runtime cached in a shared `~/.t3` is MeshRouter.
+`t3`, so every published build and every runtime cached in a shared `~/.t3` is the original project's.
 [`requireReleaseSource`](../../apps/server/src/cloud/releaseSource.ts) refuses outside tests, a
 mirror included. `t3 update`, `t3 service install` and remote updates ask it first, and
 `ensurePinnedRuntimeInstalled` asks again, so no other path can download. Turn
 on only when MeshRouter has its own releases, under a name that the original project does not publish. The rest of
-this page describes the updater as MeshRouter uses it.
+this page describes the updater as the original project uses it.
 
 ## Launcher ownership and compatibility
 

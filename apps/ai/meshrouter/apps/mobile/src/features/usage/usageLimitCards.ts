@@ -1,6 +1,10 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import {
+  collectLimitPools,
   displayLimitWindows,
   type LimitAccount,
   type LimitPool,
@@ -19,65 +23,58 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export const PACE_LABEL = {
-  ahead: msg("Ahead of pace"),
-  on: null,
-  under: msg("Under pace"),
-} as const;
-
-interface UsageMeter {
+/** One window of one account, or the note that the account reports no such window. */
+export interface UsageLimitLine {
+  readonly key: string;
   readonly id: string;
-  readonly kind: LimitPoolWindow["kind"];
+  readonly kind: ServerProviderUsageWindow["kind"];
   /** Null when the provider's name already says it. */
   readonly label: string | null;
+  readonly description: string | undefined;
+  /** Null for a window the account does not report; it has no bar. */
+  readonly window: ServerProviderUsageWindow | null;
   /** How far the bar is filled: what is left, or what is used when the person chose that. */
   readonly percent: number;
   /** By what is left, whichever of the two is shown. */
   readonly tone: UsageTone;
-  /** "62% left" or "38% used". */
+  /** "62% left" or "38% used", or that no limit is reported. */
   readonly quota: string;
-}
-
-export interface UsageWindowBlock extends UsageMeter {
-  readonly description: string | undefined;
   readonly reset: string | null;
-  readonly pace: string | null;
+  /** What VoiceOver reads for the line, with whose it is. */
   readonly spoken: string;
 }
 
-export interface UsageAccountWindow extends UsageMeter {
-  readonly remaining: number;
-  readonly window: ServerProviderUsageWindow;
-  readonly restoresPercent: number;
-}
-
-export interface UsageAccountRow {
-  readonly account: LimitAccount;
+export interface UsageAccountBlock {
+  readonly key: string;
   readonly name: string;
   /** Tells accounts with the same name apart, so it is never cut. */
   readonly tag: string | null;
-  readonly email: string | undefined;
-  /** What the card lists for the account. */
-  readonly windows: readonly UsageAccountWindow[];
-  /** Every window the account reports, also those the card leaves out, such as Cursor's total. */
-  readonly allWindows: readonly UsageAccountWindow[];
-  /** The window with the least left, of all of them. */
-  readonly lowest: UsageAccountWindow | undefined;
+  readonly lines: readonly UsageLimitLine[];
   readonly resetCredits: number;
   readonly spoken: string;
+}
+
+export interface UsageAccountRow extends UsageAccountBlock {
+  readonly account: LimitAccount;
+  readonly email: string | undefined;
+  /** Every window the account reports, also those the list leaves out, such as Cursor's total. */
+  readonly allLines: readonly UsageLimitLine[];
 }
 
 export interface UsageLimitCard {
   readonly driver: LimitPool["driver"];
   readonly provider: string;
-  readonly resetCredits: number;
-  readonly windows: readonly UsageWindowBlock[];
   readonly accounts: readonly UsageAccountRow[];
 }
 
 const EMAIL = /^([^\s@]+)@([^\s@]+)$/;
 
-function nameParts(account: LimitAccount) {
+type NamedAccount = Pick<LimitAccount, "driver" | "email"> & {
+  readonly key?: string | undefined;
+  readonly displayName?: string | null | undefined;
+};
+
+function nameParts(account: NamedAccount) {
   const provider = providerClients.get(account.driver)?.label ?? account.driver;
   const full = account.displayName ?? account.email ?? provider;
   const [, base = full, suffix = null] = /^(.*\S)\s*\(([^()]+)\)$/.exec(full) ?? [];
@@ -92,9 +89,9 @@ function nameParts(account: LimitAccount) {
 }
 
 /** Short names for one provider's accounts. The full address stays on the account page. */
-export function shortAccountNames(accounts: readonly LimitAccount[]) {
+export function shortAccountNames(accounts: readonly NamedAccount[]) {
   const named = accounts.map(nameParts);
-  return named.map(({ name, suffix, email, domain }) => {
+  const labels = named.map(({ name, suffix, email, domain }) => {
     const shared =
       named.filter((other) => other.name.toLowerCase() === name.toLowerCase()).length > 1;
     return {
@@ -103,6 +100,31 @@ export function shortAccountNames(accounts: readonly LimitAccount[]) {
       email,
     };
   });
+  // Reserve real tags first. A numbered fallback must not collide with a literal "(1)".
+  const identity = (name: string, tag: string | null) => JSON.stringify([name, tag]).toLowerCase();
+  const groups = new Map<string, number[]>();
+  labels.forEach(({ name, tag }, index) => {
+    const id = identity(name, tag);
+    const group = groups.get(id) ?? [];
+    group.push(index);
+    groups.set(id, group);
+  });
+  const taken = new Set(groups.keys());
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    // Pool order changes with reset times. Number by stable account identity instead.
+    const key = (index: number) => accounts[index]?.key ?? labels[index]?.email ?? "";
+    group.sort((a, b) => key(a).localeCompare(key(b)));
+    let next = 1;
+    for (const index of group) {
+      const row = labels[index]!;
+      const prefix = row.tag ? row.tag + " · " : "";
+      while (taken.has(identity(row.name, prefix + next))) next++;
+      row.tag = prefix + next++;
+      taken.add(identity(row.name, row.tag));
+    }
+  }
+  return labels;
 }
 
 export function quotaLabel(remaining: number, showUsed: boolean, resolve: MessageResolver) {
@@ -157,34 +179,150 @@ export function resetLabel(
   return resolve(msg`Resets in ${{ duration: format(countdown.ms, resolve) }}`);
 }
 
-/** The next time several accounts together get something back. */
-function refillLabels(pool: LimitPoolWindow, now: number, resolve: MessageResolver) {
-  const next = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
-  if (!next) return null;
-  const percent = next.restoresPercent;
-  const ms = next.at - now;
-  if (ms < MINUTE) {
-    const text = resolve(msg`${{ percent }}% back in less than a minute`);
-    return { text, spoken: text };
-  }
-  return {
-    text: resolve(msg`${{ percent }}% back in ${{ duration: formatDuration(ms, resolve) }}`),
-    spoken: resolve(msg`${{ percent }}% more in ${{ duration: spokenDuration(ms, resolve) }}`),
-  };
-}
-
-function resetTexts(pool: LimitPoolWindow, now: number, resolve: MessageResolver) {
-  const [first, ...others] = pool.members;
-  if (pool.remainingPercent === 100 || !first) return null;
-  if (others.length > 0) return refillLabels(pool, now, resolve);
-  const text = resetLabel(first.window, now, resolve);
-  return text === null
-    ? null
-    : { text, spoken: resetLabel(first.window, now, resolve, spokenDuration) };
-}
-
 const spokenList = (parts: readonly (string | null | undefined)[]) =>
   parts.filter(Boolean).join(", ");
+
+/** A limit for some models only, so the account still works past it. */
+export const isModelLimit = (window: ServerProviderUsageWindow) =>
+  window.modelIds !== undefined || window.id.startsWith("seven_day_");
+
+/**
+ * One account's windows as the Limits page and the widget show them: with the week used up,
+ * nothing is left of its 5-hour limit either.
+ */
+export function usableWindows(
+  driver: LimitAccount["driver"],
+  limits: ServerProviderUsageLimits,
+  now: number,
+): readonly ServerProviderUsageWindow[] {
+  const account: LimitAccount = {
+    key: "",
+    driver,
+    displayName: null,
+    email: undefined,
+    plan: undefined,
+    accentColor: undefined,
+    environments: [],
+    sourceLabel: null,
+    redeem: null,
+    limits,
+  };
+  const keyOf = (window: ServerProviderUsageWindow) => `${window.kind}:${window.id}`;
+  const usable = new Map(
+    collectLimitPools([account], now)
+      .flatMap((pool) => pool.windows.flatMap((window) => window.members))
+      .map(({ window }) => [keyOf(window), window]),
+  );
+  return limits.windows.map((window) => usable.get(keyOf(window)) ?? window);
+}
+
+/** The 5-hour line, the Weekly line, then everything else in the order it came. */
+const lineRank = (window: ServerProviderUsageWindow) =>
+  isModelLimit(window) ? 2 : window.kind === "session" ? 0 : window.kind === "weekly" ? 1 : 2;
+
+export interface ReportedWindow {
+  readonly window: ServerProviderUsageWindow;
+  readonly id?: string | undefined;
+  readonly label?: string | null | undefined;
+  readonly description?: string | undefined;
+}
+
+/**
+ * The lines of one account. A Claude or Codex account has a 5-hour and a Weekly line even when it
+ * reports only one of them; one that reports only other windows, such as a free plan, does not.
+ */
+export function usageLines(
+  reported: readonly ReportedWindow[],
+  options: {
+    readonly driver: LimitPool["driver"] | undefined;
+    /** Read out before each line: the account's name, and its tag. */
+    readonly who: readonly (string | null | undefined)[];
+    readonly now: number;
+    readonly showUsed: boolean;
+    readonly resolve: MessageResolver;
+  },
+): UsageLimitLine[] {
+  const { driver, who, now, showUsed, resolve } = options;
+  const ranked = reported.map((entry) => {
+    const { window } = entry;
+    const id = entry.id ?? window.id;
+    const label = entry.label === undefined ? window.label : entry.label;
+    const remaining = remainingPercent(window);
+    const quota = quotaLabel(remaining, showUsed, resolve);
+    const line: UsageLimitLine = {
+      key: `${window.kind}:${id}`,
+      id,
+      kind: window.kind,
+      label,
+      description: entry.description,
+      window,
+      percent: usageLimitDisplayPercent(remaining, showUsed),
+      tone: usageTone(remaining),
+      quota,
+      reset: resetLabel(window, now, resolve),
+      spoken: spokenList([
+        ...who,
+        label,
+        entry.description,
+        quota,
+        resetLabel(window, now, resolve, spokenDuration),
+      ]),
+    };
+    return { line, rank: lineRank(window) };
+  });
+  if (driver === "claudeAgent" || driver === "codex") {
+    const has = (rank: number) => ranked.some((entry) => entry.rank === rank);
+    if (ranked.length === 0 || has(0) || has(1)) {
+      const missing = (rank: number, kind: "session" | "weekly", label: string, quota: string) => {
+        if (has(rank)) return;
+        ranked.push({
+          rank,
+          line: {
+            key: `missing:${kind}`,
+            id: "",
+            kind,
+            label,
+            description: undefined,
+            window: null,
+            percent: 0,
+            tone: "normal",
+            quota,
+            reset: null,
+            spoken: spokenList([...who, quota]),
+          },
+        });
+      };
+      missing(
+        0,
+        "session",
+        resolve(msg({ context: "usage limit window" })`5-hour`),
+        resolve(msg("No session limit reported")),
+      );
+      missing(
+        1,
+        "weekly",
+        resolve(msg({ context: "usage limit window" })`Weekly`),
+        resolve(msg("No weekly limit reported")),
+      );
+    }
+  }
+  // Antigravity already lists one model family's windows and then the other's.
+  if (driver !== "antigravity") ranked.sort((left, right) => left.rank - right.rank);
+  return ranked.map((entry) => entry.line);
+}
+
+const PROVIDER_RANK: Readonly<Record<string, number>> = { claudeAgent: 0, codex: 1 };
+
+/** Claude, then Codex, then the others by name. */
+export function compareProviderCards(
+  left: { readonly driver?: string | undefined; readonly label: string },
+  right: { readonly driver?: string | undefined; readonly label: string },
+) {
+  return (
+    (PROVIDER_RANK[left.driver ?? ""] ?? 2) - (PROVIDER_RANK[right.driver ?? ""] ?? 2) ||
+    left.label.localeCompare(right.label)
+  );
+}
 
 export function usageLimitCard(
   pool: LimitPool,
@@ -195,106 +333,62 @@ export function usageLimitCard(
   },
 ): UsageLimitCard {
   const { now, showUsed, resolve } = options;
-  const provider = providerClients.get(pool.driver)?.label ?? pool.driver;
-  const detailsOf = (window: LimitPoolWindow) =>
-    pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, resolve) : undefined;
-  const meter = (window: LimitPoolWindow, remaining: number): UsageMeter => {
-    const details = detailsOf(window);
-    return {
-      id: window.id,
-      kind: window.kind,
-      label: details ? details.label : window.label,
-      percent: usageLimitDisplayPercent(remaining, showUsed),
-      tone: usageTone(remaining),
-      quota: quotaLabel(remaining, showUsed, resolve),
-    };
-  };
   const displayed = displayLimitWindows(pool);
-  const windowsOf = (account: LimitAccount, windows: readonly LimitPoolWindow[]) =>
-    windows.flatMap((window): UsageAccountWindow[] => {
+  const reportedBy = (account: LimitAccount, windows: readonly LimitPoolWindow[]) =>
+    windows.flatMap((window): ReportedWindow[] => {
       const member = window.members.find((candidate) => candidate.account.key === account.key);
       if (!member) return [];
-      const remaining = remainingPercent(member.window);
+      const details =
+        pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, resolve) : undefined;
       return [
         {
-          ...meter(window, remaining),
-          remaining,
           window: member.window,
-          restoresPercent:
-            window.resets.find((reset) => reset.member === member)?.restoresPercent ?? 0,
+          id: window.id,
+          label: details ? details.label : member.window.label,
+          description: details?.description,
         },
       ];
     });
   const names = shortAccountNames(pool.accounts);
   const accounts = pool.accounts.map((account, index): UsageAccountRow => {
-    const shown = windowsOf(account, displayed);
-    const allWindows = [
+    const { name, tag, email } = names[index]!;
+    const resetCredits = account.limits.resetCredits?.availableCount ?? 0;
+    const lines = (windows: readonly ReportedWindow[]) =>
+      usageLines(windows, { driver: pool.driver, who: [name, tag], now, showUsed, resolve });
+    const shown = reportedBy(account, displayed);
+    const all = [
       ...shown,
-      ...windowsOf(
+      ...reportedBy(
         account,
         pool.windows.filter((window) => !displayed.includes(window)),
       ),
     ];
-    // An account may report only a total that the card hides for the others.
-    const windows = shown.length > 0 ? shown : allWindows;
-    const { name, tag, email } = names[index]!;
-    const resetCredits = account.limits.resetCredits?.availableCount ?? 0;
     return {
+      key: account.key,
       account,
       name,
       tag,
       email,
-      windows,
-      allWindows,
-      lowest: allWindows.reduce<UsageAccountWindow | undefined>(
-        (lowest, window) => (lowest && lowest.remaining <= window.remaining ? lowest : window),
-        undefined,
-      ),
+      // An account may report only a total that the list hides for the others.
+      lines: lines(shown.length > 0 ? shown : all),
+      allLines: lines(all),
       resetCredits,
       spoken: spokenList([
         name,
         tag,
-        ...windows.map(({ label, quota }) => (label ? `${label} ${quota}` : quota)),
         resetCredits > 0 ? resetCreditsLabel(resetCredits, resolve) : null,
       ]),
     };
   });
-  const single = accounts.length === 1 ? accounts[0] : undefined;
-  const spokenHead = [
-    provider,
-    ...(single
-      ? [
-          single.name === provider ? null : single.name,
-          single.tag,
-          single.resetCredits > 0 ? resetCreditsLabel(single.resetCredits, resolve) : null,
-        ]
-      : []),
-  ];
   return {
     driver: pool.driver,
-    provider,
-    resetCredits: accounts.reduce((sum, account) => sum + account.resetCredits, 0),
-    accounts,
-    windows: displayed.map((window) => {
-      const shown = meter(window, window.remainingPercent);
-      const description = detailsOf(window)?.description;
-      const reset = resetTexts(window, now, resolve);
-      const paceLabel = window.pace && PACE_LABEL[window.pace];
-      const pace = paceLabel && resolve(paceLabel);
-      return {
-        ...shown,
-        description,
-        reset: reset?.text ?? null,
-        pace,
-        spoken: spokenList([
-          ...spokenHead,
-          shown.label,
-          description,
-          shown.quota,
-          reset?.spoken,
-          pace,
-        ]),
-      };
-    }),
+    provider: providerClients.get(pool.driver)?.label ?? pool.driver,
+    // By name, never by reset time, so no account moves while the person reads.
+    accounts: accounts.sort(
+      (left, right) =>
+        left.name.localeCompare(right.name) ||
+        (left.tag ?? "").localeCompare(right.tag ?? "") ||
+        left.key.localeCompare(right.key),
+    ),
   };
 }

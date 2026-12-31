@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { entryPreloadTags } from "../vite/preloadEntry";
+import { entryPreloadTags, preloadEntryPlugin } from "../vite/preloadEntry";
 
 const chunk = (
   fileName: string,
@@ -35,4 +35,18 @@ it("names the app's script and everything it imports, and nothing loaded later",
     ["modulepreload", "/assets/base.js"],
   ]);
   expect(tags.every((tag) => tag.attrs?.crossorigin === true)).toBe(true);
+});
+
+it("leaves the other built page alone", () => {
+  const { transformIndexHtml } = preloadEntryPlugin("/src/main.tsx") as unknown as {
+    readonly transformIndexHtml: {
+      readonly handler: (html: string, context: object) => ReadonlyArray<unknown>;
+    };
+  };
+  const main = chunk("assets/main.js", [], [], "/app/src/main.tsx");
+  const tagsOf = (path: string) =>
+    transformIndexHtml.handler("", { path, bundle: { [main.fileName]: main } }).length;
+
+  expect(tagsOf("/index.html")).toBe(1);
+  expect(tagsOf("/epub-preview.html")).toBe(0);
 });

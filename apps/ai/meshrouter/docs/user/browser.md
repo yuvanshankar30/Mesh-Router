@@ -35,7 +35,7 @@ For any other port the app asks first: **Open port …** for the page you asked 
 - Popups, new windows and UDP don't work.
 - Servers started outside MeshRouter are not listed, and neither are servers that an agent starts on Windows. Open one by changing the port in the address bar, then allow it.
 
-**Turn it off.** Turn off **Settings → Sharing & access → Preview tunnel** on the computer. The button goes away and local servers open only in the streamed browser.
+**Turn it off.** In the phone app, turn off **Settings → Sharing & access → Preview tunnel**. The button goes away and local servers open only in the streamed browser.
 
 ## Profiles, viewports, and settings
 

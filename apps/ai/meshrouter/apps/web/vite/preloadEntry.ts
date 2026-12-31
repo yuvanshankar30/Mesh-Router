@@ -43,6 +43,7 @@ export function entryPreloadTags(
   ];
 }
 
+/** For the app's own page only: the EPUB page is built with it and never uses the app. */
 export function preloadEntryPlugin(entry: string): Plugin {
   let base = "/";
   return {
@@ -54,6 +55,7 @@ export function preloadEntryPlugin(entry: string): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(html, context) {
+        if (context.path !== "/index.html") return [];
         // Vite has already named what the page's own script imports.
         const tags = entryPreloadTags(context.bundle ?? {}, entry, base).filter(
           (tag) => !html.includes(`"${String(tag.attrs?.href)}"`),

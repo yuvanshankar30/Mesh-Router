@@ -13,6 +13,8 @@ open class PhoneModelStore: @unchecked Sendable {
   /// Whether this iPhone has the memory and the chip for it.
   open var isSupported: Bool { false }
   open var totalBytes: Int { 0 }
+  /// Bytes all of it takes on this iPhone now.
+  open var usedBytes: Int { 0 }
   /// `state` and `bytes`, as `PhoneModelState` in `meshrouterDictation.types.ts` has them.
   open var state: [String: Any] { [:] }
   open func start() {}

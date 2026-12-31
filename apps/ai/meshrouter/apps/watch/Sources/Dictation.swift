@@ -100,6 +100,8 @@ nonisolated struct PromptNotices: Equatable {
     var problem: String?
     /// Offered beside "Nothing to write."
     var plainWords: String?
+    /// Whether `plainWords` join the text, or take its place as the words of Speak again do.
+    var joinsText = true
     /// True when `problem` came from microphone access being denied in Settings.
     var microphoneDenied = false
 
@@ -108,13 +110,21 @@ nonisolated struct PromptNotices: Equatable {
         notice = nil
         problem = nil
         plainWords = nil
+        joinsText = true
         microphoneDenied = false
     }
 
     /// Not a problem: clean-up left nothing of what was said.
-    mutating func showNothingToWrite(_ said: String) {
+    mutating func showNothingToWrite(_ said: String, joinsText: Bool) {
         notice = "Nothing to write."
         plainWords = said
+        self.joinsText = joinsText
+    }
+
+    /// The text after "Use plain words".
+    func usingPlainWords(in text: String) -> String {
+        guard let plainWords else { return text }
+        return joinsText ? Dictation.adding(plainWords, to: text) : plainWords
     }
 
     mutating func showProblem(_ message: String?, microphoneDenied: Bool = false) {
@@ -128,6 +138,7 @@ nonisolated struct PromptNotices: Equatable {
         microphoneDenied = false
         if plainWords != nil {
             plainWords = nil
+            joinsText = true
             notice = nil
         }
         if isEmpty, !canRetry {

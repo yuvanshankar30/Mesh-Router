@@ -1,4 +1,5 @@
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { useNavigation } from "@react-navigation/native";
 import { Platform, Pressable } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -9,15 +10,22 @@ import { AppText as Text } from "../../../components/ui/AppText";
 import { Menu } from "../../../components/ui/Menu";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { isSharedSlotTab, type SharedSlotTab } from "./navigation-tab-order";
+import { WorkspaceConnectionLine } from "../../home/WorkspaceConnectionTitle";
+import { openSettings } from "../../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
+import { WORKSPACE_PAGE_TITLES, WorkspacePageTitle } from "./WorkspacePageTitle";
 
 const TITLES = {
-  pullRequests: msg("Pull requests"),
-  issues: msg({ context: "screen title, list of issues" })`Issues`,
+  pullRequests: WORKSPACE_PAGE_TITLES.pullRequests,
+  issues: WORKSPACE_PAGE_TITLES.issues,
 } as const;
 
-/** The header title of the tab pull requests and issues share: names the list and switches it. */
-export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
+/** The title of the tab pull requests and issues share: names the list and switches it. */
+export function SharedSlotTitle(props: {
+  readonly tab: SharedSlotTab;
+  /** At the top of the phone's page instead of in a header. */
+  readonly large?: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const selectTab = useSelectWorkspaceTab();
@@ -26,7 +34,16 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
   const hidden = AsyncResult.isSuccess(preferences)
     ? (preferences.value.hiddenNavigationTabs ?? [])
     : [];
-  const title = (
+  const switchable = !hidden.includes(props.tab === "issues" ? "pullRequests" : "issues");
+  const title = props.large ? (
+    <Text
+      accessibilityRole={switchable ? undefined : "header"}
+      textRole="pageTitle"
+      className="shrink font-t3-semibold text-foreground"
+    >
+      {messages(TITLES[props.tab])}
+    </Text>
+  ) : (
     <Text
       allowFontScaling={Platform.OS === "ios"}
       maxFontSizeMultiplier={1.4}
@@ -37,7 +54,7 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
       {messages(TITLES[props.tab])}
     </Text>
   );
-  if (hidden.includes(props.tab === "issues" ? "pullRequests" : "issues")) return title;
+  if (!switchable) return title;
   return (
     <Menu
       actions={Object.entries(TITLES)
@@ -56,7 +73,11 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
         accessibilityRole="button"
         accessibilityLabel={gt`${{ list: messages(TITLES[props.tab]) }}, switch list`}
         hitSlop={8}
-        className="flex-row items-center gap-1.5"
+        className={
+          props.large
+            ? "flex-row items-center gap-1.5 self-start active:opacity-60"
+            : "flex-row items-center gap-1.5"
+        }
       >
         {title}
         <SymbolView
@@ -68,5 +89,18 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
         />
       </Pressable>
     </Menu>
+  );
+}
+
+/** What the phone's pull request and issue lists start with, as Chats does. */
+export function SharedSlotPageTitle(props: { readonly tab: SharedSlotTab }) {
+  const navigation = useNavigation();
+  return (
+    <WorkspacePageTitle title={<SharedSlotTitle tab={props.tab} large />}>
+      <WorkspaceConnectionLine
+        loading={false}
+        onPress={() => openSettings(navigation, "SettingsEnvironments")}
+      />
+    </WorkspacePageTitle>
   );
 }
