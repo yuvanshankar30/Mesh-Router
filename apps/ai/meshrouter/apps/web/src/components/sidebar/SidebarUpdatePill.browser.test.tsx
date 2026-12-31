@@ -11,7 +11,7 @@ import { getClientSettings } from "../../hooks/useSettings";
 import { COMPUTERS_EVENT, CONNECT_PHONE_EVENT } from "../connect/connectEvents";
 import { ToastProvider } from "../ui/toast";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
-import { SidebarChromeFooter } from "./SidebarChrome";
+import { SidebarChromeFooter, SidebarPageRows } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
 
@@ -23,6 +23,10 @@ const mocks = vi.hoisted(() => {
     update: null as DesktopUpdateState | null,
     hasUpdates: false,
     rows: [] as ReadonlyArray<UpdateEverythingRow>,
+    computer: null as { label: string } | null,
+    connected: [] as ReadonlyArray<string>,
+    configs: new Map<string, unknown>(),
+    issues: true,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -50,7 +54,14 @@ vi.mock("../../env", async (importOriginal) => ({
 vi.mock("../../state/environments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/environments")>()),
   usePullRequestsSupported: () => true,
-  useIssuesSupported: () => true,
+  useIssuesSupported: () => mocks.issues,
+  usePrimaryEnvironment: () => mocks.computer,
+  usePrimaryEnvironmentId: () => "studio",
+  useConnectedEnvironmentIds: () => mocks.connected,
+}));
+vi.mock("../../state/entities", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/entities")>()),
+  useServerConfigs: () => mocks.configs,
 }));
 vi.mock("./useUpdateEverything", async () => {
   const { useSyncExternalStore } = await import("react");
@@ -284,6 +295,16 @@ describe("account menu without a website", () => {
     expect(opened).toHaveBeenCalledOnce();
   });
 
+  it("names this computer on the button and at the top of the menu", async () => {
+    mocks.computer = { label: "Studio Mac" };
+    using _computer = { [Symbol.dispose]: () => void (mocks.computer = null) };
+    await using screen = await openMenu();
+    expect(screen.container.querySelector('button[aria-label="Account"]')!.textContent).toBe(
+      "Studio Mac",
+    );
+    await expect.element(page.getByRole("menu").getByText("Studio Mac")).toBeVisible();
+  });
+
   it("leaves it to the Devices window on the website", async () => {
     const meta = document.createElement("meta");
     meta.name = "meshrouter-gate";
@@ -300,8 +321,8 @@ describe("account menu without a website", () => {
 
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 4],
-    ["the manual update notice and Update everything", "manual", 5],
+    ["one update button", "up-to-date", 3],
+    ["the manual update notice and Update everything", "manual", 4],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
@@ -317,9 +338,37 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     const footer = update.element().closest('[data-sidebar="footer"]')!;
     const buttons = [...footer.querySelectorAll("button")];
     expect(buttons).toHaveLength(count);
-    // Settings and the usage ring come after the updates.
+    // The usage ring comes after the updates.
     expect(
       Math.max(...buttons.map((button) => button.getBoundingClientRect().right)),
     ).toBeLessThanOrEqual(footer.getBoundingClientRect().right);
+  });
+});
+
+describe("the sidebar's page rows", () => {
+  it("takes a connected computer's answer and saves it for the next load", async () => {
+    const key = "meshrouter:sidebar-pages";
+    localStorage.setItem(key, JSON.stringify({ pullRequests: true, issues: true }));
+    mocks.connected = ["studio"];
+    mocks.configs = new Map([["studio", {}]]);
+    mocks.issues = false;
+    using _answer = {
+      [Symbol.dispose]() {
+        mocks.connected = [];
+        mocks.configs = new Map();
+        mocks.issues = true;
+        localStorage.removeItem(key);
+      },
+    };
+    await using _screen = await render(
+      <SidebarProvider>
+        <SidebarPageRows />
+      </SidebarProvider>,
+    );
+    await expect.element(page.getByRole("button", { name: "Pull requests" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Issues" })).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ pullRequests: true, issues: false }),
+    );
   });
 });

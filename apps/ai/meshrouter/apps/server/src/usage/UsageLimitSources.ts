@@ -72,6 +72,8 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    /** Like `refresh`, but a hub read in the last few minutes is kept. */
+    readonly automaticRefresh: Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
@@ -172,8 +174,9 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
     : "Could not read the management key from its secret provider.";
 }
 
-// Each hub read makes management calls for every account, so minute-long health checks read it less often.
-const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
+// Each hub read makes management calls for every account, so minute-long health checks read it less
+// often. Under the clients' five-minute timers, or a tick a moment early would get the old numbers.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 4 * 60_000;
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -407,6 +410,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
+    automaticRefresh,
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {

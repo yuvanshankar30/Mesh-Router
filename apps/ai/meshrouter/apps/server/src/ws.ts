@@ -2545,7 +2545,11 @@ export const layerServerConfigWsRpc = (options: {
             if (input.limitsOnly === true) {
               yield* Effect.all(
                 [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
+                  input.instanceId !== undefined
+                    ? Effect.void
+                    : input.fresh === true
+                      ? usageLimitSources.refresh
+                      : usageLimitSources.automaticRefresh,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
                     // Absent for a timer, such as the widget's.

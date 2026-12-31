@@ -32,7 +32,8 @@ extension NSColor {
 
     static let gateBackground = pair(0xfdfdfd, 0x000000)
     static let gateForeground = pair(0x18181b, 0xf5f5f5)
-    static let gatePrimary = pair(0x1b4ed8, 0x346bf1)
+    static let gatePrimary = pair(0x18181b, 0xf1f1f1)
+    static let gateOnPrimary = pair(0xffffff, 0x0a0a0a)
     static let gateError = pair(0xb91c1c, 0xf87171)
 }
 
@@ -42,7 +43,7 @@ private struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(nsColor: .gateOnPrimary))
             .padding(.horizontal, 16)
             .frame(height: 36)
             .background(Color(nsColor: .gatePrimary), in: RoundedRectangle(cornerRadius: 8))
@@ -83,7 +84,7 @@ struct ConnectScreen: View {
                 Button(action: paste) {
                     HStack(spacing: 8) {
                         Text("Paste code")
-                        if model.busy { ProgressView().controlSize(.small).tint(.white) }
+                        if model.busy { ProgressView().controlSize(.small).tint(Color(nsColor: .gateOnPrimary)) }
                     }
                 }
                 .buttonStyle(PrimaryButton())

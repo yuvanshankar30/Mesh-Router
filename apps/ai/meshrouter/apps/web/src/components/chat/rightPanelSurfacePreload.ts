@@ -1,6 +1,7 @@
 import { preloadChunk } from "../../lib/chunkReloadGuard";
 import { lazyPanel } from "../../lib/lazyPanel";
 import type { RightPanelSurface } from "../../rightPanelStore";
+import { DiffPanelCodeLoading } from "../DiffPanelShell";
 
 export const loadPullRequestDetailPanel = () =>
   import("../pullRequest/PullRequestDetailPanel").then((module) => ({
@@ -21,8 +22,13 @@ export const ThreadPullRequestsPanel = lazyPanel(async () => ({
 }));
 export const preloadThreadPullRequestsPanel = ThreadPullRequestsPanel.preload;
 
+export const DiffPanel = lazyPanel(() => import("../DiffPanel"), DiffPanelCodeLoading);
+
 export function preloadRightPanelSurface(kind: RightPanelSurface["kind"]): void {
   switch (kind) {
+    case "diff":
+      DiffPanel.preload();
+      return;
     case "pull-request":
       preloadPullRequestDetailPanel();
       return;

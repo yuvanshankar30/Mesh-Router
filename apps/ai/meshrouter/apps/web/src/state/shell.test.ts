@@ -130,10 +130,12 @@ describe("project snapshot readiness", () => {
 describe("all environment shells bootstrapped", () => {
   const connectionState = (
     phase: SupervisorConnectionState["phase"],
+    attempt = 0,
   ): SupervisorConnectionState => ({
     ...AVAILABLE_CONNECTION_STATE,
     desired: true,
     phase,
+    attempt,
   });
 
   function bootstrapped(
@@ -177,6 +179,18 @@ describe("all environment shells bootstrapped", () => {
         LOCAL,
       ]),
     ).toBe(true);
+  });
+
+  it("stays settled while a computer that is off keeps being tried", () => {
+    const remote = (phase: SupervisorConnectionState["phase"], attempt: number) =>
+      bootstrapped(catalogState([LOCAL, REMOTE]), { [REMOTE]: connectionState(phase, attempt) }, [
+        LOCAL,
+      ]);
+    expect(remote("backoff", 2)).toBe(false);
+    expect(remote("connecting", 3)).toBe(false);
+    expect(remote("backoff", 3)).toBe(true);
+    expect(remote("connecting", 4)).toBe(true);
+    expect(remote("backoff", 4)).toBe(true);
   });
 
   it("settles with no environments when no primary is expected", () => {

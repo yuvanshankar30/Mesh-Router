@@ -205,11 +205,11 @@ export function UsagePriceOverrides({
       : gt`${plural(
           { count: selected.length },
           {
-            one: part`${{ count: selected.length }} environments`,
-            other: part`${{ count: selected.length }} environments`,
+            one: part`${{ count: selected.length }} computers`,
+            other: part`${{ count: selected.length }} computers`,
           },
         )}`;
-  const selectionLabel = selectedIds === null ? gt`All environments` : destinationLabel;
+  const selectionLabel = selectedIds === null ? gt`All computers` : destinationLabel;
   const discard = () => {
     setDrafts([]);
     setAttempt(null);
@@ -360,7 +360,7 @@ export function UsagePriceOverrides({
                     closeOnClick={false}
                     onCheckedChange={(checked) => selectEnvironments(checked ? null : new Set())}
                   >
-                    <T>All environments</T>
+                    <T>All computers</T>
                   </MenuCheckboxItem>
                   <MenuSeparator />
                   {environments.map((environment) => (

@@ -664,11 +664,7 @@ function LiveActivityContent({
       }
       label={
         <span
-          className={cn(
-            "block truncate",
-            highlighted && "text-foreground",
-            active && "live-tool-shine relative",
-          )}
+          className={cn("block truncate", highlighted && "text-foreground", active && "relative")}
           dir={dir}
         >
           {label}

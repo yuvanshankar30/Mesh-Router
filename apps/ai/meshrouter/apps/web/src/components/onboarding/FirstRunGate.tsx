@@ -225,9 +225,20 @@ export function FirstRunGate({
     return children;
   }
   if (decision !== "app") {
-    return stalled ? <FirstRunRecovery reason="connection" /> : null;
+    return stalled ? <FirstRunRecovery reason="connection" /> : <BootShell />;
   }
   return children;
+}
+
+/** The start screen of index.html, so the window is not empty until it is known what opens. */
+function BootShell() {
+  return (
+    <div id="boot-shell">
+      <div id="boot-shell-card">
+        <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="MeshRouter" />
+      </div>
+    </div>
+  );
 }
 
 function FirstRunRecovery({

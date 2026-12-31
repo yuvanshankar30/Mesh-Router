@@ -40,6 +40,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
+  useAllEnvironmentShellsBootstrapped,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
@@ -52,8 +53,8 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
-import Sidebar from "./Sidebar";
-import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
+import Sidebar, { sameSidebarProviderEntries } from "./Sidebar";
+import { resolveSidebarFolderDot, THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
@@ -70,6 +71,7 @@ vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
+vi.mock("./Sidebar.logic", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
@@ -212,6 +214,30 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
 });
 
+it("says there are no projects only once every computer's list has arrived", async () => {
+  using stack = new DisposableStack();
+  vi.mocked(useProjects).mockReturnValue([]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(false);
+  stack.defer(() => vi.mocked(useProjects).mockRestore());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
+  const routeReveal = { observedKey: null, pendingKey: null };
+  const sidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={routeReveal} />
+    </SidebarProvider>
+  );
+
+  await using screen = await render(sidebar());
+  await expect.element(screen.getByText("No projects yet")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Add project")).not.toBeInTheDocument();
+
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
+  await screen.rerender(sidebar());
+  await expect.element(screen.getByText("No projects yet")).toBeInTheDocument();
+});
+
 it("offers a way back when the environment filter hides every thread", async () => {
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();
@@ -228,9 +254,11 @@ it("offers a way back when the environment filter hides every thread", async () 
   ]);
   vi.mocked(useProjects).mockReturnValue([local, remote]);
   vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(local.id, 0)]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
   stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
   stack.defer(() => vi.mocked(useProjects).mockRestore());
   stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
 
   await using screen = await render(
     <SidebarProvider>
@@ -360,6 +388,55 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
+  it("does not redraw a project folder for a new list of the same threads", async () => {
+    using stack = new DisposableStack();
+    const folder = project("folder");
+    const threads = Array.from({ length: 12 }, (_, index) => threadShell(folder.id, index));
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
+    vi.mocked(useProjects).mockReturnValue([folder]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    stack.defer(() => vi.mocked(useNowMinute).mockRestore());
+    stack.defer(() => vi.mocked(useProjects).mockRestore());
+    stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+    const routeReveal = { observedKey: null, pendingKey: null };
+    const sidebar = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={routeReveal} />
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar());
+    await expect.element(screen.getByTestId("sidebar-project-folder")).toBeInTheDocument();
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+    vi.mocked(resolveSidebarFolderDot).mockClear();
+
+    vi.mocked(useQuietThreadShells).mockReturnValue([...threads]);
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).not.toHaveBeenCalled();
+
+    // A thread that did change reaches the folder.
+    vi.mocked(useQuietThreadShells).mockReturnValue(
+      threads.map((thread) => ({ ...thread, title: `${thread.title} renamed` })),
+    );
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+  });
+
+  it("keeps a computer's providers when a refresh sends the same models again", () => {
+    const entry = (names: string[]) =>
+      ({
+        instanceId: ProviderInstanceId.make("codex"),
+        enabled: true,
+        displayName: "ChatGPT",
+        models: names.map((name) => ({ slug: name.toLowerCase(), name })),
+      }) as never;
+    const entries = (names: string[]) => new Map([["codex", entry(names)]]);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "Two"]))).toBe(true);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "New"]))).toBe(
+      false,
+    );
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One"]))).toBe(false);
+  });
+
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();
@@ -508,6 +585,7 @@ describe("sidebar render isolation", () => {
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue(projects);
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
@@ -526,6 +604,7 @@ describe("sidebar render isolation", () => {
       vi.mocked(useNowMinute).mockReset();
       vi.mocked(useProjects).mockReset();
       vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useAllEnvironmentShellsBootstrapped).mockReset();
       vi.mocked(useThreadRouteTarget).mockReset();
       vi.mocked(useHandleNewThread).mockReset();
     });

@@ -47,7 +47,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { deriveTimelineWorking, rememberCheckoutIsRepo } from "~/components/ChatView.logic";
 import { environmentCatalog } from "~/connection/catalog";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -1768,6 +1768,8 @@ vi.mock(import("~/components/ChatView.logic"), async (original) => {
 });
 
 it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  // Known from an earlier visit, so no wait for Git ends while renders are counted.
+  rememberCheckoutIsRepo(ENVIRONMENT_ID, "/workspace/render", true);
   const history = threadWithHistory("tools", 1);
   const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
   const thread = { ...history, runs: [run] };
@@ -2659,4 +2661,59 @@ it("keeps a draft's type with the draft and launches the thread with it", async 
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launches).toHaveLength(1));
   expect(launches[0]).toMatchObject({ sessionType: "research" });
+});
+
+it("the new chat's composer lands on the outline home drew for it", async () => {
+  await page.viewport(1440, 900);
+  using _styles = await appStyles();
+  const composerBox = (root: ParentNode) =>
+    root.querySelector('[data-slot="composer-host"]')!.getBoundingClientRect();
+  let outline: DOMRect | null = null;
+  const observer = new MutationObserver(() => {
+    const frame = document.querySelector("[data-home-frame]");
+    if (frame) outline = composerBox(frame);
+  });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+
+  using _environment = installFakeEnvironment([]);
+  await using _app = await openApp("/");
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  observer.disconnect();
+  expect(document.querySelector("[data-home-frame]")).toBeNull();
+  expect(outline).not.toBeNull();
+  await vi.waitFor(() => {
+    const real = composerBox(document);
+    for (const side of ["left", "top", "width", "height"] as const) {
+      expect(Math.abs(real[side] - outline![side]), side).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
+it("a switch to a chat still loading keeps the old rows drawn, and never in its list", async () => {
+  await page.viewport(1440, 900);
+  const [from, to] = [threadWithHistory("switch-from", 2), threadWithHistory("switch-to", 2)];
+  using _environment = installFakeEnvironment([from, to]);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${from.id}`);
+  await expect.element(page.getByText(`Answer 1 for ${from.id}.`)).toBeVisible();
+
+  using _silent = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribeThread, () => Stream.never);
+  const seen: Array<{ picture: string; list: string }> = [];
+  const observer = new MutationObserver(() => {
+    const picture = document.querySelector("[data-timeline-holdover] > *");
+    if (!picture) return;
+    const list = document.querySelector("[data-assistant-citation-viewport]");
+    seen.push({ picture: picture.textContent ?? "", list: list?.textContent ?? "" });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  await act(() =>
+    app.router.navigate({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: ENVIRONMENT_ID, threadId: to.id },
+    }),
+  );
+  await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(document.querySelector("[data-timeline-holdover] > *")).toBeNull());
+  observer.disconnect();
+  expect(seen[0]!.picture).toContain(`Answer 1 for ${from.id}.`);
+  for (const { list } of seen) expect(list).not.toContain(from.id);
 });
