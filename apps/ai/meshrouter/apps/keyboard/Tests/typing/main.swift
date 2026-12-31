@@ -41,7 +41,7 @@ struct Noise {
         return path
     }
 
-    mutating func tap(_ word: String, error: Int?) -> [TypedKey] {
+    mutating func tap(_ word: String, error: Int?, landing: ClosedRange<Int> = 51...100) -> [TypedKey] {
         var taps = word.map { letter in
             let p = centers[letter]!
             return TypedKey(letter: letter, point: CGPoint(x: p.x + offset(6), y: p.y + offset(6)))
@@ -58,7 +58,7 @@ struct Noise {
         let q = centers[other]!
         switch error {
         case 0:
-            let f = Double(51 + index(50)) / 100
+            let f = Double(landing.lowerBound + index(landing.count)) / 100
             taps[i] = TypedKey(letter: other, point: CGPoint(x: p.x + f * (q.x - p.x), y: p.y + f * (q.y - p.y)))
         case 1:
             taps.remove(at: i)
@@ -195,11 +195,57 @@ func fixture(_ name: String) throws -> [String] {
 let outside = try fixture("outside").flatMap { $0.split(separator: " ").map(String.init) }
 let protected = try fixture("protected").map { $0.split(separator: " ").map(String.init) }
 let messages = try fixture("messages")
-precondition(outside.count == 100 && Set(protected.flatMap { $0 }).count >= 110)
+precondition(Set(outside).count == 100 && protected.count == 4 && Set(protected.flatMap { $0 }).count >= 110)
+let unseen = try fixture("unseen").map { $0.split(separator: " ").map(String.init) }
+let unseenKeys = Set(unseen.flatMap { $0 }.map { $0.lowercased() })
+precondition(unseen.count == 4 && unseenKeys.count == 128)
+for name in ["common", "modern", "next", "keep"] {
+    let source = try String(contentsOfFile: "scripts/typing/" + name + ".txt", encoding: .utf8)
+    let ranked = source.lowercased().split(whereSeparator: { $0.isWhitespace || $0 == "_" }).map(String.init)
+    let handList = Set(ranked)
+    precondition(handList.isDisjoint(with: outside) && handList.isDisjoint(with: unseenKeys),
+                 "Keep outside words independent of hand lists")
+}
+
+// Unseen words have no dictionary match and no special protection. Measure them separately.
+engine.lexicon.read { view in
+    for word in unseenKeys {
+        let key = WordEngine.key(word)
+        precondition(!view.matches(view.boundary(key), key), "Replace newly listed example " + word)
+    }
+}
+let categories = ["names", "acronyms", "foreign", "code"]
+var unseenNoise = Noise(seed: 12073)
+for (name, group) in zip(categories, unseen) {
+    for prefix in ["", "check "] {
+        var changes = [String]()
+        for word in group {
+            let keys = unseenNoise.tap(word.lowercased(), error: nil)
+            if let change = engine.correct(keys, typed: word, before: prefix).replacement {
+                changes.append(word + "=>" + change)
+            }
+        }
+        print("Unseen", name, prefix.isEmpty ? "start" : "middle", "changes", changes.count, "/", group.count, changes)
+    }
+}
+
+// Same words, error position, neighbor and random seed from the border through the center.
+for band in [51...64, 65...78, 79...89, 90...100] {
+    var rng = Noise(seed: 848)
+    var fixed = 0, wrong = 0, top = 0
+    for word in words.prefix(500) {
+        let keys = rng.tap(word.lowercased(), error: 0, landing: band)
+        let result = engine.correct(keys, typed: String(keys.map(\.letter)), before: "")
+        if result.replacement == word { fixed += 1 }
+        else if result.replacement != nil { wrong += 1 }
+        if result.guesses.prefix(3).contains(where: { $0.word == word }) { top += 1 }
+    }
+    print("Neighbor landing %", band, "of 500, fixed/wrong/top3", fixed, wrong, top)
+}
 
 func checkMessages(seed: UInt64) {
     var rng = Noise(seed: seed)
-    for (name, words) in zip(["names", "acronyms", "foreign", "code"], protected) {
+    for (name, words) in zip(categories, protected) {
         var changed = [String]()
         for word in words {
             let good = rng.tap(word.lowercased(), error: nil)
@@ -210,6 +256,7 @@ func checkMessages(seed: UInt64) {
             }
         }
         print(seed, name, "changes", changed.count, "/", words.count * 2, changed)
+        precondition(changed.isEmpty, "Avoid replacing names, acronyms, borrowed words and code")
     }
     var clean = 0, changes = 0, errors = 0, fixed = 0, wrong = 0, top3 = 0
     for message in messages {
@@ -316,5 +363,103 @@ func stress() {
     engine.restore(learned: saved)
     print("After restore footprint delta bytes", footprint() - baseline)
     precondition(engine.complete("zexample", before: "").count == 5)
+    // The oldest one-time entries go first, even after a save and restore.
+    for i in 0..<200 { engine.learn(token(5120 + i)) }
+    let snapshot = engine.vocabulary
+    precondition(snapshot.history.count == 4096 && snapshot.history[token(0)] == nil)
+    for i in 5120..<5320 { precondition(snapshot.history[token(i)] != nil) }
+    precondition(snapshot.history[token(4095)] != nil && snapshot.history["teh"]?.count == 2)
+    var correction = [Double](), swipe = [Double]()
+    for word in words.prefix(100) {
+        let keys = rng.tap(word.lowercased(), error: 0)
+        let typed = String(keys.map(\.letter))
+        let path = rng.swipe(word.lowercased())
+        let start = now()
+        _ = engine.correct(keys, typed: typed, before: "the ")
+        let middle = now()
+        _ = engine.swipe(path, before: "the ")
+        let end = now()
+        correction.append(middle - start)
+        swipe.append(end - middle)
+    }
+    for (kind, samples) in [("correction", correction), ("swipe", swipe)] {
+        print("Full vocabulary", kind, "mean/p95/max ms", samples.reduce(0, +) / 100,
+              samples.sorted()[94], samples.max()!)
+    }
 }
 stress()
+func regressions() throws {
+    let test = try WordEngine(data: data)
+    test.setKeys(frames)
+    var failures = [String]()
+    func expect(_ ok: Bool, _ label: String) {
+        if !ok { failures.append(label) }
+    }
+    func fix(_ word: String, _ before: String = "") -> String? {
+        test.correct([], typed: word, before: before).replacement
+    }
+    let filter = data.range(of: Data("contains ".utf8))!.lowerBound
+    let end = data[filter...].firstIndex(of: 0)!
+    expect((try? WordEngine(data: Data(data[..<end]))) == nil, "missing terminator")
+    expect(data.range(of: Data("Copyright (c) J Ross Beresford 1993-1999".utf8)) != nil, "UKACD")
+    for word in ["TEH", "IM", "HR", "Tuan", "Idris", "Mr", "tmux", "rsync", "amma", "appa", "hai", "standup", "por"] {
+        expect(fix(word, "Ask ") == nil, word)
+    }
+    expect(fix("Teh", "Hello! ") == "The" && fix("Teh", "ask ") == nil, "sentence case")
+    for word in ["scrap", "scrape", "scraped", "scraper", "scrapbook", "scrappy", "skyscraper",
+                 "retardant", "swank", "Dickens", "Dickson", "snigger", "niggle", "Scunthorpe"] {
+        expect(test.complete(word, before: "").contains { $0.word == word }, word)
+    }
+    var rng = Noise(seed: 812)
+    for word in ["darkie", "darky", "wog", "dago", "yid", "squaw", "mongoloid", "cripple",
+                 "midget", "coolie", "midgets", "coolies", "cripples", "squaws"] {
+        test.addPersonal([word])
+        test.learn(word)
+        expect(test.vocabulary.personal[word] == nil && test.vocabulary.history[word] == nil, "never store " + word)
+        expect(!test.complete(word, before: "").contains { $0.word == word } && fix(word) == nil, word)
+        expect(!test.correct([], typed: word + "x", before: "").guesses.contains { $0.word == word }, "suggest " + word)
+        expect(!test.swipe(rng.swipe(word, sigma: 0), before: "").contains { $0.word == word }, "swipe " + word)
+    }
+    for word in ["crap", "dick", "retard", "wank", "cunt", "crappy", "wanking", "retarded"] {
+        expect(!test.complete(word, before: "").contains { $0.word == word }, word)
+    }
+    test.learn("Thanks")
+    test.learn("Thanks")
+    expect(test.complete("than", before: "many ").first?.word == "thanks", "Thanks")
+    expect(test.complete("Iph", before: "").first?.word == "iPhone", "iPhone")
+    expect(test.complete("Eb", before: "").contains { $0.word == "eBay" }, "eBay")
+    test.learn("i")
+    expect(fix("i") == nil, "undo i")
+    test.learn("teh")
+    expect(!test.correct([], typed: "teg", before: "").guesses.contains { $0.word == "teh" }, "single keep")
+    test.addPersonal(["Mary Jane", "Jean-Luc", "Smith Jr.", "José", "Zoë", "Anne‑Marie", "user@example.com"])
+    expect(test.vocabulary.personal["com"] == nil, "no email fragments")
+    for word in ["Mary", "Jane", "Jean", "Luc", "Smith", "Jr", "José", "Zoë", "Anne", "Marie"] {
+        expect(test.vocabulary.personal[word.lowercased()] != nil, word)
+    }
+    for (plain, name) in [("jose", "José"), ("zoe", "Zoë")] {
+        expect(test.complete(plain, before: "").contains { $0.word == name }, "complete " + name)
+        expect(test.correct([], typed: plain, before: "").guesses.first?.word == name, "correct " + name)
+        expect(test.swipe(rng.swipe(plain, sigma: 0), before: "").contains { $0.word == name }, "swipe " + name)
+        expect(fix(name) == nil, name)
+    }
+    for before in ["Thanks, ", "See you at 5 ", "Hello 😀 ", "unlistedword "] {
+        expect(test.next(after: before).isEmpty, before)
+    }
+    expect(test.next(after: "end\n ").first?.word == "I", "newline")
+    test.restore(learned: Data(#"{"words":{"teh":2,"bad word":1,"bad":99,"invalid":"x"},"singletons":[null],"saturated":true}"#.utf8))
+    expect(test.vocabulary.history.count == 1 && test.vocabulary.history["teh"]?.count == 2, "partial restore")
+    expect(!test.vocabulary.saturated, "room after partial restore")
+    let full = Dictionary(uniqueKeysWithValues: (0..<4096).map { n in
+        let suffix = [n / 676, n / 26 % 26, n % 26].map { UInt8(97 + $0) }
+        return ("zfull" + String(decoding: suffix, as: UTF8.self), 2)
+    })
+    test.restore(learned: try JSONSerialization.data(withJSONObject: ["words": full, "saturated": false]))
+    test.learn("another")
+    expect(test.vocabulary.saturated && fix("teh") == nil, "protected capacity")
+    test.forget("zfullaaa")
+    expect(!test.vocabulary.saturated && fix("teh") == "the", "forget")
+    print("Regression failures", failures)
+    precondition(failures.isEmpty)
+}
+try regressions()

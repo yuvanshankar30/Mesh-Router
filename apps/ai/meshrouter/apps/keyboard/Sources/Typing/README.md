@@ -16,9 +16,9 @@ func loadWords() throws -> WordEngine {
 ```
 
 - If loading fails, keep ordinary key entry available. The engine retains the mapped data. It validates byte ranges before queries and decodes individual results on demand.
-- Call `setKeys` after each layout change with all 26 letter frames. Use the same point coordinates for touches. Pass monotonic seconds for swipe samples. Supply the actual hit letter and point for each tap. A missing tap history still allows spelling edits.
+- Call `setKeys` after each layout change with all 26 letter frames. Use the same point coordinates for touches. Pass monotonic seconds for swipe samples. Supply the actual hit letter and point for each tap. Without matching touches, only familiar mistakes, personal suggestions and punctuation or case changes can trigger a replacement.
 - Pass the document text preceding the current word as `before`. Use `complete` while typing and `next` after a boundary. Run `swipe` on lift. Scores rank at most five guesses per query. The caller handles sentence capitalization and swipe shift state.
-- On space use `correct(...).replacement` only if non-nil and the text still matches. Keep the original for undo. Call `learn` on an explicit keep or undo. Two keeps protect a spelling across saves. `forget` removes a personal or learned entry. `addPersonal` imports up to 1,024 words without including them in the saved history.
+- On space use `correct(...).replacement` only if non-nil and the text still matches. Keep the original for undo. Call `learn` on an explicit keep or undo. Two keeps protect a spelling across saves. One undo protects lowercase `i`. `forget` removes a personal or learned entry. `addPersonal` imports up to 1,024 words without including them in the saved history.
 - Keep `learned` private on device and call `restore(learned:)` after loading. It contains readable words and counts. Do not learn from secure fields, log text or send history to a server. History holds up to 4,096 spellings. If all are protected and another is kept, automatic replacement stops to avoid forgetting a choice.
 - Engine calls are nonisolated and thread safe. Use a background queue for decoding, especially swipes. Discard stale results after edits or layout changes.
 
@@ -44,7 +44,9 @@ Tests/typing/typing-test.sh
 
 The builder combines the tiers with hand-ranked phone English, a modern supplement, and one- and
 two-word contexts. Weights estimate usefulness in messages. They are not measured corpus counts.
-Filtering removes unsupported spellings and excludes offensive terms from suggestions unless learned.
+Filtering removes unsupported spellings. An explicit keep can teach ordinary profanity.
+The never-offer list also applies to personal names and restored history. The keep list protects
+borrowed words and technical terms from correction without adding them to the suggestion rankings.
 The file stores letter sequences without apostrophes, original case, apostrophe positions, lookup indexes
 and a sorted context table. Longer contexts take priority. A sentence boundary uses the start row.
 
@@ -52,10 +54,17 @@ and a sorted context table. Longer contexts take priority. A sentence boundary u
 
 The first 500 words were sampled from separately written phone scenarios. Another 100 longer words,
 150 inflected forms, 100 modern terms and 200 less frequent spellings complete the fixed set.
-Commit b5cfe116 freezes the examples before the new ranking. The builder never reads the tests.
+The original examples overlap the hand rankings. The builder never reads the tests.
+A separate group of 100 words must stay outside the hand lists. Some are absent from SCOWL too.
+Another 128 inputs check names, acronyms, borrowed words and code with and without tap positions.
+They include intentionally protected spellings and measure regressions, not unseen vocabulary.
+A second set of 128 words, frozen after scoring changes, is absent from both the dictionary and
+the hand lists. It measures unfamiliar text at sentence start and in the middle of a sentence.
+Everyday messages measure unwanted edits, successful repairs and wrong replacements separately.
 Two seeds produce target jitter of 7 points per axis, a shared 3-point bias and 1.2-point sample noise
 on a 390-point layout. A stress run uses 11-point target jitter. Mistakes rotate between neighboring
-hits, omissions, extra taps and swaps. Only an actual space replacement counts as fixed. Rare words
+hits, omissions, extra taps and swaps. Neighbor hits land 51–100% of the distance to the
+other key’s center. Four separate bands repeat the same 500 cases from border to center. Only an actual space replacement counts as fixed. Rare words
 are tested for unwanted changes only. Use `--debug` for misses.
 
 The test emits Swift 6 SIL for iOS 18 and runs optimized Mac checks. Timings are elapsed milliseconds.
