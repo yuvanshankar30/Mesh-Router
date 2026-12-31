@@ -2,7 +2,7 @@
 
 View third-party license and attribution notices (including optional on-demand device tools) inside MeshRouter:
 
-- **Web and desktop**: **Settings → About → Legal → Open source licenses → View licenses**.
+- **Web and Mac**: the account menu at the bottom left, then **Open source licenses**.
 - **Mobile**: **Settings → About MeshRouter → Open source licenses**.
 
-Search by package name, version, license, or component, and select any entry to read its full notice.
+On the phone, search by package name, version, license, or component, and select any entry to read its full notice. The web page is one long text.

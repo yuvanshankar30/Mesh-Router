@@ -8,8 +8,8 @@ Pod::Spec.new do |s|
   s.summary = 'Native terminal surface for MeshRouter mobile.'
   s.description = 'Native terminal surface bridge used by the MeshRouter React Native app.'
   s.homepage = 'https://github.com/yuvanshankar30/Mesh-Router'
-  s.license = { :type => 'UNLICENSED' }
-  s.author = { 'T3 Tools' => 'hello@t3tools.com' }
+  s.license = { :type => 'MIT' }
+  s.author = 'MeshRouter'
   s.platforms = { :ios => '16.1' }
   s.source = { :path => '.' }
   s.source_files = 'ios/**/*.{h,m,mm,swift}'
