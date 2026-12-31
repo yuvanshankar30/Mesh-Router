@@ -167,7 +167,8 @@ function Computers() {
   const m = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { environments } = useEnvironments();
-  // A failure is shown in the window and not logged: it may quote the link, which signs in.
+  // A failure is shown in the window and not logged, as it may quote the link, which signs in. The
+  // exception below is an address nobody answered at, which holds no code.
   const connect = usePairAskingFirst({ reportFailure: false, reportDefect: false });
   const setEnabled = useAtomCommand(environmentCatalog.setEnabled);
   const forget = useAtomCommand(environmentCatalog.remove);
