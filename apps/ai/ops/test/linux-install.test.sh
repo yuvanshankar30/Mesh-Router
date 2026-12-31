@@ -128,6 +128,9 @@ tool node <<'END'
 case $1 in
   -p) echo 26.0.0 ;;
   -v) echo v26.0.0 ;;
+  scripts/trim-server-install.ts)
+    [ ! -f "$fake/trim-fails" ] || exit 1
+    touch "$2/trimmed" ;;
   *) FAKE_DIR=$fake exec "$node" "$@" ;;
 esac
 END
@@ -263,6 +266,7 @@ unset_fake no-pnpm port-busy free
 run install
 check "install works" ok
 check "install runs the server" running $server
+check "the server is trimmed before it is installed" test -f "$runner/app/trimmed"
 check "the unit carries the marker" test "$(head -n 1 "$unit")" = "# MeshRouterInstall"
 check "the server's pairing output is discarded" has_line "$unit" "StandardOutput=null"
 check "errors are kept" has_line "$unit" "StandardError=append:$unit_path/server.log"
@@ -385,9 +389,14 @@ check "update keeps lan on" has_line "$unit" 'Environment="T3CODE_LAN=true"'
 check "update prints no code" silent "MADEUPCODE"
 check "and makes none" pairs "$before"
 
-# A version that does not start.
-echo "$v3" >"$fake/broken"
+# A version that can't be trimmed, then one that does not start.
 echo "$v3" >"$fake/head"
+touch "$fake/trim-fails"
+run install
+check "a failed trim stops the update" failed
+check "with the version unchanged" installed "$v2"
+unset_fake trim-fails
+echo "$v3" >"$fake/broken"
 run install
 check "a version that does not start fails the update" failed
 check "and goes back" installed "$v2"

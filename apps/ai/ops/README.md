@@ -148,6 +148,7 @@ folder of your choice instead of `/path/to/new-folder`:
 
 ```sh
 pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts /path/to/new-folder
+node scripts/trim-server-install.ts /path/to/new-folder
 ../ops/mac/install-runner.sh /path/to/new-folder
 ```
 
