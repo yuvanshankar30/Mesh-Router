@@ -369,7 +369,7 @@ function ManageForm({
             >
               {harnessChanged ? (
                 <p className="text-xs text-warning-foreground">
-                  {gt`Chats on this account carry on in ${{ program: apiProgramName(harness) }}. Each gets a summary of the conversation so far. A reply that is running now may stop.`}
+                  {gt`Chats on this account carry on in ${{ program: apiProgramName(harness) }}. Each gets a summary of the chat so far. A reply that is running now may stop.`}
                 </p>
               ) : null}
               {piMissing ? (

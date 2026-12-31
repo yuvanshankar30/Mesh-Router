@@ -262,7 +262,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("thread list operation permissions", () => {
+describe("chat list operation permissions", () => {
   it.each(mutationCases)("%s requires the target environment's permission", async (handler) => {
     await useThreadListActions()[handler](
       makeThread({ environmentId: otherEnvironmentId }),
@@ -479,7 +479,7 @@ describe("thread archive guard", () => {
     expect(await useThreadListActions().archiveThread(thread)).toBe(false);
     expect(state.requests).toEqual([]);
     expect(state.archivedRefreshes).toEqual([]);
-    expect(state.alerts.at(-1)?.title).toBe("Could not archive thread");
+    expect(state.alerts.at(-1)?.title).toBe("Could not archive chat");
 
     // A list can hold a row from before the run started.
     state.shells = [thread];
@@ -819,12 +819,12 @@ describe("bulk thread actions", () => {
     expect(state.requests).toEqual([
       expect.objectContaining({ action: "markUnread", input: { threadId: allowed.id } }),
     ]);
-    expect(state.alerts.at(-1)?.title).toBe("Could not mark thread unread");
+    expect(state.alerts.at(-1)?.title).toBe("Could not mark chat unread");
 
     state.alerts = [];
     state.failedAction = "markUnread";
     expect(await actions.markThreadsUnread([allowed])).toBe(0);
-    expect(state.alerts.at(-1)?.title).toBe("Could not mark thread unread");
+    expect(state.alerts.at(-1)?.title).toBe("Could not mark chat unread");
   });
 
   it("ignores concurrent bulk delete while confirmation or deletion is in flight", async () => {

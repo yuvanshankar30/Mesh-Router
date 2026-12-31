@@ -147,7 +147,7 @@ export function selectIncomingShareAttachments(
     if (input.maxFileAttachmentBytes === null) {
       warnings.push(
         m(
-          msg`'${{ name: attachment.name }}' was skipped because this server does not support files.`,
+          msg`'${{ name: attachment.name }}' was skipped because this computer does not support files.`,
         ),
       );
       continue;

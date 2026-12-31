@@ -358,7 +358,7 @@ function ThreadListSelectionBar(props: {
       props.onSnooze(selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {
       Dialog.alert(
-        gt`Could not snooze thread`,
+        gt`Could not snooze chat`,
         gt`That snooze time has passed. Choose another time.`,
       );
     }

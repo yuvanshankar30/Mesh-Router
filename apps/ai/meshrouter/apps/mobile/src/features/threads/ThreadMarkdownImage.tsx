@@ -377,7 +377,7 @@ export function ThreadMarkdownImage(props: {
       unavailable={assetUrl._tag === "Failure"}
       unavailableDetail={
         assetUrl._tag === "Failure" && assetUrl.reason === "missing-file-access"
-          ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+          ? gt`This connection cannot read files on the computer. Pair again with a new link to view it.`
           : undefined
       }
       knownSize={

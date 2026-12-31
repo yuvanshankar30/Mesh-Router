@@ -109,7 +109,7 @@ export function SettingsProjectOverviewRouteScreen() {
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
             <T>
-              This project has no checkout on the selected connected environments. Change the filter
+              This project has no checkout on the selected connected computers. Change the filter
               above.
             </T>
           </Text>
@@ -232,7 +232,7 @@ function ProjectOverviewContent(props: {
       gt`Failed to remove project`,
       environment
         ? gt`This connection cannot change projects in ${{ environment: environment.label }}.`
-        : gt`This connection cannot change projects in this environment.`,
+        : gt`This connection cannot change projects on this computer.`,
     );
     return false;
   };
@@ -411,7 +411,7 @@ function ProjectOverviewContent(props: {
             label={gt({ context: "verb, keep the project at the top" })`Pin`}
             subtitle={
               offline
-                ? gt`Connect every machine with this project to change this.`
+                ? gt`Connect every computer with this project to change this.`
                 : gt`Pinned projects come first in project pickers.`
             }
             value={props.group.pinned}
@@ -423,8 +423,8 @@ function ProjectOverviewContent(props: {
             label={props.group.archived ? gt`Unarchive project` : gt`Archive project`}
             description={
               props.group.archived
-                ? gt`Hidden from project pickers. Threads and files are kept.`
-                : gt`Hides the project from project pickers. Threads and files are kept.`
+                ? gt`Hidden from project pickers. Chats and files are kept.`
+                : gt`Hides the project from project pickers. Chats and files are kept.`
             }
             disabled={isOrganizing || offline}
             onPress={() => void organize({ archived: !props.group.archived })}
@@ -495,15 +495,15 @@ function ProjectOverviewContent(props: {
           }
           description={
             props.hasOtherMembers
-              ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
+              ? gt`Deletes the selected computer's checkout entries and their chats. Other computers and files on disk are not touched.`
               : props.members.length > 1
                 ? gt`${plural(
                     { count: props.members.length },
                     {
-                      other: part`Deletes all ${{ count: props.members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                      other: part`Deletes all ${{ count: props.members.length }} checkout entries and their chats on every computer. Files on disk are not touched.`,
                     },
                   )}`
-                : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+                : gt`Deletes the project entry and its chats. Files on disk are not touched.`
           }
           tone="danger"
           disabled={!canRemoveGroup || isRemoving}

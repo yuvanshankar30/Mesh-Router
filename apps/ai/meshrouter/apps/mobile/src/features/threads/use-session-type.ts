@@ -105,7 +105,7 @@ export function useThreadSessionType(thread: {
           if (result._tag === "Success") return;
           setPicked((current) => (current === pick ? null : current));
           Dialog.alert(
-            gt`Could not change what this thread works as`,
+            gt`Could not change what this chat works as`,
             atomCommandFailureMessage(result, m),
           );
         },

@@ -224,7 +224,7 @@ function sshPreparationError(cause: unknown) {
   }
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    ...translatableDetail(msg`Could not prepare the SSH environment: ${{ message }}`),
+    ...translatableDetail(msg`Could not prepare the SSH computer: ${{ message }}`),
   });
 }
 
@@ -322,7 +322,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
   if (pairingToken === null) {
     return yield* new ConnectionBlockedError({
       reason: "authentication",
-      detail: m(msg("The SSH environment did not issue a pairing credential.")),
+      detail: m(msg("The SSH computer did not issue a pairing credential.")),
     });
   }
   const descriptor = yield* Effect.tryPromise({
@@ -333,7 +333,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
     return yield* new ConnectionBlockedError({
       reason: "configuration",
       detail: m(
-        msg`That host reaches ${{ label: descriptor.label }}, a different machine. Add it as its own environment instead.`,
+        msg`That address reaches ${{ label: descriptor.label }}, a different computer. Add it as its own computer instead.`,
       ),
     });
   }
@@ -353,7 +353,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
       return new ConnectionBlockedError({
         reason: "configuration",
         detail: m(
-          msg`${{ label: descriptor.label }} runs MeshRouter ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that server could not accept its pairing. Restart the MeshRouter server on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
+          msg`${{ label: descriptor.label }} runs MeshRouter ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that computer could not accept its pairing. Restart MeshRouter on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
         ),
       });
     },
@@ -392,7 +392,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
         return yield* new ConnectionBlockedError({
           reason: "configuration",
           detail: m(
-            msg`That host reaches ${{ label: descriptor.label }}, a different machine. Add it as its own environment instead.`,
+            msg`That address reaches ${{ label: descriptor.label }}, a different computer. Add it as its own computer instead.`,
           ),
         });
       }
@@ -481,7 +481,7 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to MeshRouter Connect to connect this environment.")),
+            detail: m(msg("Sign in to MeshRouter Connect to connect this computer.")),
           });
         }
         const token = yield* session.readClerkToken().pipe(
@@ -516,7 +516,7 @@ const layerCapabilities = Layer.effectContext(
           if (bridge === undefined) {
             return yield* new ConnectionBlockedError({
               reason: "unsupported",
-              detail: m(msg("SSH environments are only available in the desktop app.")),
+              detail: m(msg("SSH computers are only available in the desktop app.")),
             });
           }
           return yield* provisionDesktopSshEnvironment(bridge, target, expectedEnvironmentId, true);
@@ -528,7 +528,7 @@ const layerCapabilities = Layer.effectContext(
         if (bridge === undefined) {
           return yield* new ConnectionBlockedError({
             reason: "unsupported",
-            detail: m(msg("SSH environments are only available in the desktop app.")),
+            detail: m(msg("SSH computers are only available in the desktop app.")),
           });
         }
         return yield* prepareDesktopSshEnvironment(bridge, input);
@@ -546,7 +546,7 @@ const layerCapabilities = Layer.effectContext(
           catch: (cause) =>
             new ConnectionTransientError({
               reason: "remote-unavailable",
-              detail: m(msg`Could not disconnect the SSH environment: ${{ cause: String(cause) }}`),
+              detail: m(msg`Could not disconnect the SSH computer: ${{ cause: String(cause) }}`),
             }),
         });
       }),

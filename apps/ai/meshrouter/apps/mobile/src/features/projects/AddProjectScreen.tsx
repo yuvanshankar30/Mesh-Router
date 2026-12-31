@@ -559,9 +559,9 @@ function EmptyEnvironmentState() {
 
   return (
     <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
-      <Text className="text-center text-lg font-t3-medium">{gt`Environment unavailable`}</Text>
+      <Text className="text-center text-lg font-t3-medium">{gt`Computer unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
-        {gt`Start or reconnect an environment before adding a project.`}
+        {gt`Start or reconnect a computer before adding a project.`}
       </Text>
       <View className="mt-1">
         <Button
@@ -1186,7 +1186,7 @@ function FolderBrowser(props: {
       <SectionTitle>{gt`Browse folders`}</SectionTitle>
       {!canReadFiles && !fileAccess.isPending ? (
         <ErrorBanner
-          message={fileAccess.error ?? gt`This connection cannot browse host folders.`}
+          message={fileAccess.error ?? gt`This connection cannot browse folders on the computer.`}
         />
       ) : null}
       {browseState.error === null ? null : isMissingCloneParentBrowseFailure({
@@ -1622,7 +1622,7 @@ export function AddProjectLocalFolderScreen(props: {
             <ErrorBanner
               message={
                 workspace
-                  ? gt`This connection cannot change threads.`
+                  ? gt`This connection cannot change chats.`
                   : gt`This connection cannot add projects.`
               }
             />

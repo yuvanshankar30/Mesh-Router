@@ -593,7 +593,7 @@ export function usePrimarySettings<T = UnifiedSettings>(
 }
 
 export const PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE = msg(
-  "This setting is saved on a server, and the hosted app is not anchored to one. Change it from the desktop app or from the server's own address.",
+  "This setting is saved on a computer, and the website is not tied to one. Change it from the desktop app or from the computer's own address.",
 );
 
 /** Hosted clients have no primary: usePrimarySettings reads defaults and cannot write. */
@@ -604,7 +604,7 @@ export function usePrimarySettingsAvailable(): boolean {
 
 function deniedSettingsDescription(environmentLabel: string | null | undefined, m: M): string {
   return environmentLabel == null
-    ? m(msg("This connection lacks permission to change settings on the selected environment."))
+    ? m(msg("This connection lacks permission to change settings on the selected computer."))
     : m(
         msg`This connection lacks permission to change settings on ${{ environments: environmentLabel }}.`,
       );

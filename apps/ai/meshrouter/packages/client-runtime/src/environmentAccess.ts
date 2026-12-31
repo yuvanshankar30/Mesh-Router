@@ -255,7 +255,7 @@ export function accessUnavailableMessage(
   resolve: M = mSource,
 ): string | null {
   const { connected, session, sessionFailed } = input;
-  if (!connected) return resolve(msg("Connect this environment to manage who can access it."));
+  if (!connected) return resolve(msg("Connect this computer to manage who can access it."));
   if (sessionFailed || session === null || !session.authenticated) {
     return sessionPermissionsUnavailableMessage(
       {
@@ -390,7 +390,9 @@ export function pairingScopeWarning(scope: AuthGrantScope, resolve: M = mSource)
   switch (scope) {
     case AuthTerminalOperateScope:
       return resolve(
-        msg("Terminal commands can read or change files within the server account’s permissions."),
+        msg(
+          "Terminal commands can read or change files within that computer account’s permissions.",
+        ),
       );
     case AuthRelayConfigureScope:
       return resolve(msg("This client can change who can issue pairing credentials."));
@@ -525,7 +527,7 @@ export function isHostedAppPairingUrl(value: string): boolean {
 
 function endpointShareHint(endpoint: AdvertisedEndpoint, url: string, resolve: M): string {
   if (isHostedAppPairingUrl(url)) {
-    return resolve(msg("Opens the hosted app, no install needed"));
+    return resolve(msg("Opens the website, no install needed"));
   }
   switch (endpoint.reachability) {
     case "lan":
@@ -535,7 +537,7 @@ function endpointShareHint(endpoint: AdvertisedEndpoint, url: string, resolve: M
     case "public":
       return resolve(msg("Reachable from anywhere"));
     case "loopback":
-      return resolve(msg("Clients on this machine"));
+      return resolve(msg("Clients on this computer"));
   }
 }
 

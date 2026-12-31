@@ -529,7 +529,7 @@ function PullRequestCodeTab({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const fixFindingLabel = requestedFixFindingLabel ?? gt`Fix in a thread`;
+  const fixFindingLabel = requestedFixFindingLabel ?? gt`Fix in a chat`;
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   // Initialize the shared tokenizer and workers while the diff request is still pending.
@@ -1691,8 +1691,8 @@ function PullRequestCodeTab({
                     <>
                       <T>
                         This host keeps no shared record of which files you have read, so these
-                        ticks are kept by this environment. They follow you between the apps
-                        connected to it, but the host's own web UI will not show them.
+                        ticks are kept by this computer. They follow you between the apps connected
+                        to it, but the host's own web UI will not show them.
                       </T>
                     </>
                   }

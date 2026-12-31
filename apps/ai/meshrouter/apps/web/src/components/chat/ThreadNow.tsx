@@ -135,7 +135,7 @@ export function ThreadSyncStatus({
         <span className="truncate">{threadSyncLabel(phase, m)}</span>
       ) : (
         <span dir="auto" className="min-w-0 wrap-break-word">
-          {gt`Could not load conversation`}{" "}
+          {gt`Could not load chat`}{" "}
           <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
             {threadErrorText(loadError, m)}
           </span>

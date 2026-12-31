@@ -509,7 +509,7 @@ function SidebarUpdateControl() {
       rows={everything.rows}
       notes={
         manualVersion
-          ? [gt`Update MeshRouter to ${{ version: manualVersion }} manually on this machine.`]
+          ? [gt`Update MeshRouter to ${{ version: manualVersion }} manually on this computer.`]
           : []
       }
       releaseNotes={

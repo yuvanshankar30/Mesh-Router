@@ -1412,7 +1412,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       while (true) {
         const preparedOption = yield* SubscriptionRef.get(supervisor.prepared);
         if (Option.isNone(preparedOption) || Option.isNone(httpClient))
-          return yield* failLoad("Environment is not connected.");
+          return yield* failLoad("Computer is not connected.");
         const deferTurns = !(yield* Ref.get(deferTurnsDisabled));
         const pageResult = yield* fetchEnvironmentThreadHistoryPage({
           prepared: preparedOption.value,

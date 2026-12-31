@@ -445,7 +445,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         <EmptyState
           variant="plain"
           title={gt`This run is not in the list`}
-          detail={unlisted.error ?? gt`It may be older than the runs this server still lists.`}
+          detail={unlisted.error ?? gt`It may be older than the runs this computer still lists.`}
         />
       ) : (
         <RunBody key={node.run.runId} environmentId={environmentId} node={node} />

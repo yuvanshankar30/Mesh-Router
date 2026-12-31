@@ -94,7 +94,7 @@ export function ThreadDetailsBlocks(props: {
     });
   };
   const groupTitles = {
-    environment: gt`Environment`,
+    environment: gt`Computer`,
     changes: gt({ context: "thread details section: version control changes" })`Changes`,
   };
   const sortableIds = sameIdsAsBefore(

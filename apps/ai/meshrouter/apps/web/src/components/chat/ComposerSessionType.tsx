@@ -98,7 +98,7 @@ export function useComposerSessionType(props: {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Could not change what this thread works as`,
+            title: gt`Could not change what this chat works as`,
             description:
               thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
           }),

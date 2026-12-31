@@ -87,7 +87,7 @@ export function SettingsUsageSourceRouteScreen({
         {row === undefined ? (
           <Text className="px-2 text-base text-foreground-muted">
             {online.length === 0
-              ? gt`Connect an environment to change its settings.`
+              ? gt`Connect a computer to change its settings.`
               : gt`This usage source no longer exists.`}
           </Text>
         ) : (

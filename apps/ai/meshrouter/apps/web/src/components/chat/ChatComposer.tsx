@@ -1196,7 +1196,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (questionAttachmentTarget &&
     !supportsQuestionAttachments &&
     (composerImages.length > 0 || composerFiles.length > 0)
-      ? gt`Update this server to send files with question answers`
+      ? gt`Update MeshRouter on this computer to send files with question answers`
       : null) ??
     fileCapabilityBlockReason ??
     (supportsAttachmentUploads
@@ -1794,7 +1794,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const collapsedComposerPrimaryActionLabel = composerSendHeld
     ? gt`Sending when ready`
     : showResumeAction
-      ? gt`Resume thread`
+      ? gt`Resume chat`
       : props.resumeCompactionTokens !== null && !props.keepFullHistory
         ? gt`Open composer to compact and send`
         : gt`Send message`;
@@ -2624,7 +2624,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (activePendingProgress
       ? null
       : projectSelectionRequired
-        ? gt`Choose a project above to start a thread`
+        ? gt`Choose a project above to start a chat`
         : showProviderUnavailable
           ? gt`No provider is enabled`
           : waitingForProviderChoice
@@ -4157,7 +4157,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (target === "remote") {
       toastManager.add({
         type: "error",
-        title: gt`Folders can only be referenced on a server running on this computer`,
+        title: gt`Folders can only be referenced when MeshRouter runs on this computer`,
       });
       return;
     }
@@ -4551,7 +4551,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       pendingDraftWork.begin(targetKey);
       const loadingToast = toastManager.add({
         type: "loading",
-        title: gt`Loading thread context…`,
+        title: gt`Loading chat context…`,
         timeout: 0,
         data: { threadRef: routeThreadRef, hideCopyButton: true },
       });
@@ -4594,12 +4594,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const error = squashAtomCommandFailure(importResult);
         toastManager.add({
           type: "error",
-          title: gt`Unable to read the dropped thread`,
+          title: gt`Unable to read the dropped chat`,
           description:
             isEnvironmentRequestInvalidError(error) &&
             error.reason === "thread_transcript_too_large"
-              ? gt`This thread exceeds the attachment size limit. Try a shorter thread.`
-              : gt`Check that its environment is connected and up to date, then try again.`,
+              ? gt`This chat exceeds the attachment size limit. Try a shorter chat.`
+              : gt`Check that its computer is connected and up to date, then try again.`,
         });
       }
       toastManager.close(loadingToast);
@@ -4643,7 +4643,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!inserted) {
         toastManager.add({
           type: "error",
-          title: gt`Unable to add thread`,
+          title: gt`Unable to add chat`,
           description: gt`The composer is busy; try again once it is ready.`,
         });
         return;
@@ -4779,7 +4779,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           return { maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES, indirectRoute: null };
         }
         return fileStagingLimit === null
-          ? { error: gt`This server does not support file attachments.` }
+          ? { error: gt`This computer does not support file attachments.` }
           : { maxBytes: fileStagingLimit, indirectRoute: indirectUploadRoute };
       },
       attachLocalFilePathToThread: (threadRef, path) => {
@@ -5544,7 +5544,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Type your answer`
                               : gt`Type your own answer, or leave this blank to use the selected option`
                           : projectSelectionRequired
-                            ? gt`Choose a project above to start a thread`
+                            ? gt`Choose a project above to start a chat`
                             : showProviderUnavailable
                               ? gt`Enable a provider on this computer to send a message`
                               : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))

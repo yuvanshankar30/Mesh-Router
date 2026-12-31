@@ -4322,8 +4322,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (thread) {
         return {
           title:
-            appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ??
-            gt`Thread`,
+            appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ?? gt`Chat`,
           actions: [
             { id: "open-thread", title: gt`Open chat` },
             // The link opens on the website, so a build without one has none to copy.
@@ -5759,8 +5758,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
           >
             <ThreadFeedPlaceholder
-              title={gt`No conversation yet`}
-              detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
+              title={gt`No messages yet`}
+              detail={gt`Ask the agent to inspect the repo, run a command, or continue the active chat.`}
               topInset={topContentInset}
               bottomInset={bottomContentInset}
               horizontalPadding={horizontalPadding}

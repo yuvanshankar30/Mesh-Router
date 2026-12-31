@@ -102,7 +102,7 @@ export function sourceControlProviderSummary(
 ): string {
   const installHint = sourceControlInstallHintText(item.installHint, resolve);
   if (item.status !== "available")
-    return resolve(msg`Not available on this server: ${{ hint: installHint }}`);
+    return resolve(msg`Not available on this computer: ${{ hint: installHint }}`);
   const { auth } = item;
   const detail = Option.getOrNull(auth.detail);
   if (auth.status === "authenticated") {
@@ -117,7 +117,7 @@ export function sourceControlProviderSummary(
     if (auth.accounts?.some((entry) => entry.authenticated))
       return detail ?? resolve(msg`Every ${{ provider: item.label }} host is turned off.`);
     return resolve(
-      msg`Not authenticated on this server. Sign in with the ${{ tool: item.executable }} tool on the server host, or save a token here.`,
+      msg`Not authenticated on this computer. Sign in with the ${{ tool: item.executable }} tool on that computer, or save a token here.`,
     );
   }
   return resolve(

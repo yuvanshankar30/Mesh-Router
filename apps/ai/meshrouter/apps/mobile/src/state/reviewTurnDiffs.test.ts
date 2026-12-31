@@ -83,7 +83,7 @@ describe("reviewTurnDiffText", () => {
     expect(buildReviewParsedDiff(text, "unit-repositories-truncated")).toMatchObject({
       kind: "files",
       fileCount: 4,
-      notice: expect.stringContaining("server size cap"),
+      notice: expect.stringContaining("size limit"),
     });
   });
 });

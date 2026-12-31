@@ -54,7 +54,7 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`This computer's server is not connected yet`,
+          title: gt`This computer is not connected yet`,
           description: gt`Try again when it connects.`,
         }),
       );
@@ -117,7 +117,7 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
             stackedThreadToast({
               type: "info",
               title: gt`Only folders can be added as projects`,
-              description: gt`Drop files on a thread to attach them.`,
+              description: gt`Drop files on a chat to attach them.`,
             }),
           );
         }

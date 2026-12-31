@@ -2363,7 +2363,7 @@ function matchHint(
     })),
     { field: "branch", label: "Branch", text: searchableBranch(thread.branch) },
     { field: "project", label: "Project", text: thread.projectTitle },
-    { field: "environment", label: "Environment", text: thread.environmentLabel },
+    { field: "environment", label: "Computer", text: thread.environmentLabel },
   ];
   const holds = (text: string, query: string) =>
     matchSearchFields(query, [{ value: text, weight: 1 }], { typos })?.primaryRanges;

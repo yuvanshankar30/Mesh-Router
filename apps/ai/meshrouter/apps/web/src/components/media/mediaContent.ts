@@ -75,7 +75,7 @@ async function fetchMediaBlob(src: string): Promise<Blob> {
       ? m(msg("The file could not be fetched. Check the connection and try again."))
       : m(
           msg(
-            "The file could not be fetched. The host may block browser access (CORS), or the connection may be unavailable.",
+            "The file could not be fetched. The website may block browser access (CORS), or the connection may be unavailable.",
           ),
         ),
   );

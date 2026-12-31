@@ -547,7 +547,7 @@ export function settleProviderInstanceSave(
     ? {
         saved: false,
         error: resolve(
-          msg("This environment does not support this setting. Update MeshRouter on it."),
+          msg("This computer does not support this setting. Update MeshRouter on it."),
         ),
       }
     : { saved: true, instance };
@@ -766,7 +766,7 @@ export function describeProviderInstance(
             msg`The selected project has no checkout on ${{ environment: config.environment.label }}.`,
           )
         : enablement.projectDenial === "unsupported"
-          ? resolve(msg("This environment does not support this setting. Update MeshRouter on it."))
+          ? resolve(msg("This computer does not support this setting. Update MeshRouter on it."))
           : enablement.mixed
             ? resolve(msg("On in some of this project's checkouts, off in others."))
             : enablement.overridden

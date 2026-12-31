@@ -43,7 +43,7 @@ export async function writeUsagePrices(input: {
       if (target.unavailable !== null) {
         result = { status: "failed", error: target.unavailable };
       } else if (aliases.length > 0 && target.aliases === null) {
-        result = { status: "failed", error: m(msg("Update server to map models")) };
+        result = { status: "failed", error: m(msg("Update MeshRouter to map models")) };
       } else {
         try {
           const saved =

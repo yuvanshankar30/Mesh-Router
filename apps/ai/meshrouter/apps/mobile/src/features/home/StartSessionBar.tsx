@@ -58,7 +58,7 @@ export function StartSessionBar(props: {
       <View style={{ height: START_FIELD_HEIGHT }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Start a session`}
+          accessibilityLabel={gt`Start a chat`}
           accessibilityHint={gt`Opens a new chat`}
           testID="start-session"
           onPress={props.onStart}
@@ -70,7 +70,7 @@ export function StartSessionBar(props: {
             numberOfLines={1}
             className="ml-[13px] min-w-0 flex-1 text-foreground-muted"
           >
-            {gt`Start a session`}
+            {gt`Start a chat`}
           </ControlText>
           {/* The microphone's place; it lies on top, as a button in a button cannot be reached. */}
           {voiceAvailable ? <View className="w-[44px]" /> : null}

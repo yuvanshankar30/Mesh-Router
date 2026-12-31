@@ -262,7 +262,7 @@ const uploadJob = Effect.fn("WebAttachmentUploads.upload")(function* (job: Uploa
         job,
         verification.status === "missing"
           ? msg("Uploaded file expired. Remove it and attach it again.")
-          : msg("Uploaded file could not be verified. Retry when the server reconnects."),
+          : msg("Uploaded file could not be verified. Retry when the computer reconnects."),
       );
     }
   }
@@ -651,7 +651,7 @@ export async function refreshExpiredAttachmentUploads(input: {
         ...uploadFailureReason(
           verification.status === "missing"
             ? msg("Uploaded attachment expired. Remove it and attach it again.")
-            : msg("Uploaded attachment could not be verified. Retry when the server reconnects."),
+            : msg("Uploaded attachment could not be verified. Retry when the computer reconnects."),
         ),
       });
     }),

@@ -141,7 +141,7 @@ function differentMachineError(label: string) {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`That address reaches ${{ host: label }}, a different machine. Add it as its own environment instead.`,
+      msg`That address reaches ${{ host: label }}, a different computer. Add it as its own computer instead.`,
     ),
   });
 }
@@ -291,7 +291,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       if (prepared === null) {
         return yield* new ConnectionTransientError({
           reason: "endpoint-unavailable",
-          ...translatableDetail(msg("Connect to this environment before pairing directly.")),
+          ...translatableDetail(msg("Connect to this computer before pairing directly.")),
         });
       }
       const active = savedRoutes.find(
@@ -299,12 +299,12 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       );
       if (!signsInThroughConnect(active)) {
         return yield* directPairingError(
-          msg("Connect to this environment through MeshRouter Connect before pairing directly."),
+          msg("Connect to this computer through MeshRouter Connect before pairing directly."),
         );
       }
       if (!supportsDirectPairing(prepared.descriptor)) {
         return yield* directPairingError(
-          msg("Update MeshRouter on this environment to pair directly."),
+          msg("Update MeshRouter on this computer to pair directly."),
         );
       }
       return yield* executeConnectedEnvironmentHttpRequest({
@@ -320,7 +320,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
             new ConnectionTransientError({
               reason: "remote-unavailable",
               ...translatableDetail(
-                msg`The environment could not issue a pairing code: ${{ cause: cause.message }}`,
+                msg`The computer could not issue a pairing code: ${{ cause: cause.message }}`,
               ),
             }),
         ),
@@ -329,7 +329,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
     const issued = yield* registry.run(input.environmentId, mintCode).pipe(
       Effect.catchTags({
         EnvironmentNotRegisteredError: () =>
-          Effect.fail(directPairingError(msg("This environment is no longer saved."))),
+          Effect.fail(directPairingError(msg("This computer is no longer saved."))),
       }),
     );
     const revokeUnusedCode = registry
@@ -379,7 +379,7 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
       catch: () =>
         new ConnectionBlockedError({
           reason: "configuration",
-          ...translatableDetail(msg("The environment URL is invalid.")),
+          ...translatableDetail(msg("The computer URL is invalid.")),
         }),
     });
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({
@@ -396,7 +396,7 @@ const isBearerProfile = Schema.is(BearerConnectionProfile);
 const notEditableError = () =>
   new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(msg("Only saved bearer environments can be edited.")),
+    ...translatableDetail(msg("Only saved bearer computers can be edited.")),
   });
 
 const updateBearerConnection = Effect.fn(
@@ -461,7 +461,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
         reason: "configuration",
         ...(cause instanceof Error
           ? detailFromError(cause)
-          : translatableDetail(msg("The environment URL is invalid."))),
+          : translatableDetail(msg("The computer URL is invalid."))),
       }),
   });
   const connectionId = entry.target.connectionId;

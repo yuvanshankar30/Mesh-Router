@@ -59,8 +59,8 @@ export function SidebarThreadHeader({
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
   const newThreadLabel = newThreadShortcutLabel
-    ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
-    : gt`New thread`;
+    ? gt`New chat (${{ shortcut: newThreadShortcutLabel }})`
+    : gt`New chat`;
 
   return (
     <div className="isolate flex flex-col gap-1">
@@ -72,8 +72,8 @@ export function SidebarThreadHeader({
               <span>{newThreadLabel}</span>
               <span className="text-muted-foreground">
                 {newThreadInProjectShortcutLabel
-                  ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
-                  : gt`New thread in current project: Shift+click`}
+                  ? gt`New chat in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+                  : gt`New chat in current project: Shift+click`}
               </span>
             </span>
           ) : (
@@ -83,7 +83,7 @@ export function SidebarThreadHeader({
         render={
           <SidebarMenuButton
             type="button"
-            aria-label={gt`New thread`}
+            aria-label={gt`New chat`}
             disabled={newThreadDisabled}
             onClick={onNewThread}
           />
@@ -111,7 +111,7 @@ export function SidebarThreadHeader({
               size="icon-micro"
               variant="ghost-muted"
               className="shrink-0"
-              aria-label={gt`Clear thread search`}
+              aria-label={gt`Clear chat search`}
               onClick={() => {
                 onClearSearch();
                 searchInputRef.current?.focus();
@@ -157,7 +157,7 @@ function SidebarSearchInput({
       onFocus={props.onFocus}
       onKeyDown={props.onKeyDown}
       placeholder={gt({ context: "search field placeholder" })`Search`}
-      aria-label={gt`Search threads`}
+      aria-label={gt`Search chats`}
       role="combobox"
       aria-autocomplete="list"
       aria-expanded={resultsVisible}

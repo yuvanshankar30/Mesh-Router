@@ -391,7 +391,7 @@ export function CommandPalette(props: {
       {
         key: "environments",
         kind: "action",
-        title: gt`Manage environments`,
+        title: gt`Manage computers`,
         searchTerms: ["connections", "server", "remote"],
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
@@ -500,7 +500,7 @@ export function CommandPalette(props: {
         ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ["terminal", gt`Open terminal`, ["shell", "console"]],
         ["review", gt`Review changes`, ["diff", "git", "pull request", "merge request"]],
-        ["copyThreadReference", gt`Copy PR link or thread`, ["mr", "reference", "clipboard"]],
+        ["copyThreadReference", gt`Copy PR link or chat`, ["mr", "reference", "clipboard"]],
       ] as const;
       actions.push(
         ...threadActions.map(([command, title, searchTerms]) => ({
@@ -544,7 +544,7 @@ export function CommandPalette(props: {
         actions.push({
           key: "continueElsewhere",
           kind: "action",
-          title: gt`Continue on another machine`,
+          title: gt`Continue on another computer`,
           searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
           run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
         });
@@ -582,7 +582,7 @@ export function CommandPalette(props: {
       return {
         key: scopedThreadKey(thread.environmentId, thread.id),
         kind: "thread",
-        title: shownThreadTitle(thread.title, m) || gt`Untitled thread`,
+        title: shownThreadTitle(thread.title, m) || gt`Untitled chat`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
         detail: [project?.title, environment]
           .filter(Boolean)
@@ -821,8 +821,8 @@ export function CommandPalette(props: {
                   />
                   <TextInput
                     ref={inputRef}
-                    accessibilityLabel={gt`Search commands, projects, and threads`}
-                    placeholder={gt`Search commands, projects, and threads…`}
+                    accessibilityLabel={gt`Search commands, projects, and chats`}
+                    placeholder={gt`Search commands, projects, and chats…`}
                     placeholderTextColorClassName="accent-placeholder"
                     autoCorrect={false}
                     autoCapitalize="none"

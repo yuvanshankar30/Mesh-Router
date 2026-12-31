@@ -130,8 +130,8 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   new_thread: msg("New chat each run"),
-  continue: msg("One thread, same conversation"),
-  fresh_session: msg("One thread, fresh session"),
+  continue: msg("One chat, same history"),
+  fresh_session: msg("One chat, fresh session"),
 };
 
 function describeSchedule(
@@ -469,8 +469,8 @@ export function SettingsScheduledTasksRouteScreen() {
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt`Connect an environment to view and create scheduled tasks.`
-              : gt`No environments match these filters. Change the filter above.`}
+              ? gt`Connect a computer to view and create scheduled tasks.`
+              : gt`No computers match these filters. Change the filter above.`}
           </Text>
         )}
       </ScrollView>
@@ -653,8 +653,8 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt`Connect an environment to create a scheduled task.`
-              : gt`No environments match the current filters. Change the filters to create a task.`}
+              ? gt`Connect a computer to create a scheduled task.`
+              : gt`No computers match the current filters. Change the filters to create a task.`}
           </Text>
         )}
       </ScrollView>
@@ -809,7 +809,7 @@ function TaskForm({
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
         gt`Once is not available here`,
-        gt`This environment runs an older ${{ product: "MeshRouter" }}. Update it to schedule a one-time task, or pick another schedule.`,
+        gt`This computer runs an older ${{ product: "MeshRouter" }}. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }
@@ -846,7 +846,7 @@ function TaskForm({
       return;
     }
     if (!projects.some((project) => project.id === draft.projectId)) {
-      Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
+      Dialog.alert(gt`Project unavailable`, gt`Choose a project on this computer.`);
       return;
     }
     const input: ScheduledTaskUpsertInput = {
@@ -906,7 +906,7 @@ function TaskForm({
 
         {environmentUnavailable ? (
           <Text className="px-1 text-base text-danger-foreground">
-            <T>This environment is disconnected. Reconnect before saving.</T>
+            <T>This computer is disconnected. Reconnect before saving.</T>
           </Text>
         ) : null}
         <SettingsSection>
@@ -1025,14 +1025,14 @@ function TaskForm({
             title={gt`Destination`}
             footer={
               draft.threadMode === "new_thread"
-                ? gt`Each run starts a new thread.`
+                ? gt`Each run starts a new chat.`
                 : draft.threadMode === "continue"
                   ? draft.threadId === null
-                    ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs continue one conversation. Deleting it also deletes this task.`
+                    ? gt`Runs continue one chat. The first run starts it. Deleting it also deletes this task.`
+                    : gt`Runs continue one chat. Deleting it also deletes this task.`
                   : draft.threadId === null
-                    ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
+                    ? gt`Runs share one chat, each in a fresh session without earlier runs' context. The first run starts the chat. Deleting it also deletes this task.`
+                    : gt`Runs share one chat, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
             }
           >
             {offersThreadModes ? (
@@ -1056,7 +1056,7 @@ function TaskForm({
             ) : null}
             {draft.threadMode !== "new_thread" ? (
               <PickerRow
-                label={gt`Thread`}
+                label={gt`Chat`}
                 value={destinationLabel}
                 onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
                 // Without thread modes there is no way back to a new thread each run, so stay read-only.
@@ -1075,7 +1075,7 @@ function TaskForm({
         {draft.threadMode === "continue" &&
         config?.environment.capabilities.scheduledTaskSendMode === true ? (
           <SettingsSection
-            title={gt`Thread`}
+            title={gt`Chat`}
             footer={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
           >
             <SettingsSelectRow
@@ -1482,7 +1482,7 @@ function TaskForm({
         </SettingsSection>
         {draft.schedule.mode === "fixed_time" ? (
           <Text className="px-2 text-sm text-foreground-muted">
-            <T>Time uses the environment's time zone, which may differ from your phone's.</T>
+            <T>Time uses the computer's time zone, which may differ from your phone's.</T>
           </Text>
         ) : null}
       </View>

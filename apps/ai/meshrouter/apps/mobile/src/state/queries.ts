@@ -538,7 +538,8 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
         ? null
         : canReadFiles
           ? result.error
-          : (fileAccess.error ?? resolve(msg("This connection cannot search host files."))),
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot search files on the computer."))),
     isPending:
       !isSameCheckout ||
       normalizedTarget.query !== debouncedTarget.query ||

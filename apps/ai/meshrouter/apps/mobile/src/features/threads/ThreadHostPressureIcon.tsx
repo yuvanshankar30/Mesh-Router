@@ -41,7 +41,7 @@ export function useThreadHostPressureNote(
         detail: gt`Using ${{ usage }} while this computer is low on memory. Stopping it helps the rest.`,
       }
     : {
-        title: gt`Machine overloaded`,
+        title: gt`Computer overloaded`,
         detail: gt`Using ${{ usage }} while this computer is overloaded. Stopping it helps the rest.`,
       };
 }

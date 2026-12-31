@@ -33,7 +33,7 @@ const resolveEnvironmentPortTarget = (
 ): PreviewUrlResolution => {
   if (!isPrivateNetworkHost(environmentUrl.hostname)) {
     throw new Error(
-      "This environment port needs the planned authenticated preview gateway; its server address is not directly private-network reachable.",
+      "This computer's port needs the planned authenticated preview gateway; its address is not directly private-network reachable.",
     );
   }
   const protocol = target.protocol ?? "http";

@@ -102,7 +102,7 @@ export function SettingsTextGeneratorRouteScreen({
         {row === undefined ? (
           <Text className="px-2 text-base text-foreground-muted">
             {online.length === 0
-              ? gt`Connect an environment to change its settings.`
+              ? gt`Connect a computer to change its settings.`
               : gt`This text generator no longer exists.`}
           </Text>
         ) : (

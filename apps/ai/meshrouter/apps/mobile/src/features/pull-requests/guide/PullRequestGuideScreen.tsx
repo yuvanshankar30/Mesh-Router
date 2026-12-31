@@ -59,7 +59,7 @@ export function PullRequestGuideContent({
     <Animated.View layout={PR_ROW_LAYOUT} className="w-full max-w-[760px] self-center">
       {!state.enabled ? (
         <Text>
-          <T>Review guides are disabled for this server.</T>
+          <T>Review guides are disabled for this computer.</T>
         </Text>
       ) : (
         <>
@@ -160,7 +160,7 @@ export function PullRequestGuideStopScreen({ route }: StaticScreenProps<GuideSto
           <View className="w-full max-w-[760px] self-center gap-5">
             {!state.enabled ? (
               <Text>
-                <T>Review guides are disabled for this server.</T>
+                <T>Review guides are disabled for this computer.</T>
               </Text>
             ) : changedGuide ? (
               <Text>

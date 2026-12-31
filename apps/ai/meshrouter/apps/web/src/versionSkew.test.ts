@@ -5,7 +5,7 @@ vi.mock("./branding", () => branding);
 import { resolveVersionMismatch } from "./versionSkew";
 
 const MISMATCH_HINT =
-  "Version mismatch. Try syncing the client and server to the same MeshRouter version.";
+  "Version mismatch. Try syncing this app and the computer to the same MeshRouter version.";
 
 describe("versionSkew", () => {
   beforeEach(() => {

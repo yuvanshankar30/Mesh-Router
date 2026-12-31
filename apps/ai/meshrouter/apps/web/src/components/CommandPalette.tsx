@@ -1006,7 +1006,7 @@ function OpenCommandPaletteDialog(props: {
   const isBrowsePending = hasBrowseTarget && (browseAccess.isPending || browseQuery.isPending);
   const browseAccessError =
     hasBrowseTarget && !browseAccess.isPending && !browseAccess.canReadFiles
-      ? (browseAccess.error ?? gt`This connection cannot browse host folders.`)
+      ? (browseAccess.error ?? gt`This connection cannot browse folders on the computer.`)
       : null;
   const browseEntries = browseResult?.entries ?? EMPTY_BROWSE_ENTRIES;
   const { visibleEntries: visibleBrowseEntries, exactEntry: exactBrowseEntry } =
@@ -1483,7 +1483,7 @@ function OpenCommandPaletteDialog(props: {
   const addProjectEnvironmentGroups = [
     {
       value: "environments",
-      label: gt`Environments`,
+      label: gt`Computers`,
       items: addProjectEnvironmentItems,
     },
   ];
@@ -1544,7 +1544,7 @@ function OpenCommandPaletteDialog(props: {
                 kind: "action",
                 value: "action:add-project:connect-environment",
                 searchTerms: ["connect", "environment", "connection"],
-                title: gt`No connected environment can add a project`,
+                title: gt`No connected computer can add a project`,
                 icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
                 disabled: true,
                 keepOpen: true,
@@ -1559,7 +1559,7 @@ function OpenCommandPaletteDialog(props: {
           : [
               {
                 value: "environments",
-                label: gt`Environments`,
+                label: gt`Computers`,
                 items: orderedAddProjectEnvironmentOptions.map((option) => {
                   const value = `action:open-folder:environment:${option.environmentId}`;
                   return buildEnvironmentItem(option, value, (environmentId) => {
@@ -1603,13 +1603,13 @@ function OpenCommandPaletteDialog(props: {
         searchTerms: ["new thread", "chat", "create", "draft"],
         title: (
           <T>
-            New thread in{" "}
+            New chat in{" "}
             <span className="font-semibold">
               <Var>{activeProjectTitle}</Var>
             </span>
           </T>
         ),
-        searchTitle: gt`New thread in ${{ project: activeProjectTitle }}`,
+        searchTitle: gt`New chat in ${{ project: activeProjectTitle }}`,
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "chat.newLocal",
         run: async () => {
@@ -1627,7 +1627,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "submenu",
       value: "action:new-thread-in",
       searchTerms: ["new thread", "project", "pick", "choose", "select"],
-      title: gt`New thread in...`,
+      title: gt`New chat in...`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
@@ -1639,7 +1639,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:new-thread-without-project",
       searchTerms: ["new thread", "no project", "without project", "none", "chat"],
-      title: gt`New thread without a project`,
+      title: gt`New chat without a project`,
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
@@ -1688,7 +1688,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "find-current-thread",
-      title: gt`Find in current thread`,
+      title: gt`Find in current chat`,
       searchTerms: ["find", "search", "messages", "plans"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.find",
@@ -1807,7 +1807,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:link-pull-request",
       searchTerms: ["link", "pull request", "pr", "merge request", "mr", "attach", "stack"],
-      title: gt`Link pull request to thread`,
+      title: gt`Link pull request to chat`,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         openLinkPullRequestDialog(threadRef);
@@ -1881,7 +1881,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add({
           type: "success",
           title: gt`Agent session will restart`,
-          description: gt`Your next message restarts the agent. This conversation is kept.`,
+          description: gt`Your next message restarts the agent. This chat is kept.`,
         });
         const project = projectByKey.get(`${environmentId}:${thread.projectId}`);
         if (!project) return;
@@ -2021,8 +2021,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:toggle-thread-groups",
-      title: threadGroupsOn ? gt`Turn off thread groups` : gt`Turn on thread groups`,
-      searchTerms: ["toggle thread groups", "chat folders", "organize", gt`Thread groups`],
+      title: threadGroupsOn ? gt`Turn off chat groups` : gt`Turn on chat groups`,
+      searchTerms: ["toggle thread groups", "chat folders", "organize", gt`Chat groups`],
       icon: <FoldersIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await Promise.all(
@@ -2708,7 +2708,7 @@ function OpenCommandPaletteDialog(props: {
         title:
           workspaceFolder.mode === "project-directory"
             ? gt`Project folder updated`
-            : gt`Thread workspace updated`,
+            : gt`Chat workspace updated`,
       });
       close();
       return;
@@ -3104,7 +3104,7 @@ function OpenCommandPaletteDialog(props: {
       ? null
       : {
           value: "new-project-machines",
-          label: gt`Environments`,
+          label: gt`Computers`,
           items: newProjectEnvironmentOptions.map((option) => ({
             ...buildEnvironmentItem(
               option,
@@ -3397,8 +3397,8 @@ function OpenCommandPaletteDialog(props: {
       else
         toastManager.add({
           id: "thread-find-unavailable",
-          title: gt`Thread search is unavailable on this server.`,
-          description: gt`Update the server to enable it.`,
+          title: gt`Chat search is unavailable on this computer.`,
+          description: gt`Update MeshRouter on it to enable it.`,
         });
       return;
     }
@@ -3617,7 +3617,7 @@ function OpenCommandPaletteDialog(props: {
       );
       if (!selection) {
         if (workspaceFolder !== null) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+          setWorkspaceFolderError(gt`Choose a folder on the chat's computer.`);
           return;
         }
         toastManager.add(
@@ -3631,7 +3631,7 @@ function OpenCommandPaletteDialog(props: {
       }
       if (workspaceFolder !== null) {
         if (selection.environmentId !== workspaceFolder.thread.environmentId) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+          setWorkspaceFolderError(gt`Choose a folder on the chat's computer.`);
         } else {
           await submitBrowseFolder(selection.linuxPath, closeProjectView);
         }
@@ -3643,7 +3643,7 @@ function OpenCommandPaletteDialog(props: {
             stackedThreadToast({
               type: "error",
               title: gt`Clone failed`,
-              description: gt`Choose a folder in the environment the repository is cloned into.`,
+              description: gt`Choose a folder on the computer the repository is cloned into.`,
             }),
           );
           return;
@@ -3714,7 +3714,7 @@ function OpenCommandPaletteDialog(props: {
       : canCreateProject
         ? `${submitActionLabel} (${addShortcutLabel})`
         : workspaceFolder !== null
-          ? gt`This connection cannot change threads.`
+          ? gt`This connection cannot change chats.`
           : gt`This connection cannot add projects.`;
   const inputAccessory =
     newProjectFlow !== null ? (
@@ -3938,9 +3938,9 @@ function OpenCommandPaletteDialog(props: {
                         emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
                       }
                     : isThreadSearchPending
-                      ? { emptyStateMessage: gt`Searching thread messages…` }
+                      ? { emptyStateMessage: gt`Searching chat messages…` }
                       : isThreadSearchFailed
-                        ? { emptyStateMessage: gt`Couldn't search thread messages.` }
+                        ? { emptyStateMessage: gt`Couldn't search chat messages.` }
                         : {})}
         />
       </CommandPaletteThreadQueryContext>

@@ -112,7 +112,7 @@ export function SettingsEnvironmentsRouteScreen() {
       refresh={
         relaySession
           ? {
-              accessibilityLabel: gt`Refresh cloud environments`,
+              accessibilityLabel: gt`Refresh cloud computers`,
               disabled: isRefreshingCloud,
               onPress: () => void refreshCloudEnvironments(),
             }
@@ -175,7 +175,7 @@ export function SettingsEnvironmentsRouteScreen() {
                 <Text textRole="rowDetail" className="text-foreground-muted">
                   {gt({
                     context: "section heading for unpinned environments",
-                  })`Other environments`}
+                  })`Other computers`}
                 </Text>
               </View>
             ) : null}

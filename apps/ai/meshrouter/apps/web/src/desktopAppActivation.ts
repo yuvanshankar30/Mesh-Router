@@ -63,7 +63,7 @@ export async function handleDesktopAppActivationRequest(
     return failure(
       request.requestId,
       "environment-unavailable",
-      "The desktop app's primary local environment is not connected.",
+      "The desktop app's computer is not connected.",
     );
   }
 
@@ -99,7 +99,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "thread-open-failed",
-        "MeshRouter could not open a new thread for the project.",
+        "MeshRouter could not open a new chat for the project.",
       );
     }
     return {
@@ -113,7 +113,7 @@ export async function handleDesktopAppActivationRequest(
     return failure(
       request.requestId,
       "thread-open-failed",
-      errorMessage(error, "MeshRouter could not open a new thread for the project."),
+      errorMessage(error, "MeshRouter could not open a new chat for the project."),
     );
   }
 }

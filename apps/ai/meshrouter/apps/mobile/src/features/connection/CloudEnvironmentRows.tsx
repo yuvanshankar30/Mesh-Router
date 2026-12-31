@@ -154,13 +154,13 @@ function CloudEnvironmentRowsContent(
         >
           <AppActivityIndicator colorClassName={"accent-icon"} />
           <Text className="text-center text-sm leading-normal text-foreground-muted">
-            <T>Loading linked cloud environments.</T>
+            <T>Loading linked cloud computers.</T>
           </Text>
         </View>
       ) : controller.relayDiscovery.error ? null : (
         <View collapsable={false} className="rounded-[24px] border-continuous bg-grouped-card p-5">
           <Text className="text-sm leading-normal text-foreground-muted">
-            <T>No additional linked cloud environments.</T>
+            <T>No additional linked cloud computers.</T>
           </Text>
         </View>
       )}
@@ -173,7 +173,7 @@ function CloudEnvironmentRowsContent(
           className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-5"
         >
           <Text className="text-base font-t3-medium text-foreground">
-            {gt`Could not load ${{ product: "MeshRouter Connect" }} environments`}
+            {gt`Could not load ${{ product: "MeshRouter Connect" }} computers`}
           </Text>
           <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>
           {controller.relayDiscovery.errorTraceId ? (

@@ -214,7 +214,7 @@ function ThreadRouteFallbackLayout(props: {
       header={
         inspectorHeaderShown ? undefined : (
           <AppBar
-            title={gt`Thread`}
+            title={gt`Chat`}
             {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
             onBackToList={goBack}
             hideBottomBorder
@@ -340,11 +340,11 @@ function ThreadUnavailableScreen(props: {
   if (props.reason === "unknown-environment") {
     return (
       <ThreadRouteMessage
-        title={isGateApp ? gt`Environment unavailable` : gt`Environment not added`}
+        title={isGateApp ? gt`Computer unavailable` : gt`Computer not added`}
         detail={
           isGateApp
-            ? gt`This thread's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.`
-            : gt`Add it to open this thread.`
+            ? gt`This chat's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.`
+            : gt`Add it to open this chat.`
         }
       >
         <ThreadRouteButton
@@ -360,7 +360,7 @@ function ThreadUnavailableScreen(props: {
     return (
       <ThreadRouteMessage
         title={gt`Client not supported`}
-        detail={gt`Use compatible versions of the app and server to connect.`}
+        detail={gt`Use compatible versions of the app and MeshRouter on the computer to connect.`}
         subtitle={environment}
       >
         <ThreadRouteButton
@@ -374,10 +374,10 @@ function ThreadUnavailableScreen(props: {
   const switchedOff = props.reason === "switched-off";
   return (
     <ThreadRouteMessage
-      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Thread not found`}
+      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Chat not found`}
       detail={
         switchedOff
-          ? gt`Turn it on to open this thread.`
+          ? gt`Turn it on to open this chat.`
           : gt`It may be deleted or not on ${{ environment }}.`
       }
       subtitle={environment}
@@ -410,7 +410,7 @@ function ThreadConnectionWaitScreen(props: {
           ? gt`Connecting to ${{ environment: props.environment }}`
           : gt`Can't reach ${{ environment: props.environment }}`
       }
-      detail={gt`The thread opens once it connects.`}
+      detail={gt`The chat opens once it connects.`}
       subtitle={props.environment}
     >
       <ThreadRouteButton
@@ -591,7 +591,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt`Thread`}
+          title={selectedThread?.title ?? gt`Chat`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -1177,7 +1177,7 @@ function ThreadRouteContent(
         if (isBackgroundWorkRefusal(error)) {
           setActivity({ thread: routeThreadIdentity, kind: "background" });
         }
-        Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+        Dialog.alert(gt`Could not resume chat`, errorDisplayMessage(error, m) ?? gt`Try again.`);
       }
       return;
     }
@@ -1579,7 +1579,7 @@ function ThreadRouteContent(
     : null;
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      title={selectedThread?.title ?? gt`Thread`}
+      title={selectedThread?.title ?? gt`Chat`}
       subtitle={threadStatusLabel ?? undefined}
       activityMenu={activityMenu}
       {...props.inspectorPresentation}

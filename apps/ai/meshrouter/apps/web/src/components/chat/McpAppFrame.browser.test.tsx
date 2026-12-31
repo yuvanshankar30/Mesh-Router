@@ -172,7 +172,7 @@ describe("McpAppFrame", () => {
     await expect
       .element(
         screen.getByText(
-          "The Demo app needs a newer MeshRouter server on this environment. Update the server to use it.",
+          "The Demo app needs a newer MeshRouter version on this computer. Update MeshRouter there to use it.",
         ),
       )
       .toBeInTheDocument();

@@ -240,7 +240,7 @@ describe("CommandPalette open intents", () => {
     setup({ environments: [machine("pc", true), machine("mac", true), machine("old", false)] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     openCommandPalette({ query: ">thread groups" });
-    await userEvent.click(page.getByRole("option", { name: "Turn on thread groups" }));
+    await userEvent.click(page.getByRole("option", { name: "Turn on chat groups" }));
     const input = { patch: { threadGroupsEnabled: true } };
     await vi.waitFor(() =>
       expect(entities.updateSettings.mock.calls).toEqual([

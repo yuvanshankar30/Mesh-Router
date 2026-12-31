@@ -25,7 +25,7 @@ export function PairingPendingSurface() {
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pairing with this environment`}
+        title={gt`Pairing with this computer`}
         description={gt`Validating the pairing link and preparing your session.`}
       />
     </StandalonePage>
@@ -111,7 +111,7 @@ export function PairingRouteSurface({
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
+        title={gt`Pair with this computer`}
         description={describeAuthGate(auth.bootstrapMethods, messages)}
       />
 
@@ -188,8 +188,8 @@ export function HostedPairingRouteSurface() {
     origin
       ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
       : request
-        ? m(msg("This pairing link has an invalid backend host."))
-        : m(msg("This pairing link is missing its backend host or token.")),
+        ? m(msg("This pairing link has an invalid computer address."))
+        : m(msg("This pairing link is missing its computer address or token.")),
   );
   const [canRetry, setCanRetry] = useState(false);
   // Nothing is sent to the link's host until the user confirms.
@@ -199,7 +199,7 @@ export function HostedPairingRouteSurface() {
   const submitHostedPairingRequest = async () => {
     if (!request) {
       setStatus("error");
-      setMessage(gt`This pairing link is missing its backend host or token.`);
+      setMessage(gt`This pairing link is missing its computer address or token.`);
       setCanRetry(false);
       return;
     }
@@ -228,7 +228,7 @@ export function HostedPairingRouteSurface() {
       setMessage(
         request.label
           ? gt`${{ environment: request.label }} is saved in this browser.`
-          : gt`The environment is saved in this browser.`,
+          : gt`The computer is saved in this browser.`,
       );
       return;
     }
@@ -271,8 +271,8 @@ export function HostedPairingRouteSurface() {
         <Alert variant="error" className="mt-5">
           <AlertDescription>
             <T>
-              Verify the backend is reachable from this browser, supports CORS for hosted clients,
-              and is served over HTTPS when opening this page from HTTPS.
+              Verify the computer is reachable from this browser, supports CORS for the website, and
+              is served over HTTPS when opening this page from HTTPS.
             </T>
           </AlertDescription>
         </Alert>
@@ -331,11 +331,11 @@ function describeAuthGate(
 ): string {
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
+      msg("This computer expects a trusted pairing credential before the app can connect."),
     );
   }
 
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
+  return resolve(msg("Enter a pairing token to sign in to this computer."));
 }
 
 function describeSupportedMethods(
@@ -348,7 +348,7 @@ function describeSupportedMethods(
   ) {
     return resolve(
       msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
+        "Desktop-managed pairing and one-time pairing tokens are both accepted for this computer.",
       ),
     );
   }
@@ -356,14 +356,14 @@ function describeSupportedMethods(
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
       msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
+        "This computer is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
       ),
     );
   }
 
   return resolve(
     msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
+      "This computer accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
     ),
   );
 }

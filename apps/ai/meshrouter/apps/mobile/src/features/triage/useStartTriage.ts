@@ -38,7 +38,7 @@ export function useStartTriage() {
   const fail = (message: string) =>
     Dialog.alert(
       gt`Could not start triage`,
-      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in the MeshRouter folder on that machine instead.`,
+      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in the MeshRouter folder on that computer instead.`,
       [
         {
           text: gt`Copy command`,
@@ -74,7 +74,7 @@ export function useStartTriage() {
         Function.pipe(
           squashAtomCommandFailure(scratch),
           (failure) =>
-            errorMessage(failure, gt`This machine cannot start threads without a project.`),
+            errorMessage(failure, gt`This computer cannot start chats without a project.`),
           fail,
         );
       }
@@ -85,7 +85,7 @@ export function useStartTriage() {
       if (!isAtomCommandInterrupted(prepared)) {
         Function.pipe(
           squashAtomCommandFailure(prepared),
-          (failure) => errorMessage(failure, gt`The server could not prepare it.`),
+          (failure) => errorMessage(failure, gt`The computer could not prepare it.`),
           fail,
         );
       }

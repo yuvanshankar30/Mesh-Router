@@ -128,7 +128,7 @@ export function WorkspaceConnectionTitle(props: {
     <StatusFadeIn animate={status.fadeIn} grow={props.grow} maxWidth={props.maxWidth}>
       {/* Syncing clears by itself, so it is a status, not a button. */}
       <Pressable
-        accessibilityHint={status.syncing ? undefined : gt`Opens environment settings`}
+        accessibilityHint={status.syncing ? undefined : gt`Opens computer settings`}
         accessibilityLabel={status.label}
         accessibilityLiveRegion={status.syncing ? "polite" : undefined}
         accessibilityRole={status.syncing ? "text" : "button"}
@@ -192,7 +192,7 @@ export function WorkspaceConnectionLine(props: {
   return (
     <StatusFadeIn animate={!props.loading && status?.fadeIn === true}>
       <Pressable
-        accessibilityHint={syncing ? undefined : gt`Opens environment settings`}
+        accessibilityHint={syncing ? undefined : gt`Opens computer settings`}
         accessibilityLabel={label}
         accessibilityLiveRegion={syncing ? "polite" : undefined}
         accessibilityRole={syncing ? "text" : "button"}

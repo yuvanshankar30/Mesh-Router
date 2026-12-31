@@ -738,7 +738,7 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   const thread = { ...history, runs: [interruptedRun] };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
-  await expect.element(page.getByRole("button", { name: "Resume thread" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Resume chat" })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Enter}");
@@ -2209,9 +2209,7 @@ it("explains why a started chat cannot use the newly added account", async () =>
   await userEvent.click(apiDialog().getByRole("button", { name: "Add account" }));
 
   await expect
-    .element(
-      page.getByText(/is unavailable in this thread\. Start a new thread to switch providers\./),
-    )
+    .element(page.getByText(/is unavailable in this chat\. Start a new chat to switch providers\./))
     .toBeVisible();
   await expect.element(page.getByRole("button", { name: "Use in this chat" })).toBeDisabled();
   expect(apiPicker().textContent).toContain("Opus 4.6");

@@ -328,13 +328,13 @@ it("keeps the error cover through a retry until the page loads well", () => {
       screen.page().onAccess(false);
       screen.page().onLoadError(failure("http://localhost:5173/", {}));
     });
-    expect(screen.text()).toContain("Not connected to the environment");
+    expect(screen.text()).toContain("Not connected to the computer");
     screen.press("Try again");
     expect(reload).toHaveBeenCalledOnce();
     // The tunnel answers and the load starts, and the words stay as they were.
     act(() => screen.page().onAccess(true));
     screen.navigate("http://localhost:5173/", { loading: true });
-    expect(screen.text()).toContain("Not connected to the environment");
+    expect(screen.text()).toContain("Not connected to the computer");
     // A new failure changes the words in place.
     act(() => screen.page().onLoadError(failure("http://localhost:5173/", { cause: "port" })));
     expect(screen.text()).toContain("Nothing is listening on port 5173");

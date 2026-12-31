@@ -190,7 +190,7 @@ export function ThreadDetailsMachineLoad({
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
-      title={gt`Machine load`}
+      title={gt`Computer load`}
       showHeading={false}
       data-thread-details-compact-rows
     >

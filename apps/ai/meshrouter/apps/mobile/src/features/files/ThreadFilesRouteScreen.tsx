@@ -465,7 +465,7 @@ function FilesUnavailable({
         <View className="flex-1 items-center justify-center px-6">
           <EmptyState
             title={title ?? gt`Files unavailable`}
-            detail={detail ?? gt`This thread does not have an active workspace path.`}
+            detail={detail ?? gt`This chat does not have an active workspace path.`}
           />
         </View>
       </ScreenContent>
@@ -608,7 +608,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     }
     return (
       <FilesUnavailable
-        detail={fileAccess.error ?? gt`This connection cannot read host files.`}
+        detail={fileAccess.error ?? gt`This connection cannot read files on the computer.`}
         onBack={handleReturnToThread}
       />
     );
@@ -1154,7 +1154,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     }
     return withInspector(
       <FilesUnavailable
-        detail={fileAccess.error ?? gt`This connection cannot read host files.`}
+        detail={fileAccess.error ?? gt`This connection cannot read files on the computer.`}
         onBack={handleBack}
       />,
     );

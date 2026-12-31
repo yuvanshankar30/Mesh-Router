@@ -32,7 +32,7 @@ export function PdfPreview(props: PdfPreviewProps) {
           setError(event.nativeEvent.description || gt`The PDF could not be loaded.`)
         }
         onHttpError={(event) =>
-          setError(gt`The server returned HTTP ${{ statusCode: event.nativeEvent.statusCode }}.`)
+          setError(gt`The computer returned HTTP ${{ statusCode: event.nativeEvent.statusCode }}.`)
         }
         renderLoading={() => <FilePreviewLoading message={gt`Loading PDF...`} background="card" />}
         style={{ flex: 1, backgroundColor: "transparent" }}

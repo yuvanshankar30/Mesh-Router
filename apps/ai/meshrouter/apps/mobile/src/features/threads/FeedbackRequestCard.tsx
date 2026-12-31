@@ -140,20 +140,20 @@ function PendingFeedbackRequest(props: {
         }
       >
         <Text className="font-sans text-xs text-foreground-muted">
-          <T>This is everything that leaves your machine. Nothing is sent unless you tap Send.</T>
+          <T>This is everything that leaves your computer. Nothing is sent unless you tap Send.</T>
         </Text>
         {props.item.conversationTrace !== undefined ? (
           <View className="flex-row items-center gap-3">
             <View className="flex-1 gap-0.5">
               <Text className="font-sans text-sm text-foreground">
-                <T>Include the conversation</T>
+                <T>Include the messages</T>
               </Text>
               <Text className="font-sans text-xs text-foreground-muted">
                 {feedbackConversationHint(props.item.conversationTrace, m)}
               </Text>
             </View>
             <ThemedSwitch
-              accessibilityLabel={gt`Include the conversation`}
+              accessibilityLabel={gt`Include the messages`}
               disabled={submitting || !canAnswer}
               onValueChange={setIncludeConversation}
               value={includeConversation}
