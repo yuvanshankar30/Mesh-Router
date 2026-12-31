@@ -662,30 +662,48 @@ function ThreadListSectionToggle(props: {
   readonly disabled?: boolean | undefined;
   readonly sidebarPane: boolean;
   readonly trailing?: ReactNode;
-  readonly onPress: () => void;
+  /** Absent where the section cannot fold: the name stands alone, with no arrow. */
+  readonly onPress?: (() => void) | undefined;
 }) {
   const { fontScale } = useWindowDimensions();
+  const title = (
+    <Text
+      className={cn(
+        "shrink text-sm",
+        props.sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
+      )}
+      numberOfLines={lineLimit(1, fontScale)}
+    >
+      {props.title}
+    </Text>
+  );
+  const className = "min-h-10 flex-1 flex-row items-center gap-1";
+  if (!props.onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityRole="header"
+        className={className}
+      >
+        {title}
+        {props.trailing}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, expanded: !props.collapsed }}
-      className="min-h-10 flex-1 flex-row items-center gap-1"
+      className={className}
       disabled={props.disabled}
       // The row is 40pt tall; this makes the touch area 44pt.
       hitSlop={{ top: 2, bottom: 2 }}
       onPress={props.onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <Text
-        className={cn(
-          "shrink text-sm",
-          props.sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
-        )}
-        numberOfLines={lineLimit(1, fontScale)}
-      >
-        {props.title}
-      </Text>
+      {title}
       <SymbolView
         name="chevron.down"
         size={11}
@@ -703,13 +721,19 @@ function ThreadListSectionToggle(props: {
 export const ThreadListPinnedHeader = memo(function ThreadListPinnedHeader(props: {
   readonly collapsed: boolean;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (foldKey: string) => void;
+  readonly onToggle?: ((foldKey: string) => void) | undefined;
 }) {
   const gt = useGT();
   const title = gt({ context: "heading over pinned threads" })`Pinned`;
-  const onPress = () => props.onToggle(PINNED_SECTION_FOLD_KEY);
+  const { onToggle } = props;
+  const onPress = onToggle && (() => onToggle(PINNED_SECTION_FOLD_KEY));
   if (props.pane === "phone") {
-    return <SessionSectionHeading title={title} fold={{ collapsed: props.collapsed, onPress }} />;
+    return (
+      <SessionSectionHeading
+        title={title}
+        {...(onPress ? { fold: { collapsed: props.collapsed, onPress } } : {})}
+      />
+    );
   }
   const sidebarPane = props.pane === "sidebar";
   return (
@@ -742,7 +766,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   readonly dot: ProjectFolderDot | null;
   readonly disabled?: boolean;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (folderKey: string) => void;
+  readonly onToggle?: ((folderKey: string) => void) | undefined;
   readonly targetProject?: EnvironmentProject | undefined;
   readonly onNewThreadInProject?: ((project: EnvironmentProject) => void) | undefined;
 }) {
@@ -759,7 +783,8 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
           : props.dot === "working"
             ? gt`${{ project: scope.title }}, working`
             : scope.title;
-  const onPress = () => props.onToggle(scope.key);
+  const { onToggle } = props;
+  const onPress = onToggle && (() => onToggle(scope.key));
   const newThreadButton =
     targetProject && onNewThreadInProject ? (
       <Pressable
@@ -789,7 +814,9 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
       <SessionSectionHeading
         title={scope.title}
         accessibilityLabel={folderLabel}
-        fold={{ collapsed: props.collapsed, disabled: props.disabled, onPress }}
+        {...(onPress
+          ? { fold: { collapsed: props.collapsed, disabled: props.disabled, onPress } }
+          : {})}
         detail={dot}
         // Centres the plus on the label's line, over the marks at the end of the rows.
         trailing={
@@ -926,7 +953,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly newThreadDestinations: ReadonlyArray<ThreadGroupDestination>;
   readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (heading: ThreadListGroupHeading) => void;
+  /** Absent where the group cannot fold: no arrow, and only its menu answers a press. */
+  readonly onToggle?: ((heading: ThreadListGroupHeading) => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -1063,7 +1091,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       );
     }
   };
-  const chevron = (
+  const { onToggle } = props;
+  const chevron = onToggle ? (
     <SymbolView
       name="chevron.down"
       size={12}
@@ -1071,7 +1100,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       type="monochrome"
       style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
     />
-  );
+  ) : null;
   const accessibilityLabel = [
     heading.group.name,
     ...(heading.dot ? [threadListDotLabel(heading.dot, m)] : []),
@@ -1114,17 +1143,21 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       >
         <Pressable
           accessibilityHint={
-            heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
+            onToggle
+              ? heading.collapsed
+                ? gt`Shows the group's threads.`
+                : gt`Hides the group's threads.`
+              : undefined
           }
           accessibilityLabel={accessibilityLabel}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !heading.collapsed }}
+          accessibilityRole={onToggle ? "button" : "header"}
+          accessibilityState={onToggle ? { expanded: !heading.collapsed } : undefined}
           className={cn(
             "min-h-[44px] flex-row items-center android:min-h-[48px]",
             phonePane ? "gap-[8px] pr-[4px]" : "gap-2 pr-1",
           )}
-          onPress={() => props.onToggle(heading)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          onPress={onToggle && (() => onToggle(heading))}
+          style={({ pressed }) => ({ opacity: pressed && onToggle ? 0.6 : 1 })}
         >
           {phonePane ? null : (
             // As wide as a row's project icon, so the name starts where row titles do.
@@ -1261,7 +1294,7 @@ export function renderThreadListProjectFolderRow(input: {
   readonly scopeByKey: ReadonlyMap<string, HomeProjectScope>;
   readonly resolveNewThreadProject: (scope: HomeProjectScope) => EnvironmentProject | undefined;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
-  readonly onToggle: (folderKey: string) => void;
+  readonly onToggle?: ((folderKey: string) => void) | undefined;
   readonly onToggleShowAll: (folderKey: string) => void;
   readonly pane: ThreadListPane;
 }) {

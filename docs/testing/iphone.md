@@ -1,11 +1,11 @@
-# iPhone test (43 minutes)
+# iPhone test (46 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 43 minutes)
+## Before you start (not part of the 46 minutes)
 
 - [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
       `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
@@ -20,6 +20,16 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 - [ ] One chat already exists with a long history (50 or more messages).
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
 - [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
+
+## A computer added on the iPhone, without a website (3 min)
+
+On the computer, show a code: **Connect a phone** in the account menu, or the `link` word of the
+[install script](../../apps/ai/ops/README.md#install-and-update).
+
+- [ ] On a phone that is not connected, tap **Add a computer**, then **Scan QR code** and scan it. **Expect:** the computer's chats show. No sign-in.
+- [ ] Send a message there. **Expect:** the answer appears as it is written.
+- [ ] Also connect your website (below), then **Sign out**. **Expect:** the computer you added yourself stays, and still answers.
+- [ ] Remove the computer on the phone and add it again. Swipe the app away and open it. **Expect:** it is still there.
 
 ## Connect with a code (3 min)
 
@@ -37,7 +47,7 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
       **Expect:** the website says **Approved** and the thread list opens on the phone.
 - [ ] Open **Devices** on the website. **Expect:** your iPhone by its model name, last used today. With a Watch: **With Apple Watch.**
 - [ ] Tap the gear tab. **Expect:** **Account** shows your email.
-- [ ] Tap **Environments**. **Expect:** **pc** and **mac**, both connected.
+- [ ] Tap **Computers**. **Expect:** **pc** and **mac**, both connected.
 
 ## Chat and voice (4 min)
 

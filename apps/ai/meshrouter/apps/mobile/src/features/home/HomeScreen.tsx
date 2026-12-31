@@ -1016,7 +1016,8 @@ export function HomeScreen(props: HomeScreenProps) {
         onNewThreadOnBranch={props.onNewThreadOnBranch}
         thread={thread}
         depth={item.depth}
-        nestedCollapsed={item.nestedCollapsed}
+        // Everything is open while Needs you filters, so the row has no arrow then either.
+        nestedCollapsed={listedFolds.toggleFolder && item.nestedCollapsed}
         nestedFoldKey={item.nestedFoldKey}
         onToggleNested={listedFolds.toggleFolder}
         variant={item.item.variant}

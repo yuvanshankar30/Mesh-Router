@@ -6,6 +6,7 @@ public enum WCSessionActivationState: Sendable { case notActivated, activated }
 public protocol WCSessionDelegate: AnyObject {
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?)
     func sessionReachabilityDidChange(_ session: WCSession)
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any])
 }
 
 public final class WCSession: @unchecked Sendable {

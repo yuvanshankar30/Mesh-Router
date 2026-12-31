@@ -2,6 +2,7 @@
 
 You run MeshRouter on your own computer, with your own AI accounts. You don't need a website, a Google
 sign-in or an Apple account for this, also not to [use your phone](#connect-a-phone) with it.
+No screen on the computer? See [a server or virtual machine](#a-server-or-virtual-machine).
 
 ## What you need
 
@@ -106,24 +107,25 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 No website is needed: the phone talks straight to your computer. The computer must be awake, MeshRouter
 must be running, and the phone must be able to reach it.
 
-1. **Let other devices reach this computer.** This is off until you turn it on. Pick one, and run it in the
-   `Mesh-Router` folder:
-   - Same Wi-Fi, with MeshRouter kept running in the background on a Mac by the
-     [one command](../../apps/ai/ops/README.md#install-and-update): `apps/ai/ops/mac/meshrouter.sh lan on`.
-     `lan off` turns it off again.
-   - Same Wi-Fi, with MeshRouter kept running in the background on Windows: make an empty file named `lan`
-     in `C:\meshrouter`, then restart the task `MeshRouter Server`. Delete the file and restart the task to
-     turn it off again.
-   - Same Wi-Fi, when you start MeshRouter yourself: stop it, then
-     `node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan`.
-   - Anywhere, with [Tailscale](https://tailscale.com) on both devices: leave MeshRouter running and run
-     `node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale`. It prints its own QR code to
-     scan, so skip step 2.
+1. **Let other devices reach this computer.** This is off until you turn it on. Run these in the
+   `Mesh-Router` folder.
 
-   `pair` has to know where a background server keeps its data. On a Mac, add
-   `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`; on Windows,
-   `--base-dir C:\meshrouter\t3`. If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that
-   folder to these commands.
+   If the [one command](../../apps/ai/ops/README.md#install-and-update) keeps MeshRouter running in the
+   background, one word also shows the code to scan, so skip step 2:
+   - Anywhere, with [Tailscale](https://tailscale.com) on both devices (safest):
+     `apps/ai/ops/mac/meshrouter.sh link --tailscale`
+   - Same Wi-Fi: `apps/ai/ops/mac/meshrouter.sh lan on`, then `apps/ai/ops/mac/meshrouter.sh link`.
+     `lan off` turns it off again.
+
+   That is the Mac. On Linux use `apps/ai/ops/linux/meshrouter.sh`. On Windows use
+   `powershell -ExecutionPolicy Bypass -File apps\ai\ops\windows\meshrouter.ps1` in an administrator
+   PowerShell, with `link -Tailscale`, `lan on` and `link`.
+
+   If you start MeshRouter yourself:
+   - Same Wi-Fi: stop it, then `node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan`.
+   - Tailscale: leave it running and run `node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale`.
+     It prints its own QR code to scan, so skip step 2. If you use your own folder (`T3CODE_HOME`), add
+     `--base-dir` and that folder.
 2. In the web app on the computer, open the account menu at the bottom left and choose **Connect a phone**.
 3. On your phone, open MeshRouter, choose **Add a computer** and scan the code. The code and **Copy link**
    work once, for 5 minutes. Anyone who has the link can use your computer, so don't share it.
@@ -134,8 +136,62 @@ To end a phone's access, open **Connect a phone** again and click **Remove** nex
 > **Important:** The same Wi-Fi way is not encrypted. Others on that network could read your chats and
 > take over the connection. Use it only on a network you trust. Tailscale is the safer choice.
 
-If the computer's address on your Wi-Fi changes, open **Settings > Environments** on the phone, open
+If the computer's address on your Wi-Fi changes, open **Settings > Computers** on the phone, open
 the computer and change its URL. You don't need to pair again.
+
+## A server or virtual machine
+
+A Linux computer with no screen can run the agents. Your phone, a browser or another computer then connects
+straight to it. No desktop app, website or sign-in of ours is needed. This has not been run on a real
+computer yet.
+
+1. **Rent or make one.** A Linux with systemd (for example Ubuntu 24.04), 8 GB of free disk space, and 4 GB
+   of memory and swap together to build the app.
+2. **As root (or with `sudo`), install the tools**: Git and `curl` from your system's installer,
+   [Node](https://nodejs.org/en/download) 26.15.1 for every user, then `npm install -g pnpm@12.26.0`. Install
+   [Tailscale](https://tailscale.com/download) on the machine and on your phone, and sign in to both. In its
+   admin console, on the DNS page, turn on HTTPS certificates.
+3. **Still as root, make an ordinary user.** Agents run as that user, so it must not be root. The last lines
+   let you sign in with the same SSH key as root. Without Tailscale, leave its line out.
+
+   ```bash
+   adduser meshrouter
+   loginctl enable-linger meshrouter
+   tailscale set --operator=meshrouter
+   install -d -m 700 -o meshrouter -g meshrouter ~meshrouter/.ssh
+   install -m 600 -o meshrouter -g meshrouter ~/.ssh/authorized_keys ~meshrouter/.ssh/authorized_keys
+   ```
+
+   With `sudo` from another user, put `sudo` in front of each line. The machine has no `authorized_keys`
+   file if you sign in with a password: then leave the last two lines out.
+4. **Sign in as that user**, with `ssh meshrouter@ADDRESS`, not `su`. The rest needs no root. Install the
+   agents you want there, such as Claude Code or Codex. If you add one later, run the install line's last part
+   again, without `--tailscale`, so that the server finds it.
+5. **Run one line.** It builds MeshRouter, keeps it running and ends with a QR code, a link and a code:
+
+   ```bash
+   git clone https://github.com/yuvanshankar30/Mesh-Router.git ~/Mesh-Router && ~/Mesh-Router/apps/ai/ops/linux/meshrouter.sh install --tailscale
+   ```
+
+6. **Connect.** On the phone, choose **Add a computer** and scan the code. In a browser on another device,
+   open the link. For a new code: `~/Mesh-Router/apps/ai/ops/linux/meshrouter.sh link --tailscale`.
+7. **Sign in to the agents** there, in the terminal, with each agent's own sign-in command, or in the app
+   once you are connected.
+
+**Without Tailscale**, leave `--tailscale` out of step 5. The install then lists the other ways:
+
+- An address of your own with HTTPS, such as a proxy that passes requests (WebSockets included) to
+  `127.0.0.1:47821`: `meshrouter.sh link --address https://vm.example.com`.
+- A device on the same private network: `meshrouter.sh lan on`, then `meshrouter.sh link`. This is not
+  encrypted.
+
+**What is open to whom.** After a plain install, only the machine itself can reach the server. With
+`--tailscale`, the devices in your tailnet. With `lan on`, devices on the same private network; public
+internet addresses are refused. With your own address, whoever can reach that address. In every case a
+device needs a code from the machine, or an earlier pairing, to get in.
+
+`meshrouter.sh update`, `undo`, `status` and `uninstall` work as
+[on a Mac](../../apps/ai/ops/README.md#install-and-update).
 
 ## Use another computer from this one
 
@@ -157,8 +213,8 @@ Stop MeshRouter, then in `apps/ai/meshrouter` run `git pull`, `pnpm install`, `p
 MeshRouter's own `update` and `service install` commands refuse to run for the same reason.
 
 To keep a copy of your chats first, see [Back up and restore](../../apps/ai/meshrouter/docs/user/backup-and-restore.md).
-If you used the install command for [Mac or Windows](../../apps/ai/ops/README.md#install-and-update), use its
-`update` instead: it makes that copy for you and can go back.
+If you used the install command for [Mac, Linux or Windows](../../apps/ai/ops/README.md#install-and-update),
+use its `update` instead: it makes that copy for you and can go back.
 
 ## What next
 
@@ -167,8 +223,9 @@ If you used the install command for [Mac or Windows](../../apps/ai/ops/README.md
 | Use the Mac app | [Build it](../../apps/ai/meshrouter/apps/mac/README.md#build). It opens this Mac's own server by itself |
 | Reach my computers from any browser | [Set up your own website](web-app.md) |
 | Use the iPhone app | [Install it](install-iphone.md), then [connect it](#connect-a-phone). No website needed |
-| Use the Apple Watch app | [Set up your own website](web-app.md) first, then [install the apps](install-iphone.md) |
-| Keep the server running in the background | [One command for Mac or Windows](../../apps/ai/ops/README.md#install-and-update) |
+| Use the Apple Watch app | [Install the apps](install-iphone.md), then [add a computer](#connect-a-phone) on the iPhone. No website needed |
+| Keep the server running in the background | [One command for Mac, Linux or Windows](../../apps/ai/ops/README.md#install-and-update) |
+| Run it on a server or virtual machine | [A server or virtual machine](#a-server-or-virtual-machine) |
 | Change the code | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 
 All guides are in the [index](../README.md). If a step here fails, [open an issue](https://github.com/yuvanshankar30/Mesh-Router/issues).

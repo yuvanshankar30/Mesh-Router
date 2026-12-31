@@ -220,7 +220,7 @@ const environmentLinkCommand = Command.make("link", {
     Flag.atLeast(0),
   ),
   pairingCode: Flag.String("pairing-code").pipe(
-    Flag.withDescription("A pairing code from the other environment (`t3 pair` there)."),
+    Flag.withDescription("A pairing code from the other computer, which its pair command prints."),
     Flag.optional,
   ),
   from: Flag.String("from").pipe(
@@ -237,7 +237,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-    "Link another MeshRouter environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
+    "Link another MeshRouter computer, so agents here can work there. It shows up there under the account menu > Connect a phone, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -312,7 +312,7 @@ const environmentUnlinkCommand = Command.make("unlink", {
             ? `No linked environment ${flags.environmentId}.\n`
             : endedThere
               ? `Forgot ${flags.environmentId} and ended its session there.\n`
-              : `Forgot ${flags.environmentId}. It did not answer, so revoke it in that environment's Sharing & access to end its session there.\n`,
+              : `Forgot ${flags.environmentId}. It did not answer. To end its session there, revoke it on that computer under the account menu > Connect a phone.\n`,
         );
       }),
     ),

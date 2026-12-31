@@ -36,18 +36,29 @@ struct HomeView: View {
                 }
                 .listItemTint(.white.opacity(0.22))
                 .disabled(!model.home.computers.contains(where: \.canStart))
-                if let problem = model.problem {
-                    note(problem)
-                } else {
-                    ForEach(model.home.notes, id: \.self) { note($0) }
-                }
+                ForEach(model.notes, id: \.self) { note($0) }
                 ForEach(rows) { row in
                     NavigationLink(value: ChatLink(computer: row.computer.id, id: row.chat.id, title: row.chat.title)) {
                         ChatRow(chat: row.chat, computer: row.computer.name)
                     }
                 }
-                Section {
-                    Button("Sign out", role: .destructive) { leaving = true }
+                if rows.isEmpty, model.isWaiting {
+                    LateSpinner(label: "Loading chats").frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                }
+                // Only the website has a sign-in. The other computers are removed on the iPhone.
+                if model.isSignedIn {
+                    Section {
+                        Button("Sign out", role: .destructive) { leaving = true }
+                    }
+                } else if model.isSignedOut {
+                    Section {
+                        SignInButton()
+                        if let problem = model.signInProblem {
+                            Text(problem).font(.footnote).foregroundStyle(.red).listRowBackground(Color.clear)
+                        }
+                    } header: {
+                        Text("Your website")
+                    }
                 }
             }
             .navigationTitle("MeshRouter")
@@ -55,6 +66,10 @@ struct HomeView: View {
                 Button("Sign out", role: .destructive) { Task { await model.signOut() } }
             }
             .refreshable { await model.refresh() }
+            // A computer removed on the iPhone takes its open chat with it.
+            .onChange(of: model.known) { _, known in
+                path.removeAll { !known.contains($0.computer) }
+            }
             .navigationDestination(for: ChatLink.self) { ChatView(link: $0) }
             .sheet(isPresented: $starting, onDismiss: model.promptClosed) {
                 NewChatView { link in

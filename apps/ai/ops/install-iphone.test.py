@@ -211,7 +211,8 @@ class Install(unittest.TestCase):
         self.assertIn("Add a computer", out)
         self.assertNotIn("Your site", out)
         self.assertNotIn("curl", self.calls)
-        self.assertNotIn("Watch/MeshRouterWatch.app", self.calls)
+        # The Watch app works with the computers added on the iPhone, so it is installed too.
+        self.assertIn("Installed on the Watch.", out)
         self.assertIn("site=\n", self.saved.read_text())
 
     def test_without_a_website_a_kept_project_is_kept(self):
@@ -222,16 +223,17 @@ class Install(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("Using the project as it is", out)
         self.assertNotIn("expo prebuild", self.calls)
-        # With a website it has the Watch app, so it is another project.
+        # The website is built in, so with one it is another project.
         code, out = self.run_it(env={**settings, "MESHROUTER_GATE_URL": SITE, "MESHROUTER_KEEP_PROJECT": "1"})
         self.assertEqual(code, 0, out)
         self.assertIn("expo prebuild", self.calls)
 
-    def test_without_a_website_no_watch_parts_are_asked_for(self):
+    def test_without_the_watch_app_no_watch_parts_are_asked_for(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_NO_WATCH": "1"}
         self.stops("watchOS parts", watchos="")
-        code, out = self.run_it(env={"MESHROUTER_APP_ID": APP}, watchos="")
+        code, out = self.run_it(env=settings, watchos="")
         self.assertEqual(code, 0, out)
-        out = self.stops("Signing & Capabilities", env={"MESHROUTER_APP_ID": APP}, build='error: Provisioning profile '
+        out = self.stops("Signing & Capabilities", env=settings, build='error: Provisioning profile '
                          '"x" doesn\'t match the entitlements file\'s value for the com.apple.security.application-groups')
         self.assertNotIn("MeshRouterWatch", out)
 

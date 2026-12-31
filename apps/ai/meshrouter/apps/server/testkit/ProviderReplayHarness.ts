@@ -66,6 +66,7 @@ import {
 
 export function makeReplayServerConfig(
   scenario: string,
+  /** The data folder, such as one a restart keeps. By default a temporary one. */
   home?: string,
 ): Effect.Effect<
   ServerConfig.ServerConfig["Service"],

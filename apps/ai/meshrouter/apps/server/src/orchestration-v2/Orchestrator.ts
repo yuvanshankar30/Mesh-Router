@@ -111,7 +111,6 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
-import type * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import {
   accountsLimitedInChat,
@@ -326,6 +325,7 @@ import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerConfig from "../config.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -2159,11 +2159,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const git = yield* Effect.serviceOption(GitWorkflow.GitWorkflowService);
   const providerAccounts = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const runtimePolicy = yield* RuntimePolicyV2;
+  const serverConfig = yield* ServerConfig.ServerConfig;
   const helperPlaces = yield* makeHelperPlaces({
     projectionStore,
     serverSettings,
     jobUsageState: eventSink.jobUsageState,
-    sentJobsFile: yield* makeSentJobsFile,
+    sentJobsFile: yield* makeSentJobsFile(path.join(serverConfig.stateDir, "sent-jobs.json")),
   });
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
@@ -10095,7 +10096,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Thread ${command.threadId} has a pending merge-back transfer; queued merge-back consumption is not implemented yet.`,
+          cause:
+            "A merge from another chat is waiting. Wait for the reply to finish, then send your message.",
         });
       }
       if (notification?.source.kind === "monitor" && notification.source.approvalBatch) {
@@ -10539,16 +10541,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const pendingForkTransfer = supersedesForkTransfer
       ? undefined
       : pendingForkTransferForThread(projection);
-    const pendingMergeBackSourceThreadIds = new Set(
-      pendingMergeBackTransfers.map((transfer) => transfer.sourceThreadId),
-    );
-    if (pendingMergeBackSourceThreadIds.size > 1) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Thread ${command.threadId} has pending merge-back transfers from multiple forks.`,
-      });
-    }
+    // A merge from a second fork is refused when it is made. A thread that already holds two has
+    // no other way out, so the newest wins and the older ones are superseded.
     const pendingMergeBackTransfer = latestContextTransfer(pendingMergeBackTransfers);
     const supersededMergeBackTransfers = pendingMergeBackTransfers.filter(
       (transfer) => transfer.id !== pendingMergeBackTransfer?.id,

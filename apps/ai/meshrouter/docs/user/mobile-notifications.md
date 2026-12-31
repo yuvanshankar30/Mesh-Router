@@ -1,19 +1,11 @@
 # Mobile notifications
 
-Get push alerts, Live Activities, and home-screen widgets on iOS and Android when agents finish, fail, or need your approval or input.
+MeshRouter does not send notifications to phones yet. Push alerts, Live Activities and Live Updates need
+MeshRouter Connect, which this build does not include. Open the app, or the website, to see which chats need you.
+See [the decision](../../../../../docs/decisions/phone-alerts.md).
 
-## Prerequisites
+## Widgets
 
-- Background push notifications need MeshRouter Connect. MeshRouter does not include MeshRouter Connect, so they do not arrive.
-- Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
-
-## Live updates and widgets
-
-- **Live progress**: Enable **Live Activity Updates** (iOS), **Agent Live Updates** (Android 16+, check **Live Update Settings** if missing), or **Ongoing Agent Activity** (older Android). Finished results stay visible for up to 15 minutes.
-- **Silent live updates (Android 8+)**: Keep **Ongoing agent activity** on and disable **Agent alerts** in Android system notification settings.
-- **iOS widget**: Add the **Agent Activity** widget to your Home Screen or Lock Screen (refreshes when you open MeshRouter; marks unfinished work stale after 10 minutes).
-
-## Notes
-
-- Ordinary alerts are muted while the mobile app is in the foreground, though viewing a thread on another device does not silence your phone.
-- Force-stopping MeshRouter in Android system Settings pauses push delivery until you reopen the app.
+The **Agent Activity** widget shows work on your Home Screen or Lock Screen. It refreshes when you open
+MeshRouter, and marks unfinished work stale after 10 minutes. Widgets are not in an install signed with a free
+Apple ID.

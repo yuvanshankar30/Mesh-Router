@@ -8,7 +8,7 @@
 #
 # Set these the first time. After an install they are remembered on this Mac, outside this repo.
 #   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
-#                        none: the app then connects straight to your computers, without the Watch app.
+#                        none: the iPhone and Watch apps then connect straight to your computers.
 #                        To stop using a site that is remembered, set it to nothing: MESHROUTER_GATE_URL=
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter. Keep the same one for good:
 #                        another id is another app, without your chats and sign-in.
@@ -38,8 +38,8 @@ work="$HOME/Library/Caches/MeshRouter-iphone"
 built="$work/rehearsal/build"
 saved="$HOME/Library/Application Support/MeshRouter/iphone-install.txt"
 log="$work/build.log"
-# Says whether the project was made last with the Watch app.
-made="$work/project-has-watch"
+# Says how the project was made last: with the Watch app or not, and for which website.
+made="$work/project-made-for"
 node="$HOME/.nvm/versions/node/v26.15.1/bin"
 export PATH="$node:$PATH"
 mkdir -p "$work"
@@ -66,11 +66,8 @@ if [ "$command" = rehearse ]; then
   gate=${gate:-https://meshrouter.example.com}
   app_id=${app_id:-com.example.meshrouter}
 fi
-# Without a website the Watch app has nothing to talk to.
-if [ -z "$gate" ]; then
-  unset MESHROUTER_GATE_URL
-  export MESHROUTER_NO_WATCH=1
-fi
+# No website: an empty setting must not reach the build.
+[ -n "$gate" ] || unset MESHROUTER_GATE_URL
 team='' phone='' watch=''
 
 check_settings() {
@@ -87,7 +84,7 @@ check_settings() {
     echo "           If you do want a second app, delete $saved first."
   fi
   if [ -z "$gate" ]; then
-    ok "No website: the app connects straight to your computers, and the Watch app is left out"
+    ok "No website: the apps connect straight to your computers"
   elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]] && [ "$command" != rehearse ]; then
@@ -389,17 +386,17 @@ prepare() {
   # Xcode shortens /private/tmp to /tmp, and the bundler then finds no files.
   export PROJECT_ROOT=$mobile
   cd "$mobile"
-  local has_watch=yes
-  [ "${MESHROUTER_NO_WATCH:-}" != 1 ] || has_watch=no
-  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "$(cat "$made" 2>/dev/null || echo yes)" != "$has_watch" ]; then
-    echo "Making the project again: with or without the Watch app it is another one. MESHROUTER_KEEP_PROJECT is ignored."
+  local made_for="watch $gate"
+  [ "${MESHROUTER_NO_WATCH:-}" != 1 ] || made_for="no-watch $gate"
+  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "$(cat "$made" 2>/dev/null || echo "watch $gate")" != "$made_for" ]; then
+    echo "Making the project again: it was made for another website, or not with the same Watch choice. MESHROUTER_KEEP_PROJECT is ignored."
     MESHROUTER_KEEP_PROJECT=
   elif [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
     echo "Using the project as it is."
     : >"$log"
     return
   fi
-  echo "$has_watch" >"$made"
+  echo "$made_for" >"$made"
   # Higher each time, so that iOS sees an update.
   export MESHROUTER_BUILD_NUMBER=${MESHROUTER_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
   node_modules/.bin/expo prebuild --platform ios --no-install --clean >"$log" 2>&1 \

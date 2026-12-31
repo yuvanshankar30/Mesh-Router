@@ -93,6 +93,7 @@ import {
   reportGateActivity,
 } from "./gate/session";
 import { hasDirectComputerAtom, installDirectComputerHooks } from "./gate/directComputers";
+import { installWatchComputers } from "./gate/watchComputers";
 import { SignOutCover } from "./features/connection/SignOutCover";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -284,6 +285,7 @@ function installForegroundReturns(): () => void {
 installDirectComputerHooks();
 const appServiceDisposers = [
   installGateSession(),
+  installWatchComputers(),
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({

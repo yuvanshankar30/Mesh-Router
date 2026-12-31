@@ -16,6 +16,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BootService from "../cloud/bootService.ts";
 import * as CliState from "../cloud/CliState.ts";
+import { ReleasesPublished } from "../cloud/releaseSource.ts";
 import * as ServerConfig from "../config.ts";
 import { resolveCliAuthConfig } from "./config.ts";
 import { UpConnectHooks, upCommand } from "./up.ts";
@@ -54,6 +55,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           "--connect",
         ]).pipe(
           Effect.provideService(BootService.BootService, bootService),
+          Effect.provideService(ReleasesPublished, true),
           Effect.provideService(UpConnectHooks, {
             hasCloudPublicConfig: true,
             linkEnvironmentForConnect: () =>

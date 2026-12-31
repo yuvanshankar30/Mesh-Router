@@ -1,8 +1,8 @@
 # Remote access
 
-Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another computer while your agents run on a host computer or server. The host must stay awake and running while you work.
 
-**Commands for a background server.** A server installed with the one install command keeps its data in its own folder. Add that folder to every `node apps/server/dist/bin.mjs` command on this page except `serve`, which starts another server, or the command reads other, empty data: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir C:\meshrouter\t3` on Windows.
+**Commands for a background server.** A server installed with the one install command keeps its data in its own folder. Add that folder to every `node apps/server/dist/bin.mjs` command on this page except `serve`, which starts another server, or the command reads other, empty data: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir ~/.local/share/meshrouter/runner/t3` on Linux, `--base-dir C:\meshrouter\t3` on Windows.
 
 ## Name your environments
 
@@ -22,7 +22,7 @@ No website is needed. Run these commands on the host, from `apps/ai/meshrouter`.
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
+A host can have multiple routes (LAN, Tailscale, VPN, public URL). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
 
 ### Tailscale HTTPS
 
@@ -30,18 +30,22 @@ Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://ta
 
 Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
+### Balance new threads across machines
+
+With two or more connected machines, new threads in a shared project can pick a host by themselves (**Load
+balancing**, kept per client). This build has no page to turn it on.
+
 ### Machines that are often offline
 
-MeshRouter learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. There is no setting.
+MeshRouter learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
 ## Browser on a remote environment
 
 Browser tabs belong to the host environment so you and your agents share them from any device.
 
-- **Streaming & local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally while routing `localhost` requests to the host over the **preview tunnel** (so element picker and annotations work locally).
-- **Port forwarding (desktop)**: Forward any remote host port to your local `localhost` via the thread's **Servers** list or **Forwarded ports** in the command palette (`Cmd/Ctrl-click` forwards and opens in your browser).
+- **Streaming**: Web and mobile stream tabs from the host.
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
-- **Disable preview tunnel**: In the phone app, turn off **Settings → Sharing & access → Preview tunnel** (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
+- **Disable preview tunnel**: In the phone app, turn off **Settings → Sharing & access → Preview tunnel** for the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
 - **Local servers**: MeshRouter lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
 

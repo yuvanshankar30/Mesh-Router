@@ -30,4 +30,4 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in MeshRouter with yo
 
 ## Limitations
 
-- **Not supported**: MeshRouter text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.
+- **Not supported**: MeshRouter text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those under **Text generation model** in the phone app's settings.

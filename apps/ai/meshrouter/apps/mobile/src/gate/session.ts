@@ -131,6 +131,17 @@ async function noteOwnComputers(): Promise<void> {
   if (own && owner?.ended && !owner.own) writeOwner({ ...owner, own });
 }
 
+/** A computer removed since the sign-out is not the ended sign-in's when it is added again. */
+export function keepOwnComputers(direct: ReadonlyArray<string>): void {
+  try {
+    const owner = readOwner();
+    const own = owner?.own?.filter((id) => direct.includes(id));
+    if (own && own.length < owner!.own!.length) writeOwner({ ...owner!, own });
+  } catch {
+    // The Keychain can refuse. The next change of computers tries again.
+  }
+}
+
 /** From here on only the gate's answer opens this phone's chats. */
 function endOwner(): void {
   try {
@@ -401,6 +412,8 @@ export function reportGateActivity(): void {
 }
 
 export function installGateSession(): () => void {
+  // An older app noted a sign-out without the list. What is here now was added before it.
+  noteOwnComputers().catch(() => {});
   refreshGateSession();
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "active") refreshGateSession();

@@ -112,7 +112,6 @@ it.effect("skips unlimited jobs and reuses budgeted counts until the next usage 
           })),
       },
       jobUsageState: () => ({ hasBudgets, revision }),
-      sentJobsFile: { load: Effect.succeed([]), save: () => Effect.void },
     });
     assert.isUndefined(yield* places.usage(id));
     assert.equal(lookups, 0);

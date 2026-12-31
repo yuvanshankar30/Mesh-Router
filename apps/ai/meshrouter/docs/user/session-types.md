@@ -4,7 +4,7 @@ A session type tells the agent what kind of work a thread is for. It gives the a
 
 ## Choose one
 
-- **Web and desktop**: open the model picker in the composer and use **Works as** in its bottom row.
+- **Web and Mac**: open the model picker in the composer and use **Works as** in its bottom row.
 - **Mobile**: tap the model in the composer, then **Works as** under **Options**. It is there for a new thread too.
 
 The choice belongs to the thread. You can change it at any time, and the next turn uses it. When it isn't Normal, its name shows beside the model.

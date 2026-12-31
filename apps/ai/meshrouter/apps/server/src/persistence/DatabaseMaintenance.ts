@@ -82,7 +82,7 @@ class DatabaseRepairExpiredError extends Schema.TaggedError<DatabaseRepairExpire
   { path: Schema.String },
 ) {
   override get message() {
-    return "The repair request expired. Request a new repair in Settings.";
+    return "The repair request expired. Ask for a new one in the MeshRouter phone app, Settings > Maintenance.";
   }
 }
 

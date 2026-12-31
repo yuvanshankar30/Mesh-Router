@@ -364,7 +364,7 @@ function PairingScanCard(props: {
 }) {
   const gt = useGT();
   const light = useAppearancePreferences().themeAppearance === "light";
-  const hint = gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`;
+  const hint = `${gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}\n${gt`No screen there? Run its link command.`}`;
   if (props.compact && !props.cameraActive) {
     return (
       <View className="overflow-hidden rounded-[24px] border-continuous">
@@ -384,7 +384,8 @@ function PairingScanCard(props: {
       disabled={props.cameraActive}
       onPress={props.onScanPress}
       className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
-      style={{ height: SCAN_CARD_HEIGHT }}
+      // Grows with the hint, so large text is not cut off.
+      style={{ minHeight: SCAN_CARD_HEIGHT }}
     >
       {props.cameraActive ? (
         <>
@@ -406,8 +407,8 @@ function PairingScanCard(props: {
 
       <View
         pointerEvents="none"
-        className="absolute inset-x-0 items-center gap-3.5"
-        style={{ top: SCAN_RETICLE_TOP }}
+        className="items-center gap-3.5 pb-4"
+        style={{ paddingTop: SCAN_RETICLE_TOP }}
       >
         <View
           className="items-center justify-center gap-2 border-continuous border-[1.5px] border-foreground"

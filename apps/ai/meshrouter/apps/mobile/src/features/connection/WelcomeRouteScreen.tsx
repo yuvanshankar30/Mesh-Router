@@ -212,6 +212,8 @@ export function WelcomeRouteScreen() {
                   />
                   <Text className="px-3 text-center text-row-detail text-foreground-muted">
                     {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
+                    {"\n"}
+                    {gt`No screen there? Run its link command.`}
                   </Text>
                   {HAS_GATE_ADDRESS ? (
                     <View className="mt-3 w-full items-center gap-3">

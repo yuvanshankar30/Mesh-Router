@@ -38,6 +38,7 @@ import {
   persistServerRuntimeState,
   type PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
+import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { ServePortOccupiedError } from "./pair.ts";
 
@@ -290,11 +291,11 @@ describe("t3 pair", () => {
 
         assert.include(output, `Pairing with pair-test (${origin})`);
         assert.include(output, `Pairing URL: ${origin}/pair#token=`);
-        assert.isTrue(output.includes("█") || output.includes("▀") || output.includes("▄"));
-        const { command: upCommand } = yield* resolveHostCliCommand("up", ["--base-dir", baseDir]);
+        // Only this computer can open the link, so there is no code to scan.
+        assert.notMatch(output, /[█▀▄]/);
         assert.include(
           output,
-          `only reachable from this machine. To reach it from your other devices, run \`${upCommand}\``,
+          "Only this computer can open this link. For other devices use --tailscale, --address, or start it with --lan.",
         );
 
         const token = /#token=([A-Z2-9]+)/.exec(output)?.[1];
@@ -329,6 +330,82 @@ describe("t3 pair", () => {
         off: () => undefined,
       }),
     ),
+  );
+
+  /** Runs `pair` for a server whose private-network listener has these cards. */
+  const pairOn = (
+    cards: ReturnType<typeof NodeOS.networkInterfaces>,
+    args: ReadonlyArray<string> = [],
+  ) =>
+    withDescriptorServer((origin) =>
+      Effect.gen(function* () {
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "pair-lan-test-"));
+        yield* persistServerRuntimeState({
+          path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+          state: yield* makePersistedServerRuntimeState({
+            config: { host: "0.0.0.0", privateNetworkOnly: true, devUrl: undefined },
+            port: Number(new URL(origin).port),
+          }),
+        });
+        return yield* captureStdout(runCli(["pair", "--base-dir", baseDir, ...args])).pipe(
+          Effect.provideService(HostProcess.NetworkInterfaces, () => cards),
+          Effect.provideService(DirectEndpoints.RunsInCloud, Effect.succeed(false)),
+        );
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+
+  const home = {
+    en0: [
+      {
+        address: "192.168.1.42",
+        netmask: "255.255.255.0",
+        family: "IPv4" as const,
+        mac: "aa:bb:cc:dd:ee:ff",
+        internal: false,
+        cidr: "192.168.1.42/24",
+      },
+    ],
+  };
+
+  it.effect("links to the LAN address, or says that no address can be reached", () =>
+    Effect.gen(function* () {
+      const reachable = yield* pairOn(home);
+      assert.include(reachable, "Pairing URL: http://192.168.1.42:");
+      assert.match(reachable, /[█▀▄]/);
+      // This build has no MeshRouter Connect to send anyone to.
+      assert.notInclude(reachable, "Connect");
+
+      const unreachable = yield* pairOn({});
+      assert.notMatch(unreachable, /[█▀▄]/);
+      assert.include(
+        unreachable,
+        "No address on this computer can be reached from your other devices. For other devices use --tailscale or --address.",
+      );
+    }),
+  );
+
+  it.effect("links to the address --address names", () =>
+    Effect.gen(function* () {
+      const secure = yield* pairOn(home, ["--address", "https://computer.example.com:8443/"]);
+      assert.include(secure, "Pairing URL: https://computer.example.com:8443/pair#token=");
+      assert.match(secure, /[█▀▄]/);
+      assert.notInclude(secure, "not encrypted");
+
+      const open = yield* pairOn(home, ["--address", "http://computer.example.com"]);
+      assert.include(open, "Pairing URL: http://computer.example.com/pair#token=");
+      assert.include(open, "This address is not encrypted.");
+    }),
+  );
+
+  it.effect.each([
+    [["--address", "https://computer.example.com/app"], "nothing after the host and port"],
+    [["--address", "computer.example.com"], "nothing after the host and port"],
+    [["--address", "https://computer.example.com", "--tailscale"], "not both"],
+  ] as const)("refuses %j before looking for a server", ([args, problem]) =>
+    Effect.gen(function* () {
+      const error = yield* provideCliTestLayers(runCli(["pair", ...args]).pipe(Effect.flip));
+      assert.include(String(error), problem);
+    }),
   );
 
   it.effect("refuses --tailscale before turning on Serve when the policy keeps clients local", () =>
@@ -397,10 +474,10 @@ describe("t3 pair", () => {
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
         assert.include(rendered, "No running MeshRouter server found.");
-        for (const subcommand of ["serve", "connect"]) {
-          const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
-          assert.include(rendered, `\`${command}\``);
-        }
+        const { command } = yield* resolveHostCliCommand("serve", ["--base-dir", baseDir]);
+        assert.include(rendered, `Start one with \`${command}\`.`);
+        // This build has no MeshRouter Connect to send anyone to.
+        assert.notInclude(rendered, "Connect");
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );

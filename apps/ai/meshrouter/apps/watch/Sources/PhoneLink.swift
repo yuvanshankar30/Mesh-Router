@@ -2,7 +2,8 @@ import Foundation
 import WatchConnectivity
 
 /// Asks the iPhone app, which is signed in, to vouch for this watch. Only a one-time code comes
-/// back, and it works only with the secret that never leaves the watch.
+/// back, and it works only with the secret that never leaves the watch. The dictation key and the
+/// computers that need no website come over the same link.
 @MainActor
 final class PhoneLink: NSObject, WCSessionDelegate {
     static let shared = PhoneLink()
@@ -10,6 +11,8 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     var replyLimit = Duration.seconds(20)
     /// Called each time the iPhone comes into reach.
     var whenReachable: () -> Void = {}
+    /// Called with the ids of the computers on the iPhone when they changed there, also when it is away again.
+    var whenComputersChange: ([String]) -> Void = { _ in }
     private var ready: [@Sendable (Result<Void, any Error>) -> Void] = []
 
     func activate() {
@@ -41,14 +44,25 @@ final class PhoneLink: NSObject, WCSessionDelegate {
 
     /// Asks the iPhone for the Groq key and settings. Nil when it can't be asked or its answer is unknown.
     func dictation() async -> PhoneDictation? {
+        await ask(PhoneDictation.request) { PhoneDictation(message: $0) }
+    }
+
+    /// Asks the iPhone for the computers added to it by address. Nil when it can't be asked or can't say.
+    func computers() async -> [DirectComputer]? {
+        await ask(["computers": 1]) { DirectComputer.list(in: $0) }
+    }
+
+    private func ask<Answer: Sendable>(
+        _ message: [String: Any], _ read: @escaping @Sendable ([String: Any]) -> Answer?
+    ) async -> Answer? {
         guard WCSession.isSupported() else { return nil }
         do {
             try await activated()
             guard WCSession.default.isReachable else { return nil }
-            let reply: PhoneDictation? = try await answer(within: replyLimit) { done in
+            let reply: Answer? = try await answer(within: replyLimit) { done in
                 // Both are called off the main thread, which the compiler can't know.
-                WCSession.default.sendMessage(PhoneDictation.request) { @Sendable message in
-                    done(.success(PhoneDictation(message: message)))
+                WCSession.default.sendMessage(message) { @Sendable message in
+                    done(.success(read(message)))
                 } errorHandler: { @Sendable _ in
                     done(.failure(PhoneLinkError.phoneMissing))
                 }
@@ -70,5 +84,10 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         Task { @MainActor in
             if WCSession.default.isReachable { whenReachable() }
         }
+    }
+
+    nonisolated func session(_: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        guard let ids = context["computerIds"] as? [String] else { return }
+        Task { @MainActor in whenComputersChange(ids) }
     }
 }

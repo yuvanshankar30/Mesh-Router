@@ -18,7 +18,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
-import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { backupCommand, restoreCommand } from "./cli/backup.ts";
 import type { browserCommand } from "./cli/browser.ts";
@@ -129,7 +128,6 @@ type LoadedCliSubcommand =
   | typeof acpMcpCallCommand
   | typeof startCommand
   | typeof serveCommand
-  | typeof appCommand
   | typeof pairCommand
   | typeof authCommand
   | typeof backupCommand
@@ -198,13 +196,8 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run MeshRouter in this terminal, with no browser.",
       description:
-        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: run `pair` for a code. A background install from apps/ai/ops has `link` for that.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
-    },
-    {
-      name: "app",
-      description: "Open a project in the running MeshRouter desktop app.",
-      load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
@@ -262,7 +255,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about MeshRouter. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+        "Send feedback about MeshRouter. To send from the CLI, set Agent feedback to Automatic in the MeshRouter phone app, Settings > Maintenance. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -404,7 +397,7 @@ async function buildCli({
 
   return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `pair` while it runs, or `link` of a background install (apps/ai/ops).",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

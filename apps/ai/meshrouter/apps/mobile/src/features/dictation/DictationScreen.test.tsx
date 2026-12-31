@@ -254,7 +254,7 @@ async function draw(tab: { active?: boolean; headerOnly?: boolean } = {}) {
 }
 
 const button = (text: string) =>
-  [...element.querySelectorAll("button")].find((entry) => entry.textContent === text)!;
+  [...element.querySelectorAll("button")].find((entry) => entry.textContent?.trim() === text)!;
 const press = async (text: string) => {
   await act(async () => button(text).click());
   await settle();

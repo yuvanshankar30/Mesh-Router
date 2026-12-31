@@ -33,4 +33,4 @@ To add another account, choose **Pi** again in **Add provider**. It gets its own
 
 - **Untrusted project folder**: If Pi skips project extensions/skills/MCP, run `pi` in that folder on the server (with the same `PI_CODING_AGENT_DIR` if set), run `/trust`, and start a new thread in that worktree. Add `--no-approve` to launch arguments to keep project files disabled without the notice.
 - **Discovery fails**: MeshRouter keeps Pi usable with `Pi default` so an interactive session can handle startup prompts.
-- **Context window**: Enable **Settings → Appearance → Thread details → Context window** (some model providers report usage only after the first reply completes).
+- **Context window**: The thread details card can show it (some model providers report usage only after the first reply completes).

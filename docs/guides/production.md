@@ -25,6 +25,12 @@ The owner approves each release and is the one who deploys. Agents prepare the p
 
 The test copy and test 10 are not needed for 1.0.0, but both must be done before a second person uses the site.
 
+## Report a security problem
+
+MeshRouter has no private address yet. Open an
+[issue](https://github.com/yuvanshankar30/Mesh-Router/issues) that says you found a security problem, without the
+details. What counts as one is in the app's [security file](../../apps/ai/meshrouter/SECURITY.md).
+
 ## Version numbers
 
 There is one number, such as `1.4.2`, for the site, the servers and the apps. An app takes the number of the
@@ -99,6 +105,8 @@ An agent can do this part.
   - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
 - [ ] Back up the chats on **each** computer, and check that the backup is there: see
   [Back up and restore chats](../../apps/ai/meshrouter/docs/user/backup-and-restore.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
+- [ ] Know how long a backup stays. A computer keeps its newest 5, counting the new one, unless you give `--keep`.
+  Older ones are deleted, and every `update` and `undo` makes one. Copy any backup you want for longer somewhere else.
 - [ ] If your live site still keeps the saved chat list in Firestore, leave that list there until you are sure you
   will not go back. An older site reads it from there.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
@@ -125,13 +133,13 @@ Use a browser first, then each app you have.
 - [ ] A Google account that isn't on the list is refused.
 - [ ] An allowed account gets in, and both computers show as online.
 - [ ] Each computer runs the new version. On the computer itself, look for `serverVersion` (the port is `47821` on
-  the Mac and `47820` on the PC):
+  a Mac install and `47820` on a Windows install):
 
   ```bash
   curl -s http://127.0.0.1:47821/.well-known/t3/environment
   ```
 
-  In PowerShell on the PC, `curl` can be a different command, so use `curl.exe`:
+  In PowerShell on Windows, `curl` can be a different command, so use `curl.exe`:
 
   ```powershell
   curl.exe -s http://127.0.0.1:47820/.well-known/t3/environment

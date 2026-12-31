@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -144,11 +145,11 @@ const openRegistry = Effect.fn(function* (disk: { document: ConnectionCatalogDoc
   return { registry, entry, dialled, cleared };
 });
 
-it.effect("does not spend a pairing code on a computer the website lists", () =>
+it.effect("a pairing link for a computer the website lists makes it the person's own", () =>
   Effect.gen(function* () {
-    const { registry } = yield* openRegistry({ document: EMPTY_CONNECTION_CATALOG_DOCUMENT });
+    const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+    const { registry, entry } = yield* openRegistry(disk);
     yield* registry.reconcilePlatform([website]);
-    const asked: Array<string> = [];
     const onboarding = yield* ConnectionOnboarding.make.pipe(
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ClientCapabilities.ClientPresentation, {
@@ -164,30 +165,41 @@ it.effect("does not spend a pairing code on a computer the website lists", () =>
       ),
       Effect.provideService(
         HttpClient.HttpClient,
-        HttpClient.make((request) => {
-          asked.push(new URL(request.url).pathname);
-          return Effect.succeed(
+        HttpClient.make((request) =>
+          Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
-              Response.json({
-                environmentId: ID,
-                label: "Desk",
-                platform: { os: "linux", arch: "x64" },
-                serverVersion: "1.0.0",
-                capabilities: { repositoryIdentity: true },
-              }),
+              Response.json(
+                new URL(request.url).pathname === "/oauth/token"
+                  ? {
+                      access_token: "own",
+                      issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+                      token_type: "Bearer",
+                      expires_in: 3600,
+                      scope: "orchestration:read",
+                    }
+                  : {
+                      environmentId: ID,
+                      label: "Desk",
+                      platform: { os: "linux", arch: "x64" },
+                      serverVersion: "1.0.0",
+                      orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+                      capabilities: { repositoryIdentity: true },
+                    },
+              ),
             ),
-          );
-        }),
+          ),
+        ),
       ),
     );
-    for (const expected of [{}, { expectedEnvironmentId: ID }]) {
-      const error = yield* onboarding
-        .registerPairing({ pairingUrl: "http://desk.example.test/pair#token=one", ...expected })
-        .pipe(Effect.flip);
-      expect(error.message).toBe("That computer is already connected through your website.");
-    }
-    expect(new Set(asked)).toEqual(new Set(["/.well-known/t3/environment"]));
+    const pairingUrl = "http://desk.example.test/pair#token=one";
+    expect(yield* onboarding.registerPairing({ pairingUrl })).toBe(ID);
+    const target = (yield* entry)?.target;
+    expect(target && isGateTarget(target)).toBe(false);
+    expect(disk.document.targets).toEqual([target]);
+    // It outlasts the website's sign-in.
+    yield* registry.reconcilePlatform([]);
+    expect((yield* entry)?.target).toEqual(target);
   }),
 );
 
@@ -238,6 +250,57 @@ describe("a computer the person added themselves", () => {
       yield* registry.reconcilePlatform([website]);
       const back = yield* entry;
       expect(back !== undefined && isGateTarget(back.target)).toBe(true);
+    }),
+  );
+
+  it.effect("takes over the website's listing, and survives a sign-out there", () =>
+    Effect.gen(function* () {
+      const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+      const { registry, entry, cleared } = yield* openRegistry(disk);
+      yield* registry.reconcilePlatform([website]);
+
+      expect(yield* registry.register(direct, { knownAddressOnly: true })).toBe(true);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      expect((yield* entry)?.alternateRoutes ?? []).toEqual([]);
+      expect(disk.document.targets).toEqual([direct.target]);
+
+      yield* registry.reconcilePlatform([]);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      yield* registry.reconcilePlatform([website]);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      expect(disk.document.targets).toEqual([direct.target]);
+      expect(cleared).toEqual([]);
+
+      // It is the person's own now, so they can remove it.
+      yield* registry.remove(ID);
+      expect(disk.document.targets).toEqual([]);
+    }),
+  );
+
+  it.effect("does not take over a computer the app itself runs", () =>
+    Effect.gen(function* () {
+      const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+      const { registry, entry } = yield* openRegistry(disk);
+      const local = new BearerConnectionRegistration({
+        target: new BearerConnectionTarget({
+          environmentId: ID,
+          label: "This computer",
+          connectionId: "desktop:computer-1",
+        }),
+        profile: new BearerConnectionProfile({
+          connectionId: "desktop:computer-1",
+          environmentId: ID,
+          label: "This computer",
+          httpBaseUrl: "http://127.0.0.1:3000/",
+          wsBaseUrl: "ws://127.0.0.1:3000/",
+        }),
+        credential: new BearerConnectionCredential({ token: "local" }),
+      });
+      yield* registry.reconcilePlatform([local]);
+
+      expect(yield* registry.register(direct)).toBe(false);
+      expect((yield* entry)?.target).toEqual(local.target);
+      expect(disk.document.targets).toEqual([]);
     }),
   );
 });
