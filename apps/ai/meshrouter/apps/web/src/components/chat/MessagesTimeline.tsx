@@ -1674,7 +1674,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             {...(parentThreadLink.open === undefined
               ? {}
               : {
-                  actionLabel: parentThreadLink.relation?.actionLabel ?? gt`Open parent thread`,
+                  actionLabel: parentThreadLink.relation?.actionLabel ?? gt`Open parent chat`,
                   onAction: parentThreadLink.open,
                 })}
           />
@@ -1947,7 +1947,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   <T>No messages yet</T>
                 </EmptyTitle>
                 <EmptyDescription>
-                  <T>Send a message to start the conversation.</T>
+                  <T>Send a message to start the chat.</T>
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

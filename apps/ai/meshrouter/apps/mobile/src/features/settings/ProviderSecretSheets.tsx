@@ -155,7 +155,7 @@ function SecretCheckSection(props: {
       problem={result?.resolved === false ? result.text : undefined}
       footer={
         !canCheck
-          ? gt`You cannot check secrets on this environment`
+          ? gt`You cannot check secrets on this computer`
           : result?.resolved
             ? result.text
             : gt`Check that the secret resolves`
@@ -173,7 +173,7 @@ function SecretCheckSection(props: {
             setChecking(false);
             setResult(
               response._tag !== "Success"
-                ? { resolved: false, text: gt`Could not reach the server` }
+                ? { resolved: false, text: gt`Could not reach the computer` }
                 : response.value._tag === "Resolved"
                   ? { resolved: true, text: gt`Secret resolved` }
                   : { resolved: false, text: response.value.detail },

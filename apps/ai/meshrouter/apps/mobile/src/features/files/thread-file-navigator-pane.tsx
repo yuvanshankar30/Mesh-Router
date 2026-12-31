@@ -71,7 +71,7 @@ export function ThreadFileNavigatorPane(props: {
           ? entriesQuery.error
           : fileAccess.isPending
             ? null
-            : (fileAccess.error ?? gt`This connection cannot read host files.`)
+            : (fileAccess.error ?? gt`This connection cannot read files on the computer.`)
       }
       isPending={fileAccess.isPending || entriesQuery.isPending}
       isRefreshing={entriesQuery.isRefreshing}

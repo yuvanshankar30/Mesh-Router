@@ -51,7 +51,7 @@ export function LinkSeveralEnvironmentsAction(props: {
   return (
     <View className="mt-3">
       <Button
-        label={gt`Link several machines to ${{ environment: props.environmentLabel }}…`}
+        label={gt`Link several computers to ${{ environment: props.environmentLabel }}…`}
         onPress={() => setOpen(true)}
         fullWidth
       />
@@ -148,7 +148,7 @@ function LinkSeveralSheet(props: {
 
   return (
     <Sheet
-      title={gt`Link several environments`}
+      title={gt`Link several computers`}
       onClose={props.onClose}
       // A batch that lands after a close would still link.
       dismissDisabled={busy}
@@ -162,14 +162,14 @@ function LinkSeveralSheet(props: {
       >
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
           <T>
-            Agents here can then launch, message and wait on threads on each machine you pick. Each
-            appears under Authorized clients in that machine's Sharing & access, where it can be
+            Agents here can then launch, message and wait on chats on each computer you pick. Each
+            appears under Authorized clients in that computer's Sharing & access, where it can be
             revoked.
           </T>
         </Text>
         {candidates.length === 0 ? (
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
-            <T>This app knows no other machines. Add them under Environments first.</T>
+            <T>This app knows no other computers. Add them under Computers first.</T>
           </Text>
         ) : (
           <>
@@ -178,7 +178,7 @@ function LinkSeveralSheet(props: {
                 accessibilityLiveRegion="polite"
                 className="font-sans text-sm leading-5 text-foreground-muted"
               >
-                <T>Checking which machines are already linked…</T>
+                <T>Checking which computers are already linked…</T>
               </Text>
             ) : linksState === "failed" ? (
               <View className="gap-2">
@@ -186,7 +186,7 @@ function LinkSeveralSheet(props: {
                   accessibilityLiveRegion="polite"
                   className="font-sans text-sm leading-5 text-danger-foreground"
                 >
-                  {gt`Could not check which machines are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
+                  {gt`Could not check which computers are already linked, so none can be picked: ${{ error: links.error ?? "" }}`}
                 </Text>
                 <Button
                   label={gt`Retry`}
@@ -196,7 +196,7 @@ function LinkSeveralSheet(props: {
                 />
               </View>
             ) : null}
-            <SettingsSection title={gt`Machines`} separated>
+            <SettingsSection title={gt`Computers`} separated>
               {candidates.map(({ machine, blocked }) => {
                 const id = machine.environmentId;
                 const outcome = outcomes.get(id);
@@ -300,8 +300,8 @@ function LinkSeveralSheet(props: {
               ? gt`${plural(
                   { linked: summary.linked },
                   {
-                    one: part`Linked ${n} machine.`,
-                    other: part`Linked ${n} machines.`,
+                    one: part`Linked ${n} computer.`,
+                    other: part`Linked ${n} computers.`,
                   },
                 )}`
               : gt`Linked ${{ linked: summary.linked }} of ${{ total: outcomes.size }}. The ones that failed stay selected, so you can try them again.`}
@@ -314,8 +314,8 @@ function LinkSeveralSheet(props: {
               : gt`${plural(
                   { count: chosen.length },
                   {
-                    one: part`Link ${n} machine`,
-                    other: part`Link ${n} machines`,
+                    one: part`Link ${n} computer`,
+                    other: part`Link ${n} computers`,
                   },
                 )}`
           }

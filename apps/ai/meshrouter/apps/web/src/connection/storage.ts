@@ -167,19 +167,19 @@ const PERSISTENCE_FAILURE = {
     msg`Could not set connection pinned: ${{ cause }}`,
   "load-shell": ({ cause }: { cause: string }) => msg`Could not load shell: ${{ cause }}`,
   "save-shell": ({ cause }: { cause: string }) => msg`Could not save shell: ${{ cause }}`,
-  "load-thread": ({ cause }: { cause: string }) => msg`Could not load thread: ${{ cause }}`,
-  "save-thread": ({ cause }: { cause: string }) => msg`Could not save thread: ${{ cause }}`,
-  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove thread: ${{ cause }}`,
+  "load-thread": ({ cause }: { cause: string }) => msg`Could not load chat: ${{ cause }}`,
+  "save-thread": ({ cause }: { cause: string }) => msg`Could not save chat: ${{ cause }}`,
+  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove chat: ${{ cause }}`,
   "load-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not load server config: ${{ cause }}`,
+    msg`Could not load the computer's settings: ${{ cause }}`,
   "save-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not save server config: ${{ cause }}`,
+    msg`Could not save the computer's settings: ${{ cause }}`,
   "load-vcs-refs": ({ cause }: { cause: string }) => msg`Could not load vcs refs: ${{ cause }}`,
   "save-vcs-refs": ({ cause }: { cause: string }) => msg`Could not save vcs refs: ${{ cause }}`,
   "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Could not remove vcs refs: ${{ cause }}`,
   "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Could not clear vcs refs: ${{ cause }}`,
   "clear-environment": ({ cause }: { cause: string }) =>
-    msg`Could not clear environment: ${{ cause }}`,
+    msg`Could not clear computer: ${{ cause }}`,
 };
 
 function persistenceError(operation: keyof typeof PERSISTENCE_FAILURE, cause: unknown) {
@@ -785,7 +785,7 @@ export function makeBrowserPullRequestRoutingPermissions(
       if (connectionKey === null)
         return yield* new ConnectionBlockedError({
           reason: "configuration",
-          ...translatableDetail(msg("This environment does not have a saved connection endpoint.")),
+          ...translatableDetail(msg("This computer does not have a saved connection endpoint.")),
         });
       return yield* write(
         entry.target.environmentId,

@@ -272,12 +272,12 @@ export function fileAttachmentCapabilityBlockReason(
     return null;
   }
   if (!input.attachmentUploadsCapabilityKnown) {
-    return resolve(msg("Waiting for the server before file attachments can send"));
+    return resolve(msg("Waiting for the computer before file attachments can send"));
   }
   const maxFileAttachmentBytes = fileAttachmentStagingLimit(input);
   if (maxFileAttachmentBytes === null) {
     return resolve(
-      msg("This server does not accept file attachments right now. Remove the files to send."),
+      msg("This computer does not accept file attachments right now. Remove the files to send."),
     );
   }
   const oversizedFile = input.files.find(

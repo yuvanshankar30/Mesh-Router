@@ -74,7 +74,9 @@ export function resolveVersionMismatch(
     clientVersion: normalizedClientVersion,
     serverVersion: normalizedServerVersion,
     hint: resolve(
-      msg("Version mismatch. Try syncing the client and server to the same MeshRouter version."),
+      msg(
+        "Version mismatch. Try syncing this app and the computer to the same MeshRouter version.",
+      ),
     ),
   };
 }

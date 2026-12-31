@@ -625,7 +625,7 @@ export function useComposerSend(input: ComposerSendInput) {
         ...stackedThreadToast({
           type: "warning",
           title: m(msg("Not connected: message not sent")),
-          description: m(msg("Reconnecting to the environment. Try again once it is connected.")),
+          description: m(msg("Reconnecting to the computer. Try again once it is connected.")),
         }),
         id: `chat-send-environment-unavailable:${toastSlot}`,
       });
@@ -690,14 +690,14 @@ export function useComposerSend(input: ComposerSendInput) {
       toastManager.add(
         stackedThreadToast({
           type: "warning",
-          title: m(msg("Attached thread is on another machine")),
+          title: m(msg("Attached chat is on another computer")),
           description:
             owner === null
               ? m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its machine to send.`,
+                  msg`This computer's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its computer to send.`,
                 )
               : m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
+                  msg`This computer's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
                 ),
         }),
       );
@@ -865,7 +865,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (multipleModelBlock === "server-outdated") {
       setThreadError(
         activeThread.id,
-        m(msg("Update this server before starting multiple models.")),
+        m(msg("Update MeshRouter on this computer before starting multiple models.")),
       );
       return;
     }
@@ -875,7 +875,7 @@ export function useComposerSend(input: ComposerSendInput) {
           type: "warning",
           title: m(msg("Choose models and a base branch")),
           description: m(
-            msg("Multiple models need a new thread in a Git project. Each gets its own worktree."),
+            msg("Multiple models need a new chat in a Git project. Each gets its own worktree."),
           ),
         }),
       );
@@ -978,7 +978,7 @@ export function useComposerSend(input: ComposerSendInput) {
         toastManager.add(
           stackedThreadToast({
             type: "warning",
-            title: m(msg("Start a Codex thread first")),
+            title: m(msg("Start a Codex chat first")),
             description: m(msg("Send a message before you submit feedback.")),
           }),
         );
@@ -1330,7 +1330,7 @@ export function useComposerSend(input: ComposerSendInput) {
       setThreadError(
         threadIdForSend,
         attachmentCapabilitiesBeforeDispatch.fileBlockReason ??
-          m(msg("This connection cannot change threads.")),
+          m(msg("This connection cannot change chats.")),
       );
       setDockedDraftHeroThreadKey((currentThreadKey) =>
         currentThreadKey === activeThreadKey ? null : currentThreadKey,
@@ -2002,7 +2002,7 @@ export function useComposerSend(input: ComposerSendInput) {
               title:
                 submissionIntent === "background"
                   ? m(msg("Background task failed"))
-                  : m(msg("Could not start thread")),
+                  : m(msg("Could not start chat")),
               description: thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
               actionProps: {
                 children: m(msg("Open draft")),

@@ -39,7 +39,7 @@ export function TriageDraftHero(props: {
           }
           side="bottom"
         >
-          {props.machineLabel ?? <T>This machine</T>}
+          {props.machineLabel ?? <T>This computer</T>}
           {props.serverVersion === null ? null : (
             <span className="ml-1.5 font-normal text-muted-foreground">v{props.serverVersion}</span>
           )}

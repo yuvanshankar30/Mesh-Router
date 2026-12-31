@@ -53,9 +53,9 @@ function confirmDeregister(
   environment: RelayClientEnvironmentRecord,
   onConfirm: () => void,
 ) {
-  const title = m(msg("Deregister server?"));
+  const title = m(msg("Deregister computer?"));
   const message = m(
-    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "MeshRouter Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "MeshRouter Connect" }} access will be revoked, any managed tunnel will be removed, and a computer space will become available. Local connections on your devices are not changed.`,
   );
   Dialog.confirm({
     title,
@@ -116,7 +116,7 @@ export function T3ConnectProfilePage() {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt`Could not deregister the server.`;
+        : gt`Could not deregister the computer.`;
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not deregister environment", {
       environmentId: environment.environmentId,
@@ -125,7 +125,7 @@ export function T3ConnectProfilePage() {
       cause,
     });
     Dialog.alert(
-      gt`Could not deregister server`,
+      gt`Could not deregister computer`,
       traceId
         ? gt`${{ message }}
 
@@ -244,7 +244,7 @@ Trace ID: ${{ traceId }}`
       ) : (
         <ClerkRow
           title={gt`No servers registered`}
-          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "MeshRouter Connect" }}.`}
+          subtitle={gt`Link a computer from its local Settings to reach it through ${{ product: "MeshRouter Connect" }}.`}
         />
       )}
 

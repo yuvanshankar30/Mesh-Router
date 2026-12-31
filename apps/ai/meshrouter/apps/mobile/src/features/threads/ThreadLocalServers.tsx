@@ -24,7 +24,7 @@ export function ThreadLocalServers(props: {
   if (!tunnelOff && !canOpenPort) return null;
   const environmentLabel =
     presentation?.entry.target.label ??
-    gt({ context: "stands in for an environment name in a sentence" })`the environment`;
+    gt({ context: "stands in for an environment name in a sentence" })`the computer`;
   const askPort = () =>
     void Dialog.prompt({
       title: gt`Open a port`,

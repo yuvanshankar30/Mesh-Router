@@ -108,7 +108,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Could not reconnect environment")),
+          title: messages(msg("Could not reconnect computer")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("Failed to reconnect.")),
         }),
       );
@@ -136,7 +136,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: messages(msg("Could not disconnect server")),
+            title: messages(msg("Could not disconnect computer")),
             description:
               thrownErrorMessage(error, messages) ?? messages(msg("Failed to disconnect.")),
           }),
@@ -160,8 +160,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       : null;
   const versionMismatchServerLabel =
     versionMismatchServerName !== null
-      ? gt`${{ environment: versionMismatchServerName }} server`
-      : gt({ context: "noun, the MeshRouter server" })`server`;
+      ? versionMismatchServerName
+      : gt({ context: "noun, the computer" })`computer`;
   const serverUpdateEnvironmentId = activeThreadEnvironmentId;
   const versionMismatchSelfUpdate = resolveServerSelfUpdateCapability(serverConfig);
   const versionMismatchDesktopAppUpdate = supportsDesktopAppUpdate(serverConfig);
@@ -270,11 +270,11 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         title:
           versionMismatchServerName !== null
             ? updateFailed
-              ? gt`Could not update ${{ environment: versionMismatchServerName }} server`
-              : gt`Updating ${{ environment: versionMismatchServerName }} server`
+              ? gt`Could not update ${{ environment: versionMismatchServerName }}`
+              : gt`Updating ${{ environment: versionMismatchServerName }}`
             : updateFailed
-              ? gt`Could not update server`
-              : gt`Updating server`,
+              ? gt`Could not update the computer`
+              : gt`Updating the computer`,
         description:
           serverUpdateState.status === "failed" ? (
             <ServerUpdateErrorText message={serverUpdateFailureText(serverUpdateState, messages)} />

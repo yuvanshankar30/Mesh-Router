@@ -1,12 +1,12 @@
 # OpenCode
 
-Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in MeshRouter. Install OpenCode on the server machine, then enable it in **Settings → Providers** (see [provider setup](./install.md#providers)).
+Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in MeshRouter. Install OpenCode on that computer, then enable it in **Settings → Providers** (see [provider setup](./install.md#providers)).
 
 ## Sign in and add accounts
 
 Open the model picker in a chat, select OpenCode, then **Account → Manage account** (on a phone, open OpenCode in **Settings → Providers**). Choose **Sign in**, then pick OpenCode Zen, GitHub Copilot, OpenAI, an Anthropic API key or another provider. The sign-in runs in a terminal inside MeshRouter. **Add a sign-in** adds one more, and **Remove a sign-in** removes one. Without a sign-in, only the free models work.
 
-To add another OpenCode account, choose **Account → Add account** (or **+**) and then **OpenCode** again. It gets its own sign-ins and chat history and shares your OpenCode settings. Removing it (in **Manage account**) leaves its folder and sign-ins on the server, so use **Remove a sign-in** first if you don't want them there. There is no sign-in here when **Server URL** is set.
+To add another OpenCode account, choose **Account → Add account** (or **+**) and then **OpenCode** again. It gets its own sign-ins and chat history and shares your OpenCode settings. Removing it (in **Manage account**) leaves its folder and sign-ins on the computer, so use **Remove a sign-in** first if you don't want them there. There is no sign-in here when **Server URL** is set.
 
 ## OpenCode 1.x vs. 2.x
 
@@ -14,7 +14,7 @@ MeshRouter detects your installed version automatically. OpenCode 1.x has **Limi
 
 - OpenCode 2 ships as a separate package (`@opencode/cli`, e.g. `npm install -g @opencode/cli`). MeshRouter's update button upgrades your installed package without switching 1.x to 2.x.
 - When you steer an active turn in OpenCode 2, MeshRouter asks OpenCode to move blocking shell commands and eligible Code Mode scripts to the background. OpenCode can then read your message while the work continues. Queuing a message leaves the work in the foreground.
-- Do not run 1.x and 2.x side by side on the same machine—OpenCode 2 converts the shared database on first run. Existing 1.x threads continue on 2.x.
+- Do not run 1.x and 2.x side by side on the same computer—OpenCode 2 converts the shared database on first run. Existing 1.x chats continue on 2.x.
 
 ## Local or external server
 

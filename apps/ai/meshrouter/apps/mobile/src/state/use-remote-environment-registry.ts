@@ -31,7 +31,7 @@ import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onb
 import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
-  registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its host space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
+  registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its computer space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
   unregistered: msg`It's no longer on your ${{ connect: "MeshRouter Connect" }} account.`,
   unknown: msg`This doesn't change your ${{ connect: "MeshRouter Connect" }} account. To deregister it there, use ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }}.`,
 };
@@ -92,7 +92,7 @@ export async function pairEnvironment(
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
-  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
+  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the computer."));
   if (
     error !== null &&
     typeof error === "object" &&
@@ -240,7 +240,7 @@ export function useRemoteConnections() {
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
-          msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device.`,
+          msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
         registration === "unregistered" || !hasCloudPublicConfig()
           ? [cancel, remove]
@@ -251,7 +251,7 @@ export function useRemoteConnections() {
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+        msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device. Switch it off instead to keep it saved.`,
       ),
       [{ text: m(msg("Cancel")), style: "cancel" }, remove],
     );

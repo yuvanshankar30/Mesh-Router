@@ -1864,6 +1864,6 @@ export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateEr
   },
 ) {
   override get message(): string {
-    return `Server update failed: ${this.reason}`;
+    return `Computer update failed: ${this.reason}`;
   }
 }

@@ -26,7 +26,7 @@ export function useSettingsEnvironmentMenu({
   const environments = [
     {
       id: "all",
-      title: gt`All connected environments`,
+      title: gt`All connected computers`,
       selected: selectedIds === null,
       onPress: selectAll,
     },
@@ -40,9 +40,7 @@ export function useSettingsEnvironmentMenu({
     })),
   ];
   return {
-    title: projects
-      ? gt`Filter settings environments and projects`
-      : gt`Filter settings environments`,
+    title: projects ? gt`Filter settings computers and projects` : gt`Filter settings computers`,
     icon:
       selectedIds === null && (!projects || selectedProjectKey === null)
         ? "line.3.horizontal.decrease"
@@ -58,8 +56,8 @@ export function useSettingsEnvironmentMenu({
                 : gt`${plural(
                     { count: selectedTargets.length },
                     {
-                      one: part`${{ count: selectedTargets.length }} environment`,
-                      other: part`${{ count: selectedTargets.length }} environments`,
+                      one: part`${{ count: selectedTargets.length }} computer`,
+                      other: part`${{ count: selectedTargets.length }} computers`,
                     },
                   )}`,
             items: environments,

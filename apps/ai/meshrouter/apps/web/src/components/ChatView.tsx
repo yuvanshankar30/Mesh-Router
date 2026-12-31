@@ -1020,7 +1020,7 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
   ] = useState<Record<string, boolean>>({});
   const legendListRef = useRef<LegendListRef | null>(null);
-  const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
+  const conversationArea = workspaceAreaProps("conversation", 1, gt`Chat`);
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
   const [composerTimelineInset, setComposerTimelineInset] = useState(0);
   const composerTimelineInsetRef = useRef(0);
@@ -1921,7 +1921,7 @@ export default function ChatView(props: ChatViewProps) {
   const downloadFileAttachment = async (attachment: ChatFileAttachment) => {
     const connection = readPreparedConnection(environmentId);
     if (!connection) {
-      toastManager.add({ type: "error", title: gt`The environment is not connected.` });
+      toastManager.add({ type: "error", title: gt`The computer is not connected.` });
       return;
     }
 
@@ -2391,7 +2391,7 @@ export default function ChatView(props: ChatViewProps) {
   const insertArtifactTemplateStable = useStableCallback(insertArtifactTemplate);
   const sendAppMessage = async (text: string) => {
     if (!isServerThread || activeThreadId === null) {
-      throw new Error(gt`Messages from apps need a started thread.`);
+      throw new Error(gt`Messages from apps need a started chat.`);
     }
     const result = await startThreadTurn({
       environmentId,
@@ -3124,7 +3124,7 @@ export default function ChatView(props: ChatViewProps) {
     const { ref } = origin;
     const isSource = origin.kind === "fork" || origin.kind === "launched";
     const title =
-      originTitle || origin.title?.trim() || (isSource ? gt`Source thread` : gt`Parent thread`);
+      originTitle || origin.title?.trim() || (isSource ? gt`Source chat` : gt`Parent chat`);
     // Embedded, the parent is the view around it.
     const showsOrigin =
       (embedded && origin.kind === "side-chat") ||
@@ -3137,7 +3137,7 @@ export default function ChatView(props: ChatViewProps) {
           ? gt`Forked from ${{ title }}`
           : origin.kind === "launched"
             ? gt`Started by ${{ title }}`
-            : gt`Open parent thread: ${{ title }}`,
+            : gt`Open parent chat: ${{ title }}`,
       ...(originEnvironmentId !== null
         ? { environmentLabel: originEnvironmentLabel ?? activeThread?.linkOrigin?.label ?? "" }
         : {}),
@@ -3644,11 +3644,11 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.lineage.sideChat === true
       ? gt`Side chats cannot start side chats.`
       : isSubagentThread
-        ? gt`Subagent threads cannot start side chats.`
+        ? gt`Subagent chats cannot start side chats.`
         : serverConfig === null
           ? gt`Side chats are not ready yet. Try again in a moment.`
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt`Update this environment's MeshRouter server to use side chats.`
+            ? gt`Update MeshRouter on this computer to use side chats.`
             : poppedOut
               ? gt`Return to the main window to start a side chat.`
               : sideChatsOffered && !isServerThread
@@ -3658,7 +3658,7 @@ export default function ChatView(props: ChatViewProps) {
                       activeThread?.worktreePath ?? null,
                       serverProjection?.runs ?? [],
                     )
-                  ? gt`Available once the thread's worktree is set up.`
+                  ? gt`Available once the chat's worktree is set up.`
                   : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
@@ -4679,19 +4679,19 @@ export default function ChatView(props: ChatViewProps) {
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
                                   !canOperateThread
-                                    ? gt`This connection cannot change threads.`
+                                    ? gt`This connection cannot change chats.`
                                     : ((missingWorkspace && !queuedRunEdit.isEditing
                                         ? gt`Workspace folder missing`
                                         : null) ??
                                       threadHandoffSendBlockReason(activeThreadShell, messages) ??
                                       (isEnvironmentChanging
-                                        ? gt`Preparing machine`
+                                        ? gt`Preparing computer`
                                         : isRevertingCheckpoint
-                                          ? gt`Rewinding conversation`
+                                          ? gt`Rewinding chat`
                                           : feedbackUploading
                                             ? gt`Sending feedback`
                                             : threadLoadError !== null
-                                              ? gt`Could not load conversation`
+                                              ? gt`Could not load chat`
                                               : threadDetailLoading
                                                 ? gt`Messages loading`
                                                 : worktreeSetupBlocksSend

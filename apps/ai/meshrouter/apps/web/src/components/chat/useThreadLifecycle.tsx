@@ -289,7 +289,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Failed to un-settle thread")),
+          title: messages(msg("Failed to un-settle chat")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
         }),
       );
@@ -332,7 +332,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Failed to wake thread")),
+          title: messages(msg("Failed to wake chat")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
         }),
       );
@@ -430,7 +430,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: messages(msg("Checkout switched, but the thread could not be updated")),
+              title: messages(msg("Checkout switched, but the chat could not be updated")),
               description: actionErrorMessage(squashAtomCommandFailure(updateResult), messages),
             }),
           );
@@ -566,7 +566,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     if (missing) {
       toastManager.add({
         type: "info",
-        title: messages(msg("This thread is no longer available")),
+        title: messages(msg("This chat is no longer available")),
       });
       return;
     }
@@ -801,7 +801,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       }
       if (settleAndAdvance(activeThreadRef)) return;
       void settleThread(activeThreadRef).then(
-        toastThreadActionFailure(messages(msg("Failed to settle thread"))),
+        toastThreadActionFailure(messages(msg("Failed to settle chat"))),
       );
     },
     "thread.pin": ({ event }) => {
@@ -821,8 +821,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       ).then(
         toastThreadActionFailure(
           activeThreadPinned
-            ? messages(msg("Failed to unpin thread"))
-            : messages(msg("Failed to pin thread")),
+            ? messages(msg("Failed to unpin chat"))
+            : messages(msg("Failed to pin chat")),
         ),
       );
     },

@@ -1149,7 +1149,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const selectedEnvironmentLabel =
     props.selectedEnvironmentId === null
       ? null
-      : (environmentLabelsById.get(props.selectedEnvironmentId) ?? "this environment");
+      : (environmentLabelsById.get(props.selectedEnvironmentId) ?? "this computer");
   const discovering = useAtomValue(
     relayEnvironmentDiscovery.stateValueAtom,
     (state) => !props.catalogState.hasConnections && state.refreshing,
@@ -1411,7 +1411,7 @@ export function HomeScreen(props: HomeScreenProps) {
   ) : (
     <EmptyState
       title={gt`No chats yet`}
-      detail={gt`Create a task to start a new coding session.`}
+      detail={gt`Create a task to start a new coding chat.`}
       variant={emptyVariant}
     />
   );

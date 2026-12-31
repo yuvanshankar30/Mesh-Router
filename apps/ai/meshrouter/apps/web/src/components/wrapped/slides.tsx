@@ -1982,7 +1982,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
                 >
                   {machine.id === "others" ? (
                     <T>
-                      <Var>{format.count(machine.count, locale)}</Var> more machines
+                      <Var>{format.count(machine.count, locale)}</Var> more computers
                     </T>
                   ) : (
                     machine.label
@@ -3415,7 +3415,7 @@ export function LongestThreadSlide({ report, vp, threadTitle }: SlideProps) {
       vp={vp}
       title={
         <T>
-          <span style={{ display: "inline-block" }}>One thread.</span>{" "}
+          <span style={{ display: "inline-block" }}>One chat.</span>{" "}
           <span style={{ display: "inline-block" }}>
             <Key>
               <Var>
@@ -3721,11 +3721,11 @@ export function WorkdaySlide({ report, vp, threadTitle }: SlideProps) {
               n={threads.length}
               one={
                 <>
-                  <Num>{threads.length}</Num> thread
+                  <Num>{threads.length}</Num> chat
                 </>
               }
             >
-              <Num>{threads.length}</Num> threads
+              <Num>{threads.length}</Num> chats
             </Plural>
           </T>
         </Label>

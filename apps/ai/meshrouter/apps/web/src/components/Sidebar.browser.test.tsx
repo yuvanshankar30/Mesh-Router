@@ -204,12 +204,12 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
   await expect.element(remoteThread).toBeInTheDocument();
   await screen.getByRole("combobox", { name: "Projects", exact: true }).click();
-  await page.getByRole("button", { name: "All environments" }).click();
+  await page.getByRole("button", { name: "All computers" }).click();
   await page.getByRole("checkbox", { name: "Studio" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
   await expect.element(remoteThread).not.toBeInTheDocument();
   await expect.element(draft).not.toBeInTheDocument();
-  await page.getByRole("checkbox", { name: "All environments" }).click();
+  await page.getByRole("checkbox", { name: "All computers" }).click();
   await expect.element(remoteThread).toBeInTheDocument();
   await expect.element(draft).toBeInTheDocument();
 });
@@ -265,10 +265,8 @@ it("offers a way back when the environment filter hides every thread", async () 
       <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
     </SidebarProvider>,
   );
-  await expect
-    .element(screen.getByText("No threads in the selected environments"))
-    .toBeInTheDocument();
-  await screen.getByRole("button", { name: "Show all environments" }).click();
+  await expect.element(screen.getByText("No chats in the selected computers")).toBeInTheDocument();
+  await screen.getByRole("button", { name: "Show all computers" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
   expect(useUiStateStore.getState().sidebarExcludedEnvironmentIds).toEqual([]);
 });
@@ -639,7 +637,7 @@ describe("sidebar render isolation", () => {
       expect(items.length).toBeLessThan(35);
       expect(requestedMenuProjectCwds().size).toBeGreaterThan(0);
     });
-    expect(rowRenders() - beforeOpen, "opening Projects menu re-rendered thread rows").toBe(0);
+    expect(rowRenders() - beforeOpen, "opening Projects menu re-rendered chat rows").toBe(0);
 
     const mountedOnOpen = document.querySelectorAll('[data-slot="combobox-item"]');
     expect(mountedOnOpen[0]?.getAttribute("aria-setsize")).toBe("122");
@@ -693,7 +691,7 @@ describe("sidebar render isolation", () => {
     const beforeSearch = rowRenders();
     await userEvent.type(searchInput, "project-095");
     await expect.element(page.getByText("project-095")).toBeVisible();
-    expect(rowRenders() - beforeSearch, "searching projects re-rendered thread rows").toBe(0);
+    expect(rowRenders() - beforeSearch, "searching projects re-rendered chat rows").toBe(0);
     await userEvent.keyboard("{Enter}");
     await expect.element(searchInput).not.toBeInTheDocument();
     expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
@@ -816,7 +814,7 @@ describe("sidebar render isolation", () => {
     expect(router.state.location.pathname).toBe("/local/thread-1");
 
     await act(() => selection.clearSelection());
-    await userEvent.click(row(1).getByRole("button", { name: "Settle thread", exact: true }));
+    await userEvent.click(row(1).getByRole("button", { name: "Settle chat", exact: true }));
     expect(settle).toHaveBeenCalledExactlyOnceWith({
       environmentId: settledThread.environmentId,
       input: { threadId: settledThread.id },
@@ -844,10 +842,10 @@ describe("sidebar render isolation", () => {
       </SidebarProvider>,
     );
     using _timers = fakeTimers();
-    const search = screen.getByRole("combobox", { name: "Search threads" });
+    const search = screen.getByRole("combobox", { name: "Search chats" });
     await userEvent.fill(search, "Threa");
     const results = screen
-      .getByRole("listbox", { name: "Thread search results" })
+      .getByRole("listbox", { name: "Chat search results" })
       .getByRole("option");
     await expect.element(results).toHaveLength(6);
     await expect.element(results.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -929,7 +927,7 @@ describe("sidebar settle sweep", () => {
     const rowAt = (index: number) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${keys[index]}"]`)!;
     await expect.element(page.elementLocator(rowAt(3))).toBeInTheDocument();
-    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Settle thread"]')!;
+    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Settle chat"]')!;
     const start = button.getBoundingClientRect();
     const outsideX = rowAt(0).getBoundingClientRect().right + 400;
     const pointer = (type: string, x: number, y: number, buttons: number) =>
@@ -1057,7 +1055,7 @@ describe("sidebar settled pagination", () => {
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
     const retryButton = screen.getByRole("button", {
-      name: "Could not load older threads. Retry",
+      name: "Could not load older chats. Retry",
       exact: true,
     });
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });

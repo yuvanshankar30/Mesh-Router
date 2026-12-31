@@ -1539,7 +1539,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
-            ? gt`Opens this agent's thread. Long press to copy.`
+            ? gt`Opens this agent's chat. Long press to copy.`
             : opensMcpSignIn
               ? gt`Opens the sign-in. Long press to copy.`
               : canExpand

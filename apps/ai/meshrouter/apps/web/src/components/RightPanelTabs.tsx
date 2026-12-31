@@ -215,13 +215,13 @@ function shouldOpenDefaultBrowserProfileFromMenuClick(pointerType: string | unde
 
 const SURFACE_DISABLED_REASONS = {
   browser: msg("Browser previews are only available in the MeshRouter desktop app."),
-  terminal: msg("Terminal surfaces are only available from a project thread."),
+  terminal: msg("Terminal surfaces are only available from a project chat."),
   files: msg("Files are only available when a project is open."),
-  diff: msg("Diff is only available for server threads in Git repositories."),
-  pullRequest: msg("This thread's branch has no pull request yet."),
-  pullRequests: msg("This thread has no linked items."),
-  device: msg("Devices are only available from a thread."),
-  subagents: msg("This thread has no subagents yet."),
+  diff: msg("Diff is only available for saved chats in Git repositories."),
+  pullRequest: msg("This chat's branch has no pull request yet."),
+  pullRequests: msg("This chat has no linked items."),
+  device: msg("Devices are only available from a chat."),
+  subagents: msg("This chat has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -248,8 +248,8 @@ const SURFACE_UNAVAILABLE_HINTS = {
   diff: msg("Available for Git repositories."),
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
-  device: msg("Available from a thread."),
-  subagents: msg("No subagents in this thread yet."),
+  device: msg("Available from a chat."),
+  subagents: msg("No subagents in this chat yet."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -457,7 +457,7 @@ function RightPanelEmptyState(props: {
       ? [
           {
             label: msg("Subagents"),
-            description: msg("Watch and open subagents running for this thread."),
+            description: msg("Watch and open subagents running for this chat."),
             icon: Bot,
             shortcut: "A",
             available: props.subagentsAvailable,
@@ -470,7 +470,7 @@ function RightPanelEmptyState(props: {
       ? [
           {
             label: msg("Side chat"),
-            description: msg("Ask a side question while this thread keeps working."),
+            description: msg("Ask a side question while this chat keeps working."),
             icon: MessagesSquare,
             shortcut: "S",
             available: props.sideChatAvailable && !props.sideChatDisabledReason,
@@ -687,11 +687,11 @@ function surfaceTitle(
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
     case "thread":
       // Until the thread's own title loads.
-      return resolve(msg("Thread"));
+      return resolve(msg("Chat"));
     case "workflow-run":
       return surface.title;
     case "linked-thread":
-      return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
+      return linkedThreadTitle(surface, resolve(msg`Chat on ${{ label: surface.label }}`));
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));

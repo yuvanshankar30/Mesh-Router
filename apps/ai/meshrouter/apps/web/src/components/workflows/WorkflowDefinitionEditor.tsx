@@ -314,7 +314,7 @@ function Surface({
           title={
             written
               ? gt`Saved, but it does not run yet.`
-              : gt`Not saved. Nothing changed on the server.`
+              : gt`Not saved. Nothing changed on the computer.`
           }
           problems={problems}
         />
@@ -397,7 +397,7 @@ export default function WorkflowDefinitionEditor({
       return (
         <WorkflowsEmpty
           title={gt`${{ name: away }} is not connected`}
-          description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+          description={gt`Its workflows show again when it reconnects. Pick another computer to see its runs.`}
         />
       );
     }
@@ -468,7 +468,7 @@ export default function WorkflowDefinitionEditor({
             refused !== null
               ? refused.deleted
                 ? gt`Deleted, but what runs has not caught up yet.`
-                : gt`Not deleted. Nothing changed on the server.`
+                : gt`Not deleted. Nothing changed on the computer.`
               : gt`These files do not fit together. What ran before keeps running.`
           }
           problems={refused !== null ? refused.problems : problems}

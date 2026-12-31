@@ -472,7 +472,7 @@ export function AppSidebarLayout({
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
   } as CSSProperties;
-  const threadsLabel = gt`Threads`;
+  const threadsLabel = gt`Chats`;
   const sidebarArea = workspaceAreaProps("sidebar", 0, threadsLabel);
   const threadSidebar = <ThreadSidebar routeReveal={sidebarRouteReveal} />;
 

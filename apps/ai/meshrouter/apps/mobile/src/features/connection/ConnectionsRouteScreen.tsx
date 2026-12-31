@@ -104,7 +104,7 @@ export function ConnectionsRouteScreen() {
                   <Text textRole="rowDetail" className="text-foreground-muted">
                     {gt({
                       context: "section heading for unpinned environments",
-                    })`Other environments`}
+                    })`Other computers`}
                   </Text>
                 </View>
               ) : null}

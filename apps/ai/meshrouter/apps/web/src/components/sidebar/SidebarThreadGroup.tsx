@@ -592,7 +592,7 @@ export function SidebarThreadGroup(props: {
           </MenuItem>
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
             <UngroupIcon />
-            <T>Ungroup threads</T>
+            <T>Ungroup chats</T>
           </MenuItem>
         </MenuPopup>
       </Menu>

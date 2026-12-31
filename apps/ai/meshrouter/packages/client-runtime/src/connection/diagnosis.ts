@@ -278,7 +278,7 @@ function steps(
       return [
         resolve(
           msg(
-            "Check that this device is signed in to the same MeshRouter Connect account as the host.",
+            "Check that this device is signed in to the same MeshRouter Connect account as the computer.",
           ),
         ),
         resolve(msg`On ${{ host }}, turn MeshRouter Connect on.`),
@@ -512,7 +512,7 @@ export function presentConnectionDiagnosis(
     relayPath ? "MeshRouter Connect" : resolve(msg({ context: "connection route" })`Direct`),
   );
   add(resolve(msg("App version")), input.clientVersion);
-  add(resolve(msg("Host version")), input.serverVersion);
+  add(resolve(msg("Version on computer")), input.serverVersion);
   add(resolve(msg({ context: "diagnostics field label" })`Error`), failure?.detail);
   add(resolve(msg("Trace ID")), failure?.traceId);
 

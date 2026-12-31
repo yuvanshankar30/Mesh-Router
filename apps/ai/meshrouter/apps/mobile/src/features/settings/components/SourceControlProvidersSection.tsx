@@ -229,7 +229,7 @@ export function SourceControlTokenForm(props: {
       />
       <Text className="text-xs text-foreground-muted">
         {savedHosts.length === 0
-          ? gt`No token saved; the server uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
+          ? gt`No token saved; the computer uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
           : gt`Saved for ${{ hosts: savedHosts.join(", ") }}.`}
       </Text>
       {failure ? (

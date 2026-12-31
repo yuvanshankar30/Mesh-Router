@@ -94,7 +94,7 @@ const layerCapabilities = Layer.effectContext(
             return yield* new ConnectionBlockedError({
               reason: "authentication",
               ...translatableDetail(
-                msg`Sign in to ${{ product: "MeshRouter Connect" }} to connect this environment.`,
+                msg`Sign in to ${{ product: "MeshRouter Connect" }} to connect this computer.`,
               ),
             });
           }
@@ -159,7 +159,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 ...translatableDetail(
-                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+                  msg`${{ feature: "SSH" }} computers are only available in the desktop app.`,
                 ),
               }),
             ),
@@ -169,7 +169,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 ...translatableDetail(
-                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+                  msg`${{ feature: "SSH" }} computers are only available in the desktop app.`,
                 ),
               }),
             ),

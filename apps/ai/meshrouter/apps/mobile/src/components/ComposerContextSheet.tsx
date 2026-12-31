@@ -385,7 +385,7 @@ export function ComposerContextSheet(props: {
             ) : null}
             {record.kind === "thread" ? (
               <View className="gap-3">
-                <ContextField label={gt({ context: "noun" })`Thread`} value={record.title} />
+                <ContextField label={gt({ context: "noun" })`Chat`} value={record.title} />
                 {props.onOpenThread ? (
                   <Button
                     label={gt`Open chat`}
@@ -402,7 +402,7 @@ export function ComposerContextSheet(props: {
               </View>
             ) : null}
             {record.kind === "environment" ? (
-              <ContextField label={gt({ context: "computer" })`Machine`} value={record.label} />
+              <ContextField label={gt({ context: "computer" })`Computer`} value={record.label} />
             ) : null}
             {record.kind === "skill" ? (
               <View className="gap-3">

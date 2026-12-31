@@ -682,7 +682,7 @@ export function textGeneratorModelRows(
       const reason = Cause.hasInterruptsOnly(result.cause)
         ? resolve(msg("The connection dropped before this finished."))
         : (errorDisplayMessage(Cause.squash(result.cause), resolve) ??
-          resolve(msg("The environment request failed.")));
+          resolve(msg("The computer request failed.")));
       problems.push(cells.length === 1 ? reason : `${environment.label}: ${reason}`);
     } else if (!models) loading = true;
   }

@@ -712,11 +712,11 @@ export function NewTaskFlowProvider(
     if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        messages(msg("Could not switch machine")),
+        messages(msg("Could not switch computer")),
         errorDisplayMessage(error, messages) ??
           (triage?._tag === "Failure"
-            ? messages(msg("The server could not prepare triage."))
-            : messages(msg("The folder for threads without a project could not be created."))),
+            ? messages(msg("The computer could not prepare triage."))
+            : messages(msg("The folder for chats without a project could not be created."))),
       );
     }
     return false;

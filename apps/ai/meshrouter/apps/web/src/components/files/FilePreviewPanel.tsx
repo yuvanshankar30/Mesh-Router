@@ -483,7 +483,7 @@ function WorkspaceFileSaveAction(props: {
         setSaving(true);
         void (async () => {
           const url = await refreshAssetUrl();
-          if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+          if (!url) throw new Error(gt`Reconnect to the computer and try again.`);
           const response = await fetch(url);
           if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
           // Blob downloads keep desktop's custom app scheme from navigating to an external browser.
@@ -2017,7 +2017,7 @@ function FilePreviewPanelContent({
     }
     return (
       <div className="p-4 text-sm text-muted-foreground">
-        {fileAccess.error ?? gt`This connection cannot read host files.`}
+        {fileAccess.error ?? gt`This connection cannot read files on the computer.`}
       </div>
     );
   }

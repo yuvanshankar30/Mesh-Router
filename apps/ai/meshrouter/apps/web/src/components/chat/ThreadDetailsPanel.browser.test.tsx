@@ -637,7 +637,7 @@ it("shows a new chat its environment, instructions, connectors and changes, in t
   await expect.element(page.getByRole("button", { name: "Connectors" })).toBeInTheDocument();
   const headings = page.getByRole("heading", { level: 3 }).elements();
   expect(headings.map((heading) => heading.textContent)).toEqual([
-    "Environment",
+    "Computer",
     "Connectors",
     "Changes",
   ]);

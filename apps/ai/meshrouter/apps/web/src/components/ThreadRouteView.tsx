@@ -315,7 +315,7 @@ export function ThreadLoadFailedState({
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyTitle>
-          <T>Could not load this thread</T>
+          <T>Could not load this chat</T>
         </EmptyTitle>
         {message === null ? null : <EmptyDescription>{message}</EmptyDescription>}
         <ThreadUnavailableActions onRetry={onRetry} />
@@ -330,10 +330,10 @@ export function UnreachableEnvironmentState() {
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyTitle>
-          <T>Thread unavailable</T>
+          <T>Chat unavailable</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>This thread is on an environment this app is not connected to.</T>
+          <T>This chat is on a computer this app is not connected to.</T>
         </EmptyDescription>
         <ThreadUnavailableActions />
       </EmptyHeader>

@@ -64,7 +64,7 @@ it("opens the browser preview once and names itself for VoiceOver", () => {
     const single = show(1);
     expect(single.accessibilityRole).toBe("button");
     expect(single.accessibilityLabel).toBe("View browser");
-    expect(single.accessibilityHint).toBe("Watch and control browser tabs open in this thread");
+    expect(single.accessibilityHint).toBe("Watch and control browser tabs open in this chat");
     act(() => container.querySelector("button")!.click());
     expect(onPress).toHaveBeenCalledOnce();
     const many = show(3);

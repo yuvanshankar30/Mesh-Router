@@ -69,7 +69,7 @@ export async function checkoutNewTaskBranch<E>(input: {
             new Error(
               m(
                 msg(
-                  "The server did not report whether this project is at the repository root, so this worktree cannot be reused safely. Update the server or choose another branch.",
+                  "The computer did not report whether this project is at the repository root, so this worktree cannot be reused safely. Update MeshRouter on it or choose another branch.",
                 ),
               ),
             ),

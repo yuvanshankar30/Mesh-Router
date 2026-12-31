@@ -109,11 +109,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     if (!supportsConversationRollback) {
       setThreadError(
         activeThread.id,
-        m(
-          msg(
-            "This provider does not support reverting conversation history. Start a new thread instead.",
-          ),
-        ),
+        m(msg("This provider does not support reverting chat history. Start a new chat instead.")),
       );
       return;
     }
@@ -213,7 +209,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         activeThread.id,
         m(
           msg(
-            "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
+            "The fork was created, but its chat data did not reach this client. Reconnect and try opening it from the sidebar.",
           ),
         ),
       );

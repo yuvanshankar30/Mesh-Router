@@ -73,8 +73,8 @@ export function RelayClientInstallDialog() {
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? gt`MeshRouter is preparing this environment for secure access through MeshRouter Connect.`
-              : gt`MeshRouter needs the relay client to make this environment available through MeshRouter Connect.`}
+              ? gt`MeshRouter is preparing this computer for secure access through MeshRouter Connect.`
+              : gt`MeshRouter needs the relay client to make this computer available through MeshRouter Connect.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>

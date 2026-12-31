@@ -126,7 +126,7 @@ export function runtimeModeDenial(
     return undefined;
   }
   return resolve(
-    msg`${{ organization: managedPolicy!.organization }} limits threads to ${{ mode: resolve(runtimeModeConfig[ceiling].label) }}.`,
+    msg`${{ organization: managedPolicy!.organization }} limits chats to ${{ mode: resolve(runtimeModeConfig[ceiling].label) }}.`,
   );
 }
 

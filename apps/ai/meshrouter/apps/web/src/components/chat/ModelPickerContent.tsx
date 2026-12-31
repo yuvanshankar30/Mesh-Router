@@ -689,7 +689,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     if (!isProviderInstancePickerReady(entry)) return describeUnavailableInstance(entry, messages);
     return !lockedAccounts.has(entry.instanceId)
       ? null
-      : gt`${{ provider: entry.displayName }} is unavailable in this thread. Start a new thread to switch providers.`;
+      : gt`${{ provider: entry.displayName }} is unavailable in this chat. Start a new chat to switch providers.`;
   };
   const groups = groupPickerAccounts(
     instanceEntries,

@@ -556,13 +556,13 @@ export function mcpServerNoteCopy(
     case "signed-in-local":
       return {
         label: msg({ context: "MCP server runs locally as a command" })`Local`,
-        detail: msg("Runs on this machine. MeshRouter still holds its sign-in."),
+        detail: msg("Runs on this computer. MeshRouter still holds its sign-in."),
       };
     case "signed-in-insecure":
       return {
         label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
         detail: msg(
-          "Plain HTTP to another machine; MeshRouter won't send it a sign-in. MeshRouter still holds its sign-in.",
+          "Plain HTTP to another computer; MeshRouter won't send it a sign-in. MeshRouter still holds its sign-in.",
         ),
       };
     case "unreachable":
@@ -570,7 +570,7 @@ export function mcpServerNoteCopy(
         return {
           label: msg({ context: "MCP server status" })`Untrusted certificate`,
           detail: msg(
-            "MeshRouter couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the MeshRouter server.",
+            "MeshRouter couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart MeshRouter.",
           ),
         };
       }
@@ -595,12 +595,12 @@ export function mcpServerNoteCopy(
     case "local":
       return {
         label: msg({ context: "MCP server runs locally as a command" })`Local`,
-        detail: msg("Runs on this machine."),
+        detail: msg("Runs on this computer."),
       };
     case "insecure":
       return {
         label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: msg("Plain HTTP to another machine; MeshRouter won't send it a sign-in."),
+        detail: msg("Plain HTTP to another computer; MeshRouter won't send it a sign-in."),
       };
     case "turned-off":
       return {

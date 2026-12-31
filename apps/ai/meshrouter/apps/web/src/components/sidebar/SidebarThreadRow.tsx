@@ -200,7 +200,7 @@ function PendingSyncLabel() {
       render={<span />}
       label={
         <>
-          <T>Waiting to sync with its environment</T>
+          <T>Waiting to sync with its computer</T>
         </>
       }
     >
@@ -526,7 +526,7 @@ function SnoozeMenuButton(props: {
             render={
               <button
                 type="button"
-                aria-label={onDismissWoke ? gt`Woke from snooze` : gt`Snooze thread`}
+                aria-label={onDismissWoke ? gt`Woke from snooze` : gt`Snooze chat`}
                 onClick={(event) => event.stopPropagation()}
                 onDoubleClick={(event) => event.stopPropagation()}
                 className={cn(
@@ -539,7 +539,7 @@ function SnoozeMenuButton(props: {
             }
           />
         }
-        label={onDismissWoke ? gt`Woke from snooze` : <T>Snooze thread</T>}
+        label={onDismissWoke ? gt`Woke from snooze` : <T>Snooze chat</T>}
       >
         {onDismissWoke ? (
           <AlarmClockFilledIcon className="size-3" />
@@ -1050,7 +1050,7 @@ function ThreadRenameInput(props: {
       autoFocus
       value={props.title}
       dir="auto"
-      aria-label={gt`Thread title`}
+      aria-label={gt`Chat title`}
       onChange={(event) => props.onTitleChange(event.target.value)}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={handleKeyDown}
@@ -1593,14 +1593,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         render={
           <button
             type="button"
-            aria-label={gt`Unpin thread`}
+            aria-label={gt`Unpin chat`}
             onClick={handleUnpinClick}
             className="group/unpin inline-flex cursor-pointer items-center rounded-sm text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
           <>
-            <T>Unpin thread</T>
+            <T>Unpin chat</T>
           </>
         }
       >
@@ -2204,7 +2204,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {!hoverControlRenders ? null : variantAction === "unsnooze" ? (
                   <button
                     type="button"
-                    aria-label={gt`Wake thread now`}
+                    aria-label={gt`Wake chat now`}
                     onClick={handleUnsnoozeClick}
                     onPointerDown={handleActionPointerDown}
                     className={cn(
@@ -2220,7 +2220,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     render={
                       <button
                         type="button"
-                        aria-label={gt`Un-settle thread`}
+                        aria-label={gt`Un-settle chat`}
                         onClick={handleUnsettleClick}
                         onPointerDown={handleActionPointerDown}
                         className={cn(
@@ -2231,7 +2231,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     }
                     label={
                       <>
-                        <T>Un-settle thread</T>
+                        <T>Un-settle chat</T>
                       </>
                     }
                   >
@@ -2263,7 +2263,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={gt`Settle thread`}
+                            aria-label={gt`Settle chat`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-2 text-xs text-muted-foreground hover:text-foreground"
@@ -2271,7 +2271,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         }
                         label={
                           <>
-                            <T>Settle thread</T>
+                            <T>Settle chat</T>
                           </>
                         }
                       >
@@ -2436,7 +2436,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         render={
                           <button
                             type="button"
-                            aria-label={gt`Settle thread`}
+                            aria-label={gt`Settle chat`}
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className="-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -2444,7 +2444,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         }
                         label={
                           <>
-                            <T>Settle thread</T>
+                            <T>Settle chat</T>
                           </>
                         }
                       >

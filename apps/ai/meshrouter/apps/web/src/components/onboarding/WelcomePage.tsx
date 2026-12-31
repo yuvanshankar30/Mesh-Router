@@ -120,9 +120,7 @@ import { cn } from "../../lib/utils";
 import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const SCAN_LIMIT_MESSAGE = msg(
-  "Scan limit reached. Some projects or conversations may be missing.",
-);
+const SCAN_LIMIT_MESSAGE = msg("Scan limit reached. Some projects or chats may be missing.");
 
 /**
  * First-run page for one computer: its agents, the projects found in agent history, and the
@@ -227,8 +225,8 @@ export function WelcomePage({
             title: gt`${plural(
               { count: importedThreadCount },
               {
-                one: part`Imported ${{ count: importedThreadCount }} thread`,
-                other: part`Imported ${{ count: importedThreadCount }} threads`,
+                one: part`Imported ${{ count: importedThreadCount }} chat`,
+                other: part`Imported ${{ count: importedThreadCount }} chats`,
               },
             )}`,
           });
@@ -365,7 +363,7 @@ export function WelcomePage({
                           },
                         )}`
                       : selected.length > 0
-                        ? gt`Import threads and start`
+                        ? gt`Import chats and start`
                         : gt({ context: "verb, finishes setup" })`Start`}
                 </Button>
               </div>
@@ -1146,11 +1144,11 @@ function ProjectsSection({
                 ? gt`${plural(
                     { count: selected.length },
                     {
-                      one: part`Import ${{ count: selected.length }} project and its threads`,
-                      other: part`Import ${{ count: selected.length }} projects and their threads`,
+                      one: part`Import ${{ count: selected.length }} project and its chats`,
+                      other: part`Import ${{ count: selected.length }} projects and their chats`,
                     },
                   )}`
-                : gt`Import projects and their threads`}
+                : gt`Import projects and their chats`}
             </span>
             <span className="block text-xs text-muted-foreground">
               <T>
@@ -1315,7 +1313,7 @@ function AgentRow({
   );
 }
 
-const IMPORT_PERMISSION_MESSAGE = msg("This connection cannot import projects or thread history.");
+const IMPORT_PERMISSION_MESSAGE = msg("This connection cannot import projects or chat history.");
 
 // Creates the selected projects, then imports each one's agent history. Owns retry state so a
 // second Start resumes instead of recreating projects.
@@ -1557,34 +1555,34 @@ function useProjectImport({
         importWarningRef.current = `${gt`${plural(
           { count: importedThreadCount },
           {
-            one: part`Imported ${{ count: importedThreadCount }} thread.`,
-            other: part`Imported ${{ count: importedThreadCount }} threads.`,
+            one: part`Imported ${{ count: importedThreadCount }} chat.`,
+            other: part`Imported ${{ count: importedThreadCount }} chats.`,
           },
         )}`} ${gt`${plural(
           { count: skippedThreadCount },
           {
-            one: part`${{ count: skippedThreadCount }} thread could not be imported.`,
-            other: part`${{ count: skippedThreadCount }} threads could not be imported.`,
+            one: part`${{ count: skippedThreadCount }} chat could not be imported.`,
+            other: part`${{ count: skippedThreadCount }} chats could not be imported.`,
           },
         )}`}`;
       } else if (skippedThreadCount > 0) {
         importWarningRef.current = gt`${plural(
           { count: skippedThreadCount },
           {
-            one: part`${{ count: skippedThreadCount }} thread could not be imported.`,
-            other: part`${{ count: skippedThreadCount }} threads could not be imported.`,
+            one: part`${{ count: skippedThreadCount }} chat could not be imported.`,
+            other: part`${{ count: skippedThreadCount }} chats could not be imported.`,
           },
         )}`;
       } else if (importedThreadCount > 0) {
         importWarningRef.current = gt`${plural(
           { count: importedThreadCount },
           {
-            one: part`Imported ${{ count: importedThreadCount }} thread. Some thread history could not be imported.`,
-            other: part`Imported ${{ count: importedThreadCount }} threads. Some thread history could not be imported.`,
+            one: part`Imported ${{ count: importedThreadCount }} chat. Some chat history could not be imported.`,
+            other: part`Imported ${{ count: importedThreadCount }} chats. Some chat history could not be imported.`,
           },
         )}`;
       } else {
-        importWarningRef.current = gt`Could not import thread history.`;
+        importWarningRef.current = gt`Could not import chat history.`;
       }
     }
     finishAfterImport();

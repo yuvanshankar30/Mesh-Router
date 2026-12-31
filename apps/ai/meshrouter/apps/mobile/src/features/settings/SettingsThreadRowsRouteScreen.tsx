@@ -336,7 +336,7 @@ export function SettingsThreadRowsRouteScreen() {
           <View className="flex-row gap-2 px-0.5">
             {([false, true] as const).map((value) => {
               const active = showsEnvironments === value;
-              const label = value ? gt`Multiple environments` : gt`One environment`;
+              const label = value ? gt`Multiple computers` : gt`One computer`;
               return (
                 <Pressable
                   key={String(value)}
@@ -453,7 +453,7 @@ export function SettingsThreadRowsRouteScreen() {
               </Text>
             </Pressable>
           }
-          footer={gt`Touch and hold an item to drag it to another line, or to Hidden to hide it. Tap the title, Branch or Environment to change how it shows. A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.`}
+          footer={gt`Touch and hold an item to drag it to another line, or to Hidden to hide it. Tap the title, Branch or Computer to change how it shows. A chat's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.`}
         >
           <ThreadRowLayoutLanes
             layout={layout}
@@ -470,7 +470,7 @@ export function SettingsThreadRowsRouteScreen() {
           </Text>
           <View className="flex-row gap-2.5">
             <PictureChoice
-              label={gt`Fit each thread`}
+              label={gt`Fit each chat`}
               picture={<HeightSketch sameHeight={false} />}
               selected={!sameHeight}
               disabled={!ready}

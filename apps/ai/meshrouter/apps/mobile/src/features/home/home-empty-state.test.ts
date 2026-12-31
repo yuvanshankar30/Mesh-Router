@@ -52,7 +52,7 @@ describe("home empty state", () => {
         hasSyncingConnectedEnvironment: true,
       }),
       0,
-      { title: "Loading threads", loading: true, showsAddEnvironment: false },
+      { title: "Loading chats", loading: true, showsAddEnvironment: false },
     ],
     [
       "does not wait on retries while the device is offline",
@@ -65,7 +65,7 @@ describe("home empty state", () => {
         networkStatus: "offline",
       }),
       1,
-      { title: "No threads yet", loading: false, showsAddEnvironment: true },
+      { title: "No chats yet", loading: false, showsAddEnvironment: true },
     ],
   ] as const)("%s", (_name, state, projectCount, expected) => {
     const { title, loading, showsAddEnvironment } = deriveHomeEmptyState(state, projectCount);
@@ -89,7 +89,7 @@ describe("phone home empty state", () => {
   it("points at the start field once a computer has no chats, online or not", () => {
     const started = {
       title: "No chats yet",
-      detail: "Start a session below.",
+      detail: "Start a chat below.",
       loading: false,
       showsAddEnvironment: false,
     };

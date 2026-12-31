@@ -33,7 +33,7 @@ export function WorkspaceEmptyDetail(props: {
           <View className="w-full max-w-[430px]">
             <EmptyState
               title={gt`No computers connected`}
-              detail={gt`Add an environment to load projects and start coding sessions.`}
+              detail={gt`Add a computer to load projects and start coding chats.`}
               variant="plain"
               action={
                 <FloatingActionButton
@@ -61,7 +61,7 @@ export function WorkspaceEmptyDetail(props: {
                   ? gt`Select a pull request`
                   : issues
                     ? gt`Select an issue`
-                    : gt`Select a thread`}
+                    : gt`Select a chat`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
@@ -71,8 +71,8 @@ export function WorkspaceEmptyDetail(props: {
                   : issues
                     ? gt`Choose an issue from the sidebar to read it.`
                     : Platform.OS === "android"
-                      ? gt`Choose a thread from the sidebar or start a new thread.`
-                      : gt`Choose a thread from the sidebar or start a new task.`}
+                      ? gt`Choose a chat from the sidebar or start a new chat.`
+                      : gt`Choose a chat from the sidebar or start a new task.`}
             </Text>
             {props.onStartNewTask && !pullRequests && !issues && !settings ? (
               Platform.OS === "android" ? (

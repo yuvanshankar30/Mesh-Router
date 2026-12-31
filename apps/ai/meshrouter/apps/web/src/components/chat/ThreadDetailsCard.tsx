@@ -26,7 +26,7 @@ export function ThreadDetailsCard({
 }) {
   const gt = useGT();
   const ownerDocument = useOwnerWindow().document;
-  const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
+  const detailsArea = workspaceAreaProps("details", 3, gt`Chat details`);
   const canvas = useChatCanvas();
   const placement = canvas?.detailsCardPlacement ?? null;
   const mode = placement ? "inline" : "popover";

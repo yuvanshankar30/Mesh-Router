@@ -217,7 +217,7 @@ export function makeIncomingShareImports(deps: ShareImportDeps) {
       if (!share) throw new Error(m(msg("The shared content is no longer in the inbox.")));
       const selected = deps.selectAttachments(share, destination.environmentId, m);
       if (selected.status === "pending") {
-        throw new Error(m(msg("Server attachment support is still loading.")));
+        throw new Error(m(msg("Attachment support is still loading.")));
       }
       entry.needsRestore = true;
       let skippedAttachmentCount: number;

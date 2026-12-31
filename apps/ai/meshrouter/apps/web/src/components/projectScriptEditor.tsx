@@ -535,7 +535,7 @@ function ProjectScriptEditorForm({
               <p className="text-xs text-muted-foreground">
                 <T>
                   Press a shortcut. Use <code>Backspace</code> to clear. Shortcuts are
-                  environment-wide. Projects using the same script share its shortcut.
+                  computer-wide. Projects using the same script share its shortcut.
                 </T>
               </p>
             </div>
@@ -592,7 +592,7 @@ function ProjectScriptEditorForm({
             </label>
             <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
-                <T>Run in the thread's worktree when the thread settles</T>
+                <T>Run in the chat's worktree when the chat settles</T>
               </span>
               <Switch
                 checked={runOnSettle}
@@ -601,7 +601,7 @@ function ProjectScriptEditorForm({
             </label>
             <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
-                <T>Stop this script when the thread settles</T>
+                <T>Stop this script when the chat settles</T>
               </span>
               <Switch
                 checked={stopOnSettle}

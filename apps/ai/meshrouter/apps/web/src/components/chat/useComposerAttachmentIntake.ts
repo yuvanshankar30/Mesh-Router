@@ -264,7 +264,7 @@ export function useComposerAttachmentIntake(input: {
         attachmentKind === "image" ? normalizeComposerImageFileMimeType(file) : null;
       const unstageableError =
         attachmentKind === "file" && fileStagingLimit === null
-          ? m(msg("This server does not support file attachments."))
+          ? m(msg("This computer does not support file attachments."))
           : attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
             ? uploadTooLargeMessage(
                 { name: file.name, sizeBytes: file.size },

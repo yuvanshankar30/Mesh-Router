@@ -92,7 +92,7 @@ export function UpdateEverythingDialog({
 
 const APP_LABELS = {
   "this-app": msg("This app"),
-  server: msg("Server"),
+  server: msg("Computer"),
   "desktop-app": msg("Desktop app"),
 } as const;
 
@@ -152,8 +152,8 @@ function UpdateEverythingDialogContent({
               : gt`${plural(
                   { count: updating.length },
                   {
-                    one: part`Update ${{ count: updating.length }} machine?`,
-                    other: part`Update ${{ count: updating.length }} machines?`,
+                    one: part`Update ${{ count: updating.length }} computer?`,
+                    other: part`Update ${{ count: updating.length }} computers?`,
                   },
                 )}`)}
         </AlertDialogTitle>
@@ -162,7 +162,7 @@ function UpdateEverythingDialogContent({
             {version === null ? null : serversOnly ? (
               // Servers move to this app's version, which is not always the newest release.
               <T>
-                Servers to{" "}
+                Computers to{" "}
                 <span className="font-mono text-xs">
                   <Var>{version}</Var>
                 </span>
@@ -207,7 +207,7 @@ function UpdateEverythingDialogContent({
                   className="col-span-full grid grid-cols-subgrid border-b pb-1.5 text-muted-foreground text-xs"
                 >
                   <span role="columnheader">
-                    <T>Machine</T>
+                    <T>Computer</T>
                   </span>
                   <span role="columnheader">MeshRouter</span>
                   <span role="columnheader">
@@ -300,23 +300,23 @@ function UpdateEverythingDialogContent({
               ? gt`${plural(
                   { count: running },
                   {
-                    one: part`${{ count: running }} running thread will be interrupted and can resume after the restart.`,
-                    other: part`${{ count: running }} running threads will be interrupted and can resume after the restart.`,
+                    one: part`${{ count: running }} running chat will be interrupted and can resume after the restart.`,
+                    other: part`${{ count: running }} running chats will be interrupted and can resume after the restart.`,
                   },
                 )}`
               : continuing === 0
                 ? gt`${plural(
                     { count: running },
                     {
-                      one: part`${{ count: running }} running thread will be interrupted.`,
-                      other: part`${{ count: running }} running threads will be interrupted.`,
+                      one: part`${{ count: running }} running chat will be interrupted.`,
+                      other: part`${{ count: running }} running chats will be interrupted.`,
                     },
                   )}`
                 : `${gt`${plural(
                     { count: running },
                     {
-                      one: part`${{ count: running }} running thread will be interrupted.`,
-                      other: part`${{ count: running }} running threads will be interrupted.`,
+                      one: part`${{ count: running }} running chat will be interrupted.`,
+                      other: part`${{ count: running }} running chats will be interrupted.`,
                     },
                   )}`} ${gt`${plural(
                     { count: continuing },

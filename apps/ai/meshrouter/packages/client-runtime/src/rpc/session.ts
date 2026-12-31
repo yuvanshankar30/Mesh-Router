@@ -967,7 +967,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     ? new ConnectionTransientErrorClass({
                         reason: "remote-unavailable",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
+                          msg`${{ host: connection.label }} sent a settings update this client could not read.`,
                         ),
                         hop: "server",
                         via,
@@ -975,8 +975,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     : new ConnectionBlockedError({
                         reason: "unsupported",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent an incompatible server configuration.`,
-                          msg("Update the client and server to compatible versions."),
+                          msg`${{ host: connection.label }} sent incompatible settings.`,
+                          msg("Update this app and the computer to compatible versions."),
                         ),
                         hop: "server",
                         via,

@@ -130,12 +130,12 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: "local",
     label: msg("Current checkout"),
-    description: msg("Start new threads in the existing workspace."),
+    description: msg("Start new chats in the existing workspace."),
   },
   {
     mode: "worktree",
     label: msg("New worktree"),
-    description: msg("Give each new thread a separate checkout."),
+    description: msg("Give each new chat a separate checkout."),
   },
 ];
 
@@ -326,8 +326,8 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {scopeConfigPending
               ? gt`Loading…`
               : projectSelected
-                ? gt`Select a project with a checkout on a connected environment.`
-                : gt`Use the filter above to select a connected environment.`}
+                ? gt`Select a project with a checkout on a connected computer.`
+                : gt`Use the filter above to select a connected computer.`}
           </Text>
         ) : (
           <>
@@ -437,7 +437,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       label={gt`Suggest next prompt`}
                       subtitle={managedSubtitle(
                         "promptSuggestionsEnabled",
-                        gt`Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.`,
+                        gt`Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open chats may need a restart to pick up a change.`,
                       )}
                       value={uniform("promptSuggestionsEnabled")}
                       disabled={disabledFor("promptSuggestionsEnabled")}
@@ -592,7 +592,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 <SettingsSection title={gt`Clones`}>
                   <SettingsSwitchRow
                     icon="folder"
-                    label={gt`Clone into host folders`}
+                    label={gt`Clone into folders on the computer`}
                     subtitle={gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`}
                     value={uniform("ghqCloneLayout")}
                     disabled={disabledFor("ghqCloneLayout")}
@@ -669,7 +669,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 ) : null}
                 {!projectSelected ? (
-                  <SettingsSection title={gt`Manage environments`}>
+                  <SettingsSection title={gt`Manage computers`}>
                     {selectedTargets.map((target) => (
                       <SettingsRow
                         key={target.environmentId}
@@ -696,7 +696,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     subtitle={managedSubtitle(
                       "enableProviderUpdateChecks",
                       projectSelected
-                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        ? gt`Computer-wide setting. Select All projects to change it.`
                         : gt`Check installed provider CLIs for newer versions and fetch model catalog updates. When off, new models may not appear.`,
                     )}
                     value={uniform("enableProviderUpdateChecks")}
@@ -708,7 +708,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     label={gt`Continue after restart`}
                     subtitle={managedSubtitle(
                       "continueThreadsAfterServerUpdate",
-                      gt`Resume interrupted threads after an update or restart.`,
+                      gt`Resume interrupted chats after an update or restart.`,
                     )}
                     value={uniform("continueThreadsAfterServerUpdate")}
                     disabled={disabledFor("continueThreadsAfterServerUpdate")}
@@ -720,7 +720,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     subtitle={managedSubtitle(
                       "keepAwakeWhileAgentsWork",
                       projectSelected
-                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        ? gt`Computer-wide setting. Select All projects to change it.`
                         : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
                     )}
                     value={uniform("keepAwakeWhileAgentsWork")}
@@ -816,8 +816,7 @@ function AgentFeedbackSection({
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
           A report you ask for is shown to you first in a card, with an outline of recent turns.
-          Turn on Include the conversation there to add the messages of the turns the report is
-          about.
+          Turn on Include the messages there to add the messages of the turns the report is about.
         </T>
       </Text>
     </View>
@@ -831,7 +830,7 @@ function MixedValuesLabel(props: { readonly projectSelected: boolean }) {
       accessibilityLabel={
         props.projectSelected
           ? gt`Selected project checkouts use different values`
-          : gt`Selected environments use different values`
+          : gt`Selected computers use different values`
       }
       className="px-2 text-sm text-foreground-muted android:px-4"
     >
