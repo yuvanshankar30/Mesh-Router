@@ -37,7 +37,7 @@ const ARC_LENGTH = 2 * Math.PI * ARC_RADIUS;
 /** The signed-in account's email, or null when there is none to show. */
 function useAccountEmail(): string | null {
   return useAtomValue(gateSessionAtom, (session) =>
-    session.state === "signed-in" ? session.email : null,
+    session.state === "signed-in" ? session.email || null : null,
   );
 }
 
@@ -134,6 +134,7 @@ function AccountUsageButton(props: {
 export function AccountUsageToolbar() {
   const email = useAccountEmail();
   const limit = useAccountUsage();
+  // Always there: an item that joins the bar later makes UIKit rebuild it, which closes an open menu.
   return (
     <Toolbar placement="left">
       <Toolbar.Custom>

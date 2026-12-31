@@ -203,7 +203,12 @@ function LocalSettingsRouteScreen() {
     id: "account",
     icon: "person.crop.circle",
     label: signedOut ? gt`Sign in to your website` : gt`Account`,
-    value: session.state === "signed-in" ? session.email : signedOut ? undefined : gt`Checking`,
+    value:
+      session.state === "signed-in" && session.email
+        ? session.email
+        : signedOut
+          ? undefined
+          : gt`Checking`,
     disabled: session.state === "unknown",
     onPress: signedOut
       ? () => navigation.navigate("Welcome")

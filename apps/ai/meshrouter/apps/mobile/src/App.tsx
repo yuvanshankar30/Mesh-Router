@@ -93,7 +93,7 @@ import {
   reportGateActivity,
 } from "./gate/session";
 import { hasDirectComputerAtom, installDirectComputerHooks } from "./gate/directComputers";
-import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
+import { SignOutCover } from "./features/connection/SignOutCover";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -441,18 +441,22 @@ function GateContent() {
     const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
     return () => clearTimeout(timer);
   }, []);
-  if (removal || (session.state === "unknown" && !waited)) return null;
-  // Unmount the old navigation stack, sheets and composer state at a session boundary.
   return (
-    <AppContent
-      key={session.state === "signed-in" ? session.email : "signed-out"}
-      // A website's chats show only to its person; your own computers need no sign-in.
-      hidePrevious={
-        hasWebsiteComputers()
-          ? session.state !== "signed-in"
-          : session.state === "unknown" && !hasDirectComputer
-      }
-    />
+    <>
+      {removal || (session.state === "unknown" && !waited) ? null : (
+        // Unmount the old navigation stack, sheets and composer state at a session boundary.
+        <AppContent
+          key={session.state === "signed-in" ? session.email : "signed-out"}
+          // A website's chats show only to its person; your own computers need no sign-in.
+          hidePrevious={
+            hasWebsiteComputers()
+              ? session.state !== "signed-in"
+              : session.state === "unknown" && !hasDirectComputer
+          }
+        />
+      )}
+      <SignOutCover />
+    </>
   );
 }
 
@@ -504,7 +508,6 @@ function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            {hidePrevious ? null : <WelcomeAfterSignOut />}
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

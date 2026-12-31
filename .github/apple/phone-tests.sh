@@ -13,6 +13,8 @@ part=$1 app=$(cd "$2" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)
 export SHOTS=${SHOTS:-$PWD/screenshots/$part-$(date +%Y%m%d-%H%M%S)}
 source "$here/simulator.sh"
+# The tests write there too, and they don't run in this folder.
+SHOTS=$(cd "$SHOTS" && pwd -P)
 
 (cd "$here/../../apps/ai/meshrouter" && exec node scripts/phone-tests/computer.ts --out "$work/computer.json") &
 computer=$!
@@ -67,6 +69,8 @@ run_tests() {
   echo "::group::$look: $*"
   # A test starts the app again, which can fail on a busy Mac while the last one still runs.
   xcrun simctl terminate "$created" "$bundle" 2>/dev/null || true
+  # Xcode refuses to run over an old result, which would then be counted below.
+  rm -rf "${SHOTS:?}/$look.xcresult"
   TEST_RUNNER_LOOK=$look xcodebuild test-without-building -project "$here/ui-tests/PhoneTests.xcodeproj" \
     -scheme PhoneTests -destination "id=$created" -derivedDataPath "$work/tests" \
     -resultBundlePath "$SHOTS/$look.xcresult" "${only[@]}" || true
@@ -81,7 +85,7 @@ run_tests() {
 }
 
 run_tests start testAddComputer
-[[ $failed = 0 ]] || exit 1
+[[ $failed = 0 ]] || { crashed || true; exit 1; }
 case $part in
   use)
     run_tests use testChat testChatRows testListControls testEveryTab testSendMessage testTerminal testLocalhostPage

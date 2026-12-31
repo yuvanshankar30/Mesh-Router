@@ -172,6 +172,16 @@ public nonisolated final class DictationStore: Sendable {
         }
         changed()
     }
+    /// Lists words that went nowhere, so they are not lost. The last text stays.
+    public func listInHistory(_ text: String) {
+        guard settings.keepsHistory else { return }
+        locked { list(SavedText(text: text, at: Date())) }
+        changed()
+    }
+    private func list(_ line: SavedText) {
+        let before = read([SavedText].self, DictationNames.historyFile) ?? []
+        write(Array(([line] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
+    }
     /// Also deletes the kept recording and the last text.
     public func clearHistory() {
         locked {
@@ -212,10 +222,9 @@ public nonisolated final class DictationStore: Sendable {
         if text.isEmpty { return true }
         var saved = SavedText(text: text, at: Date())
         if settings.keepsHistory {
-            let before = read([SavedText].self, DictationNames.historyFile) ?? []
             var line = saved
             line.heard = heard == text ? nil : heard
-            write(Array(([line] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
+            list(line)
         }
         if let waited {
             saved.waited = waited

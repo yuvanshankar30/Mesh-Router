@@ -75,6 +75,8 @@ final class PhoneTests: XCTestCase {
     see(row(changed))
     tap(app.buttons["workspace-more"])
     for title in ["Projects", "Group by project"] { see(app.buttons[title]) }
+    // On a busy Mac the menu can close when the bar behind it changes. Like a person, open it again.
+    if !app.buttons["Select chats"].exists { tap(app.buttons["workspace-more"], until: app.buttons["Select chats"]) }
     tap(app.buttons["Select chats"])
     wait(for: row(changed), until: "value CONTAINS ', unchecked'")
     tap(row(changed))

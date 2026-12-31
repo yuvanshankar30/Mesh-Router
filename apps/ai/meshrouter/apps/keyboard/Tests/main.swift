@@ -315,9 +315,10 @@ for typed in [true, false] {
     check(rig.field.text == "Moved ", "nothing pasted elsewhere")
 }
 
-// Nothing to write after the person moved on: an earlier text still waits, and none is added.
+// Nothing to write after the person moved on: an earlier text still waits, and what was said is in the history.
 do {
     let rig = Rig()
+    rig.store.settings.keepsHistory = true
     rig.store.save("Earlier.")
     rig.model.appear()
     rig.writer.text = ""
@@ -331,6 +332,7 @@ do {
     check(rig.field.text.isEmpty && rig.store.last?.text == "Earlier.", "the earlier text is untouched")
     check(rig.state.message == .nothingToWrite && !rig.state.canUsePlainWords, "no plain words elsewhere")
     check(rig.model.barOffersLast && !rig.said.contains(KeyboardNotice.waiting), "Insert last in the bar")
+    check(rig.store.history.map(\.text) == [rig.writer.heard, "Earlier."], "the words are not lost")
 }
 
 // Tone again may find that all was taken back.

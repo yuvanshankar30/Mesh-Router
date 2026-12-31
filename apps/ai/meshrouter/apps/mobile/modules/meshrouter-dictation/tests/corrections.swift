@@ -8,6 +8,7 @@ private let everyTone: [Tone] = [.formal, .clean, .casual, .short]
 func corrections() {
     let long = "Hi team, I wanted to let you know that the quarterly report will be late because the finance numbers have not come in yet and we are still waiting."
     let many = "I wrote to Sam about the budget of 4500 dollars. Priya will bring the plans for the Berlin office on Friday. The tests for the login page are still failing. We also need 12 chairs and a new projector. Tom said the customer wants a refund. Please check the invoice from Acme before the end of the week."
+    let signUp = "The user signs up, picks a plan, pays 20 dollars and gets an email from Acme."
     // Right answers: what was taken back is gone, the rest is there.
     let right: [(String, String, String)] = [
         // A long part taken back.
@@ -193,6 +194,18 @@ func corrections() {
         ("Bullet list: milk, eggs and tea, no wait, bread", "- Tea\n- Bread"),
         ("Bullet list: milk and eggs, no wait, bread", "- Milk\n- Eggs"),
         ("Bullet list: milk and eggs, no wait, bread", "- Milk\n- Bread\n- Butter"),
+        // An ordinary correction, or no correction at all, never takes everything before it.
+        ("\(many) Dinner is at three, no wait, dinner is at four.", "Dinner is at four."),
+        ("\(many) Dinner is at three. Actually no, dinner is at four.", "Dinner is at four."),
+        ("\(many) Dinner is at three. Go back. Dinner is at four.", "Dinner is at four."),
+        ("\(many) Dinner is at three. Start over. Dinner is at four.", "Dinner is at four."),
+        ("\(many) Dinner is at three, scratch that, dinner is at four.", "Dinner is at four."),
+        ("\(many) My sister said, never mind, dinner is at four.", "Dinner is at four."),
+        ("\(signUp) If the payment fails, go back. Then show the receipt.", "Then show the receipt."),
+        ("\(signUp) If the payment fails, start over. Then show the receipt.", "Then show the receipt."),
+        // The start of the sentence is gone, and what is left says nothing without it.
+        ("Reschedule Priya's appointment, no wait, to 5 on Monday.", "To 5 on Monday."),
+        ("Book a table for Friday, no wait, for Saturday at 8.", "For Saturday at 8."),
     ]
     for tone in everyTone {
         for (heard, answer) in wrong {
@@ -241,6 +254,10 @@ func corrections() {
             "Fix the login bug and add a test for the token. The old migration is broken. Cancel that.",
             "The user signs up, picks a plan, pays 20 dollars and gets an email. If the payment fails, start again.",
             "Scratch that, send it to Priya at 5.", "Write an email to Sam saying I'm late.", "The fridge is empty.",
+            "I listened to a lot of old records this week with Sam and Priya. My favourite is still Nirvana, Nevermind.",
+            "I asked him three times whether he would come to the party on Friday, and he just said, never mind.",
+            "Restart the server at 5. Go back.",
+            "\(many) Dinner is at three. No wait.", "\(many) Dinner is at three. Actually no.",
         ] {
             check(DictationCleanup.accept("EMPTY", heard: heard, tone: tone) == nil, "\(tone): EMPTY not believed: \(heard)")
         }

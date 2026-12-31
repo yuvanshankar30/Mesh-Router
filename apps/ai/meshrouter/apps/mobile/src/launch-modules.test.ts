@@ -25,6 +25,13 @@ describe("modules run at launch", () => {
     expect(hooks).toBeLessThan(app.indexOf("\n  installGateSession(),"));
   });
 
+  it("covers a sign-out from outside the tree that it closes", () => {
+    const [, gate = ""] = source("./App.tsx").split("function GateContent()");
+    const [content, tree] = gate.split("function AppContent(");
+    expect(content).toContain("<SignOutCover />");
+    expect(tree).not.toContain("SignOutCover");
+  });
+
   // Metro drops a bare import of a module that the same file also imports a name from.
   it("still runs the modules that register at load", () => {
     const app = source("./App.tsx");

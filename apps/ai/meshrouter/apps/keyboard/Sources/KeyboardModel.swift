@@ -642,7 +642,8 @@ final class KeyboardModel {
     }
 
     /// Clean-up left nothing to write. Where the text would have gone, "Use plain words" still puts in what was said.
-    /// `removed` is what was just deleted there, which iOS may still show.
+    /// With that place gone, what was said stays in the history. `removed` is what was just deleted there, which iOS
+    /// may still show.
     private func wroteNothing(heard: String, at target: Spot?, removed: String = "") {
         var next = state
         next.message = standing ?? .nothingToWrite
@@ -651,6 +652,8 @@ final class KeyboardModel {
             inserted = ("", heard, target)
             justRemoved = removed
             next.canUsePlainWords = true
+        } else if !heard.isEmpty {
+            store.listInHistory(heard)
         }
         state = next
     }
