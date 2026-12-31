@@ -257,6 +257,7 @@ func corrections() {
             "I listened to a lot of old records this week with Sam and Priya. My favourite is still Nirvana, Nevermind.",
             "I asked him three times whether he would come to the party on Friday, and he just said, never mind.",
             "Restart the server at 5. Go back.",
+            "\(many) Dinner is at three. No wait.", "\(many) Dinner is at three. Actually no.",
         ] {
             check(DictationCleanup.accept("EMPTY", heard: heard, tone: tone) == nil, "\(tone): EMPTY not believed: \(heard)")
         }

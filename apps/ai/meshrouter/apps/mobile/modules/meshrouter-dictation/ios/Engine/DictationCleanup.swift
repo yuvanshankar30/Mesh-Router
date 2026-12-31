@@ -458,9 +458,13 @@ nonisolated enum DictationCleanup {
             : left == ["yes"] && spoken.suffix(2) == ["so", "yes"]
     }
 
-    /// Whether the words themselves show that all of them were taken back.
+    /// Whether the words themselves show that all of them were taken back. A small correction takes back one
+    /// sentence at most, so with more than one before it not all of them are gone.
     private static func tookAllBack(_ taken: [TakenBack]) -> Bool {
-        taken.contains { $0.after.isEmpty && $0.leavesNothing && !words($0.before).isEmpty }
+        taken.contains {
+            $0.after.isEmpty && $0.leavesNothing && !words($0.before).isEmpty
+                && !($0.isSmall && sentences($0.before).count > 1)
+        }
     }
 
     private static let greetings: Set<String> = [
