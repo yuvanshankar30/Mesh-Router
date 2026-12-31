@@ -1,4 +1,9 @@
-import type { PluginKindFilter, PluginSectionId, PluginSort } from "@t3tools/contracts/plugins";
+import type {
+  PluginItem,
+  PluginKindFilter,
+  PluginSectionId,
+  PluginSort,
+} from "@t3tools/contracts/plugins";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 /** What the page shows, kept in the address so Back, Forward and a reload return to it. */
@@ -23,8 +28,13 @@ export interface PluginsPageProps {
   readonly environmentLabel: string;
   /** Whether this session may install, change and add things on the computer. */
   readonly canManage: boolean;
-  /** Goes to another part of the page, as a step Back undoes. The computer stays the same. */
-  readonly open: (next: Omit<PluginsSearch, "env">) => void;
+  /**
+   * Goes to another part of the page, as a step Back undoes. The computer stays the same. `row` is
+   * the item's own row, for its page to show until the rest is there.
+   */
+  readonly open: (next: Omit<PluginsSearch, "env">, row?: PluginItem) => void;
+  /** Changes what this part shows without a new step for Back. */
+  readonly replace: (next: Omit<PluginsSearch, "env">) => void;
 }
 
 const VIEWS: ReadonlySet<unknown> = new Set([

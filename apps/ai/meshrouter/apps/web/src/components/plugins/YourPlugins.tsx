@@ -9,7 +9,7 @@ import {
   removeMcpServerCopy,
 } from "@t3tools/client-runtime/tools-settings";
 import { suggestMcpServerName, type AgentMcpServer } from "@t3tools/contracts/agentTools";
-import type { InstalledPlugin } from "@t3tools/contracts/plugins";
+import type { InstalledPlugin, PluginsInstalled } from "@t3tools/contracts/plugins";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowRightIcon, ChevronDownIcon, EllipsisIcon } from "lucide-react";
@@ -38,17 +38,26 @@ import {
 import { McpServerDialog, McpServerSignIn } from "./McpServerDialog";
 import { PluginIcon, usePluginIcons } from "./PluginIcon";
 import { PluginOptionsDialog } from "./PluginOptionsDialog";
+import { PLUGIN_GRID_CLASS } from "./PluginRow";
 import type { PluginsPageProps } from "./pluginsSearch";
 import { pluginTypeLabel } from "./pluginText";
-import { useInstalled, usePluginChange, useSettingsChange, useSlow } from "./usePluginChange";
+import { UpdateDialog } from "./UpdateDialog";
+import {
+  accountSubject,
+  useInstalled,
+  usePluginChange,
+  useSettingsChange,
+  useSlow,
+} from "./usePluginChange";
 
 type Kind = "all" | "connectors" | "skills";
 
-const GRID =
-  "m-0 grid list-none grid-cols-1 gap-x-8 p-0 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4";
+const GRID = cn(PLUGIN_GRID_CLASS, "m-0 list-none p-0");
 /** The front page's rows: this many, and in one column half as many. */
 const FRONT_ROWS = 8;
 const FRONT_ROWS_NARROW = 4;
+/** A row past those of one column. */
+const WIDE_ROW = "hidden @xl:flex";
 
 /** A switch that moves at once and goes back when the computer refuses. */
 export function ChangeSwitch({
@@ -93,7 +102,12 @@ export function MoreMenu({
     <Menu>
       <MenuTrigger
         render={
-          <Button size="icon-sm" variant="ghost" aria-label={gt`More for ${{ name }}`}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="pointer-coarse:size-11"
+            aria-label={gt`More for ${{ name }}`}
+          >
             <EllipsisIcon aria-hidden />
           </Button>
         }
@@ -118,24 +132,25 @@ export function PluginAccountControls({
   account,
   accountName,
   change,
-  hasSettings,
   onSetup,
+  onUpdate,
   onOpen,
 }: {
   readonly account: InstalledPlugin;
   readonly accountName: string;
   readonly change: ReturnType<typeof usePluginChange>;
-  readonly hasSettings: boolean;
   readonly onSetup: () => void;
+  /** Asks first. Absent when no marketplace lists the plugin any more. */
+  readonly onUpdate?: (() => void) | undefined;
   /** Set where the row can open the plugin's own page. */
   readonly onOpen?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const confirmRemove = useConfirmRemovePlugin();
   const { targetId, pluginId, name } = account;
-  const subject = `${targetId} ${pluginId}`;
+  const subject = accountSubject(account);
   const busy = change.isBusy(subject);
-  const send = (type: "enable" | "disable" | "update" | "remove") =>
+  const send = (type: "enable" | "disable" | "remove") =>
     change.apply(subject, { type, targetId, pluginId });
   const label = gt`${{ name }} on ${{ account: accountName }}`;
   return (
@@ -143,16 +158,23 @@ export function PluginAccountControls({
       {account.canChange ? (
         <>
           {account.needsSetup ? (
-            <Button size="compact" variant="outline" disabled={busy} onClick={onSetup}>
-              {gt`Set up`}
-            </Button>
-          ) : null}
-          {account.newVersion !== undefined ? (
             <Button
               size="compact"
               variant="outline"
+              className="pointer-coarse:h-11"
               disabled={busy}
-              onClick={() => void send("update")}
+              onClick={onSetup}
+            >
+              {gt`Set up`}
+            </Button>
+          ) : null}
+          {account.newVersion !== undefined && onUpdate ? (
+            <Button
+              size="compact"
+              variant="outline"
+              className="pointer-coarse:h-11"
+              disabled={busy}
+              onClick={onUpdate}
             >
               {gt`Update to ${{ version: account.newVersion }}`}
             </Button>
@@ -170,12 +192,14 @@ export function PluginAccountControls({
           {onOpen ? <MenuItem onClick={onOpen}>{gt`Open`}</MenuItem> : null}
           {account.canChange ? (
             <>
-              {hasSettings || account.needsSetup ? (
+              {account.hasSettings || account.needsSetup ? (
                 <MenuItem onClick={onSetup}>{gt`Settings`}</MenuItem>
               ) : null}
-              <MenuItem disabled={busy} onClick={() => void send("update")}>
-                {gt`Update`}
-              </MenuItem>
+              {onUpdate ? (
+                <MenuItem disabled={busy} onClick={onUpdate}>
+                  {gt`Update`}
+                </MenuItem>
+              ) : null}
               <MenuItem
                 variant="destructive"
                 disabled={busy}
@@ -247,6 +271,10 @@ function useYourPlugins(props: PluginsPageProps, kind: Kind) {
   );
   const [form, setForm] = useState<McpServerFormMode | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
+  const [updating, setUpdating] = useState<{
+    readonly itemId: string;
+    readonly accounts: ReadonlyArray<InstalledPlugin>;
+  } | null>(null);
   const confirmRemove = useConfirmRemovePlugin();
 
   const accountName = (id: ProviderInstanceId) =>
@@ -257,6 +285,11 @@ function useYourPlugins(props: PluginsPageProps, kind: Kind) {
     entry.itemId === undefined ? undefined : () => open({ item: entry.itemId });
   const setUp = (account: InstalledPlugin) =>
     setSetup({ targetId: account.targetId, pluginId: account.pluginId, name: account.name });
+
+  const update = (accounts: ReadonlyArray<InstalledPlugin>) => {
+    const itemId = accounts[0]?.itemId;
+    return itemId === undefined ? undefined : () => setUpdating({ itemId, accounts });
+  };
 
   const editServer = (entry: ServerEntry) =>
     setForm({ kind: "edit", name: entry.name, config: entry.config });
@@ -363,6 +396,7 @@ function useYourPlugins(props: PluginsPageProps, kind: Kind) {
     icon,
     openPlugin,
     setUp,
+    update,
     editServer,
     removeServer,
     switchServer,
@@ -382,6 +416,20 @@ function useYourPlugins(props: PluginsPageProps, kind: Kind) {
             environmentLabel={props.environmentLabel}
             mode={form}
             onClose={() => setForm(null)}
+          />
+        ) : null}
+        {updating ? (
+          <UpdateDialog
+            environmentId={environmentId}
+            environmentLabel={props.environmentLabel}
+            itemId={updating.itemId}
+            accounts={updating.accounts}
+            accountName={accountName}
+            change={change}
+            onSetup={(targetId, pluginId) =>
+              setSetup({ targetId, pluginId, name: updating.accounts[0]!.name })
+            }
+            onClose={() => setUpdating(null)}
           />
         ) : null}
         {setup ? (
@@ -453,16 +501,30 @@ function Row({
   );
 }
 
-/** Grey rows of the real height, once a first load has taken long enough to show. */
+/** Grey rows as many and as high as the real ones, once a first load has taken long enough. */
 function LoadingRows({ loading }: { readonly loading: boolean }) {
   const slow = useSlow(loading);
   return (
-    <div aria-hidden className={cn(GRID, "min-h-30")}>
-      {slow
-        ? Array.from({ length: FRONT_ROWS_NARROW }, (_, index) => (
-            <div key={index} className="my-2 h-11 rounded-sm bg-muted" />
-          ))
-        : null}
+    <div aria-hidden data-your-plugins-loading className={GRID}>
+      {Array.from({ length: FRONT_ROWS }, (_, index) => (
+        <div
+          key={index}
+          className={cn(
+            "box-content flex h-15 items-center gap-3 border-b border-transparent",
+            index >= FRONT_ROWS_NARROW && WIDE_ROW,
+          )}
+        >
+          {slow ? (
+            <>
+              <div className="size-9 shrink-0 rounded-lg bg-muted" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3 w-1/3 rounded-sm bg-muted" />
+                <div className="h-3 w-2/3 rounded-sm bg-muted" />
+              </div>
+            </>
+          ) : null}
+        </div>
+      ))}
     </div>
   );
 }
@@ -485,11 +547,38 @@ function LoadFailed({
       <span className="min-w-0 wrap-anywhere">
         {gt`Couldn't load what is on ${{ computer: environmentLabel }}. ${{ message }}`}
       </span>
-      <Button size="compact" variant="outline" onClick={onRetry}>
+      <Button size="compact" variant="outline" className="pointer-coarse:h-11" onClick={onRetry}>
         {gt`Try again`}
       </Button>
     </p>
   );
+}
+
+const brokenAccounts = (installed: PluginsInstalled) =>
+  installed.targets.filter((target) => target.state === "failed");
+
+/** Accounts whose plugins could not be read, so a missing row is not taken for "not installed". */
+function BrokenAccounts({
+  broken,
+  onRetry,
+}: {
+  readonly broken: PluginsInstalled["targets"];
+  readonly onRetry: () => void;
+}) {
+  const gt = useGT();
+  return broken.map((target) => (
+    <p
+      key={target.id}
+      className="flex flex-wrap items-center gap-2 py-1 text-sm text-muted-foreground"
+    >
+      <span className="min-w-0 wrap-anywhere">
+        {gt`Couldn't read the plugins of ${{ account: target.name }}. ${{ message: target.message ?? "" }}`}
+      </span>
+      <Button size="compact" variant="outline" className="pointer-coarse:h-11" onClick={onRetry}>
+        {gt`Try again`}
+      </Button>
+    </p>
+  ));
 }
 
 /** The one button a front-page row needs, else its menu. */
@@ -529,14 +618,14 @@ function FrontAction({ entry, yours }: { readonly entry: InstalledEntry; readonl
   const changeable = entry.accounts.filter((account) => account.canChange);
   const asks = changeable.find((account) => account.needsSetup);
   const behind = changeable.filter((account) => account.newVersion !== undefined);
-  const subjectOf = (account: InstalledPlugin) => `${account.targetId} ${account.pluginId}`;
-  const busy = changeable.some((account) => change.isBusy(subjectOf(account)));
+  const update = yours.update(behind);
+  const busy = changeable.some((account) => change.isBusy(accountSubject(account)));
   const sendAll = async (
-    type: "enable" | "disable" | "update" | "remove",
+    type: "enable" | "disable" | "remove",
     accounts: ReadonlyArray<InstalledPlugin>,
   ) => {
     for (const account of accounts) {
-      await change.apply(subjectOf(account), {
+      await change.apply(accountSubject(account), {
         type,
         targetId: account.targetId,
         pluginId: account.pluginId,
@@ -545,19 +634,25 @@ function FrontAction({ entry, yours }: { readonly entry: InstalledEntry; readonl
   };
   if (asks) {
     return (
-      <Button size="compact" variant="outline" onClick={() => yours.setUp(asks)}>
+      <Button
+        size="compact"
+        variant="outline"
+        className="pointer-coarse:h-11"
+        onClick={() => yours.setUp(asks)}
+      >
         {gt`Set up`}
       </Button>
     );
   }
-  if (behind.length > 0) {
+  if (update) {
     return (
       <Button
         size="compact"
         variant="outline"
+        className="pointer-coarse:h-11"
         disabled={busy}
         aria-label={gt`Update ${{ name: entry.name }}`}
-        onClick={() => void sendAll("update", behind)}
+        onClick={update}
       >
         {gt`Update`}
       </Button>
@@ -621,17 +716,20 @@ function FrontSection(props: PluginsPageProps & { readonly kind: Kind }) {
   const loading = installed.data === null && !installed.error;
   return (
     <section aria-labelledby="your-plugins" className="min-w-0">
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-1 flex min-h-7 items-center justify-between gap-2 pointer-coarse:min-h-11">
         <h2 id="your-plugins" className="text-sm font-semibold">
           <T>Your plugins</T>
         </h2>
         {loading ? null : (
-          <Button size="compact" variant="ghost" onClick={showAll}>
+          <Button size="compact" variant="ghost" className="pointer-coarse:h-11" onClick={showAll}>
             <T>Show all</T>
             <ArrowRightIcon aria-hidden className="rtl:rotate-180" />
           </Button>
         )}
       </div>
+      {installed.data === null ? null : (
+        <BrokenAccounts broken={brokenAccounts(installed.data)} onRetry={installed.refresh} />
+      )}
       {installed.data === null ? (
         installed.error ? (
           <LoadFailed
@@ -653,7 +751,7 @@ function FrontSection(props: PluginsPageProps & { readonly kind: Kind }) {
             {entries.slice(0, FRONT_ROWS).map((entry, index) => (
               <Row
                 key={entry.key}
-                className={index >= FRONT_ROWS_NARROW ? "hidden @2xl:flex" : undefined}
+                className={index >= FRONT_ROWS_NARROW ? WIDE_ROW : undefined}
                 icon={yours.icon(entry)}
                 name={entry.name}
                 meta={yours.meta(entry)}
@@ -669,12 +767,14 @@ function FrontSection(props: PluginsPageProps & { readonly kind: Kind }) {
             ))}
           </ul>
           {[
-            { from: FRONT_ROWS_NARROW, className: "@2xl:hidden" },
-            { from: FRONT_ROWS, className: "hidden @2xl:block" },
+            { from: FRONT_ROWS_NARROW, className: "@xl:hidden" },
+            { from: FRONT_ROWS, className: "hidden @xl:block" },
           ].map(({ from, className }) =>
             entries.length > from ? (
               <p key={from} className={cn("mt-2 text-xs text-muted-foreground", className)}>
-                <InlineButton onClick={showAll}>{more(from)}</InlineButton>
+                <InlineButton touchTarget="padded" onClick={showAll}>
+                  {more(from)}
+                </InlineButton>
               </p>
             ) : null,
           )}
@@ -702,8 +802,8 @@ function PluginRow({ entry, yours }: { readonly entry: PluginEntry; readonly you
       account={account}
       accountName={yours.accountName(account.targetId)}
       change={yours.change}
-      hasSettings
       onSetup={() => yours.setUp(account)}
+      onUpdate={yours.update([account])}
       onOpen={yours.openPlugin(entry)}
     />
   );
@@ -722,6 +822,7 @@ function PluginRow({ entry, yours }: { readonly entry: PluginEntry; readonly you
           <Button
             size="compact"
             variant="ghost"
+            className="pointer-coarse:h-11"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
@@ -756,7 +857,7 @@ function PluginRow({ entry, yours }: { readonly entry: PluginEntry; readonly you
 /** Everything this computer has, with its switches. */
 export function YourPluginsPage(props: PluginsPageProps & { readonly kind: Kind }) {
   const gt = useGT();
-  const { canManage, environmentLabel, kind, open } = props;
+  const { canManage, environmentLabel, kind, replace } = props;
   return (
     <div className="@container mx-auto w-full max-w-[90rem] px-5 pt-6 pb-16 sm:px-8">
       <div className="flex flex-wrap items-center gap-3">
@@ -770,15 +871,18 @@ export function YourPluginsPage(props: PluginsPageProps & { readonly kind: Kind 
               value={[kind]}
               onValueChange={(next) => {
                 const [value] = next;
-                if (value === "all") open({ view: "installed" });
+                // The switch only changes what is shown, so Back leaves the page.
+                if (value === "all") replace({ view: "installed" });
                 if (value === "connectors" || value === "skills") {
-                  open({ view: "installed", kind: value });
+                  replace({ view: "installed", kind: value });
                 }
               }}
             >
-              <Toggle value="all">{gt({ context: "plugin filter" })`All`}</Toggle>
-              <Toggle value="connectors">{gt`Connectors`}</Toggle>
-              <Toggle value="skills">{gt`Skills`}</Toggle>
+              <Toggle value="all" className="pointer-coarse:h-11">{gt({
+                context: "plugin filter",
+              })`All`}</Toggle>
+              <Toggle value="connectors" className="pointer-coarse:h-11">{gt`Connectors`}</Toggle>
+              <Toggle value="skills" className="pointer-coarse:h-11">{gt`Skills`}</Toggle>
             </ToggleGroup>
             <AddPluginMenu {...props} />
           </>
@@ -815,7 +919,7 @@ function YourGroups(props: PluginsPageProps & { readonly kind: Kind }) {
     );
   }
   const running = installed.data.running.length;
-  const broken = installed.data.targets.filter((target) => target.state === "failed");
+  const broken = brokenAccounts(installed.data);
   const empty =
     groups.plugins.length + groups.servers.length + groups.found.length + groups.skills.length ===
     0;
@@ -834,11 +938,7 @@ function YourGroups(props: PluginsPageProps & { readonly kind: Kind }) {
               )}`}
             </p>
           ) : null}
-          {broken.map((target) => (
-            <p key={target.id} className="wrap-anywhere">
-              {gt`Couldn't read the plugins of ${{ account: target.name }}. ${{ message: target.message ?? "" }}`}
-            </p>
-          ))}
+          <BrokenAccounts broken={broken} onRetry={installed.refresh} />
           {installed.error ? (
             <LoadFailed
               environmentLabel={props.environmentLabel}

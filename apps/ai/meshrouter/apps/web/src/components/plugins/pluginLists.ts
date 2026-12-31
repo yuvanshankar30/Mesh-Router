@@ -13,7 +13,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useContext, useState } from "react";
 
+import { useDelayedStatus } from "../../hooks/useDelayedStatus";
 import { pluginsEnvironment } from "../../state/plugins";
+import { useEnvironmentQuery } from "../../state/query";
 import type { PluginsSearch } from "./pluginsSearch";
 
 const SECTION_VIEWS: ReadonlySet<unknown> = new Set([
@@ -117,6 +119,48 @@ export function isPluginInstalled(
   ids: ReadonlySet<string>,
 ): boolean {
   return ids.has(item.id) || (item.aliases?.some((alias) => ids.has(alias)) ?? false);
+}
+
+const HOLD_MS = 300;
+
+/**
+ * Which list to draw while the one the address names has no answer yet: the one before, for a
+ * moment, so a quick answer changes the page once and nothing goes blank. `late` once that moment
+ * is over and there is still no answer.
+ */
+export function useHeldSearch(
+  environmentId: EnvironmentId | null,
+  search: PluginsSearch | null,
+): { readonly shown: PluginsSearch | null; readonly late: boolean } {
+  const input = environmentId === null || search === null ? null : { environmentId, search };
+  const results = useEnvironmentQuery(
+    input !== null && showsPluginResults(input.search)
+      ? pluginsEnvironment.search({
+          environmentId: input.environmentId,
+          input: pluginSearchInput(input.search, 0),
+        })
+      : null,
+  );
+  const overview = useEnvironmentQuery(
+    input !== null && !showsPluginResults(input.search)
+      ? pluginsEnvironment.overview({
+          environmentId: input.environmentId,
+          input: { kind: input.search.kind ?? "all" },
+        })
+      : null,
+  );
+  const query = input !== null && showsPluginResults(input.search) ? results : overview;
+  const key = input === null ? "" : `${input.environmentId} ${pluginListKey(input.search)}`;
+  const waiting = input !== null && query.data === null && query.error === null;
+  const late = useDelayedStatus(key, waiting ? "loading" : null, HOLD_MS) !== null && waiting;
+  const [drawn, setDrawn] = useState<{
+    readonly key: string;
+    readonly environmentId: EnvironmentId;
+    readonly search: PluginsSearch;
+  } | null>(null);
+  if (input !== null && (!waiting || late) && drawn?.key !== key) setDrawn({ key, ...input });
+  const held = waiting && !late && drawn?.environmentId === environmentId ? drawn.search : null;
+  return { shown: held ?? search, late };
 }
 
 /** The last value there was, so a list stays on screen while the next one loads. */

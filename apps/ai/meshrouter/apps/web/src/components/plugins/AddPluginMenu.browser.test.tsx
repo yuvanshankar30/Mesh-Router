@@ -272,10 +272,23 @@ it("checks a skill folder, then adds it where the name is free", async () => {
   expect(sent).toEqual([{ type: "skill.add", path: "~/skills/summarize", places: ["shared"] }]);
 });
 
+it("checks a folder on Enter", async () => {
+  const check = vi.fn(() =>
+    Effect.succeed({ name: "a", description: "", files: 1, programs: [], taken: [] }),
+  );
+  await using _app = await openInstalled({ [WS_METHODS.pluginsSkillCheck]: check });
+  await add("Skill from a folder");
+  await userEvent.fill(field("Folder on Render scenarios"), "~/skills/a");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(dialog().getByText("1 file")).toBeVisible();
+  expect(check).toHaveBeenCalledOnce();
+});
+
 it("goes to the connectors to find an MCP server", async () => {
   await using app = await openInstalled();
   await add("Find an MCP server");
   await vi.waitFor(() =>
     expect(app.router.state.location.search).toMatchObject({ kind: "connectors" }),
   );
+  await expect.element(page.getByRole("searchbox", { name: "Search plugins" })).toHaveFocus();
 });

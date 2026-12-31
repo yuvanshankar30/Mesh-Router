@@ -10,12 +10,17 @@ const GROUP_ROWS = 8;
 /** A command longer than this is folded to three lines. */
 const LONG_COMMAND = 180;
 
+/** What one plugin brings: the plugin itself, or another one that comes with it. */
+type Contents = Omit<PluginContents, "dependencies" | "digest">;
+
 interface Row {
   readonly name: string;
   readonly description?: string | undefined;
   /** A command line or address, shown in code type. */
   readonly runs?: string | undefined;
   readonly note?: string | undefined;
+  /** The version on this computer doesn't have it. */
+  readonly added?: boolean | undefined;
 }
 
 interface Group {
@@ -54,7 +59,7 @@ export function mcpContents(mcp: PluginMcpServer): PluginContents {
 const isRemote = (server: PluginContents["mcpServers"][number]) =>
   server.local === false || (server.local === undefined && /^https?:\/\//.test(server.runs ?? ""));
 
-function useGroups(contents: PluginContents): {
+function useGroups(contents: Contents): {
   readonly risky: ReadonlyArray<Group>;
   readonly rest: ReadonlyArray<Group>;
   readonly counts: ReadonlyArray<string>;
@@ -85,6 +90,7 @@ function useGroups(contents: PluginContents): {
     { id: "skills", title: gt`Skills`, rows: contents.skills },
     { id: "commands", title: gt`Commands`, rows: contents.commands },
     { id: "agents", title: gt`Agents`, rows: contents.agents },
+    { id: "workflows", title: gt`Workflows`, rows: contents.workflows ?? [] },
     {
       id: "options",
       title: gt`Asks you for`,
@@ -98,6 +104,7 @@ function useGroups(contents: PluginContents): {
   const skills = contents.skills.length;
   const commands = contents.commands.length;
   const agents = contents.agents.length;
+  const workflows = contents.workflows?.length ?? 0;
   return {
     risky: risky.filter((group) => group.rows.length > 0),
     rest: rest.filter((group) => group.rows.length > 0),
@@ -129,37 +136,115 @@ function useGroups(contents: PluginContents): {
               { one: part`${{ count: agents }} agent`, other: part`${{ count: agents }} agents` },
             )}`,
           ]),
+      ...(workflows === 0
+        ? []
+        : [
+            gt`${plural(
+              { count: workflows },
+              {
+                one: part`${{ count: workflows }} workflow`,
+                other: part`${{ count: workflows }} workflows`,
+              },
+            )}`,
+          ]),
     ],
   };
 }
 
+const rowKey = (group: Group, row: Row) => JSON.stringify([group.id, row.name, row.runs]);
+
 /**
- * What a plugin brings. `consent` is the list a person reads before installing: everything that
- * runs or connects, in full, then only how much else there is.
+ * What a plugin brings, and what the plugins that come with it bring. `consent` is the list a
+ * person reads before installing: everything that runs or connects, in full, then only how much
+ * else there is. With `before`, the version this computer has, what is new is marked.
  */
 export function PluginContentsList({
   contents,
   consent = false,
+  before,
 }: {
   readonly contents: PluginContents;
   readonly consent?: boolean;
+  readonly before?: PluginContents | undefined;
+}) {
+  const gt = useGT();
+  const { dependencies = [], unread = [] } = contents;
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <OnePlugin contents={contents} consent={consent} before={before} />
+      {dependencies.map(({ pluginId, ...own }) => (
+        <section
+          key={pluginId}
+          aria-label={pluginId}
+          className="flex min-w-0 flex-col gap-3 border-s ps-3"
+        >
+          <h3 className="text-sm font-medium wrap-anywhere">
+            {gt`Also installs ${{ plugin: pluginId }}`}
+          </h3>
+          <OnePlugin contents={own} consent={consent} />
+        </section>
+      ))}
+      {unread.length > 0 ? (
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          {gt`Could not be read: ${{ files: unread.join(", ") }}`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const EMPTY: Contents = {
+  complete: true,
+  hooks: [],
+  mcpServers: [],
+  lspServers: [],
+  programs: [],
+  skills: [],
+  commands: [],
+  agents: [],
+  options: [],
+};
+
+function OnePlugin({
+  contents,
+  consent,
+  before,
+}: {
+  readonly contents: Contents;
+  readonly consent: boolean;
+  readonly before?: Contents | undefined;
 }) {
   const gt = useGT();
   const { risky, rest, counts } = useGroups(contents);
+  const old = useGroups(before ?? EMPTY);
+  const had = new Set(
+    [...old.risky, ...old.rest].flatMap((group) => group.rows.map((row) => rowKey(group, row))),
+  );
   if (risky.length === 0 && rest.length === 0) {
     return contents.complete ? (
       <p className="text-sm text-muted-foreground">{gt`It lists nothing that runs or adds a skill.`}</p>
     ) : null;
   }
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <>
       {(consent ? risky : [...risky, ...rest]).map((group) => (
-        <ContentsGroup key={group.id} group={group} full={consent} />
+        <ContentsGroup
+          key={group.id}
+          group={
+            before === undefined
+              ? group
+              : {
+                  ...group,
+                  rows: group.rows.map((row) => ({ ...row, added: !had.has(rowKey(group, row)) })),
+                }
+          }
+          full={consent}
+        />
       ))}
       {consent && counts.length > 0 ? (
         <p className="text-sm text-muted-foreground">{counts.join(", ")}</p>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -181,6 +266,9 @@ function ContentsGroup({ group, full }: { readonly group: Group; readonly full: 
             </span>
             {row.note ? (
               <span className="ms-2 text-xs text-muted-foreground">{row.note}</span>
+            ) : null}
+            {row.added ? (
+              <span className="ms-2 text-xs font-medium">{gt`New in this version`}</span>
             ) : null}
             {row.description ? (
               <span

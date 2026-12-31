@@ -150,7 +150,7 @@ export function PluginToolbar({
               ["skills", gt`Skills`],
             ] as const
           ).map(([value, label]) => (
-            <Toggle key={value} value={value}>
+            <Toggle key={value} value={value} className="sm:h-9 pointer-coarse:h-11">
               {label}
             </Toggle>
           ))}

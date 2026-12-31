@@ -1,6 +1,7 @@
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import type { PluginItem } from "@t3tools/contracts/plugins";
+import { useLocation, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -27,9 +28,16 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { PluginDetailPage } from "./PluginDetailPage";
 import { PluginLibrary, usePluginListTitle } from "./PluginLibrary";
-import { pluginListKey, showsPluginResults } from "./pluginLists";
+import { pluginListKey, showsPluginResults, useHeldSearch } from "./pluginLists";
 import type { PluginsPageProps, PluginsSearch } from "./pluginsSearch";
 import { YourPluginsPage } from "./YourPlugins";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** The list a search was started over, so clearing it goes back there. */
+    readonly pluginSearchOver?: string;
+  }
+}
 
 const VIEWPORT = '[data-slot="scroll-area-viewport"]';
 
@@ -65,14 +73,36 @@ export function PluginsPage() {
     AuthProvidersManageScope,
   );
   const supported = environment?.serverConfig?.environment.capabilities.plugins === true;
-  const go = (next: Omit<PluginsSearch, "env">, replace: boolean) =>
-    void navigate({ to: "/plugins", search: { env: search.env, ...next }, replace });
-
+  const router = useRouter();
+  const searchOver = useLocation({ select: ({ state }) => state.pluginSearchOver });
   const [places] = useState(scrollPlaces);
-  const open = (next: Omit<PluginsSearch, "env">) => {
+  const [rows] = useState(() => new Map<string, PluginItem>());
+  const go = (next: Omit<PluginsSearch, "env">, over?: string) => {
     // A list opened forward starts at its top; an item over a list leaves it where it is.
     if (next.item === undefined) places.forget(pluginListKey(next));
-    go(next, false);
+    void navigate({
+      to: "/plugins",
+      search: { env: search.env, ...next },
+      state: over === undefined ? {} : { pluginSearchOver: over },
+    });
+  };
+  const open = (next: Omit<PluginsSearch, "env">, row?: PluginItem) => {
+    if (row) rows.set(row.id, row);
+    go(next);
+  };
+  const replace = (next: Omit<PluginsSearch, "env">) =>
+    void navigate({
+      to: "/plugins",
+      search: { env: search.env, ...next },
+      replace: true,
+      state: true,
+    });
+  /** The first letter is a step Back undoes, the rest replace it, and clearing it undoes it. */
+  const searchFor = (next: Omit<PluginsSearch, "env">) => {
+    const under = pluginListKey({ ...next, q: undefined });
+    if (next.q === undefined && searchOver === under) router.history.back();
+    else if (next.q !== undefined && search.q === undefined) go(next, under);
+    else replace(next);
   };
 
   // The list under a detail page or "Your plugins" stays mounted, so Back finds it as it was.
@@ -80,6 +110,10 @@ export function PluginsPage() {
   const [under, setUnder] = useState<PluginsSearch | null>(over ? null : search);
   if (!over && (under === null || pluginListKey(under) !== pluginListKey(search))) setUnder(search);
   const list = over ? under : search;
+  const { shown, late } = useHeldSearch(
+    environment && supported ? environment.environmentId : null,
+    list,
+  );
 
   const page: PluginsPageProps | null = environment
     ? {
@@ -87,6 +121,7 @@ export function PluginsPage() {
         environmentLabel: environment.label,
         canManage,
         open,
+        replace,
       }
     : null;
 
@@ -112,7 +147,7 @@ export function PluginsPage() {
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="border-b">
+        <WorkspacePageHeader electron={isElectron} className={cn(!front && "border-b")}>
           {page !== null && !front ? (
             <WorkspaceBreadcrumb ariaLabel={gt`Plugins breadcrumb`} className="flex-1">
               <WorkspaceBreadcrumbItem>
@@ -126,7 +161,7 @@ export function PluginsPage() {
               </WorkspaceBreadcrumbItem>
               <WorkspaceBreadcrumbSeparator />
               <WorkspaceBreadcrumbItem current>
-                {supported ? <CurrentName page={page} search={search} /> : null}
+                {supported ? <CurrentName page={page} search={search} rows={rows} /> : null}
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
           ) : (
@@ -184,17 +219,19 @@ export function PluginsPage() {
             </Message>
           ) : (
             <>
-              {list === null ? null : (
+              {list === null || shown === null ? null : (
                 <KeptScroll
                   key={page.environmentId}
-                  listKey={pluginListKey(list)}
+                  listKey={pluginListKey(shown)}
                   places={places}
                   hidden={over}
                 >
                   <PluginLibrary
                     {...page}
                     search={list}
-                    replace={(next) => go(next, true)}
+                    shown={shown}
+                    late={late}
+                    searchFor={searchFor}
                     hidden={over}
                     footer={offlineRows}
                   />
@@ -207,7 +244,7 @@ export function PluginsPage() {
                   observeContent
                 >
                   {search.item !== undefined ? (
-                    <PluginDetailPage {...page} itemId={search.item} />
+                    <PluginDetailPage {...page} itemId={search.item} row={rows.get(search.item)} />
                   ) : (
                     <YourPluginsPage {...page} kind={search.kind ?? "all"} />
                   )}
@@ -229,9 +266,11 @@ function Message({ children }: { readonly children: ReactNode }) {
 function CurrentName({
   page,
   search,
+  rows,
 }: {
   readonly page: PluginsPageProps;
   readonly search: PluginsSearch;
+  readonly rows: ReadonlyMap<string, PluginItem>;
 }) {
   const { environmentId } = page;
   // Both are queries the page under this one already makes.
@@ -246,7 +285,7 @@ function CurrentName({
   const title = usePluginListTitle(search, overview?.categories ?? []);
   return (
     <WorkspaceBreadcrumbText>
-      <bdi>{search.item === undefined ? title : (item?.name ?? "")}</bdi>
+      <bdi>{search.item === undefined ? title : (item ?? rows.get(search.item))?.name}</bdi>
     </WorkspaceBreadcrumbText>
   );
 }
@@ -264,14 +303,26 @@ function KeptScroll({
   readonly children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const pressed = useRef<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll place of a DOM node
   useLayoutEffect(() => {
     const viewport = root.current?.querySelector(VIEWPORT);
     if (viewport) viewport.scrollTop = places.of(listKey);
   }, [listKey, places]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the focus of a DOM node
+  useLayoutEffect(() => {
+    // The page over this one is gone, and the focus with it: it returns to what opened that page.
+    const focused = document.activeElement ?? document.body;
+    if (!hidden && (focused === document.body || root.current?.contains(focused))) {
+      pressed.current?.focus({ preventScroll: true });
+    }
+  }, [hidden]);
   return (
     <div
       ref={root}
+      onClickCapture={(event) => {
+        pressed.current = (event.target as HTMLElement).closest("button");
+      }}
       // Invisible, not removed: its rows and scroll place wait for Back.
       className={cn("absolute inset-0", hidden && "invisible")}
       onScrollCapture={(event) => {

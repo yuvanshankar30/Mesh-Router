@@ -126,11 +126,12 @@ export function SkillDialog({
                   onChange={(event) => setPath(event.target.value)}
                 />
               </label>
+              {/* Enter presses the form's first submit button: this one until the folder is read. */}
               <Button
-                type="button"
+                type={skill ? "button" : "submit"}
                 variant="outline"
                 disabled={checking || trimmed === ""}
-                onClick={() => void look()}
+                onClick={skill ? () => void look() : undefined}
               >
                 <T>Check</T>
               </Button>

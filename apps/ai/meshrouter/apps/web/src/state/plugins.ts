@@ -54,6 +54,7 @@ export const pluginsEnvironment = {
     tag: WS_METHODS.pluginsInspect,
     staleTimeMs: 60 * 60_000,
     idleTtlMs: 10 * 60_000,
+    refreshTrigger: ({ environmentId }) => libraryRevision(environmentId),
   }),
   icons: createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
     label: "environment-data:plugins:icons",
@@ -95,7 +96,7 @@ export const pluginsEnvironment = {
     onSettled: ({ environmentId, input }, registry) =>
       Effect.andThen(
         bump(registry, installedRevision(environmentId)),
-        input.type.startsWith("marketplace.") || input.type === "install"
+        input.type.startsWith("marketplace.") || input.type === "install" || input.type === "update"
           ? bump(registry, libraryRevision(environmentId))
           : Effect.void,
       ),

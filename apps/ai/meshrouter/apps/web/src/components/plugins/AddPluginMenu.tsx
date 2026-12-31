@@ -13,9 +13,7 @@ type Adding = "address" | "command" | "marketplace" | "skill";
 
 /** Puts the cursor in the library's search field once the list it belongs to is drawn. */
 function focusSearch(tries = 20): void {
-  const field = document.querySelector<HTMLInputElement>(
-    'input[data-plugins-search], [data-plugins-search] input, input[type="search"]',
-  );
+  const field = document.querySelector<HTMLInputElement>("input[data-plugins-search]");
   if (field) field.focus();
   else if (tries > 0) window.requestAnimationFrame(() => focusSearch(tries - 1));
 }

@@ -1,4 +1,9 @@
-import type { PluginDetail, PluginTarget } from "@t3tools/contracts/plugins";
+import type {
+  InstalledPlugin,
+  PluginDetail,
+  PluginItem,
+  PluginTarget,
+} from "@t3tools/contracts/plugins";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { offersMcpSignIn } from "@t3tools/client-runtime/tools-settings";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react";
@@ -17,7 +22,9 @@ import { PluginIcon, usePluginIcons } from "./PluginIcon";
 import { PluginOptionsDialog } from "./PluginOptionsDialog";
 import type { PluginsPageProps } from "./pluginsSearch";
 import { pluginTypeLabel } from "./pluginText";
+import { UpdateDialog } from "./UpdateDialog";
 import { useInstalled, usePluginChange, useSettingsChange, useSlow } from "./usePluginChange";
+import { usePluginLook } from "./usePluginLook";
 import { PluginAccountControls } from "./YourPlugins";
 
 const PAGE = "@container mx-auto w-full max-w-[72rem] px-5 pt-6 pb-16 sm:px-8";
@@ -34,13 +41,19 @@ const BLOCKED = {
   agent: msg("It is made for another agent."),
 } as const;
 
+type ItemPageProps = PluginsPageProps & {
+  readonly itemId: string;
+  /** The row that was opened, to show until the computer has said the rest. */
+  readonly row?: PluginItem | undefined;
+};
+
 /** One plugin's or MCP server's own page. */
-export function PluginDetailPage(props: PluginsPageProps & { readonly itemId: string }) {
+export function PluginDetailPage(props: ItemPageProps) {
   // A new item starts with nothing open and nothing remembered.
   return <ItemPage key={`${props.environmentId} ${props.itemId}`} {...props} />;
 }
 
-function ItemPage(props: PluginsPageProps & { readonly itemId: string }) {
+function ItemPage({ row, ...props }: ItemPageProps) {
   const { environmentId, itemId, open, environmentLabel } = props;
   const gt = useGT();
   const detail = useEnvironmentQuery(
@@ -53,6 +66,7 @@ function ItemPage(props: PluginsPageProps & { readonly itemId: string }) {
         {...props}
         detail={detail.data}
         reloading={detail.isPending}
+        reloadError={detail.error}
         onReload={detail.refresh}
       />
     );
@@ -83,6 +97,18 @@ function ItemPage(props: PluginsPageProps & { readonly itemId: string }) {
       </div>
     );
   }
+  if (row !== undefined) {
+    return (
+      <div className={PAGE} aria-busy>
+        <ItemHeader environmentId={environmentId} item={row} />
+        {row.description ? (
+          <p dir="auto" className="mt-5 max-w-[70ch] text-sm wrap-anywhere">
+            {row.description}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className={PAGE} aria-hidden>
       {slow ? (
@@ -98,6 +124,48 @@ function ItemPage(props: PluginsPageProps & { readonly itemId: string }) {
   );
 }
 
+function ItemHeader({
+  environmentId,
+  item,
+  action = null,
+}: {
+  readonly environmentId: PluginsPageProps["environmentId"];
+  readonly item: PluginItem;
+  readonly action?: ReactNode;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const icons = usePluginIcons(environmentId, [item.id]);
+  const by = item.publisher ?? item.repository;
+  const meta = [
+    pluginTypeLabel(item, m),
+    by === undefined ? null : gt`By ${{ publisher: by }}`,
+    item.kind === "mcp"
+      ? gt`for every agent`
+      : item.agents.length > 0
+        ? gt`for ${{ agents: item.agents.map(agentName).join(", ") }}`
+        : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <header className="flex flex-wrap items-start gap-4">
+      <PluginIcon name={item.name} icon={icons[item.id]} className="size-16 text-2xl" />
+      <div className="min-w-0 flex-1">
+        <h1 dir="auto" className="text-2xl font-semibold wrap-anywhere">
+          {item.name}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{meta}</p>
+      </div>
+      {action === null ? null : (
+        <div className="flex w-full flex-wrap items-center gap-2 *:data-[slot=button]:flex-1 @2xl:w-auto @2xl:*:data-[slot=button]:flex-none">
+          {action}
+        </div>
+      )}
+    </header>
+  );
+}
+
 function Item({
   environmentId,
   environmentLabel,
@@ -105,32 +173,35 @@ function Item({
   itemId,
   detail,
   reloading,
+  reloadError,
   onReload,
 }: PluginsPageProps & {
   readonly itemId: string;
   readonly detail: PluginDetail;
   readonly reloading: boolean;
+  readonly reloadError: string | null;
   readonly onReload: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { item } = detail;
   const plugin = item.kind === "plugin";
-  const unknown = plugin && (detail.contents === null || !detail.contents.complete);
-  // Looking into the files makes the computer fetch them, so only for a person who may install.
-  const inspect = useEnvironmentQuery(
-    canManage && unknown
-      ? pluginsEnvironment.inspect({ environmentId, input: { id: itemId } })
-      : null,
-  );
-  const contents = detail.mcp ? mcpContents(detail.mcp) : (inspect.data ?? detail.contents);
-  const reading = canManage && unknown && inspect.data === null && inspect.error === null;
-  const readingSlow = useSlow(reading);
+  const look = usePluginLook({
+    environmentId,
+    itemId,
+    detail,
+    detailPending: reloading,
+    detailError: reloadError,
+    canManage,
+    onReload,
+  });
+  const contents = detail.mcp ? mcpContents(detail.mcp) : look.contents;
+  const readingSlow = useSlow(plugin && look.reading);
   const installed = useInstalled(environmentId, canManage, { poll: true });
   const change = usePluginChange(environmentId);
   const { settings } = useSettingsChange(environmentId);
-  const icons = usePluginIcons(environmentId, [itemId]);
   const [installing, setInstalling] = useState(false);
+  const [updating, setUpdating] = useState<InstalledPlugin | null>(null);
   const [adding, setAdding] = useState<"add" | "edit" | null>(null);
   const [setup, setSetup] = useState<{
     readonly targetId: ProviderInstanceId;
@@ -153,9 +224,9 @@ function Item({
     ...(item.aliases ?? []),
     ...has.map((entry) => entry.pluginId),
   ]);
-  const running =
-    change.isBusy(item.id) ||
-    installed.data?.running.some((entry) => subjects.has(entry.subject)) === true;
+  const running = change.isBusy(item.id)
+    ? "install"
+    : installed.data?.running.find((entry) => subjects.has(entry.subject))?.action;
   const everyAccount =
     installed.data !== null &&
     detail.targets.length > 0 &&
@@ -195,31 +266,21 @@ function Item({
         <T context="button, adds an MCP server">Add</T>
       </Button>
     )
-  ) : running ? (
-    <Button disabled>
-      <T>Installing…</T>
-    </Button>
+  ) : running !== undefined ? (
+    <Button disabled>{running === "install" ? <T>Installing…</T> : <T>Working…</T>}</Button>
   ) : everyAccount ? null : (
     <Button
       disabled={installed.data === null || eligible.length === 0}
-      onClick={() => setInstalling(true)}
+      onClick={() => {
+        setInstalling(true);
+        // Files at no fixed commit may be other ones than those read earlier.
+        if (detail.commit === undefined && !look.pending) look.refresh();
+      }}
     >
       <T>Install</T>
     </Button>
   );
 
-  const by = item.publisher ?? item.repository;
-  const meta = [
-    pluginTypeLabel(item, m),
-    by === undefined ? null : gt`By ${{ publisher: by }}`,
-    item.kind === "mcp"
-      ? gt`for every agent`
-      : item.agents.length > 0
-        ? gt`for ${{ agents: item.agents.map(agentName).join(", ") }}`
-        : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const description = detail.description ?? item.description;
   const reason = unsupported
     ? m(UNSUPPORTED[unsupported])
@@ -229,20 +290,7 @@ function Item({
 
   return (
     <div className={PAGE}>
-      <header className="flex flex-wrap items-start gap-4">
-        <PluginIcon name={item.name} icon={icons[itemId]} className="size-16 text-2xl" />
-        <div className="min-w-0 flex-1">
-          <h1 dir="auto" className="text-2xl font-semibold wrap-anywhere">
-            {item.name}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{meta}</p>
-        </div>
-        {action === null ? null : (
-          <div className="flex w-full flex-wrap items-center gap-2 *:data-[slot=button]:flex-1 @2xl:w-auto @2xl:*:data-[slot=button]:flex-none">
-            {action}
-          </div>
-        )}
-      </header>
+      <ItemHeader environmentId={environmentId} item={item} action={action} />
       {reason ? <p className="mt-3 text-sm text-muted-foreground">{reason}</p> : null}
       {canManage ? null : (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -265,7 +313,12 @@ function Item({
                 installed.error ? (
                   <p role="alert" className="text-sm text-muted-foreground wrap-anywhere">
                     {gt`Couldn't load what is on ${{ computer: environmentLabel }}. ${{ message: installed.error }}`}{" "}
-                    <Button size="compact" variant="outline" onClick={installed.refresh}>
+                    <Button
+                      size="compact"
+                      variant="outline"
+                      className="pointer-coarse:h-11"
+                      onClick={installed.refresh}
+                    >
                       <T>Try again</T>
                     </Button>
                   </p>
@@ -294,7 +347,7 @@ function Item({
                           ? gt`Update ${{ program }} first.`
                           : account?.state === "failed"
                             ? (account.message ?? gt`That didn't work.`)
-                            : target.blocked !== undefined
+                            : target.blocked !== undefined && blocked === undefined
                               ? m(BLOCKED[target.blocked])
                               : gt`Not installed`;
                     return (
@@ -322,7 +375,7 @@ function Item({
                             account={entry}
                             accountName={name}
                             change={change}
-                            hasSettings={(contents?.options.length ?? 0) > 0}
+                            onUpdate={() => setUpdating(entry)}
                             onSetup={() =>
                               setSetup({ targetId: entry.targetId, pluginId: entry.pluginId })
                             }
@@ -339,20 +392,26 @@ function Item({
             <h2 className="mb-3 text-sm font-semibold">
               <T>What it brings</T>
             </h2>
-            {reading ? (
+            {plugin && look.reading ? (
               <p className="mb-3 min-h-5 text-sm text-muted-foreground" aria-live="polite">
                 {readingSlow ? gt`Reading its files…` : null}
               </p>
             ) : null}
-            {inspect.error && inspect.data === null ? (
+            {/* A plugin made by a command has no files to read; the line on top says so. */}
+            {plugin && canManage && look.error !== null && blocked !== "command" ? (
               <p role="alert" className="mb-3 text-sm text-muted-foreground wrap-anywhere">
-                {gt`Couldn't read its files. ${{ message: inspect.error }}`}{" "}
-                <Button size="compact" variant="outline" onClick={inspect.refresh}>
+                {gt`Couldn't read its files. ${{ message: look.error }}`}{" "}
+                <Button
+                  size="compact"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  onClick={look.refresh}
+                >
                   <T>Try again</T>
                 </Button>
               </p>
             ) : null}
-            {!canManage && unknown ? (
+            {!canManage && plugin && detail.contents?.complete !== true ? (
               <p className="mb-3 text-sm text-muted-foreground">
                 <T>People who can change this computer see what is inside.</T>
               </p>
@@ -365,19 +424,25 @@ function Item({
       {installing ? (
         <InstallDialog
           environmentLabel={environmentLabel}
+          name={item.name}
           detail={detail}
-          contents={contents}
-          reading={reading}
-          readError={inspect.data === null ? inspect.error : null}
-          reloading={reloading || inspect.isPending}
+          look={look}
           accounts={eligible}
           change={change}
-          onReload={() => {
-            onReload();
-            inspect.refresh();
-          }}
           onSetup={(targetId, pluginId) => setSetup({ targetId, pluginId })}
           onClose={() => setInstalling(false)}
+        />
+      ) : null}
+      {updating ? (
+        <UpdateDialog
+          environmentId={environmentId}
+          environmentLabel={environmentLabel}
+          itemId={itemId}
+          accounts={[updating]}
+          accountName={(id) => targetOf(id)?.name ?? id}
+          change={change}
+          onSetup={(targetId, pluginId) => setSetup({ targetId, pluginId })}
+          onClose={() => setUpdating(null)}
         />
       ) : null}
       {adding && detail.mcp?.transport ? (

@@ -14,15 +14,15 @@ import { pluginAgentName, pluginTypeLabel } from "./pluginText";
 
 /** One, two, three or four columns, by the width of the page's box and not of the window. */
 export const PLUGIN_GRID_CLASS =
-  "grid grid-cols-1 gap-x-8 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4";
+  "grid grid-cols-1 gap-x-8 @xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4";
 
 /**
  * How many of a section's items are drawn: `wide` of them, and only `narrow` in one column.
  * Both pairs the front page uses, written out so the styles exist.
  */
 export const PLUGIN_SECTION_LIMITS = {
-  large: { wide: 12, narrow: 6, className: "nth-[n+7]:hidden @2xl:nth-[n+7]:block" },
-  small: { wide: 8, narrow: 4, className: "nth-[n+5]:hidden @2xl:nth-[n+5]:block" },
+  large: { wide: 12, narrow: 6, className: "nth-[n+7]:hidden @xl:nth-[n+7]:block" },
+  small: { wide: 8, narrow: 4, className: "nth-[n+5]:hidden @xl:nth-[n+5]:block" },
 } as const;
 
 export interface PluginRowsProps {

@@ -35,6 +35,7 @@ vi.mock(import("../../state/session"), async (original) => {
 vi.mock("./PluginLibrary", async () => {
   const { YourPluginsSection } = await import("./YourPlugins");
   return {
+    usePluginListTitle: () => null,
     PluginLibrary: (props: PluginsPageProps) => (
       <div className="@container px-8 py-6">
         <YourPluginsSection {...props} kind="all" />
@@ -163,6 +164,134 @@ it("lists what needs something first and names the rest in one line", async () =
   await expect.element(button("Delta, Epsilon, Eta and 4 more")).toBeVisible();
 });
 
+it("holds the place of the rows it waits for, in every column", async () => {
+  let answer = (_value: PluginsInstalled) => {};
+  const waiting = new Promise<PluginsInstalled>((resolve) => (answer = resolve));
+  await using _app = await openPlugins("/plugins", {
+    [WS_METHODS.pluginsInstalled]: () => Effect.promise(() => waiting),
+  });
+  const section = () =>
+    document.querySelector<HTMLElement>('section[aria-labelledby="your-plugins"]')!;
+  await vi.waitFor(() =>
+    expect(section().querySelector("[data-your-plugins-loading]")).not.toBeNull(),
+  );
+  const grid = () => section().querySelector<HTMLElement>("[data-your-plugins-loading], ul")!;
+  const before = grid().getBoundingClientRect();
+  answer(
+    installed({
+      plugins: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta"].map((name) =>
+        plugin(name),
+      ),
+    }),
+  );
+  await expect.element(page.getByText("Alpha", { exact: true })).toBeVisible();
+  const after = grid().getBoundingClientRect();
+  expect([after.top, after.height]).toEqual([before.top, before.height]);
+});
+
+it("says on the front page too which account could not be read", async () => {
+  let asked = 0;
+  await using _app = await openPlugins("/plugins", {
+    [WS_METHODS.pluginsInstalled]: () => {
+      asked++;
+      return Effect.succeed(
+        installed({
+          targets: [{ ...installed().targets[0]!, state: "failed", message: "It did not answer." }],
+        }),
+      );
+    },
+  });
+  await expect
+    .element(page.getByText("Couldn't read the plugins of Claude. It did not answer."))
+    .toBeVisible();
+  const before = asked;
+  await button("Try again").click();
+  await vi.waitFor(() => expect(asked).toBe(before + 1));
+});
+
+it("asks before it updates from a row", async () => {
+  const sent: Array<PluginsChange> = [];
+  const files = { complete: true, hooks: [], mcpServers: [], lspServers: [], programs: [] };
+  const contents = { ...files, skills: [], commands: [], agents: [], options: [] };
+  await using _app = await openPlugins("/plugins", {
+    [WS_METHODS.pluginsInstalled]: succeed(
+      installed({ plugins: [plugin("Alpha", { version: "1.0.0", newVersion: "2.0.0" })] }),
+    ),
+    [WS_METHODS.pluginsDetail]: succeed({
+      item: { id: "plugin:alpha@example-tools", kind: "plugin", name: "Alpha", agents: [] },
+      commit: "a".repeat(40),
+      links: {},
+      targets: [{ targetId: claude }],
+      contents: { ...contents, commit: "a".repeat(40), digest: "claudeAgent:new" },
+    }),
+    [WS_METHODS.pluginsInspect]: succeed(contents),
+    [WS_METHODS.pluginsChange]: (input: never) => {
+      sent.push(input);
+      return Effect.succeed({ results: [{ targetId: claude, ok: true }], connect: [] });
+    },
+  });
+  await button("Update Alpha").click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText("From version 1.0.0 to 2.0.0. For Claude.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await dialog.getByRole("button", { name: "Update" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(sent).toEqual([
+    {
+      type: "update",
+      targetId: claude,
+      pluginId: "alpha@example-tools",
+      seen: "claudeAgent:new",
+    },
+  ]);
+});
+
+it("changes what it shows without a step for Back", async () => {
+  await using app = await openPlugins("/plugins", {
+    [WS_METHODS.pluginsInstalled]: succeed(many),
+  });
+  await button("Show all").click();
+  await button("Connectors").click();
+  await button("Skills").click();
+  await vi.waitFor(() =>
+    expect(app.router.state.location.search).toMatchObject({ kind: "skills" }),
+  );
+  app.router.history.back();
+  await expect.element(button("Set up")).toBeVisible();
+  expect(app.router.state.location.search).not.toHaveProperty("view", "installed");
+});
+
+it("lists servers found in the agents, to take over or switch off", async () => {
+  const patches: Array<unknown> = [];
+  await using _app = await openPlugins("/plugins?view=installed", {
+    [WS_METHODS.pluginsInstalled]: succeed(installed()),
+    [WS_METHODS.toolsAgentMcpServers]: succeed({
+      servers: [
+        {
+          name: "gravel",
+          sources: [{ driver: "codex", scope: "user" }],
+          transport: { type: "http", url: "https://example.com/gravel", headers: [] },
+        },
+      ],
+    }),
+    [WS_METHODS.serverUpdateSettings]: (input: never) => {
+      patches.push((input as { readonly patch: unknown }).patch);
+      return Effect.succeed({});
+    },
+  });
+  await expect.element(page.getByRole("region", { name: "Found in your agents" })).toBeVisible();
+  await button("More for gravel").click();
+  await page.getByRole("menuitem", { name: "Turn off" }).click();
+  await vi.waitFor(() =>
+    expect(patches).toEqual([{ setAgentMcpServerOff: { name: "gravel", off: true } }]),
+  );
+  await button("More for gravel").click();
+  await page.getByRole("menuitem", { name: "Use for every agent" }).click();
+  await expect
+    .element(page.getByRole("dialog").getByRole("textbox", { name: /^Name/ }))
+    .toHaveValue("gravel");
+});
+
 it("goes to the full list from Show all", async () => {
   await using app = await openPlugins("/plugins", {
     [WS_METHODS.pluginsInstalled]: succeed(many),
@@ -193,7 +322,8 @@ it("says when the list can't be loaded, and tries again", async () => {
   await expect
     .element(page.getByText("Couldn't load what is on Render scenarios. Claude did not answer."))
     .toBeVisible();
-  fail = false;
+  // The list may be asked for twice while the app starts, so it works from the press on.
+  document.addEventListener("click", () => (fail = false), { capture: true, once: true });
   await button("Try again").click();
   await expect.element(page.getByText("Alpha", { exact: true })).toBeVisible();
 });

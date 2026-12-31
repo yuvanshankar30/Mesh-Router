@@ -225,6 +225,9 @@ it("draws the sections that have something, marks what is installed and fits the
   await vi.waitFor(() => expect(columns(popular)).toBe(3));
   await page.viewport(1000, 900);
   await vi.waitFor(() => expect(columns(popular)).toBe(2));
+  // A tablet held upright has room for two as well.
+  await page.viewport(700, 900);
+  await vi.waitFor(() => expect(columns(popular)).toBe(2));
   await page.viewport(375, 800);
   await vi.waitFor(() => expect(columns(popular)).toBe(1));
   expect(drawn(`${popular} [data-plugin-row]`)).toBe(6);
@@ -262,6 +265,7 @@ it("shows a list in full and finds it again, rows and place, after a detail page
   app.router.history.back();
   await expect.element(row("Result 120")).toBeVisible();
   expect(viewport().scrollTop).toBe(700);
+  await expect.element(row("Result 30")).toHaveFocus();
 });
 
 it("searches as you type, with one step for Back, and asks the registry from three letters", async () => {
@@ -296,8 +300,11 @@ it("searches as you type, with one step for Back, and asks the registry from thr
 
   await userEvent.fill(searchbox(), "zzz");
   await expect.element(text("Nothing found for “zzz”.")).toBeVisible();
+  expect(app.router.history.location.state.__TSR_index).toBe(1);
   await userEvent.click(page.getByRole("button", { name: "Clear search" }));
   await expect.element(heading("Popular plugins")).toBeVisible();
+  // The search is undone, so the next Back leaves the page and not a second front page.
+  expect(app.router.history.location.state.__TSR_index).toBe(0);
 });
 
 it("keeps a filter as a chip and takes it off again", async () => {
@@ -364,6 +371,50 @@ it("says what a computer without an agent with plugins can still do", async () =
     .toBeVisible();
   expect(document.body.textContent).not.toContain("Categories");
   expect(document.body.textContent).not.toContain("On this computer");
+  await userEvent.click(page.getByRole("button", { name: "Add an MCP server" }));
+  await expect.element(page.getByRole("dialog").getByText(/^Address/)).toBeVisible();
+});
+
+it("keeps the page until the next list is there, and shows an opened row at once", async () => {
+  using _library = library();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  using _search = answerRpc(WS_METHODS.pluginsSearch, () =>
+    Effect.promise(() => held).pipe(Effect.as({ items: items("Result", 3), total: 3 })),
+  );
+  using _detail = answerRpc(WS_METHODS.pluginsDetail, () => Effect.never);
+  await page.viewport(1400, 900);
+  await using app = await openApp("/plugins");
+  await expect.element(heading("Popular plugins")).toBeVisible();
+
+  const blank: Array<string> = [];
+  const watcher = new MutationObserver(() => {
+    if (!document.querySelector("[data-plugin-row], [data-plugin-skeletons]")) {
+      blank.push(app.router.history.location.href);
+    }
+  });
+  watcher.observe(document.body, { childList: true, subtree: true });
+  await userEvent.click(page.getByRole("button", { name: "Show all: Popular plugins" }));
+  await vi.waitFor(() => expect(app.router.history.location.search).toContain("view=popular"));
+  expect(document.querySelector('[data-plugin-section="popular"]')).not.toBeNull();
+  // Past a moment the list itself comes, with grey rows.
+  await vi.waitFor(() => expect(document.querySelector("[data-plugin-skeletons]")).not.toBeNull());
+  release();
+  await expect.element(row("Result 1")).toBeVisible();
+  watcher.disconnect();
+  expect(blank).toEqual([]);
+
+  await userEvent.click(row("Result 2"));
+  await expect.element(page.getByRole("heading", { name: "Result 2", level: 1 })).toBeVisible();
+});
+
+it("says that connectors nobody has looked into are listed under All", async () => {
+  using _library = library({ ...OVERVIEW, unknown: 7 });
+  await page.viewport(1400, 900);
+  await using _app = await openApp("/plugins?kind=connectors");
+  await expect
+    .element(text("What 7 more plugins bring is not known yet. They are listed under All."))
+    .toBeVisible();
 });
 
 it("asks an older computer nothing", async () => {

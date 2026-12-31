@@ -22,7 +22,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
-import { AddPluginMenu } from "./AddPluginMenu";
+import { McpServerDialog } from "./McpServerDialog";
 import { pluginCategoryIcon, pluginCategoryName } from "./pluginCategories";
 import {
   installedPluginIds,
@@ -95,21 +95,27 @@ export function usePluginListTitle(
 /** The front page, the results and every "Show all" list. */
 export function PluginLibrary({
   search,
-  replace,
+  shown,
+  late,
+  searchFor,
   hidden = false,
   footer,
   ...page
 }: PluginsPageProps & {
   readonly search: PluginsSearch;
-  /** Changes the query or a filter without a new step for Back. */
-  readonly replace: (next: Omit<PluginsSearch, "env">) => void;
+  /** The list to draw: the one before while this one's answer is only a moment away. */
+  readonly shown: PluginsSearch;
+  /** That moment is over, and there is still no answer. */
+  readonly late: boolean;
+  /** Changes what is searched for. Clearing the search goes back to where it started. */
+  readonly searchFor: (next: Omit<PluginsSearch, "env">) => void;
   /** Kept mounted under another page, so it must not move the address. */
   readonly hidden?: boolean;
   readonly footer?: ReactNode;
 }) {
   const gt = useGT();
-  const { environmentId, environmentLabel, canManage, open } = page;
-  const kind = search.kind ?? "all";
+  const { environmentId, environmentLabel, canManage, open, replace } = page;
+  const kind = shown.kind ?? "all";
   const overviewQuery = useEnvironmentQuery(
     pluginsEnvironment.overview({ environmentId, input: { kind } }),
   );
@@ -119,7 +125,7 @@ export function PluginLibrary({
   );
   const installed = installedPluginIds(installedQuery.data?.plugins ?? []);
   const denied = useEnvironmentScopeDenied(environmentId, AuthProvidersManageScope);
-  const title = usePluginListTitle(search, overview?.categories ?? []);
+  const title = usePluginListTitle(shown, overview?.categories ?? []);
 
   // The field follows what is typed; the address follows the field.
   const [draft, setDraft] = useState(search.q ?? "");
@@ -131,9 +137,7 @@ export function PluginLibrary({
   const { env: _env, item: _item, ...current } = search;
   const submitQuery = useEffectEvent((q: string | undefined) => {
     // A query searches everything, so it leaves a section or a page of tiles.
-    const next = { ...current, q, view: q === undefined ? current.view : undefined };
-    // The first letter is a step Back undoes; the rest replace it.
-    (current.q === undefined ? open : replace)(next);
+    searchFor({ ...current, q, view: q === undefined ? current.view : undefined });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a debounce timer for the address
   useEffect(() => {
@@ -143,7 +147,7 @@ export function PluginLibrary({
     return () => clearTimeout(timer);
   }, [draft, search.q, hidden]);
 
-  const openItem = (item: PluginItem) => open({ ...current, item: item.id });
+  const openItem = (item: PluginItem) => open({ ...current, item: item.id }, item);
   const front = !showsPluginResults(search) && search.view === undefined;
   const change = (next: PluginFilterChange) => {
     // Picking a filter on the front page is a step; the switch and later changes are not.
@@ -165,17 +169,17 @@ export function PluginLibrary({
     }
   };
 
-  const results = showsPluginResults(search);
+  const results = showsPluginResults(shown);
   const noAgents = overview !== null && overview.sources.length === 0;
-  // Grey rows wait 300 ms, and go as soon as there is something to say.
-  const waiting = overview === null && overviewQuery.isPending;
-  const slow = useDelayedStatus(environmentId, waiting ? "loading" : null, 300) !== null;
-  const loading = waiting && slow;
+  // Grey rows wait for `late`, and go as soon as there is something to say.
+  const loading = late && overview === null && overviewQuery.isPending;
+  // The front page of another kind, still on screen past that moment.
+  const old = overview !== null && overviewQuery.data === null && overviewQuery.isPending;
   const stale = overview?.sources.filter((source) => source.state !== "fresh") ?? [];
   const bothAgents = (overview?.sources.length ?? 0) > 1;
 
   return (
-    <div className="@container mx-auto flex w-full max-w-[90rem] flex-col px-5 pt-6 pb-16 sm:px-8">
+    <div className="@container mx-auto flex w-full max-w-[90rem] flex-col px-5 pt-2 pb-16 sm:px-8">
       <div className="flex items-center gap-3">
         <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold text-foreground">
           {gt`Plugins`}
@@ -222,7 +226,12 @@ export function PluginLibrary({
               <Note
                 key={source.driver}
                 action={
-                  <Button size="sm" variant="ghost" onClick={() => void runRefresh()}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="pointer-coarse:h-11"
+                    onClick={() => void runRefresh()}
+                  >
                     {gt`Retry`}
                   </Button>
                 }
@@ -237,7 +246,12 @@ export function PluginLibrary({
         {overview === null && overviewQuery.error !== null ? (
           <Note
             action={
-              <Button size="sm" variant="outline" onClick={overviewQuery.refresh}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={overviewQuery.refresh}
+              >
                 {gt`Retry`}
               </Button>
             }
@@ -248,27 +262,28 @@ export function PluginLibrary({
         {results ? (
           <Results
             environmentId={environmentId}
-            search={search}
+            search={shown}
+            late={late}
             title={title}
             installed={installed}
             showAgents={bothAgents}
             onOpen={openItem}
           />
-        ) : search.view === "categories" ? (
+        ) : shown.view === "categories" ? (
           <section>
             <SectionHeading title={title} />
             <Categories
               categories={overview?.categories ?? []}
               counts
               open={open}
-              kind={search.kind}
+              kind={shown.kind}
             />
             {overview !== null && overview.categories.length === 0 ? (
               <Empty>{gt`Nothing here yet.`}</Empty>
             ) : null}
             {loading ? <PluginRowSkeletons count={8} /> : null}
           </section>
-        ) : search.view === "marketplaces" ? (
+        ) : shown.view === "marketplaces" ? (
           <section>
             <SectionHeading title={title} />
             <Marketplaces marketplaces={overview?.marketplaces ?? []} open={open} />
@@ -284,21 +299,27 @@ export function PluginLibrary({
                 <p className="text-sm text-muted-foreground">
                   {gt`Plugins need Claude Code or Codex on this computer. MCP servers work with every agent.`}
                 </p>
-                {canManage ? <AddPluginMenu {...page} /> : null}
+                {canManage ? <AddServerButton {...page} /> : null}
               </div>
             ) : null}
             {canManage ? <YourPluginsSection {...page} kind={kind} /> : null}
             {loading ? <PluginRowSkeletons count={12} /> : null}
             {overview === null ? null : (
-              <FrontSections
-                environmentId={environmentId}
-                overview={overview}
-                search={search}
-                installed={installed}
-                showAgents={bothAgents}
-                open={open}
-                onOpen={openItem}
-              />
+              <div
+                aria-busy={old}
+                className={cn("flex flex-col gap-10 empty:hidden", old && "opacity-60")}
+              >
+                <FrontSections
+                  environmentId={environmentId}
+                  overview={overview}
+                  search={shown}
+                  installed={installed}
+                  showAgents={bothAgents}
+                  open={open}
+                  onOpen={openItem}
+                />
+                <UnknownNote kind={shown.kind} count={overview.unknown} />
+              </div>
             )}
           </>
         )}
@@ -321,6 +342,52 @@ function Note({ children, action }: { readonly children: ReactNode; readonly act
       <p className="min-w-0 text-sm text-muted-foreground">{children}</p>
       {action}
     </div>
+  );
+}
+
+/** Says that a narrower list is not the whole truth: nobody has looked into these plugins yet. */
+function UnknownNote({
+  kind,
+  count = 0,
+}: {
+  readonly kind: PluginsSearch["kind"];
+  readonly count?: number | undefined;
+}) {
+  const gt = useGT();
+  return kind === undefined || count === 0 ? null : (
+    <p className="text-sm text-muted-foreground">
+      {gt`${plural(
+        { count },
+        {
+          one: part`What ${{ count }} more plugin brings is not known yet. It is listed under All.`,
+          other: part`What ${{ count }} more plugins bring is not known yet. They are listed under All.`,
+        },
+      )}`}
+    </p>
+  );
+}
+
+/** The one thing a computer without plugins can still get. */
+function AddServerButton({
+  environmentId,
+  environmentLabel,
+}: Pick<PluginsPageProps, "environmentId" | "environmentLabel">) {
+  const gt = useGT();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <Button variant="outline" className="pointer-coarse:h-11" onClick={() => setAdding(true)}>
+        {gt`Add an MCP server`}
+      </Button>
+      {adding ? (
+        <McpServerDialog
+          environmentId={environmentId}
+          environmentLabel={environmentLabel}
+          mode={{ kind: "add" }}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -352,7 +419,7 @@ function SectionHeading({
         )}
       </div>
       {showAll === undefined ? null : (
-        <span className={cn("shrink-0", oneColumnOnly && "@2xl:hidden")}>
+        <span className={cn("shrink-0", oneColumnOnly && "@xl:hidden")}>
           <Button
             size="sm"
             variant="ghost"
@@ -586,11 +653,12 @@ interface ListProps {
 function Results({
   environmentId,
   search,
+  late,
   title,
   installed,
   showAgents,
   onOpen,
-}: ListProps & { readonly title: string }) {
+}: ListProps & { readonly title: string; readonly late: boolean }) {
   const gt = useGT();
   const m = useMessages();
   const key = pluginListKey(search);
@@ -611,9 +679,7 @@ function Results({
   const total = first?.total ?? null;
   const shown = pages.reduce((sum, items) => sum + items.length, 0);
   const more = first !== null && first !== undefined && pageCount * PLUGINS_PAGE_SIZE < first.total;
-  const waiting = answer === null && query.isPending;
-  const slow = useDelayedStatus(key, waiting ? "loading" : null, 300) !== null;
-  const loading = waiting && slow;
+  const loading = late && answer === null && query.isPending;
   const registryQuery = registryQueryOf(search);
   return (
     <>
@@ -632,7 +698,7 @@ function Results({
           )}
         </div>
         {pages.length > 0 ? (
-          <ul className={PLUGIN_GRID_CLASS}>
+          <ul className={cn(PLUGIN_GRID_CLASS, stale && "opacity-60")}>
             {pages.map((items) => (
               <PluginRows
                 key={items[0]!.id}
@@ -645,6 +711,7 @@ function Results({
             ))}
           </ul>
         ) : null}
+        {first ? <UnknownNote kind={search.kind} count={first.unknown} /> : null}
         {total === 0 ? (
           <Empty>
             {search.q === undefined
@@ -657,7 +724,12 @@ function Results({
           <div className="py-3">
             <Note
               action={
-                <Button size="sm" variant="outline" onClick={query.retry}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="pointer-coarse:h-11"
+                  onClick={query.retry}
+                >
                   {gt`Retry`}
                 </Button>
               }
@@ -672,8 +744,11 @@ function Results({
             <Button
               variant="outline"
               className="pointer-coarse:h-11"
-              disabled={query.isPending}
-              onClick={() => setPageCounts({ ...pageCounts, [key]: pageCount + 1 })}
+              // Not disabled: that would drop the focus of a person who presses it by key.
+              aria-disabled={query.isPending}
+              onClick={() => {
+                if (!query.isPending) setPageCounts({ ...pageCounts, [key]: pageCount + 1 });
+              }}
             >
               {gt`Show more`}
             </Button>
@@ -767,6 +842,7 @@ function RegistryList({
   const slow = useDelayedStatus(query, waiting ? "loading" : null, 300) !== null;
   const loading = waiting && slow;
   const showMore = () => {
+    if (result.isPending) return;
     if (!expanded && items.length > REGISTRY_FIRST) {
       setState({ query, cursors, expanded: true });
     } else if (nextCursor !== undefined) {
@@ -783,7 +859,7 @@ function RegistryList({
         <p className="text-sm text-muted-foreground">{gt`Saved answer from earlier.`}</p>
       ) : null}
       {visible.length > 0 ? (
-        <ul className={PLUGIN_GRID_CLASS}>
+        <ul className={cn(PLUGIN_GRID_CLASS, !first && "opacity-60")}>
           {groups.map((group) => (
             <PluginRows
               key={group[0]!.id}
@@ -804,7 +880,12 @@ function RegistryList({
         <div className="py-3">
           <Note
             action={
-              <Button size="sm" variant="outline" onClick={result.retry}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={result.retry}
+              >
                 {gt`Retry`}
               </Button>
             }
@@ -818,7 +899,7 @@ function RegistryList({
           <Button
             variant="outline"
             className="pointer-coarse:h-11"
-            disabled={result.isPending}
+            aria-disabled={result.isPending}
             aria-label={gt`Show more MCP servers`}
             onClick={showMore}
           >

@@ -47,7 +47,8 @@ const ID = "plugin:example-notes@example-tools";
 
 const contents: PluginContents = {
   complete: true,
-  commit: "1234567890abcdef",
+  commit: "abcdef1234567890",
+  digest: "claudeAgent:first",
   hooks: [{ event: "SessionStart", command: "sh ./hooks/start.sh --with every-single-word-of-it" }],
   mcpServers: [
     { name: "local-notes", runs: "node ./server.js", local: true },
@@ -255,7 +256,13 @@ it("asks before installing: every command, after the files are read, Cancel firs
     .element(page.getByText("Example Notes is installed. New chats get it."))
     .toBeVisible();
   expect(change).toHaveBeenCalledWith(
-    { type: "install", id: ID, targets: [claude], commit: "abcdef1234567890" },
+    {
+      type: "install",
+      id: ID,
+      targets: [claude],
+      commit: "abcdef1234567890",
+      seen: "claudeAgent:first",
+    },
     expect.anything(),
   );
 });
@@ -298,7 +305,8 @@ it("installs into two accounts, then tries only the one that failed", async () =
 it("shows the new version when it changed while the person was looking", async () => {
   let commit = "abcdef1234567890";
   await using _app = await openDetail({
-    [WS_METHODS.pluginsDetail]: () => Effect.succeed(detail({ commit })),
+    [WS_METHODS.pluginsDetail]: () =>
+      Effect.succeed(detail({ commit, contents: { ...contents, commit, digest: commit } })),
     [WS_METHODS.pluginsInstalled]: succeed(installed()),
     [WS_METHODS.pluginsChange]: () => {
       commit = "fedcba9876543210";
@@ -396,22 +404,229 @@ it("puts a switch back when the computer refuses", async () => {
   await expect.element(button("Install")).not.toBeInTheDocument();
 });
 
-it("updates an account that is behind", async () => {
+it("asks before an update: which version, what is new in it, and the files that were seen", async () => {
   const change = vi.fn(succeed(done()));
+  const old = { ...contents, hooks: [], digest: "claudeAgent:old" };
+  const inspect = vi.fn((_input: never) => Effect.succeed(old));
   await using _app = await openDetail({
     [WS_METHODS.pluginsDetail]: succeed(detail()),
+    [WS_METHODS.pluginsInspect]: inspect,
     [WS_METHODS.pluginsInstalled]: succeed(
       installed({ plugins: [{ ...account, newVersion: "1.2.0" }] }),
     ),
     [WS_METHODS.pluginsChange]: change,
   });
   await button("Update to 1.2.0").click();
-  await vi.waitFor(() =>
-    expect(change).toHaveBeenCalledWith(
-      { type: "update", targetId: claude, pluginId: account.pluginId },
-      expect.anything(),
-    ),
+  await expect
+    .element(dialog().getByText("From version 1.1.0 to 1.2.0. For Claude."))
+    .toBeVisible();
+  // Only the hook is not in the copy this account has.
+  await expect.element(dialog().getByText("New in this version")).toBeVisible();
+  await expect
+    .element(
+      dialog()
+        .getByRole("listitem")
+        .filter({ hasText: /^SessionStartNew in this version/ }),
+    )
+    .toBeVisible();
+  await expect
+    .element(dialog().getByText(/It runs on Render scenarios with your rights/))
+    .toBeVisible();
+  expect(inspect).toHaveBeenCalledWith({ id: ID, installedOn: claude }, expect.anything());
+  expect(change).not.toHaveBeenCalled();
+  await dialog().getByRole("button", { name: "Update" }).click();
+  await expect.element(page.getByText("Example Notes is updated. New chats get it.")).toBeVisible();
+  expect(change).toHaveBeenCalledWith(
+    { type: "update", targetId: claude, pluginId: account.pluginId, seen: "claudeAgent:first" },
+    expect.anything(),
   );
+});
+
+const FIRST = "a".repeat(40);
+const SECOND = "b".repeat(40);
+/** A plugin whose files have to be read, at a commit the test moves. */
+const moving = (commitOf: () => string) => ({
+  [WS_METHODS.pluginsDetail]: () =>
+    Effect.sync(() => detail({ commit: commitOf(), contents: null })),
+  [WS_METHODS.pluginsInstalled]: succeed(installed()),
+  [WS_METHODS.pluginsInspect]: () =>
+    Effect.sync(() => ({
+      ...contents,
+      commit: commitOf(),
+      digest: `claudeAgent:${commitOf()}`,
+      hooks: [{ event: "SessionStart", command: `run-${commitOf().slice(0, 7)}` }],
+    })),
+});
+
+it("reads the files again when the library moves on after a failed install", async () => {
+  let commit = FIRST;
+  const sent: Array<PluginsChange> = [];
+  await using _app = await openDetail({
+    ...moving(() => commit),
+    [WS_METHODS.pluginsChange]: (input: never) => {
+      sent.push(input);
+      commit = SECOND;
+      return sent.length === 1
+        ? Effect.fail(new PluginsError({ reason: "failed", message: "The disk is full." }))
+        : Effect.succeed(done());
+    },
+  });
+  await button("Install").click();
+  await expect.element(dialog().getByText("run-aaaaaaa")).toBeVisible();
+  await dialog().getByRole("button", { name: "Install" }).click();
+  await expect.element(dialog().getByText(/The disk is full\./)).toBeVisible();
+  await expect.element(dialog().getByText("run-bbbbbbb")).toBeVisible();
+  await expect.element(dialog().getByText(/at bbbbbbb/)).toBeVisible();
+  await expect.element(dialog().getByText("run-aaaaaaa")).not.toBeInTheDocument();
+  await dialog().getByRole("button", { name: "Install" }).click();
+  await expect.element(dialog()).not.toBeInTheDocument();
+  expect(sent[1]).toMatchObject({ commit: SECOND, seen: `claudeAgent:${SECOND}` });
+});
+
+it("never shows refused files as the new ones when they can't be read again", async () => {
+  let offline = false;
+  await using _app = await openDetail({
+    ...moving(() => FIRST),
+    [WS_METHODS.pluginsInspect]: () =>
+      offline
+        ? Effect.fail(new PluginsError({ reason: "offline", message: "GitHub did not answer." }))
+        : Effect.succeed({ ...contents, commit: FIRST }),
+    [WS_METHODS.pluginsChange]: () => {
+      offline = true;
+      return Effect.fail(new PluginsError({ reason: "changed", message: "It moved." }));
+    },
+  });
+  await button("Install").click();
+  await dialog().getByRole("button", { name: "Install" }).click();
+  await expect
+    .element(dialog().getByText("MeshRouter couldn't see what is inside: GitHub did not answer."))
+    .toBeVisible();
+  await expect
+    .element(dialog().getByText("It changed while you were looking.", { exact: true }))
+    .toBeVisible();
+  await expect.element(dialog().getByText(/hooks\/start\.sh/)).not.toBeInTheDocument();
+  await expect.element(dialog().getByRole("button", { name: "Install anyway" })).toBeEnabled();
+});
+
+it("reads a plugin without a fixed version again before it asks", async () => {
+  const { commit: _none, ...unfixed } = detail({ contents: null });
+  const { commit: _neither, ...files } = contents;
+  let reads = 0;
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(unfixed),
+    [WS_METHODS.pluginsInstalled]: succeed(installed()),
+    [WS_METHODS.pluginsInspect]: () => {
+      reads++;
+      return reads === 1
+        ? Effect.succeed(files)
+        : Effect.fail(new PluginsError({ reason: "offline", message: "GitHub did not answer." }));
+    },
+  });
+  await expect.element(page.getByText(/hooks\/start\.sh/)).toBeVisible();
+  await button("Install").click();
+  await expect
+    .element(dialog().getByText(/It names no fixed version, so newer files may come\./))
+    .toBeVisible();
+  await expect.element(dialog().getByText(/hooks\/start\.sh/)).not.toBeInTheDocument();
+  expect(reads).toBe(2);
+});
+
+it("lists what comes along under its own name, and says what came", async () => {
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(
+      detail({
+        contents: {
+          ...contents,
+          complete: false,
+          unread: ["far@elsewhere"],
+          workflows: [{ name: "ship" }],
+          dependencies: [
+            {
+              pluginId: "helper@example-tools",
+              ...contents,
+              hooks: [{ event: "Stop", command: "sh ./helper.sh" }],
+            },
+          ],
+        },
+      }),
+    ),
+    [WS_METHODS.pluginsInspect]: () => Effect.never,
+    [WS_METHODS.pluginsInstalled]: succeed(installed()),
+  });
+  const along = page.getByRole("region", { name: "helper@example-tools" });
+  await expect.element(along.getByText("Also installs helper@example-tools")).toBeVisible();
+  await expect.element(along.getByText("sh ./helper.sh")).toBeVisible();
+  await expect.element(page.getByText("Could not be read: far@elsewhere")).toBeVisible();
+  await expect.element(page.getByText("ship", { exact: true })).toBeVisible();
+});
+
+it("says what came along, and that other files than the ones seen are switched off", async () => {
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(detail()),
+    [WS_METHODS.pluginsInstalled]: succeed(installed()),
+    [WS_METHODS.pluginsChange]: succeed(
+      done({
+        results: [
+          {
+            targetId: claude,
+            pluginId: account.pluginId,
+            ok: true,
+            also: ["helper@example-tools"],
+            message: "It came with other files, so it is switched off.",
+          },
+        ],
+      }),
+    ),
+  });
+  await button("Install").click();
+  await dialog().getByRole("button", { name: "Install" }).click();
+  await expect
+    .element(
+      page.getByText(
+        "It came with other files, so it is switched off. Also installed: helper@example-tools",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Example Notes is installed. New chats get it."))
+    .not.toBeInTheDocument();
+});
+
+it("says once why a plugin made by a command can't be installed", async () => {
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(
+      detail({ contents: null, targets: [{ targetId: claude, blocked: "command" }] }),
+    ),
+    [WS_METHODS.pluginsInstalled]: succeed(installed()),
+    [WS_METHODS.pluginsInspect]: () =>
+      Effect.fail(new PluginsError({ reason: "blocked", message: "Made by a command." })),
+  });
+  const reason =
+    "Its marketplace builds it by running a command. Install it in Claude Code itself.";
+  await expect.element(page.getByText("Not installed")).toBeVisible();
+  expect(page.getByText(reason).elements()).toHaveLength(1);
+  await expect.element(button("Try again")).not.toBeInTheDocument();
+});
+
+it("offers settings only for a plugin that has some", async () => {
+  let hasSettings = false;
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(detail()),
+    [WS_METHODS.pluginsInstalled]: () =>
+      Effect.sync(() => installed({ plugins: [{ ...account, hasSettings }] })),
+    [WS_METHODS.pluginsChange]: () => {
+      hasSettings = true;
+      return Effect.succeed(done());
+    },
+  });
+  const more = button("More for Example Notes on Claude");
+  await more.click();
+  await expect.element(page.getByRole("menuitem", { name: "Remove" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Settings" })).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await page.getByRole("switch", { name: "Example Notes on Claude" }).click();
+  await more.click();
+  await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
 });
 
 it("removes a plugin only after the question", async () => {
@@ -445,6 +660,26 @@ it("still says Installing after a reload while the change runs", async () => {
     ),
   });
   await expect.element(button("Installing…")).toBeDisabled();
+});
+
+it("doesn't call another change an install", async () => {
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(detail()),
+    [WS_METHODS.pluginsInstalled]: succeed(
+      installed({
+        running: [
+          {
+            subject: ID,
+            action: "update",
+            targets: [claude],
+            startedAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+      }),
+    ),
+  });
+  await expect.element(button("Working…")).toBeDisabled();
+  await expect.element(button("Installing…")).not.toBeInTheDocument();
 });
 
 it("offers no buttons to a device that may not change the computer", async () => {

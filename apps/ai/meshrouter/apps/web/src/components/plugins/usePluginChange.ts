@@ -1,7 +1,11 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginsChange, PluginsChangeResult } from "@t3tools/contracts/plugins";
+import type {
+  InstalledPlugin,
+  PluginsChange,
+  PluginsChangeResult,
+} from "@t3tools/contracts/plugins";
 import type { McpGatewaySignOutInput } from "@t3tools/contracts/provider";
 import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
@@ -95,6 +99,32 @@ function failureOf(cause: Cause.Cause<unknown>, m: MessageResolver): ChangeOutco
 export const toastFailure = (title: string, description: string) =>
   toastManager.add({ type: "error", title, description });
 
+/** What a change to one account's plugin is busy under. */
+export const accountSubject = ({
+  targetId,
+  pluginId,
+}: Pick<InstalledPlugin, "targetId" | "pluginId">) => `${targetId} ${pluginId}`;
+
+/** Says that it worked, with what came along and anything the computer wants known. */
+export function toastChanged(
+  results: PluginsChangeResult["results"],
+  text: {
+    readonly good: string;
+    /** The title when there is something to look at. */
+    readonly warning: string;
+    readonly also: (plugins: string) => string;
+  },
+) {
+  const messages = [...new Set(results.flatMap(({ message }) => message ?? []))];
+  const others = [...new Set(results.flatMap(({ also }) => also ?? []))];
+  const description = [...messages, ...(others.length > 0 ? [text.also(others.join(", "))] : [])];
+  toastManager.add({
+    type: messages.length > 0 ? "warning" : "success",
+    title: messages.length > 0 ? text.warning : text.good,
+    ...(description.length > 0 ? { description: description.join(" ") } : {}),
+  });
+}
+
 /** Sends changes to the computer and keeps one busy mark per subject. */
 export function usePluginChange(environmentId: EnvironmentId) {
   const m = useMessages();
@@ -124,6 +154,8 @@ export function usePluginChange(environmentId: EnvironmentId) {
     }
     const refused = outcome.result.results.find((entry) => !entry.ok);
     if (refused) toastFailure(m(REASONS.failed!), refused.message ?? "");
+    const told = outcome.result.results.find((entry) => entry.ok && entry.message !== undefined);
+    if (told) toastManager.add({ type: "warning", title: told.message });
     return refused === undefined;
   };
   return { run, apply, isBusy: (subject: string) => busy.has(subject) };

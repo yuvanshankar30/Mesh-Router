@@ -82,6 +82,7 @@ export function McpServerSignIn({
       <Button
         size="compact"
         variant="outline"
+        className="pointer-coarse:h-11"
         aria-label={gt`Sign in to ${{ server }}`}
         onClick={() => void begin()}
       >
