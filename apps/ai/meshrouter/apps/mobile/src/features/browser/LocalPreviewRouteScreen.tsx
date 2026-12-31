@@ -10,6 +10,7 @@ import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 
+import { useDeadlinePassed } from "../../lib/clock";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -18,6 +19,9 @@ import { localPreviewUrlForDevice, loopbackUrlForDevice } from "./browserTabs";
 import { allowLocalPort } from "./localServerAccess";
 import { typedAddress } from "./localServers";
 import { TunnelWebView, type TunnelNavigation, type TunnelWebViewRef } from "./TunnelWebView";
+
+/** How long the error cover still waits for the whole page once the page itself shows. */
+const UNCOVER_MS = 3_000;
 
 type LocalPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -66,6 +70,13 @@ export function LocalPreviewScreen(props: {
     readonly crashed: boolean;
     readonly debug: string | undefined;
   } | null>(null);
+  // When a page that shows under the cover, but never stops loading, takes the cover away.
+  const [uncoverAt, setUncoverAt] = useState<number | null>(null);
+  const uncovered = useDeadlinePassed(uncoverAt);
+  if (uncovered) {
+    setUncoverAt(null);
+    setFailure(null);
+  }
   const failed = failure !== null;
   // Whether the last tunnel request got into the environment at all.
   const reached = useRef(true);
@@ -158,7 +169,12 @@ export function LocalPreviewScreen(props: {
               topInset={topInset}
               onNavigationChange={(next) => {
                 // Android does not report a finished load, so a new one takes the cover there.
-                if (Platform.OS === "ios" ? next.finished : next.loading) setFailure(null);
+                // On iOS a page that shows and was stopped counts too.
+                const settled = next.finished || (next.committed && !next.loading);
+                if (Platform.OS === "ios" ? settled : next.loading) setFailure(null);
+                setUncoverAt((at) =>
+                  failed && next.committed && !settled ? (at ?? Date.now() + UNCOVER_MS) : null,
+                );
                 // Refusals belong to the page that asked, so a new load starts with none. A
                 // retry under the cover keeps them, or the cover would change its words.
                 if (next.loading && !page?.loading && !failed) setBlocked([]);
@@ -187,6 +203,7 @@ export function LocalPreviewScreen(props: {
                   const port = Number(portOf(error.url));
                   setBlocked((ports) => ports.filter((candidate) => candidate !== port));
                 }
+                setUncoverAt(null);
                 setFailure({
                   // Without a cause, a refused tunnel request reported through onAccess stands in.
                   disconnected: error.cause ? error.cause === "environment" : !reached.current,

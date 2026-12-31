@@ -25,6 +25,8 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
   private var keyboardShown = false
   private var reportedProgress: Double = 0
   private var lastCrash: Date?
+  /// Whether the load under way, or the last one, got as far as showing its page.
+  private var committed = false
 
   /// JavaScript remounts the view for another environment, so only the first one counts.
   func setEnvironment(_ environmentId: String) {
@@ -200,6 +202,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
       "loading": webView.isLoading,
       "progress": reportedProgress,
       "finished": finished,
+      "committed": committed,
       "canGoBack": webView.canGoBack,
       "canGoForward": webView.canGoForward,
       // What Safari tints its bar with: the page's theme-color, else its background.
@@ -282,6 +285,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
     let now = Date()
     let reloads = T3PreviewUrls.reloadsAfterCrash(last: lastCrash, now: now)
     lastCrash = now
+    committed = false
     if reloads { return reload() }
     onLoadError([
       "code": 0,
@@ -369,12 +373,18 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
     Bundle(for: UIAlertController.self).localizedString(forKey: key, value: key, table: nil)
   }
 
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    committed = false
+  }
+
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
     failedUrl = nil
+    committed = true
     // Clear until now, so the app's sheet shows rather than a white flash. From here a page
     // without its own colours needs white under its black text, also in dark mode.
     webView.isOpaque = true
     webView.backgroundColor = .white
+    reportNavigation()
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -388,6 +398,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
   private func reportError(_ error: Error) {
     let error = error as NSError
     if T3PreviewUrls.isCancellation(domain: error.domain, code: error.code) { return }
+    committed = false
     let failingUrl = (error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String)
       .flatMap(URL.init(string:)).map(T3Loopback.shown)?.absoluteString
     onLoadError([

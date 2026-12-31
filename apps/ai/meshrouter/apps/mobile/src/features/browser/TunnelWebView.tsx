@@ -23,6 +23,8 @@ export interface TunnelNavigation {
   readonly pageColor?: string;
   /** iOS only: how much of the load is done, 0 to 1 in steps of 0.05. */
   readonly progress?: number;
+  /** iOS only: the page asked for is showing, although parts of it may still load. */
+  readonly committed?: boolean;
   /** iOS only: a page just loaded well. */
   readonly finished?: boolean;
 }

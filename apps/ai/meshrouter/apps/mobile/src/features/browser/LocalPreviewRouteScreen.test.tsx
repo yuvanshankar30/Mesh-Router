@@ -347,6 +347,33 @@ it("keeps the error cover through a retry until the page loads well", () => {
   }
 });
 
+it("uncovers a page that shows but never stops loading, soon or when it is stopped", () => {
+  vi.useFakeTimers();
+  const screen = open("http://localhost:5173");
+  const url = "http://localhost:5173/";
+  const fail = () =>
+    act(() => screen.page().onLoadError(failure("http://localhost:5173/", { cause: "port" })));
+  try {
+    fail();
+    screen.navigate(url, { loading: true, committed: false });
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(screen.text()).toContain("Nothing is listening");
+    screen.navigate(url, { loading: true, committed: true });
+    act(() => void vi.advanceTimersByTime(2_000));
+    screen.navigate(url, { loading: true, committed: true, progress: 0.9 });
+    expect(screen.text()).toContain("Nothing is listening");
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(screen.text()).toBe("");
+    fail();
+    screen.navigate(url, { loading: true, committed: true });
+    screen.navigate(url, { loading: false, committed: true });
+    expect(screen.text()).toBe("");
+  } finally {
+    screen.close();
+    vi.useRealTimers();
+  }
+});
+
 it("keeps the refused port cover through a reload, and drops it for another failure", () => {
   const screen = open("http://localhost:8765");
   try {
