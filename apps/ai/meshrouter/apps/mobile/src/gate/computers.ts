@@ -44,7 +44,10 @@ export function installGatePolling(tick: () => void): () => void {
     if (appAtomRegistry.get(gateSessionAtom).state === "unknown") void checkGateSession();
     poll();
   }, POLL_MS);
-  const appState = AppState.addEventListener("change", poll);
+  // "inactive" is also reported on the way out, under Control Center and under a system prompt.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") poll();
+  });
   const session = appAtomRegistry.subscribe(gateSessionAtom, ({ state }) => {
     poll();
     // Connections the gate refused while signed out should not sit out their retry backoff.
