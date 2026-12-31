@@ -55,7 +55,7 @@ The app explains Full Access in three paragraphs:
 >
 > It sends only your recording, its words and your own tone, language and word settings. Only to Groq, and only for a dictation you started.
 >
-> What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them. You can clear them in its settings.
+> What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them, and your recent emoji. You can clear both in its settings.
 
 When clean-up runs, the words heard go back to Groq once more with those settings.
 
@@ -122,7 +122,7 @@ It looks and works much like iPhone's keyboard. It is our own: Apple's keyboard 
 
 - Letters, numbers and symbols (**123**, **#+=**, **ABC**) and an emoji page with recent ones and skin tones.
 - Shift once for one capital, twice for caps lock. Capitals start by themselves at the start of a sentence, and two spaces type a full stop.
-- Hold a letter for accents. Hold **space** and slide to move the cursor sideways. Hold delete to repeat; it soon deletes whole words.
+- Hold a letter for accents. Hold **space** and slide to move the cursor sideways. Hold delete to repeat; after two and a half seconds it deletes two words at a time.
 - Slide your finger over the letters to write a word (English).
 - Three suggestions stand above the keys. A word on a light pill is what **space** will put in place of what you typed. Delete right after that brings your own word back.
 - The keys change for web addresses, email, search and number fields, and the return key says what it does.
@@ -131,17 +131,17 @@ Password, PIN and phone-number fields keep iOS's own keyboard. Some apps, such a
 
 ### Keyboard settings
 
-Tap the gear beside the microphone. The keys become a list; the same button, now showing a keyboard, brings them back. It holds **Tone**, **Auto-Correction**, **Predictive Text**, **Slide to Type**, **Auto-Capitalization**, **“.” Shortcut**, **Smart Punctuation**, **Haptics** (needs Full Access) and **Clear Learned Words**.
+Tap the gear beside the microphone. The keys become a list; the same button, now showing a keyboard, brings them back. It holds **Tone**, **Auto-Correction**, **Predictive Text**, **Slide to Type**, **Auto-Capitalization**, **“.” Shortcut**, **Smart Punctuation**, **Haptics** (needs Full Access) and **Clear Words and Emoji**.
 
 ### What the keyboard remembers
 
-What you type stays on this iPhone and is never logged. The keyboard learns a word only when you keep it: you undo its correction, or tap your own word in quotes. Names and text replacements that iOS gives keyboards are used but not saved. Learned words are kept only in the keyboard, not in the app. **Clear Learned Words** removes them.
+What you type stays on this iPhone and is never logged. The keyboard learns a word only when you keep it: you undo its correction, or tap your own word in quotes. Names and text replacements that iOS gives keyboards are used but not saved. It also keeps your last 30 emoji and the skin tones you picked. All of this is kept only in the keyboard, not in the app. **Clear Words and Emoji** removes it.
 
 ## Dictate in any app
 
 1. Tap a text field and choose the **MeshRouter** keyboard.
 2. Tap the white microphone above the keys, at the right. It listens as your finger lands. **Starting…** shows until real sound arrives, then **Listening** with a level line and the time, for example **Listening 0:07**. From 4:30 it shows **Listening 4:32 of 5:00**.
-3. Tap **Done**. **Writing…** shows, then the text goes in once, with the right space and capital for the text already there. After 3 seconds without a result, **Taking longer than usual** shows. While it is writing, the keyboard button brings the keys back: the bar says **Writing…** and the text still goes in at the cursor.
+3. Tap **Done**. **Writing…** shows, then the text goes in once, with the right space and capital for the text already there. After 3 seconds without a result, **Taking longer than usual** shows. While it is writing, the keyboard button brings the keys back: the bar says **Writing…** and the text still goes in at the cursor, after the word you are typing.
 
 To stop without inserting, tap **Cancel**: while listening it deletes the recording, and while writing it inserts nothing.
 

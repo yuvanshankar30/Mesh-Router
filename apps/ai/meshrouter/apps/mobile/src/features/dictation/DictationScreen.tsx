@@ -868,7 +868,7 @@ function DictationPage({
                         onPhone
                           ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
                           : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
-                        gt`What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them. You can clear them in its settings.`,
+                        gt`What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them, and your recent emoji. You can clear both in its settings.`,
                       ]
                     : []),
                 ]}

@@ -454,7 +454,7 @@ describe("Dictation tab", () => {
     expect(text()).toContain("pick MeshRouter and tap the microphone.");
     await press("Details");
     expect(text()).toContain(
-      "What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them. You can clear them in its settings.",
+      "What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them, and your recent emoji. You can clear both in its settings.",
     );
     expect(text()).not.toContain("It does not record your keys.");
   });
