@@ -47,6 +47,7 @@ The builder combines the tiers with hand-ranked phone English, a modern suppleme
 two-word contexts. Weights estimate usefulness in messages. They are not measured corpus counts.
 A spelling that only some regions use (`colour`, `apologize`) carries their flags. It is never corrected on any phone,
 but only a phone set to one of its regions offers it. `EnglishRegion` picks the region from the phone's language.
+A word of the hand-ranked phone English is American too, whatever the tiers say (`cancelled`, `theatre`).
 `asis.txt` lists short tokens (`env`, `tmux`, `etc`, `cm`, `thurs`) that are never changed and never offered for another word.
 `fixes.txt` lists common misspellings with the words they stand for, also where that is two words (`alot`).
 A name whose small form is an everyday word (`Will`, `Mark`) is not in the list, and an everyday word is never

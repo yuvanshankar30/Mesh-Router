@@ -73,6 +73,7 @@ for line in (here / "fixes.txt").read_text().splitlines():
 
 common, modern, as_is = read("common.txt"), read("modern.txt"), read("asis.txt")
 ranked = {word.lower() for word in common}
+written = {word.lower() for word in modern}
 # Everyday words that a name may share its letters with.
 plain = {key for key, (_, weight) in base.items() if weight >= tiers[40]}
 
@@ -160,6 +161,9 @@ def flags(key, word):
         value |= SMALL
     # Names are the same everywhere.
     where = regions.get(key, 0)
+    # The hand lists are American phone English: "cancelled" and "theatre" are written there too.
+    if where and (key in ranked or key in written):
+        where |= REGIONS["american"]
     if where != sum(REGIONS.values()) and not is_name(word):
         value |= where
     return value

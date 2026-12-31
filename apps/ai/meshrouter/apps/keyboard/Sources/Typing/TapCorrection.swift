@@ -176,8 +176,13 @@ nonisolated extension WordEngine {
             guard aligned || familiarTypo || personal else { return suggest }
             // The center of the next key is still a possible slip. If several edits
             // explain the taps equally well, let the person choose from the bar.
-            let rival = max(guesses.count > 1 ? guesses[1].score : -.infinity, elsewhere.items.first?.score ?? -.infinity)
-            if !familiarTypo && !personal && first.score - rival < 10 {
+            let close = guesses.count > 1 && first.score - guesses[1].score < 10
+            // Another region's word stops it only when it fits clearly better, and is not just that region's
+            // spelling, a letter apart: "traveling" must not stop "travelling".
+            let better = elsewhere.items.first.map {
+                $0.score - first.score >= 10 && !Self.oneEdit(Self.key($0.word), spelling)
+            } ?? false
+            if !familiarTypo && !personal && (close || better) {
                 return suggest
             }
             // An English spelling variant is not a mistap.

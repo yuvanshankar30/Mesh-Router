@@ -255,7 +255,7 @@ for name in ["common", "modern", "next", "keep"] {
 let codeTokens = Set(try String(contentsOfFile: "scripts/typing/asis.txt", encoding: .utf8)
     .split(whereSeparator: \.isWhitespace).map(String.init))
 precondition(unseenKeys.intersection(codeTokens) == ["readme"])
-precondition(codeTokens.count == 233)
+precondition(codeTokens.count == 232)
 for token in codeTokens {
     precondition(engine.correct([], typed: token, before: "").replacement == nil, token)
 }
@@ -490,7 +490,23 @@ func regionChecks() throws {
         check(typo.first == theirs && !typo.contains(other), "\(region): \(typo)")
         let next = test.context("do me a ")
         check(next.allSatisfy { $0 != (region == .american ? "favour" : "favor") }, "\(region): \(next)")
+        // The other spelling of the same word does not stop a slip being put right in the phone's own.
+        let slips = region == .british || region == .australian
+            ? [("realie", "realise"), ("organiation", "organisation"), ("travekling", "travelling")]
+            : [("realie", "realize"), ("organiation", "organization")]
+        for (slip, word) in slips + [("ave", "have")] {
+            let change = test.correct(taps(slip), typed: slip, before: "the ").replacement
+            check(change == word, "\(region): \(slip) became \(change ?? "nothing")")
+        }
     }
+    // Written in America too, though the word list's American tiers leave them out.
+    let american = try WordEngine(data: data, region: .american)
+    american.setKeys(frames)
+    for word in ["cancelled", "cancelling", "theatre", "dreamt"] {
+        let offers = american.complete(String(word.dropLast()), before: "").map(\.word)
+        check(offers.contains(word), "\(word): \(offers)")
+    }
+    check(american.correct(taps("thearte"), typed: "thearte", before: "the ").replacement == "theatre", "thearte")
     print("Region checks passed")
 }
 try regionChecks()
