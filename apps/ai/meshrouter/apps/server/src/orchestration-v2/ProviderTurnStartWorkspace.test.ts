@@ -293,7 +293,11 @@ it.effect(
             scenario,
           );
         }
-        assert.equal(yield* branchConfig(`${OLD_BRANCH_CONFIG}merge-base`), expected.base, scenario);
+        assert.equal(
+          yield* branchConfig(`${OLD_BRANCH_CONFIG}merge-base`),
+          expected.base,
+          scenario,
+        );
       }
     }).pipe(Effect.provide(layerTest)),
 );
