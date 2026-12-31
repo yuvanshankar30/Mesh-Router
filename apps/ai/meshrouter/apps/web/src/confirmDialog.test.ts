@@ -54,6 +54,23 @@ describe("confirm dialog coordinator", () => {
     unregister();
   });
 
+  it("keeps the confirm button's own word for the question it belongs to", async () => {
+    const unsubscribe = main.subscribe(() => undefined);
+    const signOut = requireConfirmation(
+      requestConfirmDialog("Sign out?", { confirmLabel: "Sign out" }),
+    );
+    const other = requireConfirmation(requestConfirmDialog("Delete the project?"));
+    const first = main.read();
+    expect(first).toMatchObject({ confirmLabel: "Sign out" });
+    main.respond(first, true);
+    main.completeClose(main.read());
+    expect(main.read()).toMatchObject({ confirmLabel: undefined });
+    main.respond(main.read(), false);
+    await expect(signOut).resolves.toBe(true);
+    await expect(other).resolves.toBe(false);
+    unsubscribe();
+  });
+
   it("cancels every unanswered request in a closed window and leaves main alone", async () => {
     const view = {} as Window;
     const popout = confirmDialogsFor(view);

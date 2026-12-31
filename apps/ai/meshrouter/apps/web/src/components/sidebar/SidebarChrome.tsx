@@ -1,16 +1,14 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { T, useGT, useMessages } from "gt-react";
-import { memo, useState } from "react";
+import { T, useGT } from "gt-react";
+import * as Schema from "effect/Schema";
+import { memo, useEffect } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import {
-  updateClientSettings,
-  useClientSettings,
-  useEnvironmentIdentificationMode,
-} from "../../hooks/useSettings";
+import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { isHomeDraftOpen } from "../../homeDraft";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -18,19 +16,14 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
-import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
-import { requestConfirmDialog } from "../../confirmDialog";
-import { isGateApp } from "../../env";
-import { useAccountName } from "../../gate/accountName";
-import { DevicesDialog } from "../../gate/DevicesDialog";
-import { signOut, signOutEverywhere } from "../../gate/session";
-import { openComputers, openConnectPhone } from "../connect/connectEvents";
-import { NOTIFICATION_MODE_LABELS } from "../../threadNotifications";
-import { useTheme } from "../../hooks/useTheme";
-import { toastManager } from "../ui/toast";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import { useServerConfigs } from "../../state/entities";
+import {
+  useConnectedEnvironmentIds,
+  useIssuesSupported,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -47,21 +40,11 @@ import {
   SidebarTrigger,
   useSidebarMobile,
 } from "../ui/sidebar";
-import {
-  Menu,
-  MenuCheckboxItem,
-  MenuItem,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-  MenuSeparator,
-  MenuTrigger,
-} from "../ui/menu";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { SidebarAccountMenu } from "./SidebarAccountMenu";
 import { SidebarUsageRing } from "./SidebarUsageRing";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -251,133 +234,28 @@ function SidebarPageRow({
   );
 }
 
-/** Theme, Wrapped and sign-out, opened from the account's name. */
-function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
-  const gt = useGT();
-  const { appearanceMode, setAppearanceMode } = useTheme();
-  const m = useMessages();
-  const notify = useClientSettings((settings) => settings.notificationMode !== "off");
-  const setNotify = async (on: boolean) => {
-    // Browsers ask only inside the click, so this comes first. An iPhone tab has no Notification.
-    const allowed =
-      !on ||
-      (typeof Notification !== "undefined" &&
-        (await Notification.requestPermission()) === "granted");
-    await updateClientSettings({
-      notificationMode: on ? "notifications-and-sound" : "off",
-      inAppNotificationsEnabled: on,
-    });
-    if (allowed) return;
-    toastManager.add({
-      type: "warning",
-      title: gt`This browser blocks notifications`,
-      description: gt`You will still see and hear them while MeshRouter is open. To get them in the background, allow notifications for this site in your browser.`,
-    });
-  };
-  const name = useAccountName() ?? gt`Account`;
-  const [devicesOpen, setDevicesOpen] = useState(false);
-  const endSession = (end: () => Promise<void>) =>
-    void end().catch(() =>
-      toastManager.add({
-        type: "error",
-        title: gt`Could not sign out`,
-        description: gt`You are still signed in. Try again.`,
-      }),
-    );
-  const signOutHere = async () => {
-    const drafts = Object.values(useComposerDraftStore.getState().draftsByThreadKey);
-    if (
-      drafts.some((draft) => draft && composerDraftHasUserContent(draft)) &&
-      !(await requestConfirmDialog(
-        gt`Sign out? Messages you have not sent are deleted from this browser.`,
-        { variant: "destructive" },
-      ))
-    )
-      return;
-    endSession(signOut);
-  };
-  const signOutOnEveryDevice = async () => {
-    const confirmed = await requestConfirmDialog(
-      gt`Sign out everywhere? This ends the session on every device, and messages you have not sent are deleted from this browser.`,
-      { variant: "destructive" },
-    );
-    if (confirmed) endSession(signOutEverywhere);
-  };
-  return (
-    <>
-      <Menu>
-        <MenuTrigger render={<SidebarMenuButton aria-label={gt`Account`} />}>
-          <span
-            aria-hidden
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-foreground text-xs font-semibold text-sidebar"
-          >
-            {name.charAt(0)}
-          </span>
-          <span>{name}</span>
-        </MenuTrigger>
-        <MenuPopup align="start" side="top">
-          <MenuRadioGroup value={appearanceMode} onValueChange={setAppearanceMode}>
-            <MenuRadioItem value="system">
-              <span className="flex items-center justify-between gap-4">
-                <T>System</T>
-                <MenuRadioItemIndicator />
-              </span>
-            </MenuRadioItem>
-            <MenuRadioItem value="light">
-              <span className="flex items-center justify-between gap-4">
-                <T>Light</T>
-                <MenuRadioItemIndicator />
-              </span>
-            </MenuRadioItem>
-            <MenuRadioItem value="dark">
-              <span className="flex items-center justify-between gap-4">
-                <T>Dark</T>
-                <MenuRadioItemIndicator />
-              </span>
-            </MenuRadioItem>
-          </MenuRadioGroup>
-          <MenuSeparator />
-          <MenuCheckboxItem checked={notify} onCheckedChange={(on) => void setNotify(on)}>
-            {m(NOTIFICATION_MODE_LABELS["notifications-and-sound"])}
-          </MenuCheckboxItem>
-          <MenuItem onClick={onOpenWrapped}>
-            <T>Wrapped 2026</T>
-          </MenuItem>
-          {/* With no website, this computer connects phones and other computers itself. */}
-          {isGateApp() ? (
-            <>
-              <MenuItem onClick={() => setDevicesOpen(true)}>
-                <T>Devices</T>
-              </MenuItem>
-              <MenuItem onClick={() => void signOutHere()}>
-                <T>Sign out</T>
-              </MenuItem>
-              <MenuItem onClick={() => void signOutOnEveryDevice()}>
-                <T>Sign out everywhere</T>
-              </MenuItem>
-            </>
-          ) : (
-            <>
-              <MenuItem onClick={openConnectPhone}>
-                <T>Connect a phone</T>
-              </MenuItem>
-              <MenuItem onClick={openComputers}>
-                <T>Computers</T>
-              </MenuItem>
-            </>
-          )}
-          <MenuSeparator />
-          <MenuItem
-            className="text-xs text-muted-foreground"
-            render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
-          >
-            <T>Open source licenses</T>
-          </MenuItem>
-        </MenuPopup>
-      </Menu>
-      <DevicesDialog open={devicesOpen} onOpenChange={setDevicesOpen} />
-    </>
-  );
+const PAGE_ROWS_KEY = "meshrouter:sidebar-pages";
+const SavedPageRows = Schema.NullOr(
+  Schema.Struct({ pullRequests: Schema.Boolean, issues: Schema.Boolean }),
+);
+
+/**
+ * Whether to draw the "Pull requests" and "Issues" rows. The last answer holds until a connected
+ * computer answers, so the list below them does not jump on every load.
+ */
+function usePageRows() {
+  const pullRequests = usePullRequestsSupported();
+  const issues = useIssuesSupported();
+  const connected = useConnectedEnvironmentIds();
+  const configs = useServerConfigs();
+  const [saved] = useLocalStorage(PAGE_ROWS_KEY, null, SavedPageRows);
+  const answered = connected.some((id) => configs.has(id));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the saved rows in step with what the computers answered, for the next load
+  useEffect(() => {
+    if (!answered) return;
+    writeLocalStorageValue(PAGE_ROWS_KEY, { pullRequests, issues }, null, SavedPageRows);
+  }, [answered, pullRequests, issues]);
+  return answered || saved === null ? { pullRequests, issues } : saved;
 }
 
 /** The pages beside the chats, as rows under New and Search. */
@@ -385,8 +263,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
   const navigate = useNavigate();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  const pullRequestsSupported = usePullRequestsSupported();
-  const issuesSupported = useIssuesSupported();
+  const pageRows = usePageRows();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const open = (go: () => Promise<void>) => () => {
     if (isMobile) setOpenMobile(false);
@@ -394,7 +271,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
   };
   return (
     <SidebarMenu>
-      {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+      {pageRows.pullRequests && !hiddenEntries.includes("pullRequests") ? (
         <SidebarPageRow
           icon={<PullRequestGlyph.pullRequest />}
           label={gt`Pull requests`}
@@ -403,7 +280,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
           )}
         />
       ) : null}
-      {issuesSupported && !hiddenEntries.includes("issues") ? (
+      {pageRows.issues && !hiddenEntries.includes("issues") ? (
         <SidebarPageRow
           icon={<IssueGlyph.issue />}
           label={gt({ context: "sidebar link to the list of issues" })`Issues`}
@@ -422,7 +299,6 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
 });
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
-  const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -452,9 +328,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {/* Keep room for undo and updates at the minimum sidebar width. */}
       <li className="flex list-none items-center">
         <SidebarAccountMenu
-          onOpenWrapped={() => {
+          onOpenSettings={() => {
             closeMobileSidebar();
-            void navigate({ to: "/wrapped" });
+            void navigate({ to: "/settings/$", params: { _splat: "" } });
           }}
         />
         <ul className="flex list-none items-center">
@@ -462,23 +338,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           <SidebarHostPressureWarning />
           <SidebarUpdatePill />
         </ul>
-        <SharedTooltipTrigger
-          render={
-            <Button
-              aria-label={gt`Settings`}
-              size="icon-sm"
-              variant="ghost-muted"
-              onClick={() => {
-                closeMobileSidebar();
-                void navigate({ to: "/settings/$", params: { _splat: "" } });
-              }}
-            />
-          }
-          label={gt`Settings`}
-          side="top"
-        >
-          <SettingsIcon className="size-4" />
-        </SharedTooltipTrigger>
         <SidebarUsageRing
           onOpenUsage={() => {
             closeMobileSidebar();

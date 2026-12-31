@@ -237,4 +237,17 @@ describe("showContextMenuFallback", () => {
 
     await expect(selectionPromise).resolves.toBe("rename");
   });
+
+  it.each([
+    ["light", false, "0 16px 40px -18px rgb(0 0 0 / 55%)"],
+    ["dark", true, "0 18px 44px -18px rgb(0 0 0 / 80%)"],
+  ])("casts the other menus' shadow on %s", (_, dark, shadow) => {
+    Object.assign(document, { documentElement: { classList: { contains: () => dark } } });
+    void showContextMenuFallback([{ id: "rename", label: "Rename" }]);
+    const menu = (document as unknown as FakeDocument).body.children.find(
+      (child) => child.dataset.contextMenu === "true",
+    )!;
+    expect(menu.className).toContain("shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)]");
+    expect(menu.style.cssText).toContain(`box-shadow:${shadow};`);
+  });
 });
