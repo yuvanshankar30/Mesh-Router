@@ -11,6 +11,7 @@ nonisolated struct Lexicon: Sendable {
     private let excludedWords: Set<String>
 
     private let blocked: Set<String>
+    let keep: Set<String>
 
     func neverOffer(_ word: String) -> Bool {
         blocked.contains(word)
@@ -70,6 +71,7 @@ nonisolated struct Lexicon: Sendable {
         guard let parts = lists["contains"], let exact = lists["exact"],
               let never = lists["never"] else { throw Failure.invalidData }
         excludedParts = parts
+        keep = Set(lists["keep"] ?? [])
         blocked = Set(never)
         excludedWords = Set(exact).union(blocked)
     }

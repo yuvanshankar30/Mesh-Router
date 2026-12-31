@@ -91,6 +91,11 @@ for start, stop in [("  Copyright 2000", "Alan Beale"), ("  This software and da
     if block.strip() not in notices:
         sys.exit(f"Missing notice starting with {start}")
 credit = "MeshRouter modified SCOWL, wordlist-english 1.2.1" + notices
+# Protect common borrowed words and command names without ranking them as English suggestions.
+keep = sorted(set((here / "keep.txt").read_text().split()) - words.keys())
+exclusions += "keep " + " ".join(keep) + "\n"
+if len(exclusions.encode()) >= 8192:
+    sys.exit("Filter table exceeds reader limit")
 tail = index + rows + exclusions.encode() + b"\0" + credit.encode()
 print(len(base), "source spellings,", novel, "modern spellings absent from SCOWL")
 records, letters, groups = bytearray(), bytearray(), [[] for _ in range(26 * 26)]

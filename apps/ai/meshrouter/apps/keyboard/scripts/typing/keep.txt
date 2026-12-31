@@ -1,0 +1,30 @@
+hola buenas buenos dias noches tarde tardes hasta luego adios gracias por favor de nada para con sin ahora
+como estas estoy estamos casa mundo madre padre amigo amiga amigos familia amor nos vemos hoy ayer manana
+bien bueno buena lindo linda mucho muy mas feliz tengo quiero aqui donde cuando que hay todo todos vamos
+bonjour bonsoir salut coucou merci beaucoup demain soir matin vous nous moi toi avec chez mais aussi oui non
+pour quoi pas ici suis est une des mon mes ton elle ils tout tous peux aime alors encore faire vite
+hallo guten gute morgen tag abend nacht danke bitte kein keine genau nein ja und oder doch aber schon alles
+wie geht gehts ich du er wir uns auch mit ein eine mein liebe dich bin ist sind bis bald hier heute tschuss
+ciao salve grazie prego buono buon sera notte buongiorno buonasera sono sei bene come stai oggi domani
+amore bella bello molto per che cosa ancora tutti sempre andiamo subito arrivederci pizza pasta
+ola bom boa dia noite obrigado obrigada tudo voce sim nao muito bem hoje agora pelo gente tchau
+namaste namaskar vanakkam amma appa maa papa bhai didi beta uncle ji haan nahi hai hain kya kaise main
+aap hum tum theek thik accha acha yaar arre chalo bas kal aaj ghar abhi kaam chai pani dost dosa roti
+salam salaam shukran habibi halal konnichiwa ohayo arigato sayonara sushi ramen matcha kawaii nihao xiexie
+sudo su chmod chown chgrp mkdir rmdir pwd cd ls cat head tail less more grep egrep rg sed awk cut tr tee
+sort uniq wc diff patch find xargs which touch wget curl tar gzip unzip echo rsync scp ssh tmux zsh bash
+fish shell vim nvim nano man apt brew yum aptget make clang cmake gcc gdb lldb pip perl ruby lua java rust
+node npm npx pnpm yarn bun deno yarnpkg venv pyenv pylint eslint prettier tsconfig nodemon kubectl nginx
+git branch stash rebase checkout merge pull push fetch clone init config repo commit origin upstream
+argc argv stdin stdout stderr errno env tmp val var let mut func def fn bool int uint char enum const struct
+class str self this super nil null void true false float printf scanf malloc sizeof async await throw throws
+try catch yield return import export static public private final override typedef extern inline lambda args
+param params ptr idx src dst buf impl lib usr dev docs build gradle yaml json toml xml plist
+html css svg jpg png js jsx ts tsx sql regex unix linux macos ios api url uri dns tcp udp tls ssl http https
+cron crontab daemon sshd syslog chroot passwd ipconfig ifconfig ping ps top df lsblk fsck
+fopen fwrite fread fclose fflush fprintf sprintf fgets sscanf ssize memset memcpy strdup strlen
+fd deque stdlib stdio pthread dto ffi uuid pid
+bruh finna ong ofc fr ngl rn idk tbh ikr imo imho fwiw btw fyi nvm afk brb ttyl lmk hbu wyd pls plz
+yeet lowkey highkey sheesh yikes kinda sorta gonna wanna gotta yup nope nah bae bestie fam bro sis lol
+uno dos tres cuatro cinco seis siete ocho nueve diez salud agua ayuda voy puede puedo vale
+un deux trois quatre cinq six sept huit neuf dix deja mieux sans avant apres soit peur vrai trop
