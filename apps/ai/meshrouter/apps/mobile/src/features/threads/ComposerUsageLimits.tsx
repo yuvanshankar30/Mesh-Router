@@ -13,6 +13,7 @@ import { AccountLimits, ResetCredits } from "../usage/UsageLimitsSection";
 function reportNames(report: UsageLimitsReport) {
   const named = report.accounts.map((account) => ({
     driver: account.driver,
+    key: account.id,
     email: account.email,
     // A login's name is its own, or its instance's id when it has several; a hub's is its label.
     displayName: account.instanceId

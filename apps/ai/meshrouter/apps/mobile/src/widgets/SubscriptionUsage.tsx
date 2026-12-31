@@ -152,9 +152,7 @@ function SubscriptionUsage(
   const leastLeft = (account: Account) =>
     account.stale ? 101 : Math.min(100, ...cellsOf(account).map((cell) => cell.remaining));
   // The tightest accounts are never the hidden ones.
-  const tightest = [...accounts]
-    .sort((a, b) => leastLeft(a) - leastLeft(b))
-    .slice(0, Math.max(1, limit - notes.length));
+  const tightest = [...accounts].sort((a, b) => leastLeft(a) - leastLeft(b)).slice(0, limit);
   const shown = compact ? tightest : accounts.filter((account) => tightest.includes(account));
   const hidden = accounts.length - shown.length;
   const checks = shown.flatMap((account) => (account.stale ? [] : (account.checkedAt ?? [])));
@@ -325,7 +323,7 @@ function SubscriptionUsage(
         </Text>
       ) : null}
       {shown.map(compact ? compactRow : wideRow)}
-      {notes.map((note) => (
+      {notes.slice(0, limit - shown.length).map((note) => (
         <VStack key={note.provider} alignment="leading" spacing={0}>
           {small(note.provider, primary, true)}
           {small(note.detail, secondary)}

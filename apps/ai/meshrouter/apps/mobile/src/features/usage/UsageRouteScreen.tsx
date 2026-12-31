@@ -189,7 +189,12 @@ function UsageScreen(props: {
   } = useUsage(windowSelection.window, selectedEnvironmentIds, hiddenProviders, !headerOnly);
   // The last whole answer, kept on screen while a newly picked window has none yet. The totals,
   // chart, days and labels change together, once every computer has answered.
+  const filterKey = JSON.stringify([
+    selectedEnvironments.map(({ environmentId }) => environmentId).sort(),
+    [...hiddenProviders].sort(),
+  ]);
   const [held, setHeld] = useState<{
+    readonly filterKey: string;
     readonly selection: typeof windowSelection;
     readonly merged: MergedUsage;
   } | null>(null);
@@ -200,14 +205,14 @@ function UsageScreen(props: {
       (environment) =>
         environment.isConnected && environment.summary === null && environment.error === null,
     );
-  if (settled && held !== null) setHeld(null);
-  const holding = settled ? null : held;
+  const holding = settled || held?.filterKey !== filterKey ? null : held;
+  if (held !== holding) setHeld(null);
   const merged = holding?.merged ?? latest;
   const { days: windowDays, window } = holding?.selection ?? windowSelection;
   const isPast24Hours = windowDays === 1;
   /** What to keep showing while the window picked next is still loading. */
   const wholeAnswer = () =>
-    holding ?? (settled ? { selection: windowSelection, merged: latest } : null);
+    holding ?? (settled ? { filterKey, selection: windowSelection, merged: latest } : null);
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
@@ -254,8 +259,10 @@ function UsageScreen(props: {
     },
     m,
   );
+  const windowGeneration = useRef(0);
   const selectWindow = (days: (typeof WINDOW_OPTIONS)[number]["value"]) => {
     if (days === selectedDays) return;
+    windowGeneration.current += 1;
     setHeld(wholeAnswer());
     setWindowSelection({
       days,
@@ -264,6 +271,7 @@ function UsageScreen(props: {
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
+    const generation = windowGeneration.current;
     const current = windowSelection;
     const kept = wholeAnswer();
     const nextWindow = makeWindow(selectedDays, undefined, selectedDays === 1 ? "hour" : "day");
@@ -277,12 +285,9 @@ function UsageScreen(props: {
           nextWindow.untilDay !== current.window.untilDay ||
           nextWindow.sinceTime !== current.window.sinceTime ||
           nextWindow.untilTime !== current.window.untilTime;
-        if (!moved) return;
+        if (!moved || generation !== windowGeneration.current) return;
         setHeld(kept);
-        // Not over a window picked in the meantime.
-        setWindowSelection((selection) =>
-          selection === current ? { days: current.days, window: nextWindow } : selection,
-        );
+        setWindowSelection({ days: current.days, window: nextWindow });
       })
       .finally(() => {
         refreshingRef.current = false;
@@ -574,17 +579,30 @@ function UsageUpdating({
 }) {
   return (
     <View className="gap-2" accessibilityState={{ busy: dimmed }}>
-      {label !== null ? (
-        <Animated.View
-          entering={FadeIn.delay(300).duration(150).reduceMotion(ReduceMotion.System)}
-          className="flex-row items-center gap-1.5 px-4"
+      <Animated.View
+        key={label === null ? "idle" : "updating"}
+        entering={
+          label === null
+            ? undefined
+            : FadeIn.delay(300).duration(150).reduceMotion(ReduceMotion.System)
+        }
+        accessibilityElementsHidden={label === null}
+        className="min-h-5 flex-row items-center gap-1.5 px-4"
+      >
+        <AppActivityIndicator
+          animating={label !== null}
+          hidesWhenStopped={false}
+          size="small"
+          colorClassName="accent-foreground-muted"
+        />
+        <Text
+          numberOfLines={1}
+          className="shrink text-sm text-foreground-muted"
+          accessibilityLiveRegion="polite"
         >
-          <AppActivityIndicator size="small" colorClassName="accent-foreground-muted" />
-          <Text className="shrink text-sm text-foreground-muted" accessibilityLiveRegion="polite">
-            {label}
-          </Text>
-        </Animated.View>
-      ) : null}
+          {label ?? " "}
+        </Text>
+      </Animated.View>
       <View className={cn("gap-6", dimmed && "opacity-50")}>{children}</View>
     </View>
   );

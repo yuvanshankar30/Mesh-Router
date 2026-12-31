@@ -181,6 +181,44 @@ it("draws an image that was loaded before at its final size from the first frame
   }
 });
 
+it("keeps decoded sizes local to the computer, workspace and revision", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = async (computer: string, thread: string, revision?: string) => {
+    vi.mocked(useImageAssetUrlState).mockReturnValue({
+      _tag: "Success",
+      url: "https://example.test/local.png",
+      fileRevision: revision,
+    } as ReturnType<typeof useImageAssetUrlState>);
+    await act(async () =>
+      root.render(
+        <MarkdownImageAvailableWidthContext value={345}>
+          <ThreadMarkdownImage
+            environmentId={computer as EnvironmentId}
+            resource={{ _tag: "media-file", threadId: thread as ThreadId, path: "local.png" }}
+            alt={null}
+            onPressPreview={() => {}}
+          />
+        </MarkdownImageAvailableWidthContext>,
+      ),
+    );
+    return container.innerHTML;
+  };
+  try {
+    for (const revision of [undefined, "v1"]) {
+      const placeholder = await show("a", "one", revision);
+      await act(async () => harness.loadImage({ source: { width: 800, height: 200 } }));
+      expect(container.innerHTML).not.toEqual(placeholder);
+      expect(await show("b", "one", revision)).toEqual(placeholder);
+      expect(await show("a", "two", revision)).toEqual(placeholder);
+    }
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("retries a failed image once its URI comes back through null", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");

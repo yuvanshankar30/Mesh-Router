@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { Notice } from "../../components/ui/Notice";
 
 export function ComposerErrorNotice(props: {
@@ -26,20 +26,32 @@ export function ComposerErrorNotice(props: {
 export function ThreadFailedNotice(props: { readonly message: string }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
+  const { height } = useWindowDimensions();
+  const title = gt`Failed`;
   return (
-    // VoiceOver reads the whole message however many lines are drawn.
-    <Pressable
-      accessible={false}
-      className="px-[16px] pb-[12px]"
-      onPress={() => setExpanded((value) => !value)}
+    <ScrollView
+      style={{ flexGrow: 0, maxHeight: height / 3 }}
+      contentInsetAdjustmentBehavior="never"
+      keyboardShouldPersistTaps="always"
+      nestedScrollEnabled
+      bounces={false}
     >
-      <Notice
-        title={gt`Failed`}
-        message={props.message}
-        messageLines={expanded ? undefined : 4}
-        tone="danger"
-        icon="exclamationmark.circle"
-      />
-    </Pressable>
+      <Pressable
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        accessibilityLabel={`${title} ${props.message}`}
+        className="px-[16px] pb-[12px]"
+        onPress={() => setExpanded((value) => !value)}
+      >
+        <Notice
+          title={title}
+          message={props.message}
+          messageLines={expanded ? undefined : 4}
+          tone="danger"
+          icon="exclamationmark.circle"
+        />
+      </Pressable>
+    </ScrollView>
   );
 }

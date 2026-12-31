@@ -36,11 +36,15 @@ it.runIf(HostProcess.Platform.defaultValue() === "darwin")(
       run(
         "https://id.example.com/authorize?redirect_uri=http://t3lo.test:5173/done&state=1",
         "https://id.example.com/authorize?redirect_uri=http%3A%2F%2Ft3lo.test%3A5173%2Fdone",
+        "https://id.example.com/?redirect=http%3A%2F%2Ft3lo%2Etest%3A3000&state=%2F%3D",
+        "https://id.example.com/?next=%54%33lo%252etest%2Fdone",
         "https://id.example.com/a?next=http%253A%252F%252FT3LO.TEST%253A3000#from=t3lo.test",
       ),
     ).toEqual([
       "https://id.example.com/authorize?redirect_uri=http://localhost:5173/done&state=1 web -",
       "https://id.example.com/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A5173%2Fdone web -",
+      "https://id.example.com/?redirect=http%3A%2F%2Flocalhost%3A3000&state=%2F%3D web -",
+      "https://id.example.com/?next=localhost%2Fdone web -",
       "https://id.example.com/a?next=http%253A%252F%252Flocalhost%253A3000#from=localhost web -",
     ]);
 
