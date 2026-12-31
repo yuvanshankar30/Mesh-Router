@@ -794,9 +794,7 @@ describe("background task status clearing", () => {
           {
             id: ProviderThreadId.make("pt-1"),
             providerInstanceId: ProviderInstanceId.make("codex"),
-            pendingBackgroundTasks: [
-              { taskId: "task-1", kind: "background_task", awaited: true },
-            ],
+            pendingBackgroundTasks: [{ taskId: "task-1", kind: "background_task", awaited: true }],
           },
         ],
       } as unknown as typeof v2Projection,

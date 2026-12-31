@@ -39,14 +39,6 @@ export const BRAND_ASSET_PATHS = {
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 
-export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
-
-export type WebAssetChannel = (typeof WEB_ASSET_CHANNELS)[number];
-
-export function resolveWebAssetBrandForChannel(channel: WebAssetChannel): WebAssetBrand {
-  return channel === "nightly" ? "nightly" : "production";
-}
-
 export interface IconOverride {
   readonly sourceRelativePath: string;
   readonly targetRelativePath: string;
@@ -88,7 +80,7 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 
-export function resolveWebIconOverrides(
+function resolveWebIconOverrides(
   brand: WebAssetBrand,
   targetDirectory: string,
 ): ReadonlyArray<IconOverride> {

@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useEffectEvent, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 /**
  * Runs `effect` when the screen is focused again, not on its first focus: mounting a query already
@@ -7,10 +7,15 @@ import { useCallback, useEffectEvent, useRef } from "react";
  */
 export function useRefocusEffect(effect: () => void) {
   const focusedBefore = useRef(false);
-  const run = useEffectEvent(effect);
+  // A ref, not an effect event: React Compiler keeps this callback only without one.
+  const latest = useRef(effect);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the navigator's focus listener calls the newest one
+  useLayoutEffect(() => {
+    latest.current = effect;
+  });
   useFocusEffect(
     useCallback(() => {
-      if (focusedBefore.current) run();
+      if (focusedBefore.current) latest.current();
       focusedBefore.current = true;
     }, []),
   );

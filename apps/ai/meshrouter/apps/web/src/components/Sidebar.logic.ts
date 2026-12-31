@@ -1144,7 +1144,7 @@ const THREAD_NEEDS_YOU_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
 ]);
 
 /** Whether the thread's row asks the user for something: approval, input, action or a guest request. */
-export function threadNeedsYou(thread: ThreadListRowStatusInput): boolean {
+function threadNeedsYou(thread: ThreadListRowStatusInput): boolean {
   return THREAD_NEEDS_YOU_STATUSES.has(resolveThreadListRowStatus(thread));
 }
 

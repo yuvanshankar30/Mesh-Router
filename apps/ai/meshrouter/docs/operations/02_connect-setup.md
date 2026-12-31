@@ -2,7 +2,6 @@
 
 > This build has no Connect service and the relay code is not in this repo. This page is kept from upstream.
 
-
 Deployment and client configuration for MeshRouter Connect. See [MeshRouter Connect](../internals/06_t3-connect.md) for trust boundaries and [infra/relay/README.md](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/infra/relay/README.md#deployment) for relay provisioning.
 
 ## Public application configuration

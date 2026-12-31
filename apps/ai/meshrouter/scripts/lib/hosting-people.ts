@@ -4,11 +4,7 @@ import {
   type Settings as SharedSettings,
 } from "./hosting-settings-schema.ts";
 
-export {
-  bindingName,
-  type Monitoring,
-  tokenName,
-} from "./hosting-settings-schema.ts";
+export { bindingName, type Monitoring, tokenName } from "./hosting-settings-schema.ts";
 
 export interface Person {
   id: string;

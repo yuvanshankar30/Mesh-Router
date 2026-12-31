@@ -2580,7 +2580,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       props.snoozePresets,
     ],
   );
-  const defaultAction = useMemo(() => {
+  // Not memoized by hand: React Compiler cannot keep that here, and memoizes it itself.
+  function resolveDefaultAction() {
     if (swipeActions.primary === "archive") {
       return {
         accessibilityLabel: gt`Archive ${{ title }}`,
@@ -2610,15 +2611,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           label: gt({ context: "verb, thread action" })`Settle`,
           onPress: handleSettle,
         };
-  }, [
-    gt,
-    handleArchive,
-    handleSettle,
-    handleUnsettle,
-    handleUnsnooze,
-    swipeActions.primary,
-    title,
-  ]);
+  }
+  const defaultAction = resolveDefaultAction();
   const buttons = resolveThreadSwipeButtons(
     swipeActions,
     props.threadSwipes,

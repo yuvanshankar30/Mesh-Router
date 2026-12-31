@@ -163,7 +163,7 @@ function isThreadNotFound(error: unknown): boolean {
  * Only a key in the Authorization header may use these calls: a browser's cookie is sent by any
  * page, a header is not. A refused key gets the code that the Watch app knows.
  */
-export const layerKeyRefusal = Layer.succeed(
+const layerKeyRefusal = Layer.succeed(
   EnvironmentWatchKeyRefusal,
   EnvironmentWatchKeyRefusal.of(
     Effect.fnUntraced(function* (httpEffect) {
@@ -176,7 +176,7 @@ export const layerKeyRefusal = Layer.succeed(
   ),
 );
 
-export const layerGroup = HttpApiBuilder.group(
+const layerGroup = HttpApiBuilder.group(
   EnvironmentHttpApi,
   "watch",
   Effect.fnUntraced(function* (handlers) {

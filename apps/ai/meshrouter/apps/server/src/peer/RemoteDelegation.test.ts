@@ -1218,20 +1218,18 @@ const suiteOnBox = {
 };
 
 const delegateToBox = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>) =>
-  laptopEnv
-    .call("delegate_task", suiteOnBox)
-    .pipe(
-      Effect.map((result) => {
-        expect(result.isError, JSON.stringify(result.content)).toBe(false);
-        return result.structuredContent as {
-          taskId: NodeId;
-          status: string;
-          childThreadId: null;
-          remoteChild: { environmentId: string; threadId: ThreadId; label: string };
-          link?: string;
-        };
-      }),
-    );
+  laptopEnv.call("delegate_task", suiteOnBox).pipe(
+    Effect.map((result) => {
+      expect(result.isError, JSON.stringify(result.content)).toBe(false);
+      return result.structuredContent as {
+        taskId: NodeId;
+        status: string;
+        childThreadId: null;
+        remoteChild: { environmentId: string; threadId: ThreadId; label: string };
+        link?: string;
+      };
+    }),
+  );
 
 /** Waits until the task here has the result its thread there ended with. */
 const taskResult = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, taskId: NodeId) =>
@@ -1639,7 +1637,9 @@ it.effect("a launch whose reply never comes is reported as unknown, then found a
           eventType: "subagent.updated",
         })
         .pipe(
-          Stream.map(({ event }) => (event.type === "subagent.updated" ? event.payload : undefined)),
+          Stream.map(({ event }) =>
+            event.type === "subagent.updated" ? event.payload : undefined,
+          ),
           Stream.runHead,
           Effect.map(Option.getOrUndefined),
         );
