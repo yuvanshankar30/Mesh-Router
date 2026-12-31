@@ -195,6 +195,12 @@ describe("providerInstanceRemovalPrompt", () => {
     }
   });
 
+  it("says to turn an account on first when it is off, since only then it can sign out", () => {
+    const config = { homePath: folder };
+    expect(asked("claudeAgent", { config, enabled: false })).toContain("turn the account on");
+    expect(asked("claudeAgent", { config })).not.toContain("turn the account on");
+  });
+
   it("says nothing of a sign-in for a folder the server did not make", () => {
     expect(asked("claudeAgent", { config: { homePath: "~/.claude-work" } })).not.toContain(
       "sign-in",

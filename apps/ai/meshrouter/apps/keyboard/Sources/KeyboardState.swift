@@ -13,7 +13,8 @@ struct KeyboardState: Equatable {
 
     var phase = Phase.idle
     var tone = Tone.formal
-    /// False when speech stays on the iPhone and there is no Groq key: then nothing can change the words.
+    /// False without Full Access, and when speech stays on the iPhone and there is no Groq key: then nothing can
+    /// change the words.
     var hasTone = true
     /// Done was pressed before the speech model on the iPhone was loaded.
     var isPreparing = false
@@ -28,9 +29,9 @@ struct KeyboardState: Equatable {
     var canInsertLast = false
 }
 
-/// The one line for messages. Each brings its own buttons.
+/// Everything there is to say. Each brings its own buttons.
 enum KeyboardMessage: Equatable {
-    /// Without Full Access only the basic keys work.
+    /// Without Full Access everything works but dictating.
     case needsFullAccess
     /// Retry and Discard, except `heardNothing`: Send anyway and Discard. `noKey` and `badKey` point to the app.
     case problem(DictationProblem)

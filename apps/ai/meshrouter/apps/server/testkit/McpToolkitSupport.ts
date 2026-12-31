@@ -176,6 +176,8 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly prefix?: string;
   readonly name?: string;
   readonly baseDir?: string;
+  /** The server's data folder, for a test that starts it again. By default a new one. */
+  readonly home?: string;
   readonly environmentDescriptor?: ExecutionEnvironmentDescriptor;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   /** Used instead of `settings`, for a test that changes settings while the server runs. */
@@ -190,9 +192,10 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly continuationRequests?: Layer.Layer<never>;
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
-  const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
-    prefix: options?.prefix ?? "t3-mcp-test-",
-  }).pipe(Layer.provide(NodeServices.layer));
+  const layerConfig = ServerConfig.layerTest(
+    options?.baseDir ?? process.cwd(),
+    options?.home ?? { prefix: options?.prefix ?? "t3-mcp-test-" },
+  ).pipe(Layer.provide(NodeServices.layer));
   const layerDatabase =
     options?.databaseLayer ?? SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerAdapters = options?.adapterRegistry ?? ProviderAdapterRegistry.layerFromAdapters([]);
@@ -205,6 +208,7 @@ export const makeMcpTestBaseLayer = (options?: {
     layerAdapters,
     {
       databaseLayer: layerDatabase,
+      ...(options?.home === undefined ? {} : { home: options.home }),
       ...(options?.recoverOnStartup === true
         ? { recoverOnStartup: true }
         : { runEffectWorker: options?.runEffectWorker ?? false }),

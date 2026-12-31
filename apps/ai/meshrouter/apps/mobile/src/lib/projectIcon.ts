@@ -1,35 +1,22 @@
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { ProjectIconColor, type ProjectIconOverride } from "@t3tools/contracts/project";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import { projectMonogram } from "@t3tools/shared/projectMonogram";
 import type { AppSymbolName } from "../components/ui/AppSymbol";
 
 export type ProjectIconGlyph =
   | { readonly kind: "emoji"; readonly emoji: string }
-  | { readonly kind: "monogram"; readonly text: string; readonly color: ProjectIconColor };
+  /** `color` is null for letters the app made itself: only a color a person picked shows. */
+  | { readonly kind: "monogram"; readonly text: string; readonly color: ProjectIconColor | null };
 
 /** Hermes lacks Intl.Segmenter; fold combining marks into base characters instead. */
 export function countGlyphs(text: string): number {
   return Array.from(text.replace(/\p{M}/gu, "")).length;
 }
 
-function projectMonogramColor(projectName: string): ProjectIconColor {
-  // Same mapping as en-US, but Hermes on Android routes the locale-aware call through Java (~5 ms each).
-  const seed = projectName.normalize("NFKC").trim().toLowerCase() || "project";
-  let index = 0;
-  for (const glyph of seed) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
-  }
-  return ProjectIconColor.literals[index] ?? "blue";
-}
-
 export function projectAutoMonogram(projectTitle: string): ProjectIconGlyph | null {
   if (!projectTitle.trim()) return null;
-  return {
-    kind: "monogram",
-    text: projectMonogram(projectTitle),
-    color: projectMonogramColor(projectTitle),
-  };
+  return { kind: "monogram", text: projectMonogram(projectTitle), color: null };
 }
 
 export function resolveProjectIconGlyph(
@@ -116,6 +103,12 @@ const PROJECT_ICON_COLOR_CLASSES: Record<
   rose: { text: "text-rose-500", tint: "accent-rose-500", background: "bg-rose-500/15" },
 };
 
-export function projectIconColorClassNames(color: ProjectIconColor) {
-  return PROJECT_ICON_COLOR_CLASSES[color];
+const NEUTRAL_ICON_CLASSES = {
+  text: "text-foreground-muted",
+  tint: "accent-foreground-muted",
+  background: "bg-subtle",
+};
+
+export function projectIconColorClassNames(color: ProjectIconColor | null) {
+  return color === null ? NEUTRAL_ICON_CLASSES : PROJECT_ICON_COLOR_CLASSES[color];
 }

@@ -9,6 +9,7 @@ import { THEME_APPEARANCE_MODE_STORAGE_KEY } from "../../themePalette";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ToastProvider } from "../ui/toast";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
+import { SidebarAccountMenu } from "./SidebarAccountMenu";
 import { SidebarChromeFooter, SidebarPageRows } from "./SidebarChrome";
 
 const PAGE_ROWS_KEY = "meshrouter:sidebar-pages";
@@ -100,11 +101,22 @@ describe("account menu", () => {
       .toHaveFocus();
   });
 
-  it("says this is this computer when there is no website", async () => {
-    using _fresh = fresh();
-    await using _screen = await openMenu();
-    await expect.element(page.getByRole("menu").getByText("This computer")).toBeVisible();
-  });
+  it.each([true, false])(
+    "offers to connect a phone only where a computer serves the page (%s)",
+    async (hasOwnComputer) => {
+      await using _screen = await render(
+        <SidebarProvider>
+          <SidebarAccountMenu hasOwnComputer={hasOwnComputer} onOpenSettings={() => {}} />
+        </SidebarProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Account" }));
+      await expect.element(page.getByRole("menuitem", { name: "Computers" })).toBeVisible();
+      expect(page.getByRole("menuitem", { name: "Connect a phone" }).query() !== null).toBe(
+        hasOwnComputer,
+      );
+      expect(page.getByText("This computer").query() !== null).toBe(hasOwnComputer);
+    },
+  );
 
   it("shows the name and full email of the person signed in on the website", async () => {
     using _fresh = fresh();

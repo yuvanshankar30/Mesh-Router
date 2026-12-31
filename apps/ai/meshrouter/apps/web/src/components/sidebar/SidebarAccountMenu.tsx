@@ -12,6 +12,7 @@ import {
   SettingsIcon,
   SmartphoneIcon,
   SunMoonIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 
@@ -63,7 +64,14 @@ function moveInRow(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** Who is using this, how it looks, and the ways out. Opened from the account's name. */
-export function SidebarAccountMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function SidebarAccountMenu({
+  hasOwnComputer,
+  onOpenSettings,
+}: {
+  /** A computer serves this page. It makes the code a phone scans. */
+  hasOwnComputer: boolean;
+  onOpenSettings: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const { appearanceMode, setAppearanceMode } = useTheme();
@@ -88,6 +96,7 @@ export function SidebarAccountMenu({ onOpenSettings }: { onOpenSettings: () => v
   const account = useAccountName();
   const computer = usePrimaryEnvironment()?.label;
   const website = isGateApp();
+  const OwnIcon = hasOwnComputer ? LaptopIcon : UserRoundIcon;
   const name = (website ? account.name : computer) ?? gt`Account`;
   const [devicesOpen, setDevicesOpen] = useState(false);
   const endSession = (end: () => Promise<void>) =>
@@ -127,7 +136,7 @@ export function SidebarAccountMenu({ onOpenSettings }: { onOpenSettings: () => v
         size,
       )}
     >
-      {website ? name.charAt(0) : <LaptopIcon className="size-1/2" />}
+      {website ? name.charAt(0) : <OwnIcon className="size-1/2" />}
     </span>
   );
   return (
@@ -145,10 +154,12 @@ export function SidebarAccountMenu({ onOpenSettings }: { onOpenSettings: () => v
             {avatar("size-8 text-sm")}
             <span className="flex min-w-0 flex-col wrap-anywhere">
               <span className="text-sm font-medium">{name}</span>
-              <span className="text-xs text-muted-foreground">
-                {/* The space keeps the line's height until the website answers. */}
-                {website ? (account.email ?? "\u00a0") : <T>This computer</T>}
-              </span>
+              {website || hasOwnComputer ? (
+                <span className="text-xs text-muted-foreground">
+                  {/* The space keeps the line's height until the website answers. */}
+                  {website ? (account.email ?? "\u00a0") : <T>This computer</T>}
+                </span>
+              ) : null}
             </span>
           </div>
           <MenuSeparator />
@@ -203,10 +214,12 @@ export function SidebarAccountMenu({ onOpenSettings }: { onOpenSettings: () => v
             </MenuItem>
           ) : (
             <>
-              <MenuItem onClick={openConnectPhone}>
-                <SmartphoneIcon />
-                <T>Connect a phone</T>
-              </MenuItem>
+              {hasOwnComputer ? (
+                <MenuItem onClick={openConnectPhone}>
+                  <SmartphoneIcon />
+                  <T>Connect a phone</T>
+                </MenuItem>
+              ) : null}
               <MenuItem onClick={openComputers}>
                 <MonitorIcon />
                 <T>Computers</T>

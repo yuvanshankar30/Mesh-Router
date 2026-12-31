@@ -42,7 +42,6 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -89,26 +88,6 @@ import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 
 // The agent waits for its branch name; a rate-limited provider would hold it for minutes.
 const BRANCH_NAME_TIMEOUT = "20 seconds";
-// How long a ready workspace waits for the model's branch name before the title gives one.
-const BRANCH_NAME_GRACE = "1 second";
-
-/**
- * The branch name a title gives while the model is still naming, or null where only the model
- * can: the semantic and custom modes follow the user's convention.
- */
-export function slowModelBranchName(
-  settings: { readonly branchNamingMode: string; readonly branchNamePrefix: string },
-  title: string,
-): string | null {
-  const name = settings.branchNamingMode === "static" ? branchNameFromTitle(title) : null;
-  return name === null
-    ? null
-    : formatGeneratedBranchName(name, {
-        mode: "static",
-        prefix: settings.branchNamePrefix,
-        instructions: "",
-      });
-}
 
 export type ThreadLaunchWorkspaceStrategy =
   | { readonly type: "root"; readonly branch?: string | undefined }
@@ -1139,7 +1118,6 @@ const make = Effect.gen(function* () {
         workspaceRecorded = true;
       }
 
-      const workspaceReady = yield* Deferred.make<void>();
       if (
         reused === undefined &&
         worktreePath !== null &&
@@ -1153,27 +1131,7 @@ const make = Effect.gen(function* () {
           branchName === null
             ? generateBranchNameFor(worktreeCwd, initialMessage)
             : Fiber.join(branchName);
-        // A rename once the agent runs could strand what it does under the old name, so the
-        // name is settled before the start. Only the default naming mode can come from the
-        // title; the others follow the user's convention, which takes the model.
-        const titleName = Deferred.await(workspaceReady).pipe(
-          Effect.andThen(Effect.sleep(BRANCH_NAME_GRACE)),
-          Effect.andThen(
-            Effect.gen(function* () {
-              const settings = resolveProjectSettings(
-                yield* serverSettings.getSettings,
-                input.projectId,
-              ).settings;
-              if (initialMessage.text.trim() === "") return yield* Effect.never;
-              const { thread } = yield* threads.getThreadRecords(threadId, []);
-              const branch = slowModelBranchName(settings, thread.title);
-              return branch === null ? yield* Effect.never : { branch };
-            }).pipe(Effect.catch(() => Effect.never)),
-          ),
-        );
-        branchRename = yield* Effect.raceFirst(generatedName, titleName).pipe(
-          // Stops a model call the title overtook.
-          Effect.tap(() => stopBranchName),
+        branchRename = yield* generatedName.pipe(
           Effect.flatMap(({ branch: newBranch }) =>
             Effect.gen(function* () {
               // Finish the rename and all shared thread updates before cleanup or retry.
@@ -1375,7 +1333,6 @@ const make = Effect.gen(function* () {
         yield* setupTracker.stageStatus(threadId, "setup-script", "skipped");
       }
       // The agent must start on the branch name the thread will show.
-      yield* Deferred.succeed(workspaceReady, undefined);
       if (branchRename !== null) yield* Fiber.join(branchRename);
       yield* setupTracker.markUncancellable(threadId);
       yield* setupTracker.stageStatus(threadId, "agent", "running");

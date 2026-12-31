@@ -15,6 +15,8 @@ export interface ListRowContentProps {
   readonly mark?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** "middle" keeps both ends of a path, whose last part is what tells rows apart. */
+  readonly descriptionEllipsizeMode?: "tail" | "middle";
   /** Why the row's last action failed, in the failure color. */
   readonly problem?: string | undefined;
   readonly detail?: string;
@@ -31,6 +33,7 @@ export function ListRowLayout({
   mark,
   label,
   description,
+  descriptionEllipsizeMode = "tail",
   problem,
   detail,
   meta,
@@ -83,6 +86,7 @@ export function ListRowLayout({
             textRole="rowDetail"
             className="text-foreground-muted"
             numberOfLines={listRowLineLimit(oneLine, fontScale)}
+            ellipsizeMode={descriptionEllipsizeMode}
           >
             {description}
           </AppText>

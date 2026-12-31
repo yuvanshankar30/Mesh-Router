@@ -1,6 +1,9 @@
 import { requireOptionalNativeModule } from "expo";
 import { tryOpenExternalUrl } from "../lib/openExternalUrl";
-import type { SubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import {
+  subscriptionUsageDeadlines,
+  type SubscriptionUsageSnapshot,
+} from "./subscriptionUsageSnapshot";
 
 let tapUrl: string | undefined;
 let listening = false;
@@ -25,6 +28,6 @@ export async function publishSubscriptionUsage(snapshot: SubscriptionUsageSnapsh
     "T3WidgetExpiry",
   )?.schedule(
     "SubscriptionUsage",
-    snapshot.providers.map((provider) => provider.expiresAt).filter((at) => at > 0),
+    [...new Set(subscriptionUsageDeadlines(snapshot))].filter((at) => at > 0),
   );
 }

@@ -35,7 +35,7 @@ Your agents run wherever the MeshRouter server runs. To reach it from anywhere, 
 
 ## How do I use MeshRouter on my phone?
 
-[Set up your own website](../../../../../docs/guides/web-app.md), then [build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Scan website code** or **Paste website code** and use a code from **Devices** on your website. The phone never asks for Google. It is a remote control: your computer runs the agents and must stay on. There is no Android app.
+[Build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Add a computer** and use the code from **Connect a phone** on your computer. That needs the same network or Tailscale, and no website. To reach your computers from anywhere else, [set up your own website](../../../../../docs/guides/web-app.md), then tap **Scan website code** or **Paste website code** and use a code from **Devices** there. The phone is a remote control: your computer runs the agents and must stay on. There is no Android app.
 
 ## Will I get banned for using my subscription?
 
@@ -61,15 +61,15 @@ MeshRouter sends no usage data unless you set up a service of your own to receiv
 
 ## Worktrees are eating my disk. How do I clean them up?
 
-Enable automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Delete now** in **Settings → Maintenance → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
+Turn on automatic cleanup in the phone app under **Settings → Worktrees**, or clean up now under **Settings → Maintenance**. See [Storage cleanup](./project-settings.md#storage-cleanup).
 
 ## Is there voice input?
 
-Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a dictation keyboard for other apps. See [Voice input](./voice-input.md).
+Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a keyboard for other apps: a full keyboard with a microphone for dictation. What you type on it stays on your iPhone. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 
-The server and the web app are built from source on all three. The desktop app is for Mac only (macOS 15 or later on Apple silicon). Windows users can also run agents inside WSL. See the [setup guide](../../../../../docs/guides/meshrouter-setup.md).
+The server and the web app are built from source on all three. The Mac app is for macOS 15 or later on Apple silicon. Windows users can also run agents inside WSL. See the [setup guide](../../../../../docs/guides/meshrouter-setup.md).
 
 ## Why is my provider not showing up?
 

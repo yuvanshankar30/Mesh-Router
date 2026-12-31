@@ -40,4 +40,4 @@ MeshRouter strips invisible characters (such as zero-width and hidden tag charac
 
 ## Share a thread
 
-**Copy thread** copies a link (`https://meshrouter.example.com/threads/<environment>/<thread>`) that opens in MeshRouter on desktop, web, or mobile and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.
+**Copy thread** copies a link (`https://meshrouter.example.com/threads/<environment>/<thread>`) that opens in MeshRouter on Mac, web, or mobile and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.

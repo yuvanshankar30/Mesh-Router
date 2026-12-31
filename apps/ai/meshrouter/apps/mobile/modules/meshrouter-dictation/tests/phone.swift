@@ -1,4 +1,5 @@
 import Foundation
+import notify
 import os
 
 /// The speech model without one.
@@ -354,6 +355,10 @@ func phoneSpeech() async {
 
     check(PhoneSpeech.knows(nil) && PhoneSpeech.knows("de") && !PhoneSpeech.knows("ja"), "languages it knows")
 
+    await compiledCopies()
+    await idleModel()
+    oldModels()
+
     // The Watch has no model.
     do {
         var settings = DictationSettings()
@@ -363,4 +368,232 @@ func phoneSpeech() async {
         settings.speech = .groq
         check(sent == .key(testKey, settings), "the Watch's copy says Groq")
     }
+}
+
+/// Waits for work that goes on off this thread, for two seconds at most.
+nonisolated(nonsending) func until(_ done: () -> Bool) async {
+    for _ in 0..<400 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
+}
+
+nonisolated func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+
+nonisolated func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
+
+/// The two places where iOS keeps what it compiled, inside a caches folder of the test's own.
+nonisolated func copyFolders(_ caches: URL) -> [URL] {
+    let name = "com.apple.e5rt.e5bundlecache"
+    return [caches.appending(path: name), caches.appending(path: ProcessInfo.processInfo.processName).appending(path: name)]
+}
+
+nonisolated func addCopies(_ caches: URL) {
+    for folder in copyFolders(caches) {
+        try! FileManager.default.createDirectory(at: folder.appending(path: "build"), withIntermediateDirectories: true)
+        try! Data(repeating: 1, count: 1_500_000).write(to: folder.appending(path: "build/model.bin"))
+    }
+}
+
+nonisolated func hasCopies(_ caches: URL) -> Bool { copyFolders(caches).allSatisfy(exists) }
+nonisolated func hasNoCopies(_ caches: URL) -> Bool { !copyFolders(caches).contains(where: exists) }
+
+func compiledCopies() async {
+    func tempCaches() -> URL { testRoot.appending(path: "caches-\(UUID().uuidString)") }
+
+    // Deleted before the first load after an install or an iOS update, and kept until the next one.
+    do {
+        let store = makePhone().0
+        let caches = tempCaches()
+        let (first, second) = (UUID().uuidString, UUID().uuidString)
+        addCopies(caches)
+        for (install, stays) in [(first, false), (first, true), (second, false)] {
+            let model = FakeModel()
+            model.set { $0.holdsLoad = true }
+            let phone = PhoneSpeech(store: store, model: model, isKeyboard: false, caches: caches, install: install)
+            check(hasCopies(caches), "nothing goes before a load is wanted")
+            phone.prepare()
+            await until { model.log == ["load"] }
+            check(stays ? hasCopies(caches) : hasNoCopies(caches), "stays \(stays) by the time of the load")
+            addCopies(caches)
+            model.set { $0.holdsLoad = false }
+            await until { phone.isReady }
+        }
+        // Three million bytes and a little, in whole megabytes.
+        await until { store.compiledBytes == 3_000_000 }
+        check(store.compiledBytes == 3_000_000, "measured after a load: \(store.compiledBytes)")
+    }
+
+    // The app's and the keyboard's add up, and each is noted once.
+    do {
+        let store = makeStore()
+        var token: Int32 = 0
+        var changed: Int32 = 0
+        notify_register_check(DictationNames.changedNotification, &token)
+        defer { notify_cancel(token) }
+        func posted() async -> Bool {
+            await pause(50)
+            notify_check(token, &changed)
+            return changed != 0
+        }
+        _ = await posted()
+        store.noteCompiled(36_500_000, keyboard: false)
+        check(await posted(), "told")
+        store.noteCompiled(36_900_000, keyboard: false)
+        check(await !posted(), "not again for the same megabytes")
+        store.noteCompiled(234_000_000, keyboard: true)
+        check(store.compiledBytes == 270_000_000, "both: \(store.compiledBytes)")
+        store.noteCompiled(nil, keyboard: true)
+        check(store.compiledBytes == 36_000_000, "one left: \(store.compiledBytes)")
+    }
+
+    // Without a model they go, at the start and when the keyboard closes.
+    do {
+        let store = makePhone(downloaded: false).0
+        let caches = tempCaches()
+        addCopies(caches)
+        store.noteCompiled(3_000_000, keyboard: true)
+        let phone = PhoneSpeech(store: store, model: FakeModel(), isKeyboard: true, caches: caches)
+        await until { hasNoCopies(caches) && store.compiledBytes == 0 }
+        check(hasNoCopies(caches) && store.compiledBytes == 0, "gone without a model")
+        addCopies(caches)
+        phone.closed()
+        await until { hasNoCopies(caches) }
+        check(hasNoCopies(caches), "and on closing")
+    }
+
+    // Never while the model is loaded or loading.
+    do {
+        let store = makePhone().0
+        let caches = tempCaches()
+        let model = FakeModel()
+        model.set { $0.holdsLoad = true }
+        let phone = PhoneSpeech(store: store, model: model, isKeyboard: false, caches: caches)
+        phone.prepare()
+        await until { model.log == ["load"] }
+        addCopies(caches)
+        try? FileManager.default.removeItem(at: store.phoneModelFolder)
+        phone.tidy()
+        await pause(50)
+        check(hasCopies(caches), "kept while loading")
+        model.set { $0.holdsLoad = false }
+        await until { phone.isReady }
+        phone.tidy()
+        await pause(50)
+        check(hasCopies(caches), "and while loaded")
+        phone.drop()
+        await until { hasNoCopies(caches) }
+        check(hasNoCopies(caches) && store.compiledBytes == 0, "gone once the model is unloaded too")
+    }
+    UserDefaults.standard.removeObject(forKey: DictationNames.compiledForKey)
+}
+
+func idleModel() async {
+    let store = makePhone().0
+    func made(keyboard: Bool = true, idle: Int = 100, unused: Int = 1_000) -> (PhoneSpeech, FakeModel) {
+        let model = FakeModel()
+        let phone = PhoneSpeech(
+            store: store, model: model, isKeyboard: keyboard, idle: .milliseconds(idle), unused: .milliseconds(unused))
+        return (phone, model)
+    }
+    func dictate(_ phone: PhoneSpeech) async { _ = try? await phone.hear(record(store), language: nil) }
+
+    let keyboard = PhoneSpeech(store: store, model: FakeModel(), isKeyboard: true)
+    let app = PhoneSpeech(store: store, model: FakeModel(), isKeyboard: false)
+    check(keyboard.idle == .seconds(30) && app.idle == .seconds(120), "30 s in the keyboard, 120 s in the app")
+    check(keyboard.unused == .seconds(310) && app.unused == .seconds(310), "longer than the longest recording")
+
+    // After the last words.
+    for isKeyboard in [true, false] {
+        let (phone, model) = made(keyboard: isKeyboard)
+        await dictate(phone)
+        check(phone.isReady, "still here right after")
+        await until { !phone.isReady }
+        check(model.log == ["load", "hear any", "unload"], "\(isKeyboard): \(model.log)")
+    }
+
+    // A load that no recording followed waits longer, and so does a recording that is under way.
+    do {
+        let (phone, model) = made()
+        phone.prepare()
+        await until { phone.isReady }
+        await pause(250)
+        check(phone.isReady, "a recording may still be going on")
+        await until { !phone.isReady }
+        check(model.log == ["load", "unload"], "\(model.log)")
+    }
+    do {
+        let (phone, model) = made()
+        await dictate(phone)
+        phone.prepare()
+        await pause(250)
+        check(phone.isReady, "the next recording has begun")
+        model.set { $0.holdsHear = true }
+        let work = Task { await dictate(phone) }
+        await until { model.log.count == 3 }
+        await pause(1_200)
+        check(model.log.last != "unload", "never while it hears")
+        // A third recording begins while the second is written.
+        phone.prepare()
+        model.set { $0.holdsHear = false }
+        await work.value
+        await pause(250)
+        check(phone.isReady, "and not while the third goes on")
+        await until { !phone.isReady }
+        check(model.log == ["load", "hear any", "hear any", "unload"], "\(model.log)")
+    }
+
+    // Closed while idle: at once. And again the next time.
+    do {
+        let (phone, model) = made(idle: 60_000, unused: 60_000)
+        for time in 1...2 {
+            await dictate(phone)
+            phone.closed()
+            check(!phone.isReady && model.log.last == "unload", "closing \(time): \(model.log)")
+        }
+        check(model.log == ["load", "hear any", "unload", "load", "hear any", "unload"], "\(model.log)")
+    }
+    // Closed while loading or hearing: when that ends.
+    do {
+        let (phone, model) = made(idle: 60_000, unused: 60_000)
+        model.set { $0.holdsLoad = true }
+        phone.prepare()
+        await until { model.log == ["load"] }
+        phone.closed()
+        model.set { $0.holdsLoad = false }
+        await until { model.log.last == "unload" }
+        check(model.log == ["load", "unload"] && !phone.isReady, "a load that ends after: \(model.log)")
+
+        model.set { $0.holdsHear = true }
+        let work = Task { await dictate(phone) }
+        await until { model.log.last == "hear any" }
+        phone.closed()
+        check(model.log.last == "hear any", "not while it hears")
+        model.set { $0.holdsHear = false }
+        await work.value
+        await until { model.log.last == "unload" }
+        check(model.log.last == "unload" && !phone.isReady, "but right after: \(model.log)")
+    }
+    // Opened again before that ends: it stays.
+    do {
+        let (phone, model) = made(idle: 60_000, unused: 60_000)
+        model.set { $0.holdsLoad = true }
+        phone.prepare()
+        await until { model.log == ["load"] }
+        phone.closed()
+        phone.prepare()
+        model.set { $0.holdsLoad = false }
+        await until { phone.isReady }
+        await pause(50)
+        check(model.log == ["load"] && phone.isReady, "\(model.log)")
+    }
+}
+
+/// A model of another version is 632 MB nobody would ever delete.
+func oldModels() {
+    let store = makePhone().0
+    let old = store.folder.appending(path: "parakeet-ultra-00000000")
+    try! FileManager.default.createDirectory(at: old.appending(path: "Encoder.mlmodelc"), withIntermediateDirectories: true)
+    try! Data([1]).write(to: old.appending(path: DictationNames.phoneModelMark))
+    store.save("kept")
+    store.dropOldThings()
+    check(!exists(old), "the old model goes")
+    check(store.hasPhoneModel && store.last?.text == "kept", "the current one and the rest stay")
 }

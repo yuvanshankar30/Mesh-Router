@@ -10,7 +10,9 @@ import {
   getMobileThemeColors,
   getMobileThemeVariables,
   DEFAULT_MOBILE_THEME_ID,
+  themeColorWithAlpha,
   type MobileThemeAppearance,
+  type MobileThemeVariables,
 } from "../src/lib/mobileTheme.ts";
 
 const APPEARANCES = ["light", "dark"] as const;
@@ -64,17 +66,6 @@ const ADAPTIVE_COLORS: Readonly<Record<string, readonly [light: string, dark: st
     color("black", undefined, 0.025),
     color("white", undefined, 0.025),
   ],
-  "--color-adaptive-emerald-500-a12-a16": [
-    color("emerald", 500, 0.12),
-    color("emerald", 500, 0.16),
-  ],
-  "--color-adaptive-emerald-600-400": [color("emerald", 600), color("emerald", 400)],
-  "--color-adaptive-emerald-700-300": [color("emerald", 700), color("emerald", 300)],
-  "--color-adaptive-fuchsia-500-a50-300-a40": [
-    color("fuchsia", 500, 0.5),
-    color("fuchsia", 300, 0.4),
-  ],
-  "--color-adaptive-fuchsia-600-300": [color("fuchsia", 600), color("fuchsia", 300)],
   "--color-adaptive-neutral-100-900": [color("neutral", 100), color("neutral", 900)],
   "--color-adaptive-neutral-200-700-a60": [color("neutral", 200), color("neutral", 700, 0.6)],
   "--color-adaptive-neutral-200-800": [color("neutral", 200), color("neutral", 800)],
@@ -119,15 +110,6 @@ const ADAPTIVE_COLORS: Readonly<Record<string, readonly [light: string, dark: st
   "--color-adaptive-red-200-800": [color("red", 200), color("red", 800)],
   "--color-adaptive-red-600-a80-400-a80": [color("red", 600, 0.8), color("red", 400, 0.8)],
   "--color-adaptive-red-700-300": [color("red", 700), color("red", 300)],
-  "--color-adaptive-rose-100-500-a18": [color("rose", 100), color("rose", 500, 0.18)],
-  "--color-adaptive-rose-100-a80-500-a12": [color("rose", 100, 0.8), color("rose", 500, 0.12)],
-  "--color-adaptive-rose-300-a70-400-a28": [color("rose", 300, 0.7), color("rose", 400, 0.28)],
-  "--color-adaptive-rose-500-a12-a16": [color("rose", 500, 0.12), color("rose", 500, 0.16)],
-  "--color-adaptive-rose-500-400": [color("rose", 500), color("rose", 400)],
-  "--color-adaptive-rose-600-400": [color("rose", 600), color("rose", 400)],
-  "--color-adaptive-violet-500-a12-a16": [color("violet", 500, 0.12), color("violet", 500, 0.16)],
-  "--color-adaptive-violet-600-400": [color("violet", 600), color("violet", 400)],
-  "--color-adaptive-violet-700-300": [color("violet", 700), color("violet", 300)],
   "--color-adaptive-white-neutral-950-a70": [color("white"), color("neutral", 950, 0.7)],
   "--color-adaptive-zinc-500-a12-a16": [color("zinc", 500, 0.12), color("zinc", 500, 0.16)],
   "--color-adaptive-zinc-500-400": [color("zinc", 500), color("zinc", 400)],
@@ -138,19 +120,50 @@ export const customThemeNames = BUILT_IN_THEME_IDS.flatMap((themeId) =>
   APPEARANCES.map((appearance) => `${themeId}-${appearance}`),
 );
 
-const adaptiveVariablesFor = (appearance: MobileThemeAppearance) =>
-  Object.fromEntries(
-    Object.entries(ADAPTIVE_COLORS).map(([name, [light, dark]]) => [
-      name,
-      appearance === "light" ? light : dark,
-    ]),
-  );
+// The app shows two status hues, green and red. These names keep the Tailwind family they had, so
+// the class names stay, but they take the theme's own status and grey colors.
+const statusVariablesFor = (colors: MobileThemeVariables, appearance: MobileThemeAppearance) => {
+  const online = colors["--color-status-online"];
+  const failed = colors["--color-status-failed"];
+  const grey = colors["--color-foreground-muted"];
+  const fill = colors["--color-subtle"];
+  const faded = (value: string, light: number, dark: number) =>
+    themeColorWithAlpha(value, appearance === "light" ? light : dark);
+  return {
+    "--color-adaptive-emerald-500-a12-a16": faded(online, 0.12, 0.16),
+    "--color-adaptive-emerald-600-400": online,
+    "--color-adaptive-emerald-700-300": online,
+    "--color-adaptive-fuchsia-500-a50-300-a40": faded(grey, 0.5, 0.4),
+    "--color-adaptive-fuchsia-600-300": grey,
+    "--color-adaptive-rose-100-500-a18": faded(failed, 0.12, 0.18),
+    "--color-adaptive-rose-100-a80-500-a12": faded(failed, 0.1, 0.12),
+    "--color-adaptive-rose-300-a70-400-a28": faded(failed, 0.3, 0.28),
+    "--color-adaptive-rose-500-a12-a16": faded(failed, 0.12, 0.16),
+    "--color-adaptive-rose-500-400": failed,
+    "--color-adaptive-rose-600-400": failed,
+    "--color-adaptive-violet-500-a12-a16": fill,
+    "--color-adaptive-violet-600-400": grey,
+    "--color-adaptive-violet-700-300": grey,
+  };
+};
 
-const variablesFor = (themeId: BuiltInThemeId, appearance: MobileThemeAppearance) => ({
-  ...getMobileThemeVariables(themeId, appearance),
-  ...adaptiveVariablesFor(appearance),
-  ...clerkVariablesFor(appearance),
-});
+const variablesFor = (
+  themeId: BuiltInThemeId | typeof DEFAULT_MOBILE_THEME_ID,
+  appearance: MobileThemeAppearance,
+) => {
+  const colors = getMobileThemeVariables(themeId, appearance);
+  return {
+    ...colors,
+    ...Object.fromEntries(
+      Object.entries(ADAPTIVE_COLORS).map(([name, [light, dark]]) => [
+        name,
+        appearance === "light" ? light : dark,
+      ]),
+    ),
+    ...statusVariablesFor(colors, appearance),
+    ...clerkVariablesFor(appearance),
+  };
+};
 
 // Profile pages must match Clerk's build-time palette even with a named app theme.
 const clerkColorsFor = (appearance: MobileThemeAppearance) => {
@@ -163,7 +176,7 @@ const clerkColorsFor = (appearance: MobileThemeAppearance) => {
     background: variables["--color-sheet-solid"],
     input: variables["--color-input"],
     danger: variables["--color-danger-foreground"],
-    success: appearance === "dark" ? "#34d399" : "#059669",
+    success: variables["--color-status-online"],
     warning: variables["--color-warning-foreground"],
     foreground: variables["--color-foreground"],
     mutedForeground: variables["--color-foreground-muted"],
@@ -198,11 +211,7 @@ const renderVariant = (name: string, variables: Readonly<Record<string, string>>
 export const renderUniwindThemesCSS = () => {
   const variants = [
     ...APPEARANCES.map((appearance) =>
-      renderVariant(appearance, {
-        ...getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance),
-        ...adaptiveVariablesFor(appearance),
-        ...clerkVariablesFor(appearance),
-      }),
+      renderVariant(appearance, variablesFor(DEFAULT_MOBILE_THEME_ID, appearance)),
     ),
     ...BUILT_IN_THEME_IDS.flatMap((themeId) =>
       APPEARANCES.map((appearance) =>

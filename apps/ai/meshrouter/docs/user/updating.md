@@ -40,7 +40,7 @@ To keep MeshRouter running in the background, use the scripts in [`apps/ai/ops`]
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once MeshRouter starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Continue after restart** (in the phone app under **Settings → Maintenance**) is on by default. After an update, crash, or reboot (once MeshRouter starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
 - Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
@@ -48,9 +48,9 @@ To keep MeshRouter running in the background, use the scripts in [`apps/ai/ops`]
 
 ## Update providers
 
-Open **Settings → Providers** and click **Update** on a provider or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
+Open **Settings → Providers** and click **Update** on a provider or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in the phone app's **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
-Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile) in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
+Turn on **Automatically update provider CLIs** (**Automatic updates** in the phone app, under **Settings → Providers**) to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 
 ## Troubleshooting
 

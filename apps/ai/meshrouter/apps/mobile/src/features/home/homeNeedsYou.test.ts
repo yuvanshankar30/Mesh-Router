@@ -211,9 +211,9 @@ describe("home needs you", () => {
     expect([...filtering.collapsedKeys]).toEqual([]);
     expect(filtering.toggledGroupKeys).toBeUndefined();
     expect(homeNeedsYouFolds(true, saved).collapsedKeys).toBe(filtering.collapsedKeys);
-    // The saved folds stay as they were: a tap would change them without showing it.
-    filtering.toggleFolder("project:a");
-    filtering.toggleGroup("group");
+    // No heading folds anything: a tap would change the saved folds without showing it.
+    expect(filtering.toggleFolder).toBeUndefined();
+    expect(filtering.toggleGroup).toBeUndefined();
     expect(toggles).toEqual([]);
     expect(homeNeedsYouFolds(false, saved)).toBe(saved);
   });

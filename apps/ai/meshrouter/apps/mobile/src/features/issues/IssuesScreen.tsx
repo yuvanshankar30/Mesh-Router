@@ -52,8 +52,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { SharedSlotPageTitle } from "../layout/workspace/SharedSlotTitle";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { useHeldAnswer } from "../../lib/useHeldAnswer";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -142,6 +146,10 @@ export function IssuesScreen(
       animated: false,
     });
   });
+  const titled = workspace.phoneDock !== undefined && tab.searchMode === "resting";
+  const reportTitleScroll = useWorkspaceTitleScroll("issues", titled, () =>
+    workspace.getScrollOffset("issues"),
+  );
   const debouncedQuery = useDebouncedValue(issueSearchQuery(tab.query), 300);
   const query = tab.searchMode === "resting" ? "" : debouncedQuery;
   const [state, setState] = useState<IssueListState>("open");
@@ -183,7 +191,18 @@ export function IssuesScreen(
   );
   const [pages, setPages] = useAtom(pagesAtom);
   const listKey = JSON.stringify(targets);
-  const held = holdIssuePages(list.answers, pages, listKey);
+  // A new search or filter keeps the rows shown until it has an answer or an error of its own.
+  const shown = useHeldAnswer(
+    JSON.stringify([
+      targets.map((target) => target.environmentId),
+      project?.environmentId,
+      project?.projectId,
+    ]),
+    list.awaitingFirstAnswer && list.answers.length === 0 && list.error === null,
+    listKey,
+    list.answers,
+  );
+  const held = holdIssuePages(shown.value, pages, shown.key);
   const activeListKey = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
   useLayoutEffect(() => {
@@ -211,10 +230,12 @@ export function IssuesScreen(
   const [loadingMore, setLoadingMore] = useState(false);
   const loading = useRef(false);
   const continuable = [...held].filter(
-    ([, page]) => page.rereading === null && Object.keys(page.nextCursors).length > 0,
+    ([, page]) =>
+      !shown.held && page.rereading === null && Object.keys(page.nextCursors).length > 0,
   );
   const moreFailure = [...held.values()].find((page) => page.moreFailure)?.moreFailure ?? null;
   const needsRetry = continuable.some(([, page]) => page.moreFailed);
+  const pull = usePulledRefresh(list.isPending, list.refresh);
   const loadMore = async (retry = false) => {
     // With nothing to continue, the spinner and new pages would only re-fire onEndReached forever.
     if (loading.current || continuable.length === 0 || (needsRetry && !retry)) return;
@@ -409,8 +430,8 @@ export function IssuesScreen(
         onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
-            refreshing={list.isPending && (list.answers.length > 0 || !list.awaitingFirstAnswer)}
-            onRefresh={list.refresh}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             // The list already accounts for the navigation header in its content inset.
             progressViewOffset={Platform.OS === "ios" ? 60 : undefined}
           />
@@ -428,10 +449,9 @@ export function IssuesScreen(
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "issues",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
+          const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+          workspace.recordScrollOffset("issues", offset);
+          reportTitleScroll(offset);
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -447,6 +467,7 @@ export function IssuesScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            {titled ? <SharedSlotPageTitle tab="issues" /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}

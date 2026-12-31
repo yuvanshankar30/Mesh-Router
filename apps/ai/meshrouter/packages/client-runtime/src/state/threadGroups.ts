@@ -443,10 +443,12 @@ const NO_DESTINATIONS: readonly ThreadGroupDestination[] = [];
 
 /**
  * `threadGroupDestinations` for every group, by group id. A group whose destinations stay the
- * same keeps its previous array, so a heading that takes it re-renders only when they change.
+ * same keeps its previous array, so a heading that takes it re-renders only when they change. The
+ * reader stays the same too while no group's do.
  */
 export function createThreadGroupDestinationsCache() {
   let previous = new Map<string, { key: string; destinations: ThreadGroupDestination[] }>();
+  let read = (_groupId: string) => NO_DESTINATIONS;
   return (input: {
     readonly threads: ReadonlyArray<{
       readonly group?: ThreadGroup | null | undefined;
@@ -471,7 +473,13 @@ export function createThreadGroupDestinationsCache() {
       const prior = previous.get(groupId);
       next.set(groupId, prior?.key === key ? prior : { key, destinations });
     }
-    previous = next;
-    return (groupId: string) => next.get(groupId)?.destinations ?? NO_DESTINATIONS;
+    if (
+      next.size !== previous.size ||
+      [...next].some(([groupId, entry]) => previous.get(groupId) !== entry)
+    ) {
+      previous = next;
+      read = (groupId) => next.get(groupId)?.destinations ?? NO_DESTINATIONS;
+    }
+    return read;
   };
 }

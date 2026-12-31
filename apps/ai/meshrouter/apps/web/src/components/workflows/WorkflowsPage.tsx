@@ -1,9 +1,15 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+} from "@t3tools/client-runtime/state/runtime";
 import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { WorkflowRunSubject } from "@t3tools/contracts/workflow";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { getMessages, T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 
@@ -16,6 +22,8 @@ import { useFileCopy } from "../files/useFileCopy";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   useConnectedEnvironmentIds,
   useEnvironments,
@@ -58,6 +66,84 @@ export interface WorkflowsSearch extends WorkflowPaneState {
   readonly view?: "queue";
   /** The picked question's run shows in place of the question. */
   readonly detail?: "run";
+}
+
+/** The switch for each computer that has workflows off, or why this person has none. */
+export function WorkflowsTurnOn({
+  environmentIds,
+}: {
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+}) {
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  const targets = environments.filter(({ environmentId }) =>
+    environmentIds.includes(environmentId),
+  );
+  const writable = useEnvironmentsWithScope(targets, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "workflows turn on",
+    reportFailure: false,
+  });
+  // Held after a success too: the button goes when the computer's new settings arrive.
+  const [saving, setSaving] = useState<ReadonlyArray<EnvironmentId>>([]);
+  const turnOn = async (environmentId: EnvironmentId) => {
+    setSaving((ids) => [...ids, environmentId]);
+    const result = await updateSettings({
+      environmentId,
+      input: { patch: { workflowsEnabled: true } },
+    });
+    if (result._tag !== "Failure") return;
+    setSaving((ids) => ids.filter((id) => id !== environmentId));
+    if (isAtomCommandInterrupted(result)) return;
+    const resolveMessage = await getMessages();
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Could not turn on workflows`,
+        description: atomCommandFailureMessage(result, resolveMessage),
+      }),
+    );
+  };
+  const named = targets.length > 1;
+  return (
+    <ul className="flex w-full flex-col gap-3">
+      {targets.map(({ environmentId, label, serverConfig }) => {
+        const policy = serverConfig?.managedPolicy;
+        return (
+          <li
+            key={environmentId}
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1",
+              named ? "justify-between" : "justify-center",
+            )}
+          >
+            {named ? (
+              <span id={`workflows-on-${environmentId}`} dir="auto" className="min-w-0 truncate">
+                {label}
+              </span>
+            ) : null}
+            {isManagedSettingPath(policy, "workflowsEnabled") ? (
+              <span className="text-muted-foreground">
+                {gt`Managed by ${{ organization: policy?.organization }}.`}
+              </span>
+            ) : writable.has(environmentId) ? (
+              <Button
+                aria-describedby={named ? `workflows-on-${environmentId}` : undefined}
+                disabled={saving.includes(environmentId)}
+                onClick={() => void turnOn(environmentId)}
+              >
+                <T>Turn on</T>
+              </Button>
+            ) : (
+              <span className="text-muted-foreground">
+                <T>Ask the person who runs this computer to turn them on.</T>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function WorkflowsPage() {
@@ -422,7 +508,9 @@ export function WorkflowsPage() {
             <WorkflowsEmpty
               title={gt`Workflows are off`}
               description={<T>They are turned off on this server.</T>}
-            />
+            >
+              <WorkflowsTurnOn environmentIds={asked === null ? connectedIds : [asked]} />
+            </WorkflowsEmpty>
           ) : environmentId === null ? (
             <WorkflowsEmpty
               title={gt`No environment connected`}

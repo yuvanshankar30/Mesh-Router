@@ -92,7 +92,8 @@ export function ComputersView({
     <div className="flex flex-col gap-5">
       <form className="flex flex-col gap-2" onSubmit={(event) => void add(event)}>
         <p className="text-sm text-muted-foreground">
-          <T>On the other computer, open MeshRouter, choose Connect a phone, then Copy link.</T>
+          <T>On the other computer, open MeshRouter, choose Connect a phone, then Copy link.</T>{" "}
+          <T>On a computer without a screen, run its link command.</T>
         </p>
         <label htmlFor={inputId} className="text-sm font-medium">
           <T>Pairing link</T>

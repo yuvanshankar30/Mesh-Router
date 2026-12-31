@@ -28,6 +28,8 @@ import { useSavedRemoteConnections } from "../../state/use-remote-environment-re
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
+import { APPEARANCE_MODES } from "./appearance/sections/ThemeAppearanceSection";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
@@ -138,7 +140,7 @@ function ConfiguredSettingsRouteScreen() {
           disabled: !isLoaded,
           onPress: openAccount,
         },
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+        environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length),
         accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
         notificationsRow(gt`Notifications`),
       ]}
@@ -201,7 +203,12 @@ function LocalSettingsRouteScreen() {
     id: "account",
     icon: "person.crop.circle",
     label: signedOut ? gt`Sign in to your website` : gt`Account`,
-    value: session.state === "signed-in" ? session.email : signedOut ? undefined : gt`Checking`,
+    value:
+      session.state === "signed-in" && session.email
+        ? session.email
+        : signedOut
+          ? undefined
+          : gt`Checking`,
     disabled: session.state === "unknown",
     onPress: signedOut
       ? () => navigation.navigate("Welcome")
@@ -226,7 +233,7 @@ function LocalSettingsRouteScreen() {
       connections={[
         // A build with no website address has nothing to sign in to.
         ...(HAS_GATE_ADDRESS || session.state === "signed-in" ? [accountRow] : []),
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+        environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length),
         ...(isGateApp
           ? []
           : [accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length)]),
@@ -325,6 +332,10 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
+  const m = useMessages();
+  const { themeMode } = useAppearancePreferences();
+  // Says whether the app is light or dark, so the person finds where to change it.
+  const appearance = APPEARANCE_MODES.find((mode) => mode.id === themeMode);
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -355,8 +366,13 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
-        page("SettingsAppearance", "paintbrush", gt`Appearance`),
-        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        page(
+          "SettingsAppearance",
+          "paintbrush",
+          gt`Appearance`,
+          appearance ? { value: m(appearance.label) } : undefined,
+        ),
+        page("SettingsThreadRows", "text.alignleft", gt`Chat rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
@@ -367,7 +383,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       title: gt`Agents`,
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        serverPage("SettingsThreads", "text.bubble", gt`New chats`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
         serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`),
       ],

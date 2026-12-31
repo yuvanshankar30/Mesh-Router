@@ -147,7 +147,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       {createdLink !== null ? (
         <>
           <View className="gap-2">
-            <View className="rounded-2xl border border-input-border bg-input px-3.5 py-3">
+            <View className="rounded-[16px] bg-input px-3.5 py-3">
               <Text selectable numberOfLines={3} className="text-sm text-foreground">
                 {createdLink.url}
               </Text>

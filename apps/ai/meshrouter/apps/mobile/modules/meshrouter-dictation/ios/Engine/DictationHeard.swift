@@ -80,12 +80,19 @@ nonisolated struct DictationHeard: Decodable {
         return !words.isEmpty && " \(plain(prompt ?? "")) ".contains(" \(words) ")
     }
 
-    /// English only: "um" is a real word in German and Portuguese. All capitals, as in "UM", is a name, and
-    /// "um" in an email or web address stays.
-    static func withoutFillers(_ text: String) -> String {
-        let filler = #"(?<![\w'@/-])(?<!\w\.)(?!(?-i:[A-Z]{2,})(?![\w'-]))(?:u+m+|u+h+m*|e+r+m+)(?![\w'/-]|[.@]\w)"#
+    /// The sounds of each language that are no word in it: "um" is one in German and Portuguese.
+    private static let fillers = [
+        "en": "u+m+|u+h+m*|e+r+m+", "de": "[äö]+h+m*", "fr": "e+u+h+", "it": "e+h+m+", "nl": "e+h+m+", "es": "e+h+m+",
+    ]
+
+    /// All capitals, as in "UM", is a name, and "um" in an email or web address stays.
+    static func withoutFillers(_ text: String, language: String? = "en") -> String {
+        guard let sounds = language.flatMap({ fillers[$0] }) else { return text }
+        let filler = #"(?<![\w'@/-])(?<!\w\.)(?!(?-i:[A-Z]{2,})(?![\w'-]))(?:"# + sounds + #")(?![\w'/-]|[.@]\w)"#
         var result = DictationPattern.replace(
-            #"([^\s.?!]\s+[^\s,.?!]+),\s*"# + filler + #",\s*"#, in: text, with: "$1 ")
+            // "At 5, uh, no, 6" keeps a comma: it shows that something is taken back.
+            #"([^\s.?!]\s+[^\s,.?!]+),\s*"# + filler + #",(?!\s*(?:no|nah|wait|sorry|actually|i\s+mean|or\s+rather|scratch|never\s?mind)\b)\s*"#,
+            in: text, with: "$1 ")
         result = DictationPattern.replace(filler + #"[,…]*[ \t]*"#, in: result, with: "")
         guard result != text else { return text }
         for (pattern, template) in [

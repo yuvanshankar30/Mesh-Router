@@ -145,7 +145,7 @@ struct NewChatView: View {
         guard let picks else { return }
         sending = true
         defer { sending = false }
-        let thread = try await Gate.shared.start(text, id: id, project: project, picks: picks, on: computer)
+        let thread = try await model.start(text, id: id, project: project, picks: picks, on: computer)
         started(ChatLink(computer: computer, id: thread, title: text))
         await model.refresh()
     }

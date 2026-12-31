@@ -235,7 +235,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         assert.equal(yield* autoVacuum, 0);
         assert.equal(
           yield* fs.readFileString(failure),
-          "The repair request expired. Request a new repair in Settings.",
+          "The repair request expired. Ask for a new one in the MeshRouter phone app, Settings > Maintenance.",
         );
 
         const changed = "The database changed. Check storage and try again.";

@@ -17,6 +17,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { KeyboardSheetBody } from "../../components/ui/KeyboardSheetBody";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
+import { Button } from "../../components/ui/Button";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
 import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
@@ -53,7 +54,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const m = useMessages();
   const navigation = useNavigation();
   const gt = useGT();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
   const target = useReviewCommentTarget();
   const { codeSurface } = useAppearanceCodeSurface();
@@ -123,9 +124,16 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
               other: part`${{ count: selectedLines.length }} lines selected`,
             },
           )}`;
+  // Large text scales the code, so the row grows with it and no line is cut.
+  // Equal-width digits and spaces let the native font measure the gutter at any text scale.
+  const gutterDigits = selectedLines.reduce(
+    (width, line) => Math.max(width, String(getReviewUnifiedLineNumber(line) ?? "").length),
+    0,
+  );
+  const rowHeight = codeSurface.rowHeight * fontScale;
   const previewHeight = Math.max(
-    Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * codeSurface.rowHeight,
-    codeSurface.rowHeight,
+    Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * rowHeight,
+    rowHeight,
   );
   const previewViewportWidth = Math.max(width - 40, 280);
   const dismissComposer = () => {
@@ -223,15 +231,14 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
                 />
               </ComposerAttachmentButton>
               <View className="flex-1" />
-              <ControlPill
-                accessibilityLabel={gt({
-                  context: "verb, quotes selected code into the prompt",
-                })`Quote`}
-                icon="quote.bubble"
-                label={gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
-                disabled={!canQuote}
-                onPress={handleQuote}
-              />
+              <View className="flex-row">
+                <Button
+                  tone="text"
+                  label={gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
+                  disabled={!canQuote}
+                  onPress={handleQuote}
+                />
+              </View>
               <ControlPill
                 accessibilityLabel={gt({ context: "verb, submit button" })`Comment`}
                 icon="arrow.up"
@@ -291,13 +298,20 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
                         <View
                           key={line.id}
                           className={cn("flex-row items-start", changeTone(line.change))}
-                          style={{ height: codeSurface.rowHeight }}
+                          style={{ height: rowHeight }}
                         >
-                          <ReviewChangeBar change={line.change} height={codeSurface.rowHeight} />
-                          <Text className="w-9 py-1 pr-1 text-right text-2xs font-mono text-foreground-muted">
-                            {lineNumber ?? ""}
+                          <ReviewChangeBar change={line.change} height={rowHeight} />
+                          <Text
+                            className="min-w-9 shrink-0 pr-1 text-right font-mono text-foreground-muted"
+                            style={{
+                              fontSize: codeSurface.lineNumberFontSize,
+                              lineHeight: codeSurface.rowHeight,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {String(lineNumber ?? "").padStart(gutterDigits)}
                           </Text>
-                          <View className="min-w-0 flex-1 shrink-0 px-1 py-1">
+                          <View className="min-w-0 flex-1 shrink-0 px-1">
                             <DiffTokenText
                               fallback={line.content}
                               tokens={highlightedLinesById[line.id] ?? null}

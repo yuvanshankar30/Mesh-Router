@@ -22,6 +22,7 @@ import { useServerConfigs } from "../../state/entities";
 import {
   useConnectedEnvironmentIds,
   useIssuesSupported,
+  usePrimaryEnvironmentId,
   usePullRequestsSupported,
 } from "../../state/environments";
 import {
@@ -299,6 +300,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
 });
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+  const hasOwnComputer = usePrimaryEnvironmentId() !== null;
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -328,6 +330,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       {/* Keep room for undo and updates at the minimum sidebar width. */}
       <li className="flex list-none items-center">
         <SidebarAccountMenu
+          hasOwnComputer={hasOwnComputer}
           onOpenSettings={() => {
             closeMobileSidebar();
             void navigate({ to: "/settings/$", params: { _splat: "" } });

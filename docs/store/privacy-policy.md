@@ -11,6 +11,9 @@ Contact: `[BLANK: email address]`
 The app on your iPhone, Apple Watch or Mac connects to a website with a sign-in gate that we host at
 `[BLANK: your gate address]`. You sign in with Google on the website only, and connect an app with a one-time code from it. The gate passes your requests to your computers. AI agents run on those computers.
 
+The iPhone and Mac apps can also connect straight to a computer, without our website. Nothing then passes through
+us. On a local network that connection is plain HTTP, which is not encrypted.
+
 ## What we collect and why
 
 | What | Why | How long |

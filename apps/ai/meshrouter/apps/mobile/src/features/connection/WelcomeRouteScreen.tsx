@@ -7,23 +7,20 @@ import * as Clipboard from "expo-clipboard";
 import * as Device from "expo-device";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StatusBar, StyleSheet, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { preloadWelcomeArt, WelcomeIntro } from "../../components/ui/WelcomeIntro";
+import { WelcomeIntro } from "../../components/ui/WelcomeIntro";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { cn } from "../../lib/cn";
 import * as Dialog from "../../components/ui/Dialog";
 import { environmentCatalog } from "../../connection/catalog";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
-import { resetRootStack } from "../../lib/root-stack-reset";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { PAGE_HEADER_SCROLL_EDGE_EFFECTS } from "../../native/scrollEdgeEffects";
-import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { CONNECT_PROBLEMS, type ConnectProblem, leaveConnecting } from "../../gate/connectCode";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -32,15 +29,11 @@ import {
   HAS_GATE_ADDRESS,
   hasWebsiteComputers,
   leaveWebsite,
-  readKnownComputers,
 } from "../../gate/session";
 import { hasDirectComputerAtom } from "../../gate/directComputers";
 import { accountSheetPresentedAtom } from "../layout/account-presentation";
 import { createCodeScan } from "./codeScan";
-
-// The welcome artwork and the native splash are opaque, so the page behind them matches their
-// black or white rather than the theme's page colour.
-const ART_BACKGROUND = { dark: "bg-black", light: "bg-white" } as const;
+import { ART_BACKGROUND, uncoverSignOut } from "./SignOutCover";
 
 type Progress =
   | { readonly step: "start"; readonly problem?: ConnectProblem }
@@ -149,7 +142,7 @@ export function WelcomeRouteScreen() {
       navigation.addListener("transitionEnd", (event) => {
         if (event.data.closing) return;
         releaseLaunchSplashForWelcome();
-        uncoverSignOut?.();
+        uncoverSignOut();
       }),
     [navigation],
   );
@@ -219,6 +212,8 @@ export function WelcomeRouteScreen() {
                   />
                   <Text className="px-3 text-center text-row-detail text-foreground-muted">
                     {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
+                    {"\n"}
+                    {gt`No screen there? Run its link command.`}
                   </Text>
                   {HAS_GATE_ADDRESS ? (
                     <View className="mt-3 w-full items-center gap-3">
@@ -311,81 +306,5 @@ export function WelcomeRouteScreen() {
         </View>
       ) : null}
     </View>
-  );
-}
-
-const SIGN_OUT_FADE_MS = 250;
-// Bundled images decode in a few frames; the limits keep a failed decode or a stuck navigation
-// from holding the cover.
-const SIGN_OUT_PRELOAD_MS = 1_500;
-const SIGN_OUT_COVER_MS = 4_000;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-let uncoverSignOut: (() => void) | null = null;
-
-/**
- * Signing out, or a session that ended, leaves the app with nothing it can reach, so it fades to
- * Welcome's background and opens Welcome behind it. Welcome's route cannot fade itself: a modal
- * cross-dissolve dims both screens over the black window.
- */
-export function WelcomeAfterSignOut() {
-  const session = useAtomValue(gateSessionAtom, (value) => value.state);
-  const { colorScheme } = useControlTheme();
-  const accountPresented = useAtomValue(accountSheetPresentedAtom);
-  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
-  // A phone with computers opened Home before the gate answered.
-  const wasSignedIn = useRef(readKnownComputers() !== null);
-  const [cover, setCover] = useState<"hidden" | "fading" | "ready">("hidden");
-  const covering = cover !== "hidden";
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the gate ends a session outside React; that starts the cover.
-  useEffect(() => {
-    if (session === "signed-in") wasSignedIn.current = true;
-    if (session !== "signed-out") return;
-    // With a computer of its own left, the app stays open.
-    if (hasDirectComputer && !hasWebsiteComputers()) wasSignedIn.current = false;
-    if (!wasSignedIn.current) return;
-    wasSignedIn.current = false;
-    setCover("fading");
-  }, [hasDirectComputer, session]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the cover until Welcome reports its native presentation has finished.
-  useEffect(() => {
-    if (!covering) return;
-    const uncover = () => setCover("hidden");
-    uncoverSignOut = uncover;
-    let cancelled = false;
-    // Welcome's first frame must already hold the decoded artwork, as at launch.
-    void Promise.all([
-      Promise.race([preloadWelcomeArt(colorScheme).catch(() => {}), wait(SIGN_OUT_PRELOAD_MS)]),
-      wait(SIGN_OUT_FADE_MS),
-    ]).then(() => {
-      if (!cancelled) setCover("ready");
-    });
-    const limit = setTimeout(uncover, SIGN_OUT_COVER_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(limit);
-      if (uncoverSignOut === uncover) uncoverSignOut = null;
-    };
-  }, [colorScheme, covering]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- UIKit cannot present Welcome until the account sheet has finished dismissing.
-  useEffect(() => {
-    if (cover !== "ready" || accountPresented) return;
-    whenRootNavigationReady(() =>
-      resetRootStack(rootNavigationRef, (state) => {
-        const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
-        return { ...state, index: 1, routes: [home, { name: "Welcome" }] };
-      }),
-    );
-  }, [accountPresented, cover]);
-
-  if (!covering) return null;
-  return (
-    <Animated.View
-      entering={FadeIn.duration(SIGN_OUT_FADE_MS)}
-      className={ART_BACKGROUND[colorScheme]}
-      style={StyleSheet.absoluteFill}
-    />
   );
 }

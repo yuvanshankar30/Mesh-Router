@@ -65,6 +65,8 @@ export function FloatingWorkingControl(props: {
   readonly queuedCount: number;
   readonly onOpenQueue: () => void;
   readonly lift?: SharedValue<number>;
+  /** Faded out and untouchable, for while the composer's command list covers it. */
+  readonly hidden?: boolean;
 }) {
   const gt = useGT();
   const { width: windowWidth } = useWindowDimensions();
@@ -110,6 +112,11 @@ export function FloatingWorkingControl(props: {
     separationProgress.set(withTiming(props.showScrollToEnd ? 1 : 0, CONTROL_TIMING));
   }, [props.showScrollToEnd, separationProgress]);
 
+  const hidden = props.hidden === true;
+  const hiddenStyle = useAnimatedStyle(
+    () => ({ opacity: withTiming(hidden ? 0 : 1, { duration: 120 }) }),
+    [hidden],
+  );
   const lift = props.lift;
   const liftStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -(lift?.value ?? 0) }],
@@ -311,32 +318,41 @@ export function FloatingWorkingControl(props: {
       entering={extensionOnly || reducedMotion ? undefined : CONTROL_ENTERING}
       exiting={extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}
     >
-      {hasCapsule ? (
-        <View
-          pointerEvents="box-none"
-          className="flex-row items-center"
-          style={{ gap: CONTROL_ROW_GAP }}
-        >
-          <Animated.View
-            pointerEvents={capsuleInteractive ? "box-none" : "none"}
-            className="h-[44px] items-center justify-center overflow-hidden rounded-full bg-secondary"
-            style={capsuleStyle}
+      <Animated.View
+        // Its own view: the one above already animates in and out.
+        className="self-stretch items-center"
+        pointerEvents={hidden ? "none" : "box-none"}
+        accessibilityElementsHidden={hidden}
+        importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+        style={hiddenStyle}
+      >
+        {hasCapsule ? (
+          <View
+            pointerEvents="box-none"
+            className="flex-row items-center"
+            style={{ gap: CONTROL_ROW_GAP }}
           >
-            {capsuleContent}
-          </Animated.View>
+            <Animated.View
+              pointerEvents={capsuleInteractive ? "box-none" : "none"}
+              className="h-[44px] items-center justify-center overflow-hidden rounded-full bg-secondary"
+              style={capsuleStyle}
+            >
+              {capsuleContent}
+            </Animated.View>
 
-          <Animated.View
-            pointerEvents={props.showScrollToEnd ? "auto" : "none"}
-            accessibilityElementsHidden={!props.showScrollToEnd}
-            importantForAccessibility={props.showScrollToEnd ? "auto" : "no-hide-descendants"}
-            style={[arrowTransformStyle, arrowContentStyle]}
-          >
-            <ScrollToEndButton disabled={!props.showScrollToEnd} onPress={props.onScrollToEnd} />
-          </Animated.View>
-        </View>
-      ) : (
-        <ScrollToEndButton onPress={props.onScrollToEnd} />
-      )}
+            <Animated.View
+              pointerEvents={props.showScrollToEnd ? "auto" : "none"}
+              accessibilityElementsHidden={!props.showScrollToEnd}
+              importantForAccessibility={props.showScrollToEnd ? "auto" : "no-hide-descendants"}
+              style={[arrowTransformStyle, arrowContentStyle]}
+            >
+              <ScrollToEndButton disabled={!props.showScrollToEnd} onPress={props.onScrollToEnd} />
+            </Animated.View>
+          </View>
+        ) : (
+          <ScrollToEndButton onPress={props.onScrollToEnd} />
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }

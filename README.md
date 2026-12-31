@@ -6,7 +6,7 @@ Run AI coding agents, such as Claude Code and Codex, on your own computers, and 
 
 - **Use your own accounts.** Claude, ChatGPT and [other agents](apps/ai/meshrouter/docs/user/install.md#providers) in one place.
 - **Pick up a chat anywhere.** Start at your desk, answer from your phone or watch.
-- **Talk instead of type.** The iPhone app adds a dictation keyboard you can use in other apps too (iOS 26 or later).
+- **Talk or type.** The iPhone app adds a full keyboard with a microphone, to use in other apps too (dictation needs iOS 26 or later).
 - **Split big jobs.** One agent can hand parts of the work to others.
 
 ## Quick start
@@ -26,11 +26,12 @@ Then open the `pairingUrl:` link that appears in the terminal. Set up your agent
 a message ([full steps](docs/guides/meshrouter-setup.md#run-it)).
 
 To use your phone, [connect it straight to your computer](docs/guides/meshrouter-setup.md#connect-a-phone). No website is needed.
+To run the agents on a machine with no screen, see [a server or virtual machine](docs/guides/meshrouter-setup.md#a-server-or-virtual-machine).
 
 ## Guides
 
 - [Set up on one computer](docs/guides/meshrouter-setup.md): start here
-- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain. Only the Apple Watch app cannot work without it
+- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain
 - [iPhone and Apple Watch](docs/guides/install-iphone.md): install with a free Apple ID
 - [Mac app](apps/ai/meshrouter/apps/mac/README.md): build it yourself
 - [All guides](docs/README.md), including dictation and help

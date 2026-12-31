@@ -8,7 +8,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
-import { createContext, useContext, useId, useState, type ReactElement } from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactElement } from "react";
 import { fetch } from "expo/fetch";
 import { parse, SvgAst, type JsxAST, type Middleware } from "react-native-svg";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
@@ -36,11 +36,10 @@ import {
   resolveMarkdownImageDisplaySize,
   resolveSvgImageSize,
 } from "./markdownImageSize";
+import { type ImageSize, readImageSize, rememberImageSize } from "./imageSizeCache";
 
 /** Use known feed width immediately; later image measurement would move already-positioned rows. */
 export const MarkdownImageAvailableWidthContext = createContext(0);
-
-type ImageSize = { readonly width: number; readonly height: number };
 
 class SvgLoadError extends Schema.TaggedError<SvgLoadError>()("SvgLoadError", {
   cause: Schema.Defect(),
@@ -114,6 +113,8 @@ const noSvgDocumentAtom = Atom.make(AsyncResult.initial<SvgDocument, SvgLoadErro
 export function ThreadMarkdownImageView(props: {
   readonly uri: string | null;
   readonly sourceKey: string;
+  /** Names the picture before its URL says which revision it is. */
+  readonly pendingSizeKey?: string;
   /** Where the viewer closes after a swipe to this image's gallery page, which has no tapped copy. */
   readonly galleryIdentifier?: string;
   readonly cacheKey?: string | undefined;
@@ -141,8 +142,17 @@ export function ThreadMarkdownImageView(props: {
   const svgDocument = AsyncResult.isSuccess(svg) ? svg.value : null;
   // Keyed by source so a new source drops the previous image's decoded dimensions.
   const [decoded, setDecoded] = useState<{ sourceKey: string; size: ImageSize } | null>(null);
+  const svgSize = svgDocument?.size ?? null;
   const decodedSize =
-    svgDocument?.size ?? (decoded?.sourceKey === props.sourceKey ? decoded.size : null);
+    svgSize ??
+    (decoded?.sourceKey === props.sourceKey ? decoded.size : null) ??
+    readImageSize(props.sourceKey) ??
+    (props.uri === null && props.pendingSizeKey ? readImageSize(props.pendingSizeKey) : null);
+  // An SVG's size comes from its parsed document, which is dropped a minute after its last reader.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps a parsed SVG's size for the row's next mount
+  useEffect(() => {
+    if (svgSize) rememberImageSize(props.sourceKey, svgSize);
+  }, [props.sourceKey, svgSize]);
   // A failure belongs to one URI; any URI change, including through null, retries.
   const [failure, setFailure] = useState({ uri: props.uri, failed: false });
   if (failure.uri !== props.uri) setFailure({ uri: props.uri, failed: false });
@@ -222,16 +232,15 @@ export function ThreadMarkdownImageView(props: {
                   <ThreadMarkdownImageRequest
                     uri={props.uri}
                     cacheKey={props.cacheKey}
-                    onLoad={(size) =>
-                      // Only the first decode counts: later loads report the bitmap
-                      // downsampled for the current frame (969 vs 970 wide), so keeping
-                      // them resizes the frame, which reloads the image, and so on.
+                    onLoad={(loaded) => {
+                      const size = rememberImageSize(props.sourceKey, loaded);
+                      if (props.pendingSizeKey) rememberImageSize(props.pendingSizeKey, size);
                       setDecoded((current) =>
-                        current?.sourceKey === props.sourceKey
+                        current?.sourceKey === props.sourceKey && current.size === size
                           ? current
                           : { sourceKey: props.sourceKey, size },
-                      )
-                    }
+                      );
+                    }}
                     onError={() => setFailure({ uri: props.uri, failed: true })}
                   />
                 )}
@@ -333,12 +342,16 @@ export function ThreadMarkdownImage(props: {
     props.resource,
     props.resource._tag === "media-file" ? workspaceMutationId : undefined,
   );
-  const resourceKey =
-    props.resource._tag === "attachment"
-      ? `attachment:${props.resource.attachmentId}`
-      : props.resource._tag === "tool-output-image"
-        ? `tool-output:${props.resource.itemId}:${props.resource.index}`
-        : `workspace:${props.resource.path}`;
+  const resource = props.resource;
+  const resourceKey = JSON.stringify([
+    props.environmentId,
+    resource._tag,
+    resource._tag === "attachment"
+      ? resource.attachmentId
+      : resource._tag === "tool-output-image"
+        ? [resource.threadId, resource.itemId, resource.index]
+        : [resource._tag === "media-file" ? resource.threadId : resource.cwd, resource.path],
+  ]);
   // The view keeps the first decoded size per key, so a file edited in place needs a
   // new key; a re-signed URL for the same revision must not get one.
   const sourceKey =
@@ -355,6 +368,7 @@ export function ThreadMarkdownImage(props: {
           : undefined
       }
       sourceKey={sourceKey}
+      pendingSizeKey={resourceKey}
       galleryIdentifier={filePreviewSourceIdentifier({
         kind: "image",
         environmentId: props.environmentId,

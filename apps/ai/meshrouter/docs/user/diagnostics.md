@@ -4,13 +4,15 @@ Control how aggressively MeshRouter runs background checks, keep your computer a
 
 ## Background activity and power
 
-Configure under **Settings → Maintenance** (per environment):
+Configure under the phone app's **Settings → Maintenance** (per environment):
 
 - **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**—or expand **Advanced** to customize pausing on host lock / low-power / battery, **Git fetch interval**, and provider health check intervals.
 
   Checks nobody asked for start a few seconds after a server starts or a device connects, take
-  turns, and grow further apart while nothing changes and nobody is interacting, up to six times the
-  interval. So a usage limit on screen can be that old; refreshing it yourself checks at once.
+  turns, and grow further apart while nobody is interacting, up to six times the interval. Usage
+  limits that do not change are read at most two intervals apart, and every interval from 80%.
+  Opening the limits reads old ones again, and refreshing them yourself always does.
+
 - **Keep awake while agents work**: Prevents the host OS from sleeping while an agent turn is running, or while a pull request watch waits on running checks to resume its thread.
 - **Continue threads after restarts**: Automatically resumes supported active threads after an update, crash, or reboot ([details](./updating.md#continue-threads-after-restarts)).
 - **Provider update checks**: Enables checking for newer provider CLIs and updated model catalogs.
@@ -18,14 +20,14 @@ Configure under **Settings → Maintenance** (per environment):
 
 ## Diagnostics view
 
-Open **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
+Open the phone app's **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
 
 - Live server logs and recent failures
 - Trace spans and CPU/memory resource history
 - Running child processes (with controls to signal or stop them)
 - **OpenTelemetry export** (OTLP HTTP endpoints; see [Export diagnostics](./telemetry.md#export-diagnostics-to-your-own-opentelemetry-receiver))
 
-On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
+On mobile, startup crashes from the last 7 days are recorded on the phone app's diagnostics screen for bug reports.
 
 ## Inspect local trace files (`t3 trace`)
 

@@ -173,7 +173,7 @@ export function ProjectIconGlyphView(props: {
         numberOfLines={1}
         className={`font-mono ${colors.text}`}
         style={{
-          fontWeight: "700",
+          fontWeight: "600",
           fontSize: size * (countGlyphs(glyph.text) === 1 ? 0.6 : 0.515625),
           lineHeight: size,
           textAlign: "center",

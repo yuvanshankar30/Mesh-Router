@@ -36,6 +36,8 @@ import {
   isLoopbackHost,
   isPrivateNetworkAddress,
   isVirtualInterface,
+  resolveHeadlessConnectionString,
+  resolveLocalOrigin,
   WINDOWS_HOST_ADAPTER_MAC,
 } from "../startupAccess.ts";
 
@@ -183,6 +185,46 @@ export const probeCloudMetadata = (host = CLOUD_METADATA_ADDRESS, port = 80) =>
     socket.once("error", () => settle(false));
     return Effect.sync(() => socket.destroy());
   });
+
+/** Whether this computer runs in a cloud, for the address a link names. Replaced in tests. */
+export const RunsInCloud = Context.Reference<Effect.Effect<boolean>>(
+  "t3/environment/DirectEndpoints/RunsInCloud",
+  { defaultValue: () => probeCloudMetadata() },
+);
+
+/**
+ * The one address other devices are given for a server, in what `serve` prints and in a `pair`
+ * link. A loopback one means no other device can reach it.
+ */
+export const resolvePairingOrigin = Effect.fn("DirectEndpoints.resolvePairingOrigin")(
+  function* (input: {
+    readonly host: string | undefined;
+    readonly port: number;
+    readonly privateNetworkOnly?: boolean | undefined;
+  }) {
+    const platform = yield* HostProcess.Platform;
+    const interfaces = (yield* HostProcess.NetworkInterfaces)();
+    // A listener someone chose an address for, or opened to every network, keeps naming its own.
+    if (input.privateNetworkOnly !== true) {
+      return resolveHeadlessConnectionString(input.host, input.port, interfaces);
+    }
+    const endpoints = resolveBoundEndpoints({
+      platform,
+      host: input.host,
+      port: input.port,
+      interfaces,
+      onCloudVm: yield* yield* RunsInCloud,
+      ...(platform === "linux" && isWildcardHost(input.host)
+        ? { isolatedBridges: yield* readIsolatedLinuxBridges(Object.keys(interfaces)) }
+        : {}),
+    });
+    // A LAN address needs nothing installed on the other device; a tailnet one does.
+    const best = endpoints.find((endpoint) => endpoint.kind === "lan") ?? endpoints[0];
+    return best === undefined
+      ? resolveLocalOrigin(input.host, input.port)
+      : new URL(best.httpBaseUrl).origin;
+  },
+);
 
 /** @public */
 export const make = Effect.gen(function* () {

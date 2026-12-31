@@ -7,7 +7,12 @@ import { getMessages, msg } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../state/atom-registry";
-import { setOwnComputersList, setOwnerChangedHook, signOutOfGate } from "./session";
+import {
+  keepOwnComputers,
+  setOwnComputersList,
+  setOwnerChangedHook,
+  signOutOfGate,
+} from "./session";
 
 /** The computers the person added themselves, by address: everything the website did not list. */
 const directIds = (): ReadonlyArray<EnvironmentId> =>
@@ -75,14 +80,25 @@ export const signOutRemovingDirect = (
   onRemoveFailed: (error: unknown) => void,
 ): Promise<void> => signOutOfGate(everywhere, () => removeDirectComputers().catch(onRemoveFailed));
 
-setOwnComputersList(async () => {
-  await catalogReady();
-  return directIds();
-});
+/** Called before the app first asks who is signed in. */
+export function installDirectComputerHooks(): void {
+  setOwnComputersList(async () => {
+    await catalogReady();
+    return directIds();
+  });
 
-// One person's chats never show for the next one.
-setOwnerChangedHook(async (only) => {
-  if ((await removeDirectComputers(only)) === 0) return;
-  const m = await getMessages();
-  Dialog.alert(m(msg("Computers added by the last account were removed from this iPhone.")));
-});
+  appAtomRegistry.subscribe(
+    environmentCatalog.catalogValueAtom,
+    ({ isReady }) => {
+      if (isReady) keepOwnComputers(directIds());
+    },
+    { immediate: true },
+  );
+
+  // One person's chats never show for the next one.
+  setOwnerChangedHook(async (only) => {
+    if ((await removeDirectComputers(only)) === 0) return;
+    const m = await getMessages();
+    Dialog.alert(m(msg("Computers added by the last account were removed from this iPhone.")));
+  });
+}

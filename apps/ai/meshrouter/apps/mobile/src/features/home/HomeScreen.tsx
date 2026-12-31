@@ -69,7 +69,7 @@ import {
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { homeMenuAtom, homeTitleShownAtom, type HomeMenu } from "../../state/home-chrome";
+import { homeMenuAtom, type HomeMenu } from "../../state/home-chrome";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import type { WorkspaceState } from "../../state/workspaceModel";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
@@ -95,6 +95,7 @@ import {
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { threadArrangementOpenAtom, usePendingThreadOrder } from "../../state/thread-order";
@@ -165,6 +166,7 @@ import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState, derivePhoneHomeEmptyState } from "./home-empty-state";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
+import { useSearchOutcome } from "./useSearchOutcome";
 import {
   useThreadListSelection,
   type BulkThreadListHandlers,
@@ -231,8 +233,6 @@ interface HomeScreenProps {
 }
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
-/** How far the phone's large title scrolls before the header shows it. */
-const TITLE_SCROLL_DISTANCE = 40;
 
 /** Someone's own row layout keeps the older rows, which can show it. */
 function useHasDefaultRowLayout(): boolean {
@@ -250,7 +250,12 @@ function useHasDefaultRowLayout(): boolean {
   );
 }
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem;
+type HomeListItem =
+  | (ThreadListRowItem & {
+      /** On a group heading: the minute its snooze times hold for. */
+      readonly snoozeMinute?: string;
+    })
+  | ThreadListShelfSpacerItem;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -435,23 +440,6 @@ export function HomeScreen(props: HomeScreenProps) {
   useEffect(() => () => clearTimeout(activationTimerRef.current), []);
   const hasSearchQuery = props.searchQuery.trim().length > 0;
   const searching = hasSearchQuery || props.searchActive === true;
-  const handleListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    onFabScroll?.(event);
-    // A shrinking result list clamps the offset; keep the pre-search position for the list's remount.
-    if (!hasSearchQuery) {
-      const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
-      workspace?.recordScrollOffset("threads", offset);
-      if (phoneList && !searching) {
-        appAtomRegistry.set(homeTitleShownAtom, offset >= TITLE_SCROLL_DISTANCE);
-      }
-      if (Platform.OS === "android") scrollAnchor.record(listRef.current?.getState());
-    }
-    clearTimeout(activationTimerRef.current);
-    activationTimerRef.current = setTimeout(
-      () => activateVisibleRows(listRef.current?.getState().data ?? []),
-      200,
-    );
-  };
   const trackListTouches = (event: GestureResponderEvent, started: boolean) => {
     const { changedTouches, touches } = event.nativeEvent;
     swipeRowActivation.trackTouches(
@@ -459,11 +447,6 @@ export function HomeScreen(props: HomeScreenProps) {
       touches.map((touch) => String(touch.identifier)),
     );
   };
-  const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({
-    onScroll: handleListScroll,
-    onScrollBeginDrag: handleScrollBeginDrag,
-  });
-
   const { projects, selectedEnvironmentId, projectGroupingMode } = props;
   const projectScopes = useMemo(
     () =>
@@ -720,8 +703,12 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListItems);
-  const hasGroupHeadings = threadListItems.some((item) => item.type === "list-group");
+  // In the item and not in extraData, so a new minute draws the headings and no other row.
+  const homeListItems: ReadonlyArray<HomeListItem> = insertThreadListShelfSpacer(
+    threadListItems.map((item) =>
+      item.type === "list-group" ? { ...item, snoozeMinute: snoozePresetMinute } : item,
+    ),
+  );
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
@@ -730,6 +717,36 @@ export function HomeScreen(props: HomeScreenProps) {
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
+  const searchOutcome = useSearchOutcome({
+    query: props.searchQuery.trim(),
+    isPending: threadSearch.isPending,
+    failed: threadSearch.failed,
+    empty: threadListItems.length === 0,
+  });
+  const reportTitleScroll = useWorkspaceTitleScroll(
+    "threads",
+    phoneList && hasAnyThreads && !searching,
+    () => workspace?.getScrollOffset("threads") ?? 0,
+  );
+  const handleListScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    onFabScroll?.(event);
+    // A shrinking result list clamps the offset; keep the pre-search position for the list's remount.
+    if (!hasSearchQuery) {
+      const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+      workspace?.recordScrollOffset("threads", offset);
+      reportTitleScroll(offset);
+      if (Platform.OS === "android") scrollAnchor.record(listRef.current?.getState());
+    }
+    clearTimeout(activationTimerRef.current);
+    activationTimerRef.current = setTimeout(
+      () => activateVisibleRows(listRef.current?.getState().data ?? []),
+      200,
+    );
+  };
+  const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({
+    onScroll: handleListScroll,
+    onScrollBeginDrag: handleScrollBeginDrag,
+  });
   const hasStartField =
     phoneDock !== undefined && !searching && !selectionMode && props.environments.length > 0;
   const filtered =
@@ -771,15 +788,6 @@ export function HomeScreen(props: HomeScreenProps) {
   }, [homeMenu]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the header outlives this list, so its menu goes with the list
   useEffect(() => () => appAtomRegistry.set(homeMenuAtom, null), []);
-  const titleScrolls = phoneList && hasAnyThreads && !searching;
-  const getScrollOffset = workspace?.getScrollOffset;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the header where the list starts out, and that the title is back once the list is gone
-  useEffect(() => {
-    if (!titleScrolls) return;
-    const offset = getScrollOffset?.("threads") ?? 0;
-    appAtomRegistry.set(homeTitleShownAtom, offset >= TITLE_SCROLL_DISTANCE);
-    return () => appAtomRegistry.set(homeTitleShownAtom, false);
-  }, [titleScrolls, getScrollOffset]);
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
@@ -808,7 +816,7 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListItems,
+    hasShelves: homeListItems.length !== threadListItems.length,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -838,7 +846,7 @@ export function HomeScreen(props: HomeScreenProps) {
       return true;
     }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
-      return threadListItemsAreEqual(previous, item);
+      return previous.snoozeMinute === item.snoozeMinute && threadListItemsAreEqual(previous, item);
     }
     return false;
   };
@@ -1008,7 +1016,8 @@ export function HomeScreen(props: HomeScreenProps) {
         onNewThreadOnBranch={props.onNewThreadOnBranch}
         thread={thread}
         depth={item.depth}
-        nestedCollapsed={item.nestedCollapsed}
+        // Everything is open while Needs you filters, so the row has no arrow then either.
+        nestedCollapsed={listedFolds.toggleFolder && item.nestedCollapsed}
         nestedFoldKey={item.nestedFoldKey}
         onToggleNested={listedFolds.toggleFolder}
         variant={item.item.variant}
@@ -1123,9 +1132,7 @@ export function HomeScreen(props: HomeScreenProps) {
     selectThread,
     onNewThreadOnBranch: props.onNewThreadOnBranch,
     onNewThreadInProject,
-    // Group headings have menus of their own, with places for a new chat and snooze times.
-    groupDestinationsOf: hasGroupHeadings ? groupDestinationsOf : null,
-    groupSnoozeMinute: hasGroupHeadings ? snoozePresetMinute : null,
+    groupDestinationsOf,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
@@ -1254,7 +1261,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   <EmptyState
                     title={emptyState.title}
                     detail={emptyDetail}
-                    actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                    actionLabel={emptyState.showsAddEnvironment ? gt`Add computer` : undefined}
                     onAction={props.onAddConnection}
                     variant="plain"
                   />
@@ -1298,12 +1305,12 @@ export function HomeScreen(props: HomeScreenProps) {
                 <EmptyState
                   title={emptyState.title}
                   detail={emptyDetail}
-                  actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                  actionLabel={emptyState.showsAddEnvironment ? gt`Add computer` : undefined}
                   onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
                   action={
                     Platform.OS === "android" && emptyState.showsAddEnvironment ? (
                       <FloatingActionButton
-                        label={gt`Add environment`}
+                        label={gt`Add computer`}
                         icon="plus"
                         variant="extended"
                         tone="primary"
@@ -1368,48 +1375,46 @@ export function HomeScreen(props: HomeScreenProps) {
     phoneList
       ? { actionLabel: gt({ context: "verb, turns a list filter off" })`Clear`, onAction }
       : {};
-  const listEmpty =
-    hasSearchQuery && threadSearch.isPending ? (
-      <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
-        variant={emptyVariant}
-      />
-    ) : hasSearchQuery && threadSearch.failed ? (
+  const listEmpty = hasSearchQuery ? (
+    // The space stays empty until there is something lasting to say.
+    searchOutcome === null ? null : searchOutcome === "searching" ? (
+      <EmptyState title={gt`Searching messages…`} detail="" variant={emptyVariant} />
+    ) : searchOutcome.kind === "failed" ? (
       <EmptyState
         title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+        detail={gt`Couldn't search messages for "${{ query: searchOutcome.query }}". Change the search to try again.`}
         variant={emptyVariant}
       />
-    ) : hasSearchQuery ? (
-      <EmptyState
-        title={gt`No results`}
-        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
-        variant={emptyVariant}
-      />
-    ) : scopedProjectGroup !== null ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-        detail={gt`Choose another project or create a new task.`}
-        {...clearAction(() => onProjectChange(null))}
-        variant={emptyVariant}
-      />
-    ) : selectedEnvironmentLabel ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-        detail={gt`Choose another environment or create a new task.`}
-        {...clearAction(() => onEnvironmentChange(null))}
-        variant={emptyVariant}
-      />
-    ) : phoneList ? (
-      <EmptyState title={emptyState.title} detail={emptyState.detail} variant={emptyVariant} />
     ) : (
       <EmptyState
-        title={gt`No threads yet`}
-        detail={gt`Create a task to start a new coding session.`}
+        title={gt`No results`}
+        detail={gt`No chats matching "${{ query: searchOutcome.query }}".`}
         variant={emptyVariant}
       />
-    );
+    )
+  ) : scopedProjectGroup !== null ? (
+    <EmptyState
+      title={gt`No chats in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or start a new chat.`}
+      {...clearAction(() => onProjectChange(null))}
+      variant={emptyVariant}
+    />
+  ) : selectedEnvironmentLabel ? (
+    <EmptyState
+      title={gt`No chats in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another computer or start a new chat.`}
+      {...clearAction(() => onEnvironmentChange(null))}
+      variant={emptyVariant}
+    />
+  ) : phoneList ? (
+    <EmptyState title={emptyState.title} detail={emptyState.detail} variant={emptyVariant} />
+  ) : (
+    <EmptyState
+      title={gt`No chats yet`}
+      detail={gt`Create a task to start a new coding session.`}
+      variant={emptyVariant}
+    />
+  );
 
   if (Platform.OS === "android" && threadListItems.length === 0) {
     return (

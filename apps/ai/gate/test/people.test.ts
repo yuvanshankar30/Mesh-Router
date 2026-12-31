@@ -606,6 +606,15 @@ describe("the saved chat list", () => {
     expect(await saved(a)).toEqual([later]);
   });
 
+  it("keeps the newer chat status when an older save arrives late", async () => {
+    const a = await empty();
+    const ready = row("a-mac", "one", { updatedAt: "2026-12-30T10:02:00.000Z" });
+    const delayed = row("a-mac", "one", { status: "working", updatedAt: "2026-12-30T10:01:00.000Z" });
+    expect((await save(a, [ready])).status).toBe(204);
+    expect((await save(a, [delayed])).status).toBe(204);
+    expect(await saved(a)).toEqual([ready]);
+  });
+
   it("writes nothing when one row is on a computer that is not the caller's", async () => {
     const a = await empty();
     for (const at of ["b-mac", "made-up"]) {
@@ -678,6 +687,10 @@ describe("the saved chat list", () => {
     expect(stored.match(/"session":"n\d+"/g)).toHaveLength(5000);
     expect(stored).not.toContain('"session":"n49"');
     expect(stored).toContain('"session":"n50"');
+    // A new row trims, which reads them all. A change to a row that is there must not.
+    expect(Number(await control("saved-reads"))).toBeGreaterThan(5000);
+    expect((await save(a, [row("a-mac", "n5049", { updatedAt: at(5049) })])).status).toBe(204);
+    expect(Number(await control("saved-reads"))).toBeLessThan(20);
     expect(await ids(b)).toContain("ancient");
   });
 });

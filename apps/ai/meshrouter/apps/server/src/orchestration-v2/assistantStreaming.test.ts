@@ -264,6 +264,14 @@ const paragraphCases: ReadonlyArray<{
     ],
   },
   {
+    name: "a long unbroken word through its final emoji until idle",
+    steps: [
+      { at: 0, text: "abcdefghijklmnopqrst", shows: null },
+      { at: 400, text: "abcdefghijklmnopqrst🙂", shows: null },
+      { idle: 1200, shows: ["abcdefghijklmnopqrst🙂"] },
+    ],
+  },
+  {
     name: "no first words that cut Markdown or a number",
     steps: [
       { at: 0, text: "Run the `npm test. now", shows: null },
@@ -283,6 +291,27 @@ const paragraphCases: ReadonlyArray<{
         text: "This step is **very important. Do** it now. Then",
         shows: "This step is **very important. Do** it now.",
       },
+    ],
+  },
+  {
+    name: "no first words with unfinished italics, formula or HTML",
+    steps: [
+      { id: "italic", at: 0, text: "The _very important. thing", shows: null },
+      { id: "formula", at: 0, text: "$$x = a + b + c + d. e", shows: null },
+      { id: "html", at: 0, text: "<details><summary>Hi there. All", shows: null },
+      {
+        id: "name",
+        at: 0,
+        text: "The file_name_here is wrong. It",
+        shows: "The file_name_here is wrong.",
+      },
+    ],
+  },
+  {
+    name: "no first words far into a text that offered none",
+    steps: [
+      { at: 0, text: `An open **mark ${"word. ".repeat(140)}`, shows: null },
+      { at: 500, text: `An open **mark ${"word. ".repeat(140)}** ends. Then`, shows: null },
     ],
   },
   {

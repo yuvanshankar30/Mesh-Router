@@ -1,6 +1,8 @@
 # Remote access
 
-Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another computer while your agents run on a host computer or server. The host must stay awake and running while you work.
+
+**Commands for a background server.** A server installed with the one install command keeps its data in its own folder. Add that folder to every `node apps/server/dist/bin.mjs` command on this page except `serve`, which starts another server, or the command reads other, empty data: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir ~/.local/share/meshrouter/runner/t3` on Linux, `--base-dir C:\meshrouter\t3` on Windows.
 
 ## Name your environments
 
@@ -10,7 +12,7 @@ Environments use their machine's name. To rename one on every device, run `node 
 
 No website is needed. Run these commands on the host, from `apps/ai/meshrouter`.
 
-1. **Let other devices reach the host.** This is off until you turn it on. Stop a running server and start `node apps/server/dist/bin.mjs serve --lan`, or for the background server on a Mac run `apps/ai/ops/mac/meshrouter.sh lan on` from the repository root. For Tailscale, see below.
+1. **Let other devices reach the host.** This is off until you turn it on. Stop a running server and start `node apps/server/dist/bin.mjs serve --lan`, or for the background server [let your network in](../../../ops/README.md#phones-on-your-network). For Tailscale, see below.
 2. **Pair.** In the host's web app, open the account menu and choose **Connect a phone** for a QR code and **Copy link**, or run `node apps/server/dist/bin.mjs pair` for one in the terminal.
 
 - **From another computer**: in its web app, open the account menu, choose **Computers** and paste the link. A page served over HTTPS cannot reach a plain HTTP address.
@@ -20,43 +22,30 @@ No website is needed. Run these commands on the host, from `apps/ai/meshrouter`.
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
+A host can have multiple routes (LAN, Tailscale, VPN, public URL). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
 
 ### Tailscale HTTPS
 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
-Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`). For a server that runs in the background, add its data folder: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir C:\meshrouter\t3` on Windows.
+Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
 ### Balance new threads across machines
 
-On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+With two or more connected machines, new threads in a shared project can pick a host by themselves (**Load
+balancing**, kept per client). This build has no page to turn it on.
 
 ### Machines that are often offline
 
 MeshRouter learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
-## Desktop-managed SSH
-
-In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). MeshRouter starts or reuses a server and manages port forwarding automatically.
-
-For a source install, put the absolute path of your executable MeshRouter launcher in
-`~/.t3/ssh-executable` on the remote host. The launcher must report the requested MeshRouter
-version when run with `--version`. MeshRouter downloads a runtime only when a release mirror is configured.
-
-- Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
-- For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
-- Revoke unused SSH sessions in **Settings → Sharing & access** or `t3 auth session revoke <id>`.
-- If you open the MeshRouter app on the host itself while a server started over SSH uses the host's default MeshRouter home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer MeshRouter version is left running, and the app explains how to stop it.
-
 ## Browser on a remote environment
 
 Browser tabs belong to the host environment so you and your agents share them from any device.
 
-- **Streaming & local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally while routing `localhost` requests to the host over the **preview tunnel** (so element picker and annotations work locally).
-- **Port forwarding (desktop)**: Forward any remote host port to your local `localhost` via the thread's **Servers** list or **Forwarded ports** in the command palette (`Cmd/Ctrl-click` forwards and opens in your browser).
+- **Streaming**: Web and mobile stream tabs from the host.
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
-- **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
+- **Disable preview tunnel**: In the phone app, turn off **Settings → Sharing & access → Preview tunnel** for the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
 - **Local servers**: MeshRouter lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
 
@@ -121,10 +110,6 @@ From `apps/ai/meshrouter`, `node apps/server/dist/bin.mjs auth session list` sho
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `node apps/server/dist/bin.mjs pair`, `auth pairing create`, or `auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
-## Desktop app as a remote only
-
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same MeshRouter home, **Open in** still works locally).
-
 ## Troubleshooting
 
 See [Outside agents](./outside-agents.md) for MCP connections.
@@ -132,14 +117,15 @@ See [Outside agents](./outside-agents.md) for MCP connections.
 ## Check a delegated job on two computers
 
 1. Update both computers and link A to B. Add the same Git repository as a project on each.
-   Fetch the branch you want on both computers before you start. B uses its remote's default
-   branch as recorded locally, falling back to its checkout when there is no remote default.
+   B uses its remote's default branch, falling back to its checkout when there is no remote
+   default. Fetch that branch on A before you start.
 2. Ask the lead on A to check `orchestrator_capabilities` on B and use `delegate_task` with
    B's `target.environmentId`, `target.providerInstanceId`, model, a unique `clientRequestId`
    and `isolation: "worktree"`. Ask the helper to make a small edit and commit it.
 3. Before sending the task, A checks B's project folder, account, model and tools. For a worktree,
-   it checks Git and the base commit, which A must also have. If a check fails, fix the named
-   problem first. The worktree starts at the checked commit, without a second fetch.
+   it checks Git, fetches the base branch on B and checks its newest commit, which A must also
+   have. If B's remote does not answer within 10 seconds, B uses the commit it fetched last. If a
+   check fails, fix the named problem first. The worktree starts at the checked commit.
 4. Check `task_status` on A for the helper's answer and **Returned branch**. Inspect it with
    `git show <returned-branch>`. The branch is under `meshrouter/delegated/`. A keeps its
    current checkout and any uncommitted edits. A shared checkout on B sends no branch back.

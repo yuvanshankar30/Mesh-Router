@@ -2552,6 +2552,8 @@ export const layerServerConfigWsRpc = (options: {
                       : usageLimitSources.automaticRefresh,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
+                    // Absent for a timer, such as the widget's.
+                    viewed: input.fresh === false,
                   }),
                 ],
                 { concurrency: "unbounded", discard: true },

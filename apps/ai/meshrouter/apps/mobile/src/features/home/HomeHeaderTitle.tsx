@@ -1,18 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Animated } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { homeTitleShownAtom } from "../../state/home-chrome";
-import { WORKSPACE_TAB_LABELS } from "../layout/workspace/navigation-tabs";
+import { workspaceTitleShownAtom } from "../../state/home-chrome";
+import type { WorkspaceSearchTab } from "../layout/workspace/workspace-tabs-state";
 
 const FADE_MS = 150;
 
-/** Names the chat list in the header once its large title has scrolled away. */
-export function HomeHeaderTitle() {
-  const m = useMessages();
-  const shown = useAtomValue(homeTitleShownAtom);
+/** Names a tab in the header once its large title has scrolled away. Give it the tab as key. */
+export function HomeHeaderTitle(props: {
+  readonly tab: WorkspaceSearchTab;
+  readonly title: string;
+}) {
+  const shown = useAtomValue(workspaceTitleShownAtom(props.tab));
   const [opacity] = useState(() => new Animated.Value(shown ? 1 : 0));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the Animated opacity fade and stops it on cleanup
   useEffect(() => {
@@ -33,7 +34,7 @@ export function HomeHeaderTitle() {
         maxFontSizeMultiplier={1.4}
         numberOfLines={1}
       >
-        {m(WORKSPACE_TAB_LABELS.threads)}
+        {props.title}
       </Text>
     </Animated.View>
   );

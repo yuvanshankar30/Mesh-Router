@@ -190,6 +190,8 @@ import { isPresentedRoute } from "./native/workspace-stack-projection";
 import { workspaceDetailRouter } from "./features/layout/workspace/workspace-detail-selection";
 
 const settingsPage = () => pageRoute({ itemStyle: "standard" });
+/** A pushed page with its title in the middle. Pages for a chat keep it beside Back. */
+const centredPage = settingsPage;
 
 const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBrandHeaderOptions();
 
@@ -197,19 +199,19 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 // route options stay plain objects because registerPresentedRoutes reads them at load.
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   Settings: msg("Settings"),
-  SettingsEnvironments: msg("Environments"),
-  SettingsEnvironmentDetail: msg("Environment"),
+  SettingsEnvironments: msg("Computers"),
+  SettingsEnvironmentDetail: msg("Computer"),
   SettingsAccess: msg("Sharing & access"),
   SettingsAccessClient: msg("Client"),
   SettingsAccessPermissions: msg("Your permissions"),
   SettingsPairingLink: msg("New pairing link"),
-  SettingsEnvironmentNewThreads: msg("Threads"),
+  SettingsEnvironmentNewThreads: msg("New chats"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlProvider: msg({
     context: "settings page of one source control provider",
   })`Provider`,
   SettingsIssueTracker: msg("Issue tracker"),
-  SettingsEnvironmentAgentBehavior: msg("Threads"),
+  SettingsEnvironmentAgentBehavior: msg("New chats"),
   SettingsWorktrees: msg("Worktrees"),
   SettingsLabs: msg("Labs"),
   SettingsProviderAccounts: msg("Providers"),
@@ -221,12 +223,12 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsProvider: msg({ context: "settings page of one coding agent provider" })`Provider`,
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsNotifications: msg("Notifications"),
-  SettingsThreads: msg("Threads"),
+  SettingsThreads: msg("New chats"),
   SettingsAbout: msg("About"),
-  SettingsEnvironmentNew: msg("Add Environment"),
+  SettingsEnvironmentNew: msg("Add computer"),
   SettingsArchive: msg({ context: "noun, settings page of archived threads" })`Archive`,
   SettingsNavigation: msg("Navigation tabs"),
-  SettingsThreadRows: msg("Thread rows"),
+  SettingsThreadRows: msg("Chat rows"),
   SettingsAppearance: msg("Appearance"),
   SettingsProjectGrouping: msg("General"),
   SettingsOrganization: msg("General"),
@@ -243,7 +245,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
   SettingsScheduledTaskBranch: msg("Base branch"),
   SettingsScheduledTaskThread: msg("Destination"),
-  SettingsClientStorage: msg("Client Storage"),
+  SettingsClientStorage: msg("Storage on this phone"),
   SettingsDiagnostics: msg("Diagnostics"),
   SettingsUsageAccount: msg("Account"),
   SettingsOpenSourceLicenses: msg("Open source licenses"),
@@ -251,7 +253,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsUsage: msg("Usage"),
   ComponentCatalog: msg("UI components"),
   NewTaskProject: msg("Choose project"),
-  NewTaskEnvironment: msg("Environment"),
+  NewTaskEnvironment: msg("Computer"),
   NewTaskBranch: msg("Branch"),
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
@@ -259,8 +261,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "MeshRouter Connect" }}`,
-  Connections: msg("Environments"),
-  ConnectionsNew: msg("Add Environment"),
+  Connections: msg("Computers"),
+  ConnectionsNew: msg("Add computer"),
 };
 
 // Native stack takes a fraction of the safe height. Nitro keeps at least 620pt for the list and options.
@@ -923,28 +925,28 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return NewTaskRouteScreen;
       },
       linking: { path: "new", alias: ["new/project"] },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",
       get screen() {
         return NewTaskEnvironmentPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskBranch: createNativeStackScreen({
       linking: "new/draft/branch",
       get screen() {
         return NewTaskBranchPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskRepositories: createNativeStackScreen({
       linking: "new/draft/repositories",
       get screen() {
         return NewTaskRepositoriesPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProject: createNativeStackScreen({
       linking: "new/add-project",
@@ -952,56 +954,56 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return AddProjectSourceRoute;
       },
 
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectRepository: createNativeStackScreen({
       linking: "new/add-project/repository",
       get screen() {
         return AddProjectRepositoryRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectDestination: createNativeStackScreen({
       linking: "new/add-project/destination",
       get screen() {
         return AddProjectDestinationRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectLocal: createNativeStackScreen({
       linking: "new/add-project/local",
       get screen() {
         return AddProjectLocalRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectNew: createNativeStackScreen({
       linking: "new/add-project/new",
       get screen() {
         return AddProjectNewRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskFiles: createNativeStackScreen({
       linking: "new/draft/files",
       get screen() {
         return ThreadFilesTreeScreen;
       },
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskFile: createNativeStackScreen({
       linking: `new/draft/files/${FILE_PATH_LINK_PARAM}`,
       get screen() {
         return ThreadFileScreen;
       },
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskAttachment: createNativeStackScreen({
       get screen() {
         return AttachmentFileScreen;
       },
       linking: "new/draft/attachments/:attachmentId",
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskThreadSettings: createNativeStackScreen({
       get screen() {
@@ -1049,7 +1051,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return ReviewSheet;
       },
       linking: `${THREAD_LINKING_PREFIX}/review`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadReviewComment: createNativeStackScreen({
       get screen() {
@@ -1063,14 +1065,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return ThreadFilesTreeScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/files`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadFile: createNativeStackScreen({
       get screen() {
         return ThreadFileScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/files/${FILE_PATH_LINK_PARAM}`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadMcpApp: createNativeStackScreen({
       get screen() {
@@ -1084,7 +1086,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return AttachmentFileScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/attachments/:attachmentId`,
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     ThreadSettingsSheet: createNativeStackScreen({
       get screen() {
@@ -1103,7 +1105,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return WorkflowRunRouteScreen;
       },
       linking: { path: "workflows/:environmentId/:runId" },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     WorkflowStep: createNativeStackScreen({
       get screen() {

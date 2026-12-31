@@ -687,6 +687,10 @@ function OpenCommandPaletteDialog(props: {
   const [folderRequest] = useState(() =>
     props.openIntent?.kind === "add-project" ? (props.openIntent.folder ?? null) : null,
   );
+  // The folder picked on this Mac, until the server has answered.
+  const [openingFolder, setOpeningFolder] = useState(() =>
+    primaryEnvironmentId === null ? null : (folderRequest?.path ?? null),
+  );
   const captureProjectOpen = () => {
     const draftId = addProjectDraftId;
     const request = Symbol();
@@ -1242,18 +1246,24 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  const openAddProjectBrowse = (environmentId: EnvironmentId): void => {
+    setAddProjectEnvironmentId(environmentId);
+    setAddProjectCloneFlow(null);
+    pushPaletteView({
+      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
+      groups: [],
+      initialQuery: getAddProjectInitialQueryForEnvironment(environmentId),
+    });
+  };
+
   const startAddProjectBrowse = async (
     environmentId: EnvironmentId,
     pendingItemValue: string,
   ): Promise<void> => {
-    const initialQuery = getAddProjectInitialQueryForEnvironment(environmentId);
-    const initialBrowsePath = getBrowseDirectoryPath(initialQuery);
+    const initialBrowsePath = getBrowseDirectoryPath(
+      getAddProjectInitialQueryForEnvironment(environmentId),
+    );
     const browseCwd = getBrowseCwdForEnvironment(environmentId);
-    const view: CommandPaletteView = {
-      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
-      groups: [],
-      initialQuery,
-    };
 
     await runBrowseNavigation(
       pendingItemValue,
@@ -1261,11 +1271,7 @@ function OpenCommandPaletteDialog(props: {
         initialBrowsePath.length > 0
           ? prefetchBrowsePath(initialBrowsePath, environmentId, browseCwd)
           : Promise.resolve(),
-      () => {
-        setAddProjectEnvironmentId(environmentId);
-        setAddProjectCloneFlow(null);
-        pushPaletteView(view);
-      },
+      () => openAddProjectBrowse(environmentId),
     );
   };
 
@@ -1505,6 +1511,27 @@ function OpenCommandPaletteDialog(props: {
   // The view an "Add project" intent opens to follows the environments as they
   // connect, so it resolves here instead of being fixed when the palette opened.
   const addProjectEntryGroups = (): ReadonlyArray<CommandPaletteGroup> => {
+    if (openingFolder !== null) {
+      return [
+        {
+          value: "opening-folder",
+          label: "",
+          items: [
+            {
+              kind: "action",
+              value: "action:open-folder:opening",
+              searchTerms: [],
+              title: gt`Opening…`,
+              description: inferProjectTitleFromPath(openingFolder),
+              icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
+              disabled: true,
+              keepOpen: true,
+              run: async () => {},
+            },
+          ],
+        },
+      ];
+    }
     switch (addProjectEntry.kind) {
       case "connect-environment":
         return [
@@ -3645,22 +3672,19 @@ function OpenCommandPaletteDialog(props: {
 
   const startFolderRequest = useEffectEvent(() => {
     if (folderRequest === null) return;
-    if (folderRequest.path !== null && primaryEnvironmentId !== null) {
+    if (openingFolder !== null && primaryEnvironmentId !== null) {
       void handleAddProjectForEnvironment({
         environmentId: primaryEnvironmentId,
-        rawCwd: folderRequest.path,
+        rawCwd: openingFolder,
         platform: getEnvironmentBrowsePlatform(
           environments.find(({ environmentId }) => environmentId === primaryEnvironmentId)
             ?.serverConfig?.environment.platform.os,
         ),
         currentProjectCwd: null,
         pathSource: "picked",
-      });
+      }).finally(() => setOpeningFolder(null));
     } else if (addProjectEntry.kind === "choose-source") {
-      void startAddProjectBrowse(
-        addProjectEntry.environmentId,
-        `action:add-project:${addProjectEntry.environmentId}:local`,
-      );
+      openAddProjectBrowse(addProjectEntry.environmentId);
     }
   });
   const folderRequestStarted = useRef(false);

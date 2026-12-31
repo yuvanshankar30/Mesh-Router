@@ -6,6 +6,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
 import { describe, it, assert, expect } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -84,6 +86,7 @@ import type {
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
@@ -169,7 +172,9 @@ const layerBackgroundPolicyAlwaysRun = Layer.succeed(
   }),
 );
 
-const makeWorkspaceRescanHarness = Effect.gen(function* () {
+const makeWorkspaceRescanHarness = Effect.fnUntraced(function* (options?: {
+  readonly upkeep: boolean;
+}) {
   const instanceId = ProviderInstanceId.make("claude");
   const driver = ProviderDriverKind.make("claudeCode");
   const provider = {
@@ -189,6 +194,7 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     readonly cwd: string;
     readonly result: Deferred.Deferred<ProviderWorkspaceSnapshot>;
   }>();
+  const usageReads = yield* Ref.make<ReadonlyArray<boolean>>([]);
   const makeInstance = Effect.gen(function* () {
     const rescans = yield* Queue.unbounded<string>();
     const reports = yield* Queue.unbounded<string>();
@@ -210,6 +216,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
         refresh: Effect.succeed(provider),
         streamChanges: Stream.empty,
         applyUsageLimits: () => Effect.void,
+        refreshUsage: (options) =>
+          Ref.update(usageReads, (reads) => [...reads, options?.fresh === true]),
       },
       // A pull-based stream pulls the next report only after the registry queued the last.
       workspaceRescans: Stream.fromQueue(rescans).pipe(
@@ -234,6 +242,11 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
   const services = yield* Layer.build(
     ProviderRegistry.layer.pipe(
       Layer.provide(layerUnusedMutator),
+      Layer.provideMerge(
+        options?.upkeep
+          ? ProviderUpkeep.layer.pipe(Layer.provide(layerBackgroundPolicyAlwaysRun))
+          : Layer.empty,
+      ),
       Layer.provideMerge(
         Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
           getInstance: (id) =>
@@ -299,6 +312,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     drainRescans,
     skillsOf,
     rescannedAtOf,
+    usageReads: Ref.get(usageReads),
+    upkeep: Context.getOption(services, ProviderUpkeep.ProviderUpkeep),
   };
 });
 
@@ -2630,7 +2645,7 @@ it.layer(
 
     it.effect("scans a cwd whose folder came back while its fallback scan was running", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         const instanceId = h.first.instance.instanceId;
         const fallback = yield* h.registry
           .refreshWorkspaceSnapshot({ instanceId, cwd: "/workspace", scanCwd: "/project" })
@@ -2660,7 +2675,7 @@ it.layer(
       "skips the scan of a provider without workspace models for a models-only lookup",
       () =>
         Effect.gen(function* () {
-          const h = yield* makeWorkspaceRescanHarness;
+          const h = yield* makeWorkspaceRescanHarness();
           const instanceId = h.first.instance.instanceId;
           yield* h.registry.refreshWorkspaceSnapshot({
             instanceId,
@@ -2674,7 +2689,7 @@ it.layer(
 
     it.effect("rescans a requested cwd whose snapshot is still current", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
@@ -2694,7 +2709,7 @@ it.layer(
 
     it.effect("rescans a current cwd when T3 changed its workspace", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         yield* h.registry.rescanWorkspace("/workspace");
@@ -2710,7 +2725,7 @@ it.layer(
       "answers from an expired scan at once and tells clients when the rescan differs",
       () =>
         Effect.gen(function* () {
-          const h = yield* makeWorkspaceRescanHarness;
+          const h = yield* makeWorkspaceRescanHarness();
           yield* h.seed("/barrier");
           yield* h.seed("/workspace");
           yield* TestClock.adjust("6 minutes");
@@ -2732,6 +2747,49 @@ it.layer(
           assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
           assert.isString(yield* h.rescannedAtOf);
         }),
+    );
+
+    it.effect("tells of a change that a scan already running for someone else finds", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        yield* h.seed("/workspace");
+        yield* TestClock.adjust("6 minutes");
+        const other = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        yield* complete("added");
+        yield* Fiber.join(other);
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect("puts off a usage read nobody asked for, and none that a person did", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness({ upkeep: true });
+        const upkeep = Option.getOrThrow(h.upkeep);
+        yield* TestClock.adjust("1 hour");
+        yield* upkeep.clientConnected;
+        yield* h.registry.refreshUsageLimits();
+        yield* TestClock.adjust("9 seconds");
+        assert.deepEqual(yield* h.usageReads, []);
+        // Opening the limits does not wait behind the read held back, which then has no more to do.
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* TestClock.adjust("1 minute");
+        yield* h.registry.refreshUsageLimits();
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        yield* TestClock.adjust("1 minute");
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* h.registry.refreshUsageLimits(undefined, { fresh: true });
+        assert.deepEqual(yield* h.usageReads, [false, true]);
+      }),
     );
 
     it.effect("scans scanCwd for a missing cwd, then the cwd once its folder is back", () =>
@@ -3808,6 +3866,39 @@ it.layer(
           );
           assert.ok(!status.message?.includes("private-token"));
         }
+      }),
+    );
+
+    it.effect("shares a version between accounts, but not one a launcher answers", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fake-claude-" });
+        let asked = 0;
+        const versionsOf = Effect.fnUntraced(function* (content: string) {
+          const binaryPath = path.join(directory, `claude-${asked}`);
+          yield* fs.writeFileString(binaryPath, content);
+          yield* fs.chmod(binaryPath, 0o755);
+          const check = checkClaudeProviderStatus({ ...defaultClaudeSettings, binaryPath }).pipe(
+            Effect.map((status) => status.version),
+          );
+          return [yield* check, yield* check];
+        });
+        yield* Effect.gen(function* () {
+          assert.deepEqual(yield* versionsOf("program"), ["2.1.1", "2.1.1"]);
+          // The Claude behind a launcher can be updated while the launcher stays the same.
+          assert.deepEqual(yield* versionsOf("#!/bin/sh\n"), ["2.1.2", "2.1.3"]);
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              layerMockSpawner(() => ({ stdout: `2.1.${++asked}\n`, stderr: "", code: 0 })),
+              ProviderUpkeep.layer.pipe(
+                Layer.provide(layerBackgroundPolicyAlwaysRun),
+                Layer.provide(ServerSettingsModule.layerTest()),
+              ),
+            ),
+          ),
+        );
       }),
     );
 

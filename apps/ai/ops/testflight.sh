@@ -7,8 +7,9 @@
 #
 # Set these. None is stored in this repo.
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter
-#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com
 #   MESHROUTER_TEAM      your 10-character Apple team id
+#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
+#                        none: the iPhone and Watch apps then connect straight to your computers
 # MESHROUTER_BUILD_NUMBER is optional. Without it the build number is the UTC time, so it rises.
 set -euo pipefail
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
@@ -50,7 +51,7 @@ check_settings() {
     no "MESHROUTER_APP_ID: com.example ids are placeholders; use your own"
   else ok "MESHROUTER_APP_ID"; fi
   if [ -z "$gate" ]; then
-    ok "No website: the app connects straight to your computers"
+    ok "No website: the apps connect straight to your computers"
   elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]]; then

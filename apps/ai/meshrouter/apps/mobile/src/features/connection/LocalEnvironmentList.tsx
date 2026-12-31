@@ -48,7 +48,7 @@ export function LocalEnvironmentList({
           />
         </View>
         <Text className="text-center text-sm leading-normal text-foreground-muted">
-          <T>No environments connected yet.</T>
+          <T>No computers connected yet.</T>
           {"\n"}
           {isGateApp ? (
             noComputers

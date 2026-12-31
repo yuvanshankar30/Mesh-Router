@@ -691,17 +691,20 @@ export const make = Effect.gen(function* () {
     const save = withLeaseLock(
       environmentId,
       Effect.gen(function* () {
-        if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
-          return false;
-        }
+        // The website's listing gives way to an address the person adds themselves, which then
+        // outlasts that sign-in. What the app runs itself does not.
+        const known = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        const listed = (yield* Ref.get(platformEnvironmentIds)).has(environmentId);
+        if (listed && (known === undefined || !isGateTarget(known.target))) return false;
         if (options?.knownAddressOnly === true) {
           yield* assertKnownAddress(incoming);
         }
-        const previous = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        // The website's way in is not kept as a second route.
+        const previous = listed ? undefined : known;
         if (
           options?.adopt !== undefined &&
           (options.adopt !== (yield* Ref.get(relayGeneration)) ||
-            previous !== undefined ||
+            known !== undefined ||
             (yield* storage.listRemoved).includes(environmentId))
         ) {
           return false;
@@ -736,11 +739,17 @@ export const make = Effect.gen(function* () {
           }
           entry = entryWithLabel(next.entry, reported);
         }
+        if (listed) yield* forgetRoutingTrust(environmentId, "register-connection");
         yield* registrations.register(
           registration,
           persistedRoutes(entry),
           options?.sshTunnelClaim,
         );
+        yield* Ref.update(platformEnvironmentIds, (current) => {
+          const next = new Set(current);
+          next.delete(environmentId);
+          return next;
+        });
         yield* Ref.update(persistedEnvironmentIds, (current) =>
           new Set(current).add(environmentId),
         );
@@ -944,6 +953,8 @@ export const make = Effect.gen(function* () {
       return yield* withLeaseLock(
         environmentId,
         Effect.gen(function* () {
+          // The person added it themselves while this waited: it is no longer the platform's.
+          if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return true;
           const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
           const revoked = yield* pullRequestRoutingPermissions.forget(environmentId).pipe(
             Effect.tapError((error) =>

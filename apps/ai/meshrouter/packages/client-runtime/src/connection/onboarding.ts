@@ -42,6 +42,7 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
+  isGateTarget,
   SshConnectionTarget,
   type ConnectionAttemptError,
 } from "./model.ts";
@@ -175,7 +176,8 @@ const preparePairingRegistration = Effect.fn(
       wsBaseUrl: target.wsBaseUrl,
     }),
   };
-  // The registry checks again under its lease; this early check keeps a refused code unspent.
+  // The registry checks again under its lease; this early check keeps a refused code unspent. A
+  // computer the website lists is not refused: the person's own address takes that listing over.
   if (input.expectedEnvironmentId === undefined) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
@@ -434,6 +436,8 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     entry === undefined ||
     entry === null ||
     entry.target._tag !== "BearerConnectionTarget" ||
+    // The website's own address. Only pairing takes a listed computer over, never an edit.
+    isGateTarget(entry.target) ||
     Option.isNone(entry.profile) ||
     !isBearerProfile(entry.profile.value)
   ) {

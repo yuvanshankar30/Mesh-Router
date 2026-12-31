@@ -37,8 +37,7 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    **Turn On** after the restart.
 7. **A website is optional.** The iPhone app connects straight to your computers. With
    [your own website](web-app.md) it also reaches them through it, and the command below checks that
-   it is new enough. You don't sign in to Google on the iPhone. The Watch app needs the website, so
-   without one it is left out.
+   it is new enough. You don't sign in to Google on the iPhone. The Watch app needs no website either.
 
 ## Install
 
@@ -49,8 +48,9 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    MESHROUTER_APP_ID=com.yourname.meshrouter MESHROUTER_GATE_URL=https://meshrouter.example.com apps/ai/ops/install-iphone.sh
    ```
 
-   No website? Leave `MESHROUTER_GATE_URL` out. The app then connects only to computers you add, and
-   the Watch app is not installed. If you had it installed before, expect iOS to remove it.
+   No website? Leave `MESHROUTER_GATE_URL` out. The iPhone and Watch apps then connect to the computers
+   you add on the iPhone. Did you install with a website before? That one is remembered, so write
+   `MESHROUTER_GATE_URL=` with nothing after it, once.
 
    If this copy has your website's `apps/ai/settings.json`, both values come from there: run only
    `apps/ai/ops/install-iphone.sh`.
@@ -75,6 +75,8 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    click **Connect** on the website. You can do both: a computer you added yourself stays yours, also
    when the website lists it. Removing the phone on the website does not remove that direct
    connection; remove it on the computer.
+   The Watch gets the computers you added from the iPhone: open MeshRouter on the Watch with the iPhone
+   near. It talks to each computer itself, so it has to be able to reach that computer's address.
 2. **Groq key.** Groq is a service that turns your speech into text. Make a key at
    <https://console.groq.com/keys> (the free plan is fine). In MeshRouter open **Dictation**, paste it
    and allow the microphone. Without a key, the app's microphone still works, with your website's voice typing

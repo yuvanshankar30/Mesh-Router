@@ -21,7 +21,14 @@ key. This repo is public: never paste live names, emails, settings or a list of 
 ### 1. Compare the two copies
 
 Stop new work in the old copy. `407fc091` is the commit that put the app in this repo, so later work does not get in
-the way. This changes neither repo.
+the way. This changes neither repo. One command does the comparison, and prints counts and file names only, with
+the database migrations apart:
+
+```bash
+node apps/ai/ops/compare-copies.mjs /path/to/old-copy/the-folder-with-gate-meshrouter-and-ops
+```
+
+By hand, it is:
 
 ```bash
 OLD=/path/to/old-copy/the-folder-with-gate-meshrouter-and-ops

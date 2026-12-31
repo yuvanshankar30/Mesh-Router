@@ -292,7 +292,7 @@ export function ComposerActionButton(props: {
   readonly disabled?: boolean;
   readonly icon: ComponentProps<typeof SymbolView>["name"];
   readonly onPress: () => void;
-  readonly variant?: "primary" | "danger";
+  readonly variant?: "primary" | "secondary";
   // Menu injects onLongPress on Android and onTouchStart/onPress on iOS.
   readonly onLongPress?: PressableProps["onLongPress"];
   readonly onTouchStart?: PressableProps["onTouchStart"];
@@ -317,7 +317,7 @@ export function ComposerActionButton(props: {
         style={{ width: circleSize, height: circleSize }}
         className={cn(
           "items-center justify-center rounded-full",
-          props.variant === "danger" || props.disabled ? "bg-secondary" : "bg-primary",
+          props.variant === "secondary" || props.disabled ? "bg-secondary" : "bg-primary",
         )}
       >
         <SymbolView
@@ -333,8 +333,8 @@ export function ComposerActionButton(props: {
           tintColorClassName={
             props.disabled
               ? "accent-disabled"
-              : props.variant === "danger"
-                ? "accent-status-failed"
+              : props.variant === "secondary"
+                ? "accent-secondary-foreground"
                 : "accent-primary-foreground"
           }
           type="monochrome"

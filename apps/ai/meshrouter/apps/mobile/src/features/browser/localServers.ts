@@ -23,6 +23,24 @@ export function threadLocalServers(
   return [...byPort.values()].sort((left, right) => left.port - right.port);
 }
 
+/** The port `text` names, 1 to 65535, or null. */
+export function parsePort(text: string): number | null {
+  const digits = text.trim();
+  const port = /^\d+$/.test(digits) ? Number(digits) : 0;
+  return port >= 1 && port <= 65535 ? port : null;
+}
+
+/**
+ * What the address bar's text stands for: a bare port, with or without a path, is the computer's
+ * localhost. Null for a number that is no port; anything else is left as typed.
+ */
+export function typedAddress(text: string): string | null {
+  const bare = /^(\d+)([/?#].*)?$/.exec(text.trim());
+  if (!bare) return text;
+  const port = parsePort(bare[1]!);
+  return port === null ? null : `http://localhost:${port}${bare[2] ?? ""}`;
+}
+
 /**
  * Which loopback ports a page on this device may reach: a server a chat on that computer started,
  * or a port the person allowed. A page could otherwise reach anything listening there.

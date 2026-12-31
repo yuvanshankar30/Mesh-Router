@@ -6,7 +6,11 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({ presentations: new Map() }));
+const state = vi.hoisted(() => ({
+  presentations: new Map(),
+  selected: null as ReadonlySet<string> | null,
+  waited: false,
+}));
 
 type ViewProps = {
   readonly accessibilityLabel?: string;
@@ -47,7 +51,10 @@ vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: viewM
 vi.mock("../../components/ui/AppText", () => ({ AppText: viewMock("span") }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
-vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => now }));
+vi.mock("../../lib/clock", () => ({
+  useNowMinuteMs: () => now,
+  useDeadlinePassed: (deadline: number | null) => deadline !== null && state.waited,
+}));
 vi.mock("./UsageLimitsSection", () => ({
   ManageUsageLink: () => null,
   ResetCredits: () => null,
@@ -57,9 +64,19 @@ import { UsageLimitAccountScreen, UsageLimitsSection } from "./UsageLimitsPooled
 
 const now = Date.parse("2026-01-10T12:00:00.000Z");
 
-const provider = (displayName: string, sessionUsed: number, weeklyUsed: number) =>
+const window = (kind: "session" | "weekly", usedPercent: number) =>
+  kind === "session"
+    ? { id: "five_hour", kind, label: "5-hour", usedPercent }
+    : { id: "seven_day", kind, label: "Weekly", usedPercent };
+
+const provider = (
+  displayName: string,
+  sessionUsed: number,
+  weeklyUsed: number,
+  overrides: Partial<ServerProvider> = {},
+) =>
   ({
-    instanceId: ProviderInstanceId.make(displayName.replaceAll(/[^a-zA-Z]/g, "_")),
+    instanceId: ProviderInstanceId.make(displayName.replaceAll(/[^a-zA-Z0-9]/g, "_")),
     driver: ProviderDriverKind.make("claudeAgent"),
     displayName,
     enabled: true,
@@ -73,14 +90,14 @@ const provider = (displayName: string, sessionUsed: number, weeklyUsed: number) 
     skills: [],
     usageLimits: {
       checkedAt: "2026-01-10T11:00:00.000Z",
-      windows: [
-        { id: "five_hour", kind: "session", label: "5-hour", usedPercent: sessionUsed },
-        { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: weeklyUsed },
-      ],
+      windows: [window("session", sessionUsed), window("weekly", weeklyUsed)],
     },
+    ...overrides,
   }) satisfies ServerProvider;
 
 function show(...providers: readonly ServerProvider[]) {
+  state.selected = null;
+  state.waited = false;
   state.presentations = new Map([
     [
       EnvironmentId.make("env-a"),
@@ -89,9 +106,9 @@ function show(...providers: readonly ServerProvider[]) {
   ]);
 }
 
-const renderLimits = () =>
+const renderLimits = (selected: ReadonlySet<EnvironmentId> | null = null) =>
   renderToStaticMarkup(
-    <UsageLimitsSection now={now} failedLabels={[]} selectedEnvironmentIds={null} />,
+    <UsageLimitsSection now={now} failedLabels={[]} selectedEnvironmentIds={selected} />,
   );
 const textsOf = (markup: string) =>
   markup
@@ -100,64 +117,109 @@ const textsOf = (markup: string) =>
     .filter(Boolean);
 const count = (markup: string, text: string) => markup.split(text).length - 1;
 
-it("draws one bar per window and names each account once", () => {
-  show(
-    provider("alex@example.com (team)", 20, 20),
-    provider("sam@example.com", 0, 0),
-    provider("kim@example.com", 0, 70),
-  );
+it.each([1, 3, 8])("gives each of %i accounts its own two bars", (size) => {
+  const names = Array.from({ length: size }, (_, index) => `user${index}`);
+  show(...names.map((name) => provider(`${name}@example.com`, 20, 40)));
   const markup = renderLimits();
   const texts = textsOf(markup);
-  expect(count(markup, "bg-bar-track")).toBe(2);
-  for (const name of ["alex", "sam", "kim"]) {
-    expect(texts.filter((text) => text === name)).toHaveLength(1);
-  }
-  expect(texts.filter((text) => /^[123]$/.test(text))).toEqual([]);
+  expect(count(markup, "bg-bar-track")).toBe(size * 2);
+  for (const name of names) expect(texts.filter((text) => text === name)).toHaveLength(1);
+  expect(texts.filter((text) => text === "80% left")).toHaveLength(size);
+  expect(texts.filter((text) => text === "60% left")).toHaveLength(size);
+  expect(markup).not.toContain("back in");
   expect(markup).not.toContain("@");
 });
 
-it("marks an empty account while the average is fine", () => {
-  show(provider("alex", 0, 0), provider("sam", 0, 100));
+it("keeps an unavailable provider with empty windows in the no-limits list", () => {
+  show(
+    provider("alex", 0, 0, {
+      availability: "unavailable",
+      usageLimits: { checkedAt: "2026-01-10T11:00:00.000Z", windows: [] },
+    }),
+  );
   const markup = renderLimits();
-  expect(markup).not.toContain("bg-status-");
-  expect(markup).toMatch(/text-status-failed[^>]*>0%</);
+  expect(markup).toContain("alex");
+  expect(markup).toContain("No limits reported.");
+  expect(markup).not.toContain("No session limit reported");
 });
 
-it("makes the window the button when there is one account", () => {
-  show(provider("alex", 0, 95));
+it.each(["claudeAgent", "codex"])(
+  "shows both missing limits for a readable empty %s account",
+  (driver) => {
+    show(
+      provider("alex", 0, 0, {
+        driver: ProviderDriverKind.make(driver),
+        usageLimits: { checkedAt: "2026-01-10T11:00:00.000Z", windows: [] },
+      }),
+    );
+    const markup = renderLimits();
+    expect(markup).toContain("No session limit reported");
+    expect(markup).toContain("No weekly limit reported");
+    expect(markup).not.toContain("No limits reported.");
+  },
+);
+
+it("keeps the actual limits when a second computer has a newer empty report", () => {
+  const auth = { status: "authenticated", email: "alex@example.com" } as const;
+  show(provider("alex", 20, 40, { auth }));
+  state.presentations.set(EnvironmentId.make("env-b"), {
+    entry: { target: { label: "Desktop" } },
+    serverConfig: {
+      providers: [
+        provider("alex", 0, 0, {
+          auth,
+          usageLimits: { checkedAt: "2026-01-10T11:45:00.000Z", windows: [] },
+        }),
+      ],
+    },
+  });
   const markup = renderLimits();
-  expect(textsOf(markup)).not.toContain("Accounts");
-  expect(count(markup, "<button")).toBe(2);
+  expect(count(markup, "bg-bar-track")).toBe(2);
+  expect(markup).not.toContain("No session limit reported");
+  expect(markup).not.toContain("No limits reported.");
+});
+
+it("is read one window at a time", () => {
+  show(provider("alex", 20, 95));
+  const markup = renderLimits();
+  expect(markup).toContain('aria-label="alex, 5-hour, 80% left"');
+  expect(markup).toContain('aria-label="alex, Weekly, 5% left"');
   expect(count(markup, "bg-status-failed")).toBe(1);
 });
 
-it("keeps the tag of a lone account named after its provider", () => {
-  show(provider("Claude (Work)", 0, 0));
+it("puts Claude before Codex, whichever was found first", () => {
+  show(provider("kim", 0, 0, { driver: ProviderDriverKind.make("codex") }), provider("alex", 0, 0));
   const texts = textsOf(renderLimits());
-  expect(texts).toContain("Work");
-  expect(texts.filter((text) => text === "Claude")).toHaveLength(1);
+  expect(texts.indexOf("Claude")).toBeLessThan(texts.indexOf("Codex"));
 });
 
-it("opens an account on the window that was tapped, with the others below", () => {
+it("keeps the empty state blank until it has lasted", () => {
+  show();
+  state.presentations = new Map();
+  expect(renderLimits()).toContain("opacity-0");
+  state.waited = true;
+  const markup = renderLimits();
+  expect(markup).not.toContain("opacity-0");
+  expect(markup).toContain("Connect an environment to see usage.");
+  expect(markup).not.toContain("Select an environment");
+});
+
+it("opens an account on its 5-hour line above its Weekly one", () => {
   show(provider("alex@example.com (team)", 20, 40), provider("sam", 0, 0));
   const markup = renderToStaticMarkup(
     <UsageLimitAccountScreen
       route={{
-        params: {
-          accountKey: "env-a:alex_example_com__team_",
-          windowId: "seven_day",
-          windowKind: "weekly",
-          environmentIds: null,
-        },
+        params: { accountKey: "env-a:alex_example_com__team_", environmentIds: null },
       }}
     />,
   );
   const texts = textsOf(markup);
   expect(texts).toContain("alex · team");
   expect(texts.filter((text) => text === "Weekly" || text === "5-hour")).toEqual([
-    "Weekly",
     "5-hour",
+    "Weekly",
   ]);
   expect(count(markup, "bg-bar-track")).toBe(2);
+  expect(markup).not.toContain("of the pool");
   expect(markup).not.toContain("alex@example.com");
 });

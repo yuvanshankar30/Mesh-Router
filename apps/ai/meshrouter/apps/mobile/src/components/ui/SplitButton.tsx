@@ -10,7 +10,7 @@ export function SplitButton(props: SplitButtonProps) {
   const menuEnabled = props.actions.some((action) => !action.attributes?.disabled);
   return (
     <View
-      className={`flex-row overflow-hidden rounded-xl border-continuous ${active ? "bg-prominent-action" : "bg-subtle-strong"}`}
+      className={`flex-row overflow-hidden rounded-full ${active ? "bg-prominent-action" : "bg-subtle-strong"}`}
     >
       <Pressable
         accessibilityRole="button"
@@ -18,7 +18,7 @@ export function SplitButton(props: SplitButtonProps) {
         accessibilityState={{ disabled: Boolean(props.disabled), busy: Boolean(props.loading) }}
         disabled={props.disabled}
         onPress={props.onPress}
-        className="min-h-11 min-w-0 flex-1 flex-row items-center justify-center gap-2 px-3 py-2 active:opacity-70"
+        className="min-h-11 min-w-0 flex-1 flex-row items-center justify-center gap-2 px-4 py-2 active:opacity-70"
       >
         {props.loading ? (
           <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />

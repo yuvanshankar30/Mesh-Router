@@ -147,15 +147,36 @@ public nonisolated struct WordList: Sendable {
 
 /// Case-blind regular expressions.
 nonisolated enum DictationPattern {
+    /// Building one takes longer than using it on a short text, and the same few come again and again.
+    /// `NSCache` may be used from any thread, and iOS empties it when memory is short.
+    private nonisolated(unsafe) static let built = {
+        let built = NSCache<NSString, NSRegularExpression>()
+        built.countLimit = 200
+        return built
+    }()
+
+    static func regex(_ pattern: String) -> NSRegularExpression? {
+        if let regex = built.object(forKey: pattern as NSString) { return regex }
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
+        built.setObject(regex, forKey: pattern as NSString)
+        return regex
+    }
+
     static func replace(_ pattern: String, in text: String, with template: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
+        guard let regex = regex(pattern) else { return text }
         return regex.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
     }
 
     static func matches(_ pattern: String, in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
-        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
-            .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+        ranges(pattern, in: text).map { (text as NSString).substring(with: $0) }
+    }
+
+    /// `part` finds only what lies in it, but the pattern still sees what stands around it.
+    static func ranges(_ pattern: String, in text: String, within part: NSRange? = nil) -> [NSRange] {
+        guard let regex = regex(pattern) else { return [] }
+        return regex.matches(
+            in: text, options: [.withTransparentBounds, .withoutAnchoringBounds], range: part ?? NSRange(text.startIndex..., in: text)
+        ).map(\.range)
     }
 }

@@ -57,6 +57,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { cn } from "../../lib/cn";
 import { lineLimit } from "../../lib/lineLimit";
+import { useWaitShown } from "../../lib/useWaitShown";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -173,19 +174,45 @@ function UsageScreen(props: {
     days: 30 as (typeof WINDOW_OPTIONS)[number]["value"],
     window: makeWindow(30),
   }));
-  const { days: windowDays, window } = windowSelection;
-  const isPast24Hours = windowDays === 1;
+  const selectedDays = windowSelection.days;
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const [hiddenProviders, setHiddenProviders] = useState<ReadonlySet<UsageProviderKind>>(
     () => new Set(),
   );
-  const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
-    window,
-    selectedEnvironmentIds,
-    hiddenProviders,
-    !headerOnly,
-  );
+  const {
+    merged: latest,
+    environments,
+    selectedEnvironments,
+    isPending,
+    refresh,
+  } = useUsage(windowSelection.window, selectedEnvironmentIds, hiddenProviders, !headerOnly);
+  // The last whole answer, kept on screen while a newly picked window has none yet. The totals,
+  // chart, days and labels change together, once every computer has answered.
+  const filterKey = JSON.stringify([
+    selectedEnvironments.map(({ environmentId }) => environmentId).sort(),
+    [...hiddenProviders].sort(),
+  ]);
+  const [held, setHeld] = useState<{
+    readonly filterKey: string;
+    readonly selection: typeof windowSelection;
+    readonly merged: MergedUsage;
+  } | null>(null);
+  // A computer that cannot be reached would otherwise hold the old answer for good.
+  const settled =
+    !isPending &&
+    !selectedEnvironments.some(
+      (environment) =>
+        environment.isConnected && environment.summary === null && environment.error === null,
+    );
+  const holding = settled || held?.filterKey !== filterKey ? null : held;
+  if (held !== holding) setHeld(null);
+  const merged = holding?.merged ?? latest;
+  const { days: windowDays, window } = holding?.selection ?? windowSelection;
+  const isPast24Hours = windowDays === 1;
+  /** What to keep showing while the window picked next is still loading. */
+  const wholeAnswer = () =>
+    holding ?? (settled ? { filterKey, selection: windowSelection, merged: latest } : null);
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
@@ -232,7 +259,11 @@ function UsageScreen(props: {
     },
     m,
   );
+  const windowGeneration = useRef(0);
   const selectWindow = (days: (typeof WINDOW_OPTIONS)[number]["value"]) => {
+    if (days === selectedDays) return;
+    windowGeneration.current += 1;
+    setHeld(wholeAnswer());
     setWindowSelection({
       days,
       window: makeWindow(days, undefined, days === 1 ? "hour" : "day"),
@@ -240,22 +271,30 @@ function UsageScreen(props: {
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
-    const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
-    if (
-      nextWindow.sinceDay !== window.sinceDay ||
-      nextWindow.untilDay !== window.untilDay ||
-      nextWindow.sinceTime !== window.sinceTime ||
-      nextWindow.untilTime !== window.untilTime
-    ) {
-      setWindowSelection({ days: windowDays, window: nextWindow });
-    }
+    const generation = windowGeneration.current;
+    const current = windowSelection;
+    const kept = wholeAnswer();
+    const nextWindow = makeWindow(selectedDays, undefined, selectedDays === 1 ? "hour" : "day");
     refreshingRef.current = true;
     setRefreshingUsage(true);
-    void refresh(nextWindow).finally(() => {
-      refreshingRef.current = false;
-      setRefreshingUsage(false);
-    });
+    // The window moves on only once its answer is in, so nothing disappears while it loads.
+    void refresh(nextWindow)
+      .then(() => {
+        const moved =
+          nextWindow.sinceDay !== current.window.sinceDay ||
+          nextWindow.untilDay !== current.window.untilDay ||
+          nextWindow.sinceTime !== current.window.sinceTime ||
+          nextWindow.untilTime !== current.window.untilTime;
+        if (!moved || generation !== windowGeneration.current) return;
+        setHeld(kept);
+        setWindowSelection({ days: current.days, window: nextWindow });
+      })
+      .finally(() => {
+        refreshingRef.current = false;
+        setRefreshingUsage(false);
+      });
   };
+  const scanningShown = useWaitShown(isPending && holding === null);
 
   const chart = {
     merged,
@@ -290,7 +329,7 @@ function UsageScreen(props: {
     items: [
       {
         id: "all",
-        title: gt`All environments`,
+        title: gt`All computers`,
         selected: selectedEnvironmentIds === null,
         onPress: () => setSelectedEnvironmentIds(null),
       },
@@ -342,7 +381,7 @@ function UsageScreen(props: {
                 ) : (
                   <SegmentedControl
                     options={windowOptions}
-                    selected={windowDays}
+                    selected={selectedDays}
                     onSelect={selectWindow}
                     size="compact"
                     className="flex-1"
@@ -365,11 +404,7 @@ function UsageScreen(props: {
                 role="tab"
               />
             )}
-            <Animated.View
-              key={showingLimits ? "limits" : "usage"}
-              entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
-              className="gap-[20px]"
-            >
+            <View className="gap-[20px]">
               {accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
@@ -384,7 +419,7 @@ function UsageScreen(props: {
                   {wide ? null : (
                     <SegmentedControl
                       options={windowOptions}
-                      selected={windowDays}
+                      selected={selectedDays}
                       onSelect={selectWindow}
                       size="compact"
                     />
@@ -400,8 +435,14 @@ function UsageScreen(props: {
                       </T>
                     </Text>
                   ) : null}
-                  {isPending ? (
-                    <Text className="py-16 text-center text-base text-foreground-muted">
+                  {isPending && holding === null ? (
+                    <Text
+                      accessibilityElementsHidden={!scanningShown}
+                      className={cn(
+                        "py-16 text-center text-base text-foreground-muted",
+                        !scanningShown && "opacity-0",
+                      )}
+                    >
                       <T>Scanning provider transcripts…</T>
                     </Text>
                   ) : selectedEnvironments.length === 0 ? (
@@ -436,7 +477,10 @@ function UsageScreen(props: {
                           {message}
                         </Text>
                       ))}
-                      <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
+                      <UsageUpdating
+                        dimmed={progress.dimmed || holding !== null}
+                        label={holding === null ? progress.label : null}
+                      >
                         {wide ? (
                           <View className="flex-row gap-6">
                             <View className="w-72 gap-4 rounded-[24px] border-continuous bg-grouped-card p-4">
@@ -489,7 +533,7 @@ function UsageScreen(props: {
                   )}
                 </>
               )}
-            </Animated.View>
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Open Wrapped 2026`}
@@ -535,18 +579,31 @@ function UsageUpdating({
 }) {
   return (
     <View className="gap-2" accessibilityState={{ busy: dimmed }}>
-      {label !== null ? (
-        <Animated.View
-          entering={FadeIn.delay(150).duration(150).reduceMotion(ReduceMotion.System)}
-          className="flex-row items-center gap-1.5 px-4"
+      <Animated.View
+        key={label === null ? "idle" : "updating"}
+        entering={
+          label === null
+            ? undefined
+            : FadeIn.delay(300).duration(150).reduceMotion(ReduceMotion.System)
+        }
+        accessibilityElementsHidden={label === null}
+        className="min-h-5 flex-row items-center gap-1.5 px-4"
+      >
+        <AppActivityIndicator
+          animating={label !== null}
+          hidesWhenStopped={false}
+          size="small"
+          colorClassName="accent-foreground-muted"
+        />
+        <Text
+          numberOfLines={1}
+          className="shrink text-sm text-foreground-muted"
+          accessibilityLiveRegion="polite"
         >
-          <AppActivityIndicator size="small" colorClassName="accent-foreground-muted" />
-          <Text className="shrink text-sm text-foreground-muted" accessibilityLiveRegion="polite">
-            {label}
-          </Text>
-        </Animated.View>
-      ) : null}
-      <View className="gap-6">{children}</View>
+          {label ?? " "}
+        </Text>
+      </Animated.View>
+      <View className={cn("gap-6", dimmed && "opacity-50")}>{children}</View>
     </View>
   );
 }

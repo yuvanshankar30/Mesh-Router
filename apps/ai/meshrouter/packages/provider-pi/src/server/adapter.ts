@@ -4099,12 +4099,17 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
       );
 
+      // An API account's own model can be named "default", and is then one like any other.
+      const inheritsModel = (model: string) =>
+        model === PI_INHERIT_MODEL_SLUG &&
+        findReportedPiModel(model, discoveredModels) === undefined;
+
       const applySelection = Effect.fnUntraced(function* (modelSelection: ModelSelection) {
+        const inherits = inheritsModel(modelSelection.model);
         const thinking = piThinkingSelection(modelSelection);
         // pi.setModel and /preset can change the model without an RPC event.
         // Confirm cached selections against Pi before skipping them.
-        const modelCached =
-          modelSelection.model !== PI_INHERIT_MODEL_SLUG && modelSelection.model === appliedModel;
+        const modelCached = !inherits && modelSelection.model === appliedModel;
         let modelDrifted = false;
         if (modelCached || (thinking !== undefined && thinking === appliedThinking)) {
           const state = yield* request({ type: "get_state" });
@@ -4116,7 +4121,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           modelDrifted = modelCached && piModel !== appliedModel;
           appliedThinking = recordString(state, "thinkingLevel") ?? null;
         }
-        if (modelSelection.model === PI_INHERIT_MODEL_SLUG) {
+        if (inherits) {
           if (appliedModel !== null && baselineModel !== null) {
             // set_model awaits extension model_select hooks, which can be as slow as session hooks.
             const restoredModel = yield* request(
@@ -4299,12 +4304,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
         getModelContextWindow: (selection) => {
           if (selection.instanceId !== options.instanceId) return undefined;
-          const slug =
-            selection.model === PI_INHERIT_MODEL_SLUG
-              ? baselineModel === null
-                ? undefined
-                : piModelSlug(baselineModel.provider, baselineModel.modelId)
-              : selection.model;
+          const slug = inheritsModel(selection.model)
+            ? baselineModel === null
+              ? undefined
+              : piModelSlug(baselineModel.provider, baselineModel.modelId)
+            : selection.model;
           return slug === undefined ? undefined : modelContextWindows.get(slug);
         },
         ensureThread: (threadInput) =>

@@ -21,32 +21,26 @@ interface ContextChipPresentation {
   readonly icon: ContextChipIcon | null;
 }
 
-/**
- * The sRGB form of the OKLCH set web uses (`ContextChip.tsx`), except mentions, threads and pull
- * requests without a known state: web tints those, and here they take the text's color.
- */
+/** Chips of attached context are grey: they take the text's color and only their glyph differs. */
 const CONTEXT_CHIP_PRESENTATIONS = {
   image: { icon: "image" },
   video: { icon: "film" },
   file: { icon: null },
   mention: { icon: null },
-  terminal: { accent: "#009f6e", icon: "terminal" },
-  element: { accent: "#b87501", icon: "mouse-pointer-click" },
-  "preview-annotation": {
-    accent: "#b87501",
-    icon: "mouse-pointer-click",
-  },
-  "review-comment": { accent: "#8a70dd", icon: "message-circle" },
-  citation: { accent: "#8a70dd", icon: "message-circle" },
+  terminal: { icon: "terminal" },
+  element: { icon: "mouse-pointer-click" },
+  "preview-annotation": { icon: "mouse-pointer-click" },
+  "review-comment": { icon: "message-circle" },
+  citation: { icon: "message-circle" },
   "pull-request": { icon: "git-pull-request-arrow" },
-  skill: { accent: "#b261be", icon: "skill" },
+  skill: { icon: "skill" },
   thread: { icon: "messages-square" },
   // A key saved out of chat; the reference names its file, never the value.
-  secret: { accent: "#009f6e", icon: "lock" },
+  secret: { icon: "lock" },
   // A machine: the record carries only its identity, so every machine wears one glyph.
-  environment: { accent: "#3f9a4f", icon: "server" },
+  environment: { icon: "server" },
   // An earlier response the message replies to. Mobile shows it as a plain labelled chip.
-  response: { accent: "#7f8793", icon: null },
+  response: { icon: null },
 } as const satisfies Record<string, ContextChipPresentation>;
 
 const CHIP_CONTRAST = 5;
@@ -115,10 +109,10 @@ export function composerChipSizeSuffix(
 }
 
 const PULL_REQUEST_CHIP_PRESENTATIONS = {
-  open: { accent: "#009f6e", icon: "git-pull-request-arrow" },
-  draft: { accent: "#7f8793", icon: "git-pull-request-draft" },
-  merged: { accent: "#8a70dd", icon: "git-merge" },
-  closed: { accent: "#d55665", icon: "git-pull-request-closed" },
+  open: { icon: "git-pull-request-arrow" },
+  draft: { icon: "git-pull-request-draft" },
+  merged: { icon: "git-merge" },
+  closed: { icon: "git-pull-request-closed" },
 } as const satisfies Record<string, ContextChipPresentation>;
 
 export function contextChipPresentation(

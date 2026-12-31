@@ -9,7 +9,7 @@ import {
   readdirSync,
   renameSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -19,9 +19,12 @@ import {
 } from "../../apps/ai/meshrouter/scripts/metrics/gate/fixture.ts";
 
 const windows = process.platform === "win32";
+const linux = process.platform === "linux";
 const root = windows
   ? "C:\\meshrouter"
-  : join(homedir(), "Library/Application Support/MeshRouter/runner");
+  : linux
+    ? join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share"), "meshrouter/runner")
+    : join(homedir(), "Library/Application Support/MeshRouter/runner");
 const home = join(root, "t3");
 const node = join(root, windows ? "node/node.exe" : "MeshRouter");
 const server = () =>
@@ -31,15 +34,18 @@ const server = () =>
 const port = windows ? 47820 : 47821;
 const domain = `gui/${process.getuid?.()}`;
 const label = "com.example.meshrouter.server";
+const unit = "meshrouter-server.service";
+const units = join(homedir(), ".config/systemd/user");
 const clone = join(homedir(), "Mesh-Router");
 const remote = join(homedir(), "origin.git");
 const app = "apps/ai/meshrouter";
 
-// The Mac service writes a one-time pairing URL to stdout. Never upload its raw log.
+// The server writes a one-time pairing link and code to stdout. Never upload them.
 function log(text) {
   const clean = text
     .replaceAll(homedir(), "~")
     .replace(/^.*pairingUrl.*$/gim, "[pairing link hidden]")
+    .replace(/^.*(Pairing URL|Token):.*$/gm, "[pairing link hidden]")
     .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, "$1 [link hidden]");
   console.log(clean);
   appendFileSync("install.log", clean + "\n");
@@ -63,10 +69,43 @@ const git = (...args) => run("git", args);
 const powershell = (...args) =>
   run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", ...args]);
 const cli = (...args) => run(node, [server(), ...args], args[0] === "thread");
+const script = join(
+  clone,
+  "apps/ai/ops",
+  windows ? "windows/meshrouter.ps1" : linux ? "linux/meshrouter.sh" : "mac/meshrouter.sh",
+);
 const installer = (action) =>
-  windows
-    ? powershell("-File", join(clone, "apps/ai/ops/windows/meshrouter.ps1"), action)
-    : run(join(clone, "apps/ai/ops/mac/meshrouter.sh"), [action]);
+  windows ? powershell("-File", script, action) : run(script, [action]);
+
+// link prints a live code, so none of its output is logged.
+function checkLink() {
+  const address = "https://vm.example.com";
+  const [program, args] = windows
+    ? [
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          script,
+          "link",
+          "-Address",
+          address,
+        ],
+      ]
+    : [script, ["link", "--address", address]];
+  const result = spawnSync(program, args, { encoding: "utf8", input: "" });
+  if (result.error) throw result.error;
+  if (result.status !== 0 && result.stderr) log(result.stderr.trimEnd());
+  assert(result.status === 0, `link exited ${result.status}`);
+  assert(
+    result.stdout.includes(`Pairing URL: ${address}/pair#token=`),
+    "link printed no link for the given address",
+  );
+  log("link printed a link for the given address. It is not shown here.");
+}
 
 async function waitForService(up) {
   const deadline = Date.now() + 120_000;
@@ -108,6 +147,8 @@ async function moveHome(suffix) {
       if (-not $child.HasExited) { $child.Kill(); $child.WaitForExit() }
     `,
     );
+  } else if (linux) {
+    run("systemctl", ["--user", "stop", unit]);
   } else {
     run("launchctl", ["bootout", `${domain}/${label}`]);
   }
@@ -125,6 +166,8 @@ async function startService() {
       Start-ScheduledTask 'MeshRouter Server'
     `,
     );
+  } else if (linux) {
+    run("systemctl", ["--user", "start", unit]);
   } else {
     run("launchctl", [
       "bootstrap",
@@ -193,6 +236,8 @@ function checkVersion(version) {
     assert.match(status, /MeshRouter Server\s+Running/);
     assert.doesNotMatch(status, /MeshRouter Tunnel/);
   } else {
+    // Linux says when the server would stop at sign-out.
+    assert.doesNotMatch(status, /sign out:/);
     assert.match(status, /tunnel:\s+not installed/);
     // Only a website uses the gate token, and only with a tunnel.
     assert.doesNotMatch(status, /gate token/);
@@ -213,6 +258,13 @@ async function main() {
   installer("install");
   await waitForService(true);
   checkVersion(first);
+  if (linux) {
+    // It starts with the computer and outlasts a sign-out.
+    assert.equal(run("systemctl", ["--user", "is-enabled", unit]), "enabled");
+    const linger = ["show-user", userInfo().username, "-p", "Linger", "--value"];
+    assert.equal(run("loginctl", linger), "yes");
+  }
+  checkLink();
 
   log("::endgroup::\n::group::Seed one project and one chat, then install again");
   const seed = join(root, "fixture");
@@ -285,6 +337,8 @@ async function main() {
       "-Command",
       "if (Get-ScheduledTask 'MeshRouter *' -ErrorAction SilentlyContinue) { throw 'Task still registered' }; exit 0",
     );
+  } else if (linux) {
+    assert(!existsSync(join(units, unit)), unit + " still installed");
   } else {
     for (const service of [label, "com.example.meshrouter.token"]) {
       assert(

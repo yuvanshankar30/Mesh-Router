@@ -1025,6 +1025,17 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           problems: [`Could not read the base branch for ${project.title}.`],
         };
       }
+      // The branch as its remote has it now. Without an answer, as this computer last saw it.
+      const fetched = yield* git
+        .fetchWorktreeBaseCommit({ cwd: project.workspaceRoot, refName: baseRef.value })
+        .pipe(
+          Effect.timeout("10 seconds"),
+          Effect.orElseSucceed(() => null),
+        );
+      // A local branch keeps its own commits, whatever its remote has.
+      if (fetched?.remoteRefName === baseRef.value) {
+        return { ...repository, baseCommit: fetched.commitSha, problems: [] };
+      }
       const baseCommit = yield* git
         .execute({
           operation: "mcp.delegatedBaseCommit",
@@ -1212,7 +1223,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message:
-            '"No project" is the built-in scratch project and cannot be deleted through MCP. The user can remove it in Settings.',
+            '"No project" is the built-in scratch project and cannot be deleted through MCP. The user can remove it in the MeshRouter phone app, under Settings → Projects.',
         });
       const projects = yield* Project.ProjectService;
       const clones = yield* ProjectCloneTracker.ProjectCloneTracker;

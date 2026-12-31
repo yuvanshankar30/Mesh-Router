@@ -159,18 +159,20 @@ describe("limits refresh cooldown", () => {
     expect(otherManual).not.toHaveBeenCalled();
   });
 
-  it("asks again after 4 minutes, so the 5-minute timer is never refused", async () => {
+  it("lets a timer read on every tick, and a person's look read after a timer did", async () => {
     vi.useFakeTimers({ now: 0 });
     try {
-      const id = EnvironmentId.make("limits-cooldown");
-      const ask = vi.fn(async () => "limits");
-      await refreshUsageLimits(id, ask, true);
-      vi.setSystemTime(4 * 60_000 - 1);
-      await refreshUsageLimits(id, ask, true);
-      expect(ask).toHaveBeenCalledTimes(1);
-      vi.setSystemTime(4 * 60_000);
-      await refreshUsageLimits(id, ask, true);
-      expect(ask).toHaveBeenCalledTimes(2);
+      const id = EnvironmentId.make("limits-timer");
+      const slow = Promise.withResolvers<string>();
+      const first = refreshUsageLimits(id, () => slow.promise, true, true);
+      await vi.advanceTimersByTimeAsync(3_000);
+      slow.resolve("read");
+      expect(await first).toBe("read");
+      expect(await refreshUsageLimits(id, async () => "again", true, true)).toBeUndefined();
+      expect(await refreshUsageLimits(id, async () => "looked", true)).toBe("looked");
+      expect(await refreshUsageLimits(id, async () => "looked", true)).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(5 * 60_000 - 3_000);
+      expect(await refreshUsageLimits(id, async () => "tick", true, true)).toBe("tick");
     } finally {
       vi.useRealTimers();
     }

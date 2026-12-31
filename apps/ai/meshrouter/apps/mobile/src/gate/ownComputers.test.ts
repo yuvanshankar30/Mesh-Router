@@ -37,24 +37,42 @@ vi.mock("@t3tools/client-runtime/connection", () => ({
 }));
 vi.mock("../connection/catalog", async () => {
   const Atom = await import("effect/reactivity/Atom");
+  const changes = Atom.make(0).pipe(Atom.keepAlive);
   return {
     environmentCatalog: {
-      catalogValueAtom: Atom.make(() => ({
-        isReady: mocks.ready,
-        entries: new Map([...mocks.computers].map(([id, gate]) => [id, { target: { gate } }])),
-      })),
+      catalogValueAtom: Atom.make((get) => {
+        get(changes);
+        return {
+          isReady: mocks.ready,
+          entries: new Map([...mocks.computers].map(([id, gate]) => [id, { target: { gate } }])),
+        };
+      }),
+      changes,
       remove: "remove",
     },
   };
 });
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
-  runAtomCommand: async (_registry: unknown, _command: unknown, id: string) => {
+  runAtomCommand: async (registry: unknown, _command: unknown, id: string) => {
     if (mocks.removeFails) return { _tag: "Failure" };
     mocks.onRemove?.();
     mocks.computers.delete(id);
+    await catalogChanged(registry);
     return { _tag: "Success" };
   },
 }));
+
+/** Tells the app its computers changed, as the registry does. */
+async function catalogChanged(registry?: unknown) {
+  const { environmentCatalog } = (await import("../connection/catalog")) as unknown as {
+    environmentCatalog: { changes: never };
+  };
+  const { appAtomRegistry } = await import("../state/atom-registry");
+  ((registry ?? appAtomRegistry) as typeof appAtomRegistry).update(
+    environmentCatalog.changes,
+    (count: number) => count + 1,
+  );
+}
 
 const gate = vi.fn<typeof fetch>();
 const signIn = (email: string) => gate.mockImplementation(async () => Response.json({ email }));
@@ -65,10 +83,11 @@ const owner = (email: string, ended?: boolean) =>
   );
 
 /** The app, freshly started with what this phone has saved. */
-async function launch() {
+async function launch(hooks = true) {
   vi.resetModules();
   const session = await import("./session");
   const direct = await import("./directComputers");
+  if (hooks) direct.installDirectComputerHooks();
   const { appAtomRegistry } = await import("../state/atom-registry");
   return { session, direct, state: () => appAtomRegistry.get(session.gateSessionAtom) };
 }
@@ -161,6 +180,20 @@ describe("computers the person added themselves", () => {
     expect(mocks.saved.get("meshrouter.session-owner")).toContain("first@example.com");
   });
 
+  it("keep the next account out while nothing is set to remove them", async () => {
+    owner("first@example.com");
+    signIn("second@example.com");
+    const app = await launch(false);
+    await app.session.checkGateSession();
+    expect(app.state().state).not.toBe("signed-in");
+    expect([...mocks.computers.values()]).toContain(false);
+
+    app.direct.installDirectComputerHooks();
+    await app.session.checkGateSession();
+    expect(app.state()).toEqual({ state: "signed-in", email: "second@example.com" });
+    expect([...mocks.computers.values()]).not.toContain(false);
+  });
+
   it("stay for another account when added after the sign-out", async () => {
     owner("first@example.com");
     const { session } = await launch();
@@ -176,6 +209,41 @@ describe("computers the person added themselves", () => {
     signIn("second@example.com");
     await (await launch()).session.checkGateSession();
     expect([...mocks.computers.keys()]).toEqual(["listed", "added"]);
+  });
+
+  it("stay for another account when removed and added again after the sign-out", async () => {
+    owner("first@example.com");
+    const { session, direct } = await launch();
+    gate.mockImplementation(async () => Response.json({}));
+    session.noteComputersListed();
+    await session.signOutOfGate(false);
+    await vi.waitFor(() =>
+      expect(mocks.saved.get("meshrouter.session-owner")).toContain('"own":["mine"]'),
+    );
+
+    await direct.removeDirectComputers(["mine"]);
+    mocks.computers.set("mine", false);
+    await catalogChanged();
+
+    signIn("second@example.com");
+    await (await launch()).session.checkGateSession();
+    expect([...mocks.computers.keys()]).toEqual(["listed", "mine"]);
+    expect(mocks.alert).not.toHaveBeenCalled();
+  });
+
+  it("stay when added after a sign-out an older app noted without a list", async () => {
+    mocks.computers.delete("listed");
+    // As that app left it: ended, and no list of what was the person's own.
+    owner("first@example.com", true);
+    (await launch()).session.installGateSession();
+    await vi.waitFor(() =>
+      expect(mocks.saved.get("meshrouter.session-owner")).toContain('"own":["mine"]'),
+    );
+
+    mocks.computers.set("added", false);
+    signIn("second@example.com");
+    await (await launch()).session.checkGateSession();
+    expect([...mocks.computers.keys()]).toEqual(["added"]);
   });
 
   describe("at a sign-out that removes them too", () => {

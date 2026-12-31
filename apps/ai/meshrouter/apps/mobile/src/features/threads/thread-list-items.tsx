@@ -179,6 +179,7 @@ import {
 } from "./threadListNesting";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { lineLimit } from "../../lib/lineLimit";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { SessionRow } from "./SessionRow";
 import { presentPendingSessionRow, presentSessionRow } from "./sessionRowPresentation";
 import { SessionSectionHeading } from "./SessionSectionHeading";
@@ -290,8 +291,6 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
 // Nitro's Pierre icons fill the whole box, so Android draws a size up to match them.
 const STATUS_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 20 : 13;
 const WOKE_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 18 : 13;
-/** A row whose environment is checking in, so its content can be out of date. */
-const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle.fill",
@@ -352,7 +351,7 @@ export type ThreadRowStatusValue =
       readonly tokensUsed?: number | null;
     };
 
-/** A thread row's run status, shared by the thread list and the Thread rows preview. */
+/** A thread row's run status, shared by the thread list and the Chat rows preview. */
 export function ThreadRowStatus(props: {
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;
@@ -663,30 +662,48 @@ function ThreadListSectionToggle(props: {
   readonly disabled?: boolean | undefined;
   readonly sidebarPane: boolean;
   readonly trailing?: ReactNode;
-  readonly onPress: () => void;
+  /** Absent where the section cannot fold: the name stands alone, with no arrow. */
+  readonly onPress?: (() => void) | undefined;
 }) {
   const { fontScale } = useWindowDimensions();
+  const title = (
+    <Text
+      className={cn(
+        "shrink text-sm",
+        props.sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
+      )}
+      numberOfLines={lineLimit(1, fontScale)}
+    >
+      {props.title}
+    </Text>
+  );
+  const className = "min-h-10 flex-1 flex-row items-center gap-1";
+  if (!props.onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={props.accessibilityLabel}
+        accessibilityRole="header"
+        className={className}
+      >
+        {title}
+        {props.trailing}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, expanded: !props.collapsed }}
-      className="min-h-10 flex-1 flex-row items-center gap-1"
+      className={className}
       disabled={props.disabled}
       // The row is 40pt tall; this makes the touch area 44pt.
       hitSlop={{ top: 2, bottom: 2 }}
       onPress={props.onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
-      <Text
-        className={cn(
-          "shrink text-sm",
-          props.sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
-        )}
-        numberOfLines={lineLimit(1, fontScale)}
-      >
-        {props.title}
-      </Text>
+      {title}
       <SymbolView
         name="chevron.down"
         size={11}
@@ -704,13 +721,19 @@ function ThreadListSectionToggle(props: {
 export const ThreadListPinnedHeader = memo(function ThreadListPinnedHeader(props: {
   readonly collapsed: boolean;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (foldKey: string) => void;
+  readonly onToggle?: ((foldKey: string) => void) | undefined;
 }) {
   const gt = useGT();
   const title = gt({ context: "heading over pinned threads" })`Pinned`;
-  const onPress = () => props.onToggle(PINNED_SECTION_FOLD_KEY);
+  const { onToggle } = props;
+  const onPress = onToggle && (() => onToggle(PINNED_SECTION_FOLD_KEY));
   if (props.pane === "phone") {
-    return <SessionSectionHeading title={title} fold={{ collapsed: props.collapsed, onPress }} />;
+    return (
+      <SessionSectionHeading
+        title={title}
+        {...(onPress ? { fold: { collapsed: props.collapsed, onPress } } : {})}
+      />
+    );
   }
   const sidebarPane = props.pane === "sidebar";
   return (
@@ -743,7 +766,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
   readonly dot: ProjectFolderDot | null;
   readonly disabled?: boolean;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (folderKey: string) => void;
+  readonly onToggle?: ((folderKey: string) => void) | undefined;
   readonly targetProject?: EnvironmentProject | undefined;
   readonly onNewThreadInProject?: ((project: EnvironmentProject) => void) | undefined;
 }) {
@@ -760,11 +783,12 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
           : props.dot === "working"
             ? gt`${{ project: scope.title }}, working`
             : scope.title;
-  const onPress = () => props.onToggle(scope.key);
+  const { onToggle } = props;
+  const onPress = onToggle && (() => onToggle(scope.key));
   const newThreadButton =
     targetProject && onNewThreadInProject ? (
       <Pressable
-        accessibilityLabel={gt`New thread in ${{ project: scope.title }}`}
+        accessibilityLabel={gt`New chat in ${{ project: scope.title }}`}
         accessibilityRole="button"
         className={cn(
           "items-center justify-center",
@@ -790,7 +814,9 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
       <SessionSectionHeading
         title={scope.title}
         accessibilityLabel={folderLabel}
-        fold={{ collapsed: props.collapsed, disabled: props.disabled, onPress }}
+        {...(onPress
+          ? { fold: { collapsed: props.collapsed, disabled: props.disabled, onPress } }
+          : {})}
         detail={dot}
         // Centres the plus on the label's line, over the marks at the end of the rows.
         trailing={
@@ -927,7 +953,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   readonly newThreadDestinations: ReadonlyArray<ThreadGroupDestination>;
   readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
   readonly pane?: ThreadListPane;
-  readonly onToggle: (heading: ThreadListGroupHeading) => void;
+  /** Absent where the group cannot fold: no arrow, and only its menu answers a press. */
+  readonly onToggle?: ((heading: ThreadListGroupHeading) => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -953,7 +980,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const snoozed = heading.section === "snoozed";
   const pinned = heading.section === "pinned";
   const destinations = props.newThreadDestinations;
-  const newThreadTitle = gt`New thread in group`;
+  const newThreadTitle = gt`New chat in group`;
   const menuActions: MenuAction[] = [
     destinations.length > 1
       ? {
@@ -1064,7 +1091,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       );
     }
   };
-  const chevron = (
+  const { onToggle } = props;
+  const chevron = onToggle ? (
     <SymbolView
       name="chevron.down"
       size={12}
@@ -1072,7 +1100,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       type="monochrome"
       style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
     />
-  );
+  ) : null;
   const accessibilityLabel = [
     heading.group.name,
     ...(heading.dot ? [threadListDotLabel(heading.dot, m)] : []),
@@ -1115,17 +1143,21 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       >
         <Pressable
           accessibilityHint={
-            heading.collapsed ? gt`Shows the group's threads.` : gt`Hides the group's threads.`
+            onToggle
+              ? heading.collapsed
+                ? gt`Shows the group's threads.`
+                : gt`Hides the group's threads.`
+              : undefined
           }
           accessibilityLabel={accessibilityLabel}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !heading.collapsed }}
+          accessibilityRole={onToggle ? "button" : "header"}
+          accessibilityState={onToggle ? { expanded: !heading.collapsed } : undefined}
           className={cn(
             "min-h-[44px] flex-row items-center android:min-h-[48px]",
             phonePane ? "gap-[8px] pr-[4px]" : "gap-2 pr-1",
           )}
-          onPress={() => props.onToggle(heading)}
-          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          onPress={onToggle && (() => onToggle(heading))}
+          style={({ pressed }) => ({ opacity: pressed && onToggle ? 0.6 : 1 })}
         >
           {phonePane ? null : (
             // As wide as a row's project icon, so the name starts where row titles do.
@@ -1262,7 +1294,7 @@ export function renderThreadListProjectFolderRow(input: {
   readonly scopeByKey: ReadonlyMap<string, HomeProjectScope>;
   readonly resolveNewThreadProject: (scope: HomeProjectScope) => EnvironmentProject | undefined;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
-  readonly onToggle: (folderKey: string) => void;
+  readonly onToggle?: ((folderKey: string) => void) | undefined;
   readonly onToggleShowAll: (folderKey: string) => void;
   readonly pane: ThreadListPane;
 }) {
@@ -1810,6 +1842,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
       : rowAppearance.swipeContainerStyle;
 
+  const title = shownThreadTitle(thread.title, m);
   const rawStatus = resolveThreadListStatus(thread);
   const status = resolveThreadListRowStatus(thread);
   // `=== true` tells React Compiler this is a plain boolean, so callbacks stay memoized.
@@ -1842,8 +1875,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
-  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
-  const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
@@ -1866,7 +1897,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : null;
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
-      title: thread.title,
+      title,
       variant,
       woke: !pendingSync && showsWoke,
       statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
@@ -1882,7 +1913,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const session = phoneRow
     ? presentSessionRow(
         {
-          title: thread.title,
+          title,
           project: props.projectDisplayName,
           projectShown: props.projectShown !== false,
           branch: thread.branch,
@@ -2107,7 +2138,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     () =>
       props.reorderSupported === true
         ? [
-            { id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" },
+            { id: "arrange", title: gt`Arrange chats…`, image: "line.3.horizontal" },
             {
               id: "move-up",
               title: gt`Move up`,
@@ -2122,7 +2153,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             } satisfies MenuAction,
           ]
         : props.pinningSupported
-          ? [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]
+          ? [{ id: "arrange", title: gt`Arrange chats…`, image: "line.3.horizontal" }]
           : [],
     [gt, props.canMoveDown, props.canMoveUp, props.pinningSupported, props.reorderSupported],
   );
@@ -2323,8 +2354,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : []),
     ];
     const copyActions: MenuAction[] = [
-      { id: "copy-thread", title: gt`Copy thread`, image: "text.bubble" },
-      { id: "copy-thread-id", title: gt`Copy thread ID`, image: "doc.on.doc" },
+      { id: "copy-thread", title: gt`Copy chat`, image: "text.bubble" },
+      { id: "copy-thread-id", title: gt`Copy chat ID`, image: "doc.on.doc" },
     ];
     const archiveAction = localized(LEGACY_MENU_ACTIONS[0]!);
     const shared = {
@@ -2552,7 +2583,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const defaultAction = useMemo(() => {
     if (swipeActions.primary === "archive") {
       return {
-        accessibilityLabel: gt`Archive ${{ title: thread.title }}`,
+        accessibilityLabel: gt`Archive ${{ title }}`,
         icon: "archivebox" as const,
         label: gt({ context: "verb, thread action" })`Archive`,
         onPress: handleArchive,
@@ -2560,7 +2591,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     }
     if (swipeActions.primary === "unsnooze") {
       return {
-        accessibilityLabel: gt`Wake ${{ title: thread.title }} now`,
+        accessibilityLabel: gt`Wake ${{ title }} now`,
         icon: "clock" as const,
         label: gt({ context: "verb, thread action" })`Wake`,
         onPress: handleUnsnooze,
@@ -2568,13 +2599,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     }
     return swipeActions.primary === "unsettle"
       ? {
-          accessibilityLabel: gt`Un-settle ${{ title: thread.title }}`,
+          accessibilityLabel: gt`Un-settle ${{ title }}`,
           icon: "arrow.uturn.backward" as const,
           label: gt({ context: "verb, thread action" })`Un-settle`,
           onPress: handleUnsettle,
         }
       : {
-          accessibilityLabel: gt`Settle ${{ title: thread.title }}`,
+          accessibilityLabel: gt`Settle ${{ title }}`,
           icon: "checkmark" as const,
           label: gt({ context: "verb, thread action" })`Settle`,
           onPress: handleSettle,
@@ -2586,7 +2617,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     handleUnsettle,
     handleUnsnooze,
     swipeActions.primary,
-    thread.title,
+    title,
   ]);
   const buttons = resolveThreadSwipeButtons(
     swipeActions,
@@ -2601,7 +2632,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     if (id === "snooze") {
       const title = gt`Snooze until`;
       return {
-        accessibilityLabel: gt`Choose when to snooze ${{ title: thread.title }}`,
+        accessibilityLabel: gt`Choose when to snooze ${{ title }}`,
         icon: "clock" as const,
         label: gt({ context: "verb, thread action" })`Snooze`,
         menu: { actions: snoozePresetActions, onPressAction: handleMenuAction, title },
@@ -2637,11 +2668,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 "envelope.badge",
               ] as const);
     const name =
-      id === "copy-thread" ? gt`Copy thread` : id === "mark-unread" ? gt`Mark unread` : label;
+      id === "copy-thread" ? gt`Copy chat` : id === "mark-unread" ? gt`Mark unread` : label;
     return {
       label,
       icon,
-      accessibilityLabel: `${name}, ${thread.title}`,
+      accessibilityLabel: `${name}, ${title}`,
       onPress: () => handleMenuAction({ nativeEvent: { event: id } }),
     };
   }
@@ -2667,7 +2698,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const runningAgents = thread.runningSubagentCount ?? 0;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
-    title: thread.title,
+    title,
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",
@@ -2931,22 +2962,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     />
   );
 
-  // Keep one View around ThreadRowLines so sync/busy opacity changes do not remount its subtree mid-tap.
-  const dimmedCardContent = (
-    <View style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>{cardContent}</View>
-  );
-
   const fadedCardContent = props.outline ? (
     <View>
       <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
-        {dimmedCardContent}
+        {cardContent}
         {snoozedRow && snoozeWakeLabelText ? (
           <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
         ) : null}
       </View>
     </View>
   ) : (
-    dimmedCardContent
+    cardContent
   );
 
   const selectableCardContent =
@@ -3072,7 +3098,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       >
         <SessionRow
           presentation={session}
-          title={thread.title}
+          title={title}
           titleTone={variant === "slim" && !snoozedRow ? "settled" : isUnread ? "unread" : "read"}
           titlePending={isRegeneratingTitle}
           pr={pr}
@@ -3090,7 +3116,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               : null
           }
           depth={props.depth}
-          dimmed={syncDimmed}
           detail={
             props.searchMatch ? (
               <ThreadSearchMatchExcerpt
@@ -3157,10 +3182,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         style={slimStyle}
       >
         <View
-          style={[
-            syncDimmed ? SYNC_DIMMED_STYLE : undefined,
-            indent > 0 ? { marginLeft: indent } : undefined,
-          ]}
+          style={indent > 0 ? { marginLeft: indent } : undefined}
           className={cn(
             "flex-row items-center gap-2",
             inFolder
@@ -3220,7 +3242,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 )}
                 numberOfLines={lineLimit(1, metrics.fontScale)}
               >
-                {thread.title}
+                {title}
               </Text>
               {nestedToggle}
             </View>
@@ -3419,7 +3441,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           secondaryAction={secondaryAction}
           resetKey={`${thread.environmentId}:${thread.id}:${variant}:${snoozedRow}:${thread.settledAt}:${thread.unsettledAt}:${thread.snoozedUntil}:${thread.pinnedAt}:${buttons.primary}:${buttons.secondary}`}
           simultaneousWith={props.simultaneousSwipeGesture}
-          threadTitle={thread.title}
+          threadTitle={title}
         >
           {withMenu}
         </ThreadSwipeable>

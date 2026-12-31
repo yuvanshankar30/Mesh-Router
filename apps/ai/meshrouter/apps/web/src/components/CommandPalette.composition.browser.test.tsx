@@ -54,7 +54,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.projects = [];
   scopes.remoteProviders = [];
   scopes.remoteSettings = {};
-  scopes.browse.mockClear();
+  scopes.browse.mockReset().mockResolvedValue({ _tag: "Success", value: { entries: [] } });
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
@@ -287,6 +287,32 @@ it("opens the folder picked on this Mac as a project", async () => {
     environmentId,
     input: { workspaceRoot: "/workspace/picked" },
   });
+});
+
+it("shows only that the picked folder is opening until the server has made the project", async () => {
+  setup();
+  const reply = Promise.withResolvers<{ _tag: "Success"; value: { id: ProjectId } }>();
+  scopes.addProject.mockReturnValue(reply.promise);
+  using _webkit = stubGlobal("webkit", {
+    messageHandlers: { meshrouterPickFolder: { postMessage: async () => "/workspace/picked" } },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await vi.waitFor(() => expect(scopes.addProject).toHaveBeenCalledTimes(1));
+  await expect.element(page.getByText("Opening…")).toBeVisible();
+  expect(document.body.textContent).toContain("picked");
+  expect(document.body.textContent).not.toContain("Git URL");
+  await act(async () => reply.resolve({ _tag: "Success", value: { id: ProjectId.make("made") } }));
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+});
+
+it("starts on the folder list where there is one computer and no folder window", async () => {
+  setup();
+  scopes.browse.mockReturnValue(new Promise(() => {}));
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await expect.element(page.getByRole("combobox")).toHaveValue("/workspace/");
+  expect(document.body.textContent).not.toContain("Git URL");
 });
 
 it("asks which computer, then lists its folders, where this device has no folder window", async () => {

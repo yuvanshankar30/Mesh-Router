@@ -172,6 +172,16 @@ public nonisolated final class DictationStore: Sendable {
         }
         changed()
     }
+    /// Lists words that went nowhere, so they are not lost. The last text stays.
+    public func listInHistory(_ text: String) {
+        guard settings.keepsHistory else { return }
+        locked { list(SavedText(text: text, at: Date())) }
+        changed()
+    }
+    private func list(_ line: SavedText) {
+        let before = read([SavedText].self, DictationNames.historyFile) ?? []
+        write(Array(([line] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
+    }
     /// Also deletes the kept recording and the last text.
     public func clearHistory() {
         locked {
@@ -212,10 +222,9 @@ public nonisolated final class DictationStore: Sendable {
         if text.isEmpty { return true }
         var saved = SavedText(text: text, at: Date())
         if settings.keepsHistory {
-            let before = read([SavedText].self, DictationNames.historyFile) ?? []
             var line = saved
             line.heard = heard == text ? nil : heard
-            write(Array(([line] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
+            list(line)
         }
         if let waited {
             saved.waited = waited
@@ -295,6 +304,21 @@ public nonisolated final class DictationStore: Sendable {
         if before > 0 { write(before, work.rawValue + ".json") } else { end(work) }
     }
 
+    /// Bytes of the copies iOS compiled of the model, for the app and the keyboard together.
+    public var compiledBytes: Int {
+        [DictationNames.appCompiledKey, DictationNames.keyboardCompiledKey]
+            .reduce(0) { $0 + preferences.integer(forKey: $1) }
+    }
+    /// What one of the two measured. Null or less than a megabyte: it has none.
+    public func noteCompiled(_ bytes: Int?, keyboard: Bool) {
+        let key = keyboard ? DictationNames.keyboardCompiledKey : DictationNames.appCompiledKey
+        // Whole megabytes, as they are shown: each change redraws the app's screen.
+        let kept = (bytes ?? 0) / 1_000_000 * 1_000_000
+        guard kept != preferences.integer(forKey: key) else { return }
+        if kept > 0 { preferences.set(kept, forKey: key) } else { preferences.removeObject(forKey: key) }
+        changed()
+    }
+
     // MARK: Housekeeping
 
     /// Set only by the keyboard, which can write here only with Full Access.
@@ -316,6 +340,11 @@ public nonisolated final class DictationStore: Sendable {
         // Sound an ended process left behind: a recording without its mark, a half-made upload, or the model's copy.
         let files = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        // A model of another version, which nothing else would delete.
+        for file in files where file.lastPathComponent.hasPrefix("parakeet-")
+            && file.lastPathComponent != DictationNames.phoneModelFolder {
+            try? FileManager.default.removeItem(at: file)
+        }
         let marked = FileManager.default.fileExists(atPath: folder.appending(path: DictationNames.keptFile).path)
         for file in files where ["m4a", "wav"].contains(file.pathExtension) || (file.pathExtension == "pcm" && !marked) {
             let changedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate

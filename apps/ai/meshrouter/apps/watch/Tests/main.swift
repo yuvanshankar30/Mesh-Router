@@ -39,6 +39,15 @@ final class PhoneLink {
         return try answer.get()
     }
 
+    /// The computers added to the iPhone by address, or nil when it can't be asked.
+    var computersReply: [DirectComputer]?
+    private(set) var computerAsks = 0
+
+    func computers() async -> [DirectComputer]? {
+        computerAsks += 1
+        return computersReply
+    }
+
     func dictation() async -> PhoneDictation? {
         dictationAsks += 1
         try? await Task.sleep(for: dictationDelay)
@@ -61,11 +70,14 @@ indirect enum Reply {
     /// No connection, but only once the test says so.
     case cutOff(DispatchSemaphore)
     case first(Reply, then: Reply)
+    /// Sends the caller on to another address.
+    case redirect(String)
     /// Answers only when the test calls `FakeGate.release()`.
     case held(Int, String)
 }
 
-/// The gate. `replies` are taken by path; a path nobody expected gets a 500.
+/// The gate, and each computer the Watch asks itself. `replies` are taken by path, or by host and path; one
+/// nobody expected gets a 500.
 nonisolated final class FakeGate: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var replies: [String: Reply] = [:]
     nonisolated(unsafe) static var requests: [URLRequest] = []
@@ -98,7 +110,8 @@ nonisolated final class FakeGate: URLProtocol, @unchecked Sendable {
         let reply = Self.lock.withLock {
             Self.requests.append(request)
             Self.bodies.append(body)
-            let path = request.url!.path
+            let url = request.url!
+            let path = Self.replies[url.host()! + url.path] == nil ? url.path : url.host()! + url.path
             if case .first(let now, let next) = Self.replies[path] {
                 Self.replies[path] = next
                 return now
@@ -114,13 +127,19 @@ nonisolated final class FakeGate: URLProtocol, @unchecked Sendable {
         case .cutOff(let go):
             go.wait()
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        case .redirect(let to):
+            let response = HTTPURLResponse(url: request.url!, statusCode: 302, httpVersion: nil, headerFields: ["Location": to])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: to)!), redirectResponse: response)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
         case .never, .first:
             break
         }
     }
 
     private func answer(_ status: Int, _ text: String) {
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let type = text.hasPrefix("<") ? "text/html; charset=utf-8" : "application/json"
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": type])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(text.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -160,6 +179,15 @@ nonisolated final class MemoryKeyVault: KeyVault, @unchecked Sendable {
         }
     }
     func remove() throws { lock.withLock { state = .none } }
+}
+
+/// The Watch's list of computers, kept in memory.
+nonisolated final class MemoryComputers: ComputerVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [DirectComputer]?
+    init(_ list: [DirectComputer]? = nil) { self.list = list }
+    func read() -> [DirectComputer]? { lock.withLock { list } }
+    func save(_ list: [DirectComputer]) { lock.withLock { self.list = list } }
 }
 
 /// The shared engine, with the result the test chose. Saves its text like the real one.
@@ -208,6 +236,13 @@ nonisolated final class FakeEngine: DictationWriting, @unchecked Sendable {
 let settings = URLSessionConfiguration.ephemeral
 settings.protocolClasses = [FakeGate.self]
 let gate = Gate(settings: settings, origin: URL(string: "https://meshrouter.test")!)
+/// No computer was handed over by the iPhone.
+let nobody = direct(MemoryComputers())
+func direct(_ vault: MemoryComputers) -> Direct {
+    let settings = URLSessionConfiguration.ephemeral
+    settings.protocolClasses = [FakeGate.self]
+    return Direct(settings: settings, vault: vault)
+}
 
 func expect(_ replies: [String: Reply]) {
     FakeGate.lock.withLock {
@@ -246,7 +281,7 @@ func challenge(of verifier: String) -> String {
 
 let signedOut = Reply.answer(401, #"{"error":"signed_out"}"#)
 let homeJSON = #"""
-{"computers":[{"id":"mac","online":true,"projects":[{"id":"p1","title":"Site"}],"threads":[
+{"computers":[{"id":"mac","label":"MacBook","online":true,"projects":[{"id":"p1","title":"Site"}],"threads":[
 {"id":"t1","project":"p1","title":"Fix it","updatedAt":"2026-01-01T00:00:00Z","state":"working","account":"a1","model":"m1"}]}]}
 """#
 let chatJSON = #"""
@@ -294,7 +329,7 @@ for (status, text, error) in [
 
 // A computer that is slow, off or refuses the key
 func computer(_ id: String, online: Bool = false, problem: String? = nil) -> Computer {
-    Computer(id: id, online: online, problem: problem, projects: [], threads: [])
+    Computer(id: id, label: id == "pc" ? "PC" : "MacBook", online: online, problem: problem, projects: [], threads: [])
 }
 let busyMac = Home(computers: [computer("mac", problem: "slow")]).keeping(home)
 check(busyMac.computers[0].threads == home.computers[0].threads, "a slow computer keeps its chats")
@@ -305,6 +340,7 @@ check(macOff.computers[1].threads.isEmpty && !macOff.computers[1].canStart, "one
 check(macOff.notes == ["MacBook is off."], "says which computer is off")
 check(Home(computers: [computer("pc"), computer("mac")]).notes == ["No computer is on."], "all off")
 check(Home(computers: [computer("pc", problem: "token"), computer("mac")]).notes.count == 2, "wrong key and one off")
+check(Computer(id: "studio", online: true, projects: [], threads: []).name == "studio", "one without a name shows its id")
 check(home.notes.isEmpty && Home(computers: []).notes.isEmpty, "nothing to say")
 
 // Answers without raw marks
@@ -421,15 +457,17 @@ check(got is CancellationError, "cancelled is not offline")
 // A build with no website asks nobody, not the iPhone either.
 expect([:])
 let asked0 = PhoneLink.shared.challenges.count
-let bare = Model(gate: Gate(settings: settings), store: Memory())
+let bare = Model(gate: Gate(settings: settings), direct: nobody, store: Memory())
+check(bare.phase == .loading, "nothing known before the iPhone was asked")
 await bare.refresh()
+await bare.syncComputers()
 await bare.signIn(asked: true)
 check(bare.phase == .signedOut && sent().isEmpty, "no website, no requests")
 check(PhoneLink.shared.challenges.count == asked0, "no website, no code asked of the iPhone")
 
 // Sign-in state
 let store = Memory()
-var model = Model(gate: gate, store: store)
+var model = Model(gate: gate, direct: nobody, store: store)
 check(model.phase == .loading, "nothing known at first")
 
 expect(["watch/home": signedOut, "app/session": .answer(400, #"{"error":"bad_code"}"#)])
@@ -466,7 +504,7 @@ expect(["watch/home": .first(signedOut, then: .answer(200, homeJSON)), "app/sess
 await model.refresh()
 check(model.phase == .ready && model.signInProblem == nil, "signs in by itself after a failed try")
 store.removeObject(forKey: "home")
-model = Model(gate: gate, store: store)
+model = Model(gate: gate, direct: nobody, store: store)
 
 PhoneLink.shared.answer = .success("one-time-code")
 expect(["app/session": .lost(.notConnectedToInternet)])
@@ -485,7 +523,7 @@ check(verifier.count == 43 && !PhoneLink.shared.challenges.contains(verifier), "
 check(PhoneLink.shared.challenges.last == challenge(of: verifier), "the challenge is the verifier's hash")
 
 // A saved list stays hidden until the gate confirms the session.
-model = Model(gate: gate, store: store)
+model = Model(gate: gate, direct: nobody, store: store)
 check(model.phase == .loading && model.home.computers.isEmpty, "saved titles hidden before the first answer")
 expect(["watch/home": .lost(.notConnectedToInternet)])
 await model.refresh()
@@ -538,6 +576,14 @@ expect(["watch/thread": .answer(200, chatJSON)])
 let seen = try await model.chat("t1", on: "mac")
 check(model.knownAccounts(on: "mac") == listed && model.knownChat("t1", on: "mac") == seen, "kept for the next look")
 check(model.knownAccounts(on: "pc") == nil && model.knownChat("t1", on: "pc") == nil, "each computer has its own")
+for id in ["t2", "t3", "t4", "t5", "t6", "t7", "t8", "t8"] {
+    expect(["watch/thread": .answer(200, chatJSON)])
+    _ = try await model.chat(id, on: "mac")
+}
+check(model.knownChat("t1", on: "mac") == seen, "eight chats are kept, also when the last is asked again")
+expect(["watch/thread": .answer(200, chatJSON)])
+_ = try await model.chat("t9", on: "mac")
+check(model.knownChat("t1", on: "mac") == nil && model.knownChat("t2", on: "mac") != nil, "the oldest one goes first")
 expect(["signout": .answer(200, "{}")])
 await model.signOut()
 check(model.knownAccounts(on: "mac") == nil && model.knownChat("t1", on: "mac") == nil, "gone on sign-out")
@@ -618,7 +664,7 @@ check(model.phase == .ready && sent().map(\.path) == ["signout", "app/session", 
 store.set(true, forKey: "signedOut")
 giveSession()
 expect(["signout": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
-model = Model(gate: gate, store: store)
+model = Model(gate: gate, direct: nobody, store: store)
 await model.refresh()
 check(model.phase == .signedOut && sent().map(\.path) == ["signout"], "finishes the sign-out")
 check(!gate.hasSession && store.data(forKey: "home") == nil, "and forgets")
@@ -746,7 +792,10 @@ check(nothing == Heard(text: "", notice: nil, plainWords: "call Sam, never mind"
 check(!kept() && !dictation.canRetry, "and the sound goes")
 engine.result = usualResult
 var offer = PromptNotices()
-offer.showNothingToWrite("call Sam, never mind")
+offer.showNothingToWrite("call Sam, never mind", joinsText: true)
+check(offer.usingPlainWords(in: "Hi.") == "Hi. call Sam, never mind", "after Try again they join the text")
+offer.showNothingToWrite("call Sam, never mind", joinsText: false)
+check(offer.usingPlainWords(in: "Hi.") == "call Sam, never mind", "after Speak again they take its place")
 check(offer.notice == "Nothing to write." && offer.problem == nil && offer.plainWords != nil, "said calmly, with the words")
 offer.textChanged(isEmpty: false, canRetry: false)
 check(offer == PromptNotices(), "typing or using them ends it")
@@ -896,7 +945,7 @@ PhoneLink.shared.dictationReply = keyed
 await dictation.sync()
 dictStore.save("still here")
 record()
-let out = Model(gate: gate, store: Memory(), dictation: dictation)
+let out = Model(gate: gate, direct: nobody, store: Memory(), dictation: dictation)
 PhoneLink.shared.dictationDelay = .milliseconds(200)
 let lateAnswer = Task { await dictation.sync() }
 try await Task.sleep(for: .milliseconds(50))
@@ -1002,7 +1051,7 @@ check(!started(signedOut: true).hasLeftOver && !isThere(), "signed out: it goes 
 dictation.receive(keyed)
 
 // A session ending while the prompt is open clears its draft before another sign-in.
-let held = Model(gate: gate, store: Memory(), dictation: dictation)
+let held = Model(gate: gate, direct: nobody, store: Memory(), dictation: dictation)
 dictation.receive(keyed)
 PhoneLink.shared.answer = .failure(.phoneMissing)
 record()
@@ -1014,7 +1063,7 @@ check(held.phase == .signedOut && !kept() && vault.read() == .none, "the prompt 
 held.promptClosed()
 check(!kept(), "closing the prompt cannot restore its sound")
 // With no prompt open it signs out at once
-let noPrompt = Model(gate: gate, store: Memory(), dictation: dictation)
+let noPrompt = Model(gate: gate, direct: nobody, store: Memory(), dictation: dictation)
 await dictation.signedIn()
 dictation.receive(keyed)
 await noPrompt.refresh()
@@ -1053,6 +1102,282 @@ notices.textChanged(isEmpty: false, canRetry: false)
 check(notices.problem == nil && notices.cut != nil && notices.notice != nil, "editing non-empty text clears problem but keeps recording notes")
 notices.textChanged(isEmpty: true, canRetry: false)
 check(notices.cut == nil && notices.notice == nil, "clearing all text without retryable sound clears stale recording notes")
+
+// Computers that the iPhone handed over, asked without a website.
+let phoneList = #"""
+[{"id":"env-s","label":"Studio","address":"http://192.0.2.7:3773","key":"key-s","sessionId":"session-s","ends":"2027-01-01T00:00:00Z"},
+{"id":"env-a","label":"Attic","address":"https://attic.test","key":"key-a","sessionId":"session-a","ends":"2027-01-01T00:00:00Z"}]
+"""#
+let savedList = PhoneComputers.Saved.list(Data(phoneList.utf8))
+let handed = DirectComputer.list(in: PhoneComputers.answer(savedList)) ?? []
+check(PhoneComputers.isRequest(["computers": 1]) && !PhoneComputers.isRequest(PhoneDictation.request), "the question for the computers")
+check(handed.map(\.id) == ["env-s", "env-a"] && handed.first?.key == "key-s", "the iPhone's list arrives")
+let handedText = String(decoding: PhoneComputers.answer(savedList)["list"] as? Data ?? Data(), as: UTF8.self)
+check(!handedText.contains("session-s"), "the session stays on the iPhone")
+check(DirectComputer.list(in: PhoneComputers.answer(.none)) == [], "an iPhone with no computers says so")
+check(DirectComputer.list(in: PhoneComputers.answer(.unreadable)) == nil, "a locked iPhone is no answer")
+check(DirectComputer.list(in: PhoneComputers.answer(.list(Data("broken".utf8)))) == nil, "nor is a broken list")
+check(DirectComputer.list(in: [:]) == nil, "nor is an older iPhone app's empty answer")
+check(PhoneComputers.context(savedList) as? [String: [String]] == ["computerIds": ["env-s", "env-a"]], "the context has ids only")
+check(PhoneComputers.context(.unreadable) == nil, "and is not sent when they are not known")
+
+func ownHome(_ id: String, _ label: String, chat: String) -> String {
+    #"{"computers":[{"id":"\#(id)","label":"\#(label)","online":true,"projects":[{"id":"p1","title":"Site"}],"threads":[{"id":"\#(chat)","project":"p1","title":"On \#(label)","updatedAt":"2026-01-01T00:00:00Z","state":"working","account":"a1","model":"m1"}]}]}"#
+}
+let studioHome = Reply.answer(200, ownHome("env-s", "Studio", chat: "t1"))
+let atticHome = Reply.answer(200, ownHome("env-a", "Attic", chat: "t9"))
+func expectOwn(_ replies: [String: Reply]) {
+    expect([:])
+    FakeGate.lock.withLock {
+        FakeGate.replies = Dictionary(uniqueKeysWithValues: replies.map { key, value in
+            let at = key.firstIndex(of: " ")!
+            return (key[..<at] + "/api/watch/" + key[key.index(after: at)...], value)
+        })
+    }
+}
+func requests(to host: String) -> [URLRequest] { FakeGate.lock.withLock { FakeGate.requests.filter { $0.url?.host() == host } } }
+let studioHost = "192.0.2.7"
+
+// No website and one computer: it lists, reads, sends and stops.
+let ownVault = MemoryComputers()
+let ownStore = Memory()
+let noWebsite = Gate(settings: settings)
+func ownModel(dictation: Dictation? = nil) -> Model {
+    Model(gate: noWebsite, direct: direct(ownVault), store: ownStore, dictation: dictation)
+}
+var mine = ownModel()
+PhoneLink.shared.computersReply = nil
+expect([:])
+await mine.syncComputers()
+await mine.refresh()
+check(mine.phase == .signedOut && sent().isEmpty, "nothing to show and nobody to ask yet")
+PhoneLink.shared.computersReply = [handed[0]]
+expectOwn(["\(studioHost) home": studioHome])
+await mine.syncComputers()
+check(mine.phase == .ready && !mine.isSignedIn, "a computer needs no sign-in")
+check(ownVault.read() == [handed[0]], "the key is in the Watch's Keychain")
+check(!ownStore.dictionaryRepresentation().values.contains { value in
+    (value as? Data).map { String(decoding: $0, as: UTF8.self).contains("key-s") } ?? "\(value)".contains("key-s")
+}, "and nowhere else")
+check(mine.home.computers.map(\.name) == ["Studio"] && mine.home.computers[0].threads.map(\.title) == ["On Studio"], "its chats")
+check(mine.notes.isEmpty && !mine.isWaiting, "nothing to say")
+var asked1 = requests(to: studioHost)
+check(asked1.count == 1 && asked1[0].value(forHTTPHeaderField: "Authorization") == "Bearer key-s", "asked with its own key")
+check(asked1[0].url?.absoluteString == "http://192.0.2.7:3773/api/watch/home", "at its own address")
+
+expectOwn(["\(studioHost) thread": .answer(200, chatJSON), "\(studioHost) accounts": .answer(200, #"{"accounts":[]}"#)])
+let ownChat = try await mine.chat("t1", on: "env-s")
+check(ownChat.title == "Fix it" && mine.knownChat("t1", on: "env-s") == ownChat, "reads a chat")
+check(try await mine.accounts(on: "env-s").isEmpty, "reads the accounts")
+expectOwn(["\(studioHost) send": .answer(200, #"{"thread":"t2"}"#), "\(studioHost) stop": .answer(200, "{}"), "\(studioHost) stop-agents": .answer(200, "{}")])
+try await mine.reply("go on", id: id, in: ownChat, picks: nil, on: "env-s")
+check(try await mine.start("new", id: id, project: "p1", picks: picks, on: "env-s") == "t2", "starts a chat")
+try await mine.stop(ownChat, on: "env-s")
+check(try await mine.stopAgents(of: ownChat, on: "env-s"), "stops the agents")
+asked1 = requests(to: studioHost)
+check(asked1.map { $0.url!.lastPathComponent } == ["send", "send", "stop", "stop-agents"], "sends and stops there")
+check(asked1.allSatisfy { $0.httpMethod == "POST" && $0.value(forHTTPHeaderField: "Authorization") == "Bearer key-s" }, "each with the key")
+check(sent()[0].body["text"] as? String == "go on" && sent()[2].body["run"] as? String == "r1", "with the usual bodies")
+check(FakeGate.lock.withLock { FakeGate.requests.allSatisfy { $0.url?.host() == studioHost } }, "and nobody else is asked")
+
+// The key goes nowhere else.
+expectOwn(["\(studioHost) home": .redirect("https://elsewhere.test/api/watch/home"), "elsewhere.test home": studioHome])
+await mine.refresh()
+check(requests(to: "elsewhere.test").isEmpty, "a redirect is not followed")
+check(mine.notes == ["Studio isn't answering."], "it counts as no answer")
+check(mine.home.computers[0].threads.count == 1, "the last chats stay")
+
+// Opened again: the last list is there at once.
+mine = ownModel()
+check(mine.phase == .ready && mine.home.computers.first?.threads.first?.title == "On Studio", "the saved chats show at once")
+
+// What a computer may say.
+for (reply, words) in [
+    (Reply.answer(401, #"{"error":"computer_token"}"#), "Open MeshRouter on your iPhone to connect Studio again."),
+    (.answer(404, "Not Found"), "Update MeshRouter on Studio first."),
+    // What a version from before the Watch's calls says: its web page.
+    (.answer(200, "<!doctype html>"), "Update MeshRouter on Studio first."),
+    (.lost(.cannotConnectToHost), "Studio isn't answering."),
+    (.answer(502, "<html>"), "Studio isn't answering."),
+] {
+    expectOwn(["\(studioHost) home": reply])
+    await mine.refresh()
+    check(mine.notes == [words], words)
+}
+check(mine.home.computers[0].threads.count == 1, "chats stay through all of it")
+expectOwn(["\(studioHost) thread": .answer(401, #"{"error":"computer_token"}"#)])
+got = await thrown { try await mine.chat("t1", on: "env-s") }
+check(mine.explain(got!) == "Open MeshRouter on your iPhone to connect Studio again.", "an open chat says it too")
+expectOwn(["\(studioHost) send": .lost(.timedOut)])
+got = await thrown { try await mine.reply("go on", id: id, in: ownChat, picks: nil, on: "env-s") }
+check(got.flatMap(mine.explain) == "That computer isn't answering.", "a lost message says so")
+expectOwn(["\(studioHost) home": .lost(.notConnectedToInternet)])
+await mine.refresh()
+check(mine.problem == GateError.offline.message, "the Watch itself has no connection")
+expectOwn(["\(studioHost) home": studioHome])
+await mine.refresh()
+check(mine.notes.isEmpty, "all well again")
+
+// A refused key: the iPhone is asked for a new one, and the computer again with it.
+var renewed = handed[0]
+renewed.key = "key-s2"
+PhoneLink.shared.computersReply = [renewed]
+expectOwn(["\(studioHost) home": .first(.answer(401, #"{"error":"computer_token"}"#), then: studioHome)])
+await mine.refresh()
+check(mine.notes.isEmpty && ownVault.read() == [renewed], "a renewed key is taken at once")
+check(requests(to: studioHost).map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer key-s", "Bearer key-s2"], "and used")
+
+// Removed on the computer: the iPhone passes that on and makes no new key by itself.
+_ = try? await mine.chat("t1", on: "env-s")
+var ended = renewed
+ended.key = ""
+ended.removed = true
+let endedList = PhoneComputers.Saved.list(Data(#"[{"id":"env-s","label":"Studio","address":"http://192.0.2.7:3773","key":"","sessionId":"s","ends":"x","removed":true}]"#.utf8))
+check(DirectComputer.list(in: PhoneComputers.answer(endedList)) == [ended], "the iPhone says that the Watch was removed")
+PhoneLink.shared.computersReply = [ended]
+expectOwn(["\(studioHost) home": .answer(401, #"{"error":"computer_token"}"#)])
+await mine.refresh()
+check(mine.notes == ["This Watch was removed from Studio. To connect it again, remove Studio on your iPhone, then add it."], "it says how to get it back")
+check(mine.home.computers[0].threads.isEmpty && mine.knownChat("t1", on: "env-s") == nil, "its chats leave the Watch")
+let asksWhenRemoved = PhoneLink.shared.computerAsks
+expectOwn([:])
+await mine.refresh()
+check(requests(to: studioHost).isEmpty && PhoneLink.shared.computerAsks == asksWhenRemoved, "and nobody is asked again")
+PhoneLink.shared.computersReply = [renewed]
+expectOwn(["\(studioHost) home": studioHome])
+await mine.syncComputers()
+check(mine.notes.isEmpty && mine.home.computers[0].threads.count == 1, "added again, it is back")
+
+// One slow computer does not hold the others, and its answer still counts.
+PhoneLink.shared.computersReply = [renewed, handed[1]]
+expectOwn(["\(studioHost) home": .held(200, ownHome("env-s", "Studio", chat: "t3")), "attic.test home": atticHome])
+mine.patience = .milliseconds(50)
+let slowLook = Task { await mine.syncComputers(); await mine.refresh() }
+for _ in 0..<500 where mine.home.computers.count < 2 || mine.notes.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+check(mine.home.computers.map(\.name) == ["Attic", "Studio"], "both listed, by name")
+check(mine.notes == ["Studio isn't answering."] && mine.home.computers[0].online, "only the slow one is slow")
+check(mine.home.computers[1].threads.map(\.id) == ["t1"], "with its last chats")
+FakeGate.release()
+await slowLook.value
+check(mine.notes.isEmpty && mine.home.computers[1].threads.map(\.id) == ["t3"], "a late answer still counts")
+mine.patience = .seconds(4)
+
+// Removed on the iPhone: it goes at once, with its key, chats and choices. An answer under way is not kept.
+expectOwn(["\(studioHost) thread": .answer(200, chatJSON), "attic.test thread": .answer(200, chatJSON), "\(studioHost) accounts": .answer(200, #"{"accounts":[]}"#)])
+_ = try await mine.chat("t9", on: "env-a")
+_ = try await mine.chat("t1", on: "env-s")
+_ = try await mine.accounts(on: "env-s")
+for computer in ["env-s", "env-a"] {
+    mine.remember("p1", as: "project.\(computer)")
+    mine.remember("a1", as: "account.\(computer)")
+    mine.remember(picks, on: computer)
+}
+mine.remember("env-s", as: "computer")
+expectOwn(["\(studioHost) home": .held(200, ownHome("env-s", "Studio", chat: "t4")), "attic.test home": atticHome])
+let lateLook = Task { await mine.refresh() }
+for _ in 0..<500 where requests(to: studioHost).isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+await mine.computersChanged(["env-a"])
+check(mine.home.computers.map(\.id) == ["env-a"] && ownVault.read() == [handed[1]], "the removed one and its key are gone")
+FakeGate.release()
+await lateLook.value
+check(mine.home.computers.map(\.id) == ["env-a"], "its late answer does not come back")
+check(mine.knownChat("t1", on: "env-s") == nil && mine.knownAccounts(on: "env-s") == nil, "nor what it said")
+let left = ownStore.dictionaryRepresentation()
+check(!left.keys.contains { $0.contains("env-s") } && left["last.computer"] == nil, "nor what was chosen there")
+check(!String(decoding: ownStore.data(forKey: "directHome") ?? Data(), as: UTF8.self).contains("env-s"), "nor its saved list")
+check(mine.knownChat("t9", on: "env-a") != nil && mine.remembered("project.env-a") == "p1", "the other one keeps everything")
+for id in ["t10", "t11", "t12", "t13", "t14", "t15", "t16"] {
+    expectOwn(["attic.test thread": .answer(200, chatJSON)])
+    _ = try await mine.chat(id, on: "env-a")
+}
+check(mine.knownChat("t9", on: "env-a") != nil, "a removed computer's chats leave their places to the other's")
+got = await thrown { try await mine.chat("t1", on: "env-s") }
+check(got != nil && requests(to: "meshrouter.example.com").isEmpty, "the example website is never asked instead")
+
+// The ids name one that the Watch does not have: it asks for the list. No answer keeps what there is.
+PhoneLink.shared.computersReply = nil
+var asksBefore = PhoneLink.shared.computerAsks
+await mine.computersChanged(["env-a", "env-s"])
+check(PhoneLink.shared.computerAsks == asksBefore + 1 && ownVault.read() == [handed[1]], "asks, and keeps what it has")
+asksBefore = PhoneLink.shared.computerAsks
+await mine.computersChanged(["env-a"])
+check(PhoneLink.shared.computerAsks == asksBefore, "nothing new, nothing asked")
+PhoneLink.shared.computersReply = []
+await mine.syncComputers()
+check(mine.phase == .signedOut && ownVault.read() == [], "the last one removed leaves the first screen")
+
+// Voice typing with no website and no key says what it always said, and sends nothing.
+let voiceVault = DictationStore(folder: folder, suite: suite, vault: MemoryKeyVault())
+let silent = Dictation(store: voiceVault, engine: engine, gate: noWebsite, recording: recording, signedOut: false)
+PhoneLink.shared.dictationReply = nil
+record()
+expect([:])
+got = await thrown { try await silent.transcribe(recording) }
+check(got.flatMap(Dictation.words) == DictationProblem.noKey.watchMessage && sent().isEmpty, "no website and no Groq key")
+
+// A website and a computer of one's own together.
+let bothStore = Memory()
+let bothVault = MemoryComputers([handed[0]])
+let bothKey = MemoryKeyVault(.key("gsk_watch_test"))
+let bothDictation = Dictation(
+    store: DictationStore(folder: folder, suite: suite, vault: bothKey), engine: engine, gate: gate,
+    recording: recording, signedOut: false)
+let both = Model(gate: gate, direct: direct(bothVault), store: bothStore, dictation: bothDictation)
+func expectBoth(_ website: [String: Reply], studio: Reply = .answer(200, ownHome("env-s", "Studio", chat: "t5"))) {
+    expect(website)
+    FakeGate.lock.withLock { FakeGate.replies["\(studioHost)/api/watch/home"] = studio }
+}
+PhoneLink.shared.answer = .failure(.phoneMissing)
+expectBoth(["watch/home": signedOut])
+await both.refresh()
+check(both.phase == .ready && both.home.computers.map(\.name) == ["Studio"] && !both.isSignedIn, "signed out, one's own computer shows")
+let screenBefore = both.screen
+expectBoth(["watch/home": signedOut])
+await both.refresh()
+check(both.screen == screenBefore, "and asking the website again closes nothing")
+PhoneLink.shared.answer = .success("one-time-code")
+expectBoth(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await both.signIn(asked: true)
+await both.refresh()
+check(both.home.computers.map(\.name) == ["MacBook", "Studio"], "the website's first, then one's own")
+check(requests(to: studioHost).allSatisfy { $0.value(forHTTPHeaderField: "Origin") == nil }, "each asked in its own way")
+check(requests(to: "meshrouter.test").allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil }, "the website never sees the key")
+FakeGate.lock.withLock { FakeGate.replies["/gate/watch/thread"] = .answer(200, chatJSON) }
+_ = try await both.chat("t1", on: "mac")
+check(sent().last?.path == "watch/thread" && requests(to: "meshrouter.test").count == 4, "the website's chat comes from the website")
+
+// The same computer by both ways shows once. The way that works is the one that shows.
+expectBoth(["watch/home": .answer(200, homeJSON)], studio: studioHome)
+await both.refresh()
+check(both.home.computers.map(\.id) == ["env-s"], "one computer, asked by the Watch itself")
+check(both.known == ["mac", "env-s"], "a chat open through the website stays open")
+expectBoth(["watch/home": .answer(200, homeJSON)], studio: .lost(.cannotConnectToHost))
+await both.refresh()
+check(both.home.computers.map(\.id) == ["mac"] && both.notes.isEmpty, "through the website while only that works")
+expectBoth(["watch/home": .lost(.notConnectedToInternet)], studio: .lost(.cannotConnectToHost))
+await both.refresh()
+check(both.home.computers.map(\.id) == ["env-s"], "and once with neither")
+expectBoth(["watch/home": .answer(200, homeJSON)])
+await both.refresh()
+check(both.home.computers.map(\.id) == ["mac", "env-s"], "two computers stay two")
+
+expectBoth(["watch/home": .lost(.notConnectedToInternet)], studio: .answer(401, "{}"))
+PhoneLink.shared.computersReply = nil
+await both.refresh()
+check(both.notes == ["No connection. Try again.", "Open MeshRouter on your iPhone to connect Studio again."], "both can have something to say")
+both.remember("p1", as: "project.mac")
+both.remember("p1", as: "project.env-s")
+expect(["signout": .answer(200, "{}")])
+await both.signOut()
+check(both.home.computers.map(\.id) == ["env-s"] && both.phase == .ready, "signing out removes only the website's computers")
+check(both.screen == screenBefore + 1, "and closes what was open from it")
+check(both.remembered("project.mac") == nil && both.remembered("project.env-s") == "p1", "and only its choices")
+check(bothVault.read() == [handed[0]] && bothKey.read() == .key("gsk_watch_test"), "one's own computers and the voice key stay")
+await both.computersChanged([])
+check(both.phase == .signedOut && bothKey.read() == .none, "with neither left the voice key goes too")
+expect([:])
+got = await thrown { try await both.reply("private", id: id, in: ownChat, picks: nil, on: "env-s") }
+check(got != nil && sent().isEmpty, "the website hears nothing meant for a removed computer")
 
 print(failures == 0 ? "\(checks) checks passed" : "\(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

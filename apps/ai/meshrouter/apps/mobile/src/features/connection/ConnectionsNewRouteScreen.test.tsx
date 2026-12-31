@@ -216,6 +216,20 @@ it("splits a pasted pairing link and preserves the code during address edits", (
   }
 });
 
+it("says under Scan QR code what to do on a computer that has no screen", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    expect(container.textContent).toContain("choose Connect a phone.");
+    expect(container.textContent).toContain("No screen there? Run its link command.");
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
 it("says which computers are off, and offers no way to remove one or change its address", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");
@@ -263,8 +277,8 @@ it("says which computers are off, and offers no way to remove one or change its 
     const labels = [...container.querySelectorAll("button")].map((one) =>
       one.getAttribute("aria-label"),
     );
-    expect(labels).toContain("Reconnect environment");
-    expect(labels).not.toContain("Remove environment");
+    expect(labels).toContain("Reconnect computer");
+    expect(labels).not.toContain("Remove computer");
     expect(labels).not.toContain("URL");
     expect(labels).not.toContain("Save");
 
@@ -273,7 +287,7 @@ it("says which computers are off, and offers no way to remove one or change its 
     const own = [...container.querySelectorAll("button")].map((one) =>
       one.getAttribute("aria-label"),
     );
-    expect(own).toContain("Remove environment");
+    expect(own).toContain("Remove computer");
     expect(own).toContain("Save");
 
     // Signed out, there are no website computers to look for.

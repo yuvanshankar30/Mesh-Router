@@ -2,8 +2,8 @@
 
 Track token usage, cache hit rates, estimated API-equivalent costs, and subscription limits across all connected computers.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile. On iPhone, the round button at the top left of **Chats** also opens it. The button gets an amber or red arc when little usage is left.
-- **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4/5` (24h / 7d / 30d / 90d / All time, use `mod+Alt` for 3–5 on macOS), `Esc` (back).
+- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/Mac outside terminals), or pick **Usage** on mobile. On iPhone, the round button at the top left of **Chats** also opens it. The button gets an amber or red arc when little usage is left.
+- **Quick shortcuts** (web/Mac on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4/5` (24h / 7d / 30d / 90d / All time, use `mod+Alt` for 3–5 on macOS), `Esc` (back).
 
 ## Understand your usage
 
@@ -62,27 +62,27 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 **Usage → Limits** lists every account under its provider, from all connected computers and hubs. An account signed in on several computers is listed once. Each account has its own 5-hour and Weekly bar with what is left and when it resets. A bar turns amber at 30% left and red at 10%. Nothing is averaged over accounts, and accounts stay ordered by name. **Refresh limits** reads them again; otherwise they update by themselves about every five minutes.
 
-- **In the sidebar** (web/desktop): The ring beside your account shows the 5-hour or weekly limit with the least left of any one account. Press it for every account.
+- **In the sidebar** (web/Mac): The ring beside your account shows the 5-hour or weekly limit with the least left of any one account. Press it for every account.
 - **On mobile**: Each account has its own 5-hour and Weekly bars, with the same colors. Tap an account for its details.
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
-- **Reset credits**: Click an account row (web/desktop) or tap an account (mobile) to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or show **Usage limits** on the thread details card (web and Mac). Drag the grip at an item's left edge to move it on the thread details card.
+- **Reset credits**: Click an account row (web/Mac) or tap an account (mobile) to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment. Managed accounts for which Google returns no quota numbers show a single note with a link instead.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - Pure API-key accounts generally do not report subscription limits.
-- **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
+- **Mobile widget**: Add the **Subscription usage** widget on iPhone to monitor Codex and Claude quotas from your Home Screen. Widgets are not in an install signed with a free Apple ID.
 
 ## Connect a CLIProxyAPI hub
 
-Open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Its Codex, Claude, and Grok accounts appear under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
+In the phone app, choose **Add usage source**, then **CLIProxyAPI hub**, choose the computer, and enter the hub URL and management key. Its Codex, Claude, and Grok accounts appear under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
 
 If Claude threads run through the hub, also [set it up to keep Claude's prompt cache](./providers-claude.md#openrouter-and-local-routers).
 
 ## Connect an HTTP quota source
 
-Open **Settings → Providers → Usage sources → Add source → HTTP quota source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
+In the phone app, choose **Add usage source**, then **HTTP quota source**, with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

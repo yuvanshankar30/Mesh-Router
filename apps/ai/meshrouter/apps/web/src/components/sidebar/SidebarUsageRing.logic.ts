@@ -1,8 +1,11 @@
 import type { ServerProvider } from "@t3tools/contracts/server";
 
+const CLOCK_DRIFT_MS = 60_000;
+
 /**
  * Whether a computer's last known limits are worth reading again. A read starts programs on that
- * computer, so limits read lately are shown as they are.
+ * computer, so limits read lately are shown as they are. A time in the future comes from a computer
+ * whose clock runs ahead and says nothing about the age.
  */
 export function limitsAreOld(
   providers: ReadonlyArray<
@@ -43,5 +46,32 @@ export function limitsAreOld(
     shown.length > 0
       ? Math.min(...shown.map((entry) => Date.parse(entry.checkedAt)))
       : Math.max(...read.map((entry) => Date.parse(entry.checkedAt)));
-  return !(now - checkedAt < maxAgeMs);
+  const age = now - checkedAt;
+  return !(age >= -CLOCK_DRIFT_MS && age < maxAgeMs);
+}
+
+/**
+ * Runs `refresh` once the page has settled and every `everyMs` from then on, and at once when the
+ * page shows again. `connectionsChanged` says that the set of connected computers is another one:
+ * an unsteady computer neither starts the wait again nor holds back the others.
+ */
+export function limitsRefreshSchedule(refresh: () => void, settleMs: number, everyMs: number) {
+  let settled = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const settling = setTimeout(() => {
+    settled = true;
+    refresh();
+    timer = setInterval(refresh, everyMs);
+    document.addEventListener("visibilitychange", refresh);
+  }, settleMs);
+  return {
+    connectionsChanged: () => {
+      if (settled) refresh();
+    },
+    stop: () => {
+      clearTimeout(settling);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    },
+  };
 }

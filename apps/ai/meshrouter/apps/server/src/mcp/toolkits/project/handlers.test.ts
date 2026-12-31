@@ -813,6 +813,57 @@ it.effect("a launch binds only an existing checkout that is one of the project's
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("checks a linked worktree's base as its remote has it now", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-linked-base-" });
+    const origin = path.join(root, "origin");
+    const repo = path.join(root, "repo");
+    yield* fileSystem.makeDirectory(origin);
+    const { projectId, built, call } = yield* clientLaunchHarness({
+      runtimeModeCeiling: "auto",
+      launched: [],
+      workspaceRoot: repo,
+      linked: true,
+    });
+    const driver = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provideContext(built));
+    const git = (cwd: string, ...args: ReadonlyArray<string>) =>
+      driver
+        .execute({ operation: "test.linkedBase", cwd, args })
+        .pipe(Effect.map(({ stdout }) => stdout.trim()));
+    const commit = (cwd: string, message: string) =>
+      git(
+        cwd,
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "--allow-empty",
+        "-m",
+        message,
+      );
+    const checked = call("t3_delegated_project_check", { projectId, worktree: true }).pipe(
+      Effect.map((results) => results.at(-1)?.result),
+    );
+    yield* git(origin, "init", "-b", "main");
+    yield* commit(origin, "first");
+    yield* git(root, "clone", origin, repo);
+    yield* commit(origin, "second");
+
+    const second = yield* git(origin, "rev-parse", "HEAD");
+    expect(yield* checked).toMatchObject({ baseCommit: second, problems: [] });
+    // A remote that is gone leaves what was fetched last.
+    yield* fileSystem.remove(origin, { recursive: true });
+    expect(yield* checked).toMatchObject({ baseCommit: second, problems: [] });
+    // With no remote it is the checkout, with the commits only this computer has.
+    yield* git(repo, "remote", "remove", "origin");
+    yield* commit(repo, "here");
+    expect(yield* checked).toMatchObject({ baseCommit: yield* git(repo, "rev-parse", "HEAD") });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a launch into a new worktree creates nothing when its base ref has no commit", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -1054,7 +1105,8 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
       expect(deleted).toEqual([]);
       expect(refused.at(-1)?.result).toMatchObject({
         code: "invalid_request",
-        message: expect.stringMatching(/scratch|no project/i),
+        // Names the place that can remove it: the web app has no such setting.
+        message: expect.stringMatching(/scratch.*phone app, under Settings → Projects/i),
       });
     }),
   ),

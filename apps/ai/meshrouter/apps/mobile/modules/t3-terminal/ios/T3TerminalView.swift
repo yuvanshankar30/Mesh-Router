@@ -198,7 +198,9 @@ public final class T3TerminalView: ExpoView, UITextFieldDelegate, UIEditMenuInte
   private var sentInput = ""
 
   private var surfaceCreationFailed = false
-  private var backgroundColorValue = UIColor(hexString: "#24292e")
+  private var backgroundColorValue = UIColor(
+    hexString: UITraitCollection.current.userInterfaceStyle == .dark ? "#191919" : "#ffffff"
+  )
 
   let onInput = EventDispatcher()
   let onResize = EventDispatcher()
@@ -306,19 +308,19 @@ public final class T3TerminalView: ExpoView, UITextFieldDelegate, UIEditMenuInte
     }
   }
 
-  var backgroundColorHex: String = "#24292e" {
+  var backgroundColorHex: String = UITraitCollection.current.userInterfaceStyle == .dark ? "#191919" : "#ffffff" {
     didSet {
       backgroundColorValue = UIColor(hexString: backgroundColorHex)
       applyTheme()
     }
   }
 
-  var foregroundColorHex: String = "#d1d5da" {
+  var foregroundColorHex: String = UITraitCollection.current.userInterfaceStyle == .dark ? "#eeeeee" : "#1c1c1c" {
     didSet {
       updateVTTheme()
     }
   }
-  var mutedForegroundColorHex: String = "#959da5"
+  var mutedForegroundColorHex: String = UITraitCollection.current.userInterfaceStyle == .dark ? "#9c9c9c" : "#666666"
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)

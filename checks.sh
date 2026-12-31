@@ -5,7 +5,7 @@
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
-#   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
+#   ./checks.sh install        the Mac and Linux install scripts, with stand-in tools. Needs a Mac
 #   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
 #   ./checks.sh scripts        type check, lint and test the app scripts
 #
@@ -64,10 +64,13 @@ part_gate() {
   pnpm typecheck
   pnpm test
 }
-# Uses its own temporary HOME, so nothing on this computer is installed or stopped.
+# Each uses its own temporary HOME, so nothing on this computer is installed or stopped.
 part_install() {
   python3 "$root/apps/ai/ops/test/voice-key.test.py"
+  # Its stand-ins still use the Mac's own tools.
+  [[ $(uname) != Darwin ]] || python3 "$root/apps/ai/ops/install-iphone.test.py"
   "$root/apps/ai/ops/test/install.test.sh"
+  "$root/apps/ai/ops/test/linux-install.test.sh"
 }
 part_scripts() {
   local failed=0

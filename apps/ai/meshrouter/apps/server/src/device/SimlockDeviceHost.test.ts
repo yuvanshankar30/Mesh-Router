@@ -393,7 +393,8 @@ describe("Simlock device host", () => {
       expect(yield* availability("https://elsewhere.example:4700/v1/agent-device")).toEqual({
         platform: "ios",
         available: false,
-        reason: "Add an agent token for Device pool in Settings.",
+        reason:
+          "Device pool has no agent token. Set agentToken for it under simlockDeviceHosts in settings.json.",
       });
       expect(pool.requests).toHaveLength(requests);
     }).pipe(Effect.scoped, Effect.provide(layer)),
@@ -414,7 +415,8 @@ describe("Simlock device host", () => {
       expect(yield* host.platformAvailability("ios")).toEqual({
         platform: "ios",
         available: false,
-        reason: "Add an agent token for Device pool in Settings.",
+        reason:
+          "Device pool has no agent token. Set agentToken for it under simlockDeviceHosts in settings.json.",
       });
       expect(pool.requests).toEqual([]);
       yield* Scope.close(scope, Exit.void);

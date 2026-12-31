@@ -12,6 +12,7 @@ import {
   gateFetchWith,
   gateSessionAtom,
   gateSignOutsAtom,
+  setOwnerChangedHook,
   signOutOfGate,
   writeKnownComputers,
 } from "../../gate/session";
@@ -196,6 +197,8 @@ it.effect.each([
       let email = "a@example.com";
       let createdAt = "first";
       let expired = false;
+      // Always set in the app. Without it another person is kept out.
+      setOwnerChangedHook(async () => {});
       vi.stubGlobal("fetch", async () =>
         expired
           ? Response.json({ error: "signed_out" }, { status: 401 })
@@ -287,6 +290,25 @@ it("opens with its chats when the gate gives no answer, unless that sign-in had 
     expect(await launch("ended")).toEqual({ state: "signed-out" });
     expect(await launch("offline")).toEqual({ state: "signed-out" });
     expect(await launch("silent")).toEqual({ state: "unknown" });
+
+    // The first start after an update from an app that kept no record of the sign-in.
+    const computers = saved.get("meshrouter.computers");
+    const older = { state: "signed-in", email: "" };
+    saved.delete("meshrouter.session-owner");
+    expect(await launch("offline")).toEqual(older);
+    expect(await launch("silent")).toEqual(older);
+    // Signed out there, it stays signed out, and the same computers come back with the sign-in.
+    expect(await launch("ended")).toEqual({ state: "signed-out" });
+    expect(await launch("offline")).toEqual({ state: "signed-out" });
+    expect(await launch("signedIn")).toEqual(signedIn);
+    expect(saved.get("meshrouter.computers")).toBe(computers);
+    // The gate's answer can also come after the chats opened.
+    saved.delete("meshrouter.session-owner");
+    expect(await launch("offline")).toEqual(older);
+    vi.stubGlobal("fetch", answers.signedIn);
+    await checkGateSession();
+    expect(appAtomRegistry.get(gateSessionAtom)).toEqual(signedIn);
+    expect(saved.get("meshrouter.computers")).toBe(computers);
   } finally {
     mocks.savedComputers.mockReset();
     mocks.write.mockReset();

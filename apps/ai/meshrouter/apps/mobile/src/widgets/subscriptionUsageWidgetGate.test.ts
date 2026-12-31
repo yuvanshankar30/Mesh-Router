@@ -101,7 +101,7 @@ describe("installGatedSubscriptionUsageRefresh", () => {
       expect(tracker.getSnapshot()).toBe(true);
       expect(refreshed).toEqual(["env-1", "env-2"]);
 
-      // While installed and active, the 5-minute interval refreshes quotas.
+      // While installed and active, the interval refreshes quotas.
       currentTime += WIDGET_REFRESH_INTERVAL;
       await vi.advanceTimersByTimeAsync(WIDGET_REFRESH_INTERVAL);
       expect(refreshed).toEqual(["env-1", "env-2", "env-1", "env-2"]);

@@ -26,6 +26,7 @@ import {
   useComposerTextStyle,
 } from "../../components/ComposerSurface";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
+import { COMPOSER_FADE_ABOVE, ComposerFade } from "../threads/ComposerFade";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
@@ -258,13 +259,9 @@ export function IssueCommentComposer(props: {
       className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[16px]"}
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
-        }
-        pointerEvents="none"
+      <ComposerFade
+        above={COMPOSER_FADE_ABOVE}
+        bottomInset={props.bottomInset + COMPOSER_BOTTOM_GUTTER}
       />
       <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
         {dictationLevelFloats ? (

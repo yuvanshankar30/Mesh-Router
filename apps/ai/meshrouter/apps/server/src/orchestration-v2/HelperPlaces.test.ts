@@ -122,6 +122,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly persisted?: {
     readonly cwd: string;
     readonly database: string;
+    readonly home?: string;
     readonly reopen?: boolean;
   };
 }) {
@@ -208,6 +209,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         name: "helper-places",
         adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
         settings: limits,
+        ...(limits.persisted?.home === undefined ? {} : { home: limits.persisted.home }),
         ...(wakes === undefined ? {} : { continuationRequests: wakes }),
         ...(limits.persisted === undefined
           ? {}
@@ -1520,6 +1522,56 @@ describe("helper limits", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("a computer passing a job's stop on stops only what its own link started", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const job = { environmentId: farEnvironmentId, threadId: ThreadId.make("far-lead") };
+      /** A full-access link from `environment`, whose thread works for the far lead's job. */
+      const linkFrom = (sessionId: string, environment: EnvironmentId) => {
+        const scope = overFencedLink(sessionId, job);
+        return {
+          ...scope,
+          client: {
+            ...scope.client,
+            access: "full-access",
+            senderThread: { ...scope.client.senderThread, environmentId: environment },
+          },
+        } satisfies McpInvocationContext.McpInvocationScope;
+      };
+      const passer = linkFrom("passer", EnvironmentId.make("environment:passer"));
+      const launch = Effect.fnUntraced(function* (key: string, scope: typeof passer) {
+        const launched = yield* server.ok(
+          "t3_thread_launch",
+          { projectId, title: key, message: `Do ${key}`, clientRequestId: key },
+          scope,
+        );
+        const threadId = ThreadId.make(launched.threadId);
+        yield* server.prepared(threadId);
+        yield* server.started(threadId);
+        return threadId;
+      });
+      const direct = yield* launch("direct", linkFrom("lead-link", farEnvironmentId));
+      const passed = yield* launch("passed", passer);
+      const stop = { threadId: job.threadId, job, clientRequestId: "stop-far-job" };
+
+      // A link with nothing of the job here changes nothing.
+      const nothing = yield* server.ok(
+        "t3_thread_interrupt",
+        stop,
+        linkFrom("stranger", EnvironmentId.make("environment:stranger")),
+      );
+      yield* server.worker.drain();
+      assert.propertyVal(nothing, "status", "no_active_run");
+      assert.strictEqual(server.interrupted.size, 0);
+
+      const answer = yield* server.ok("t3_thread_interrupt", stop, passer);
+      yield* server.worker.drain();
+      assert.propertyVal(answer, "status", "interrupt_requested");
+      assert.isTrue(server.interrupted.has(passed));
+      assert.isFalse(server.interrupted.has(direct));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("a fenced link joins a job here only once that job started work elsewhere", () =>
     Effect.gen(function* () {
       const server = yield* makeServer({ maxRunningHelpers: 2 });
@@ -1545,6 +1597,25 @@ describe("helper limits", () => {
       });
       assert.match(yield* server.refusal("delegate_task", server.task("one-more")), RUNNING);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("a job that sent work elsewhere is still known after a restart", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* checkpointWorkspace("sent-job-restart");
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "sent-job-home-" });
+      const persisted = { cwd, home, database: path.join(home, "state.sqlite") };
+      yield* Effect.gen(function* () {
+        const { helperPlaces } = (yield* makeServer({ persisted })).orchestrator;
+        assert.isFalse(yield* helperPlaces.startedElsewhere(lead));
+        yield* yield* helperPlaces.hold("sent", lead);
+      }).pipe(Effect.scoped);
+      const { helperPlaces } = (yield* makeServer({ persisted: { ...persisted, reopen: true } }))
+        .orchestrator;
+      assert.isTrue(yield* helperPlaces.startedElsewhere(lead));
+      assert.isFalse(yield* helperPlaces.startedElsewhere(ThreadId.make("thread:other")));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("Stop whole job stops the lead and its helpers, and nothing of another job", () =>

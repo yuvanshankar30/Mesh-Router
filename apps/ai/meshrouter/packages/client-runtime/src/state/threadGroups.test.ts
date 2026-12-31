@@ -58,6 +58,13 @@ describe("threadGroupDestinations", () => {
       environmentLabel: () => null,
     };
     const first = read({ ...options, threads: [member("A", "web"), member("B", "api")] });
+    // A changed list with the same destinations keeps the reader, which a whole list depends on.
+    expect(
+      read({
+        ...options,
+        threads: [member("A", "web"), member("A", "web"), member("B", "api")],
+      }),
+    ).toBe(first);
     // A new member in an existing project, and a change to another group, keep A's array.
     const second = read({
       ...options,

@@ -1,0 +1,4 @@
+args argv auth cgi chmod chown cmd cron crontab cwd dir dirs env envs eslint func grep href img impl
+init int ints kbps kubectl lang len libs md mkdir msg npx num param params pid pkg psql pwd py
+readme rm rsync sha src stderr stdin stdout str sudo symlink sys tcp tmp tmux todo todos tsx txt
+typedef udp uid ur usr utf util utils uuid var venv vm vms vps wget yml zsh

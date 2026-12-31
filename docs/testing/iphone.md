@@ -1,11 +1,11 @@
-# iPhone test (35 minutes)
+# iPhone test (46 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 35 minutes)
+## Before you start (not part of the 46 minutes)
 
 - [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
       `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
@@ -20,6 +20,16 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 - [ ] One chat already exists with a long history (50 or more messages).
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
 - [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
+
+## A computer added on the iPhone, without a website (3 min)
+
+On the computer, show a code: **Connect a phone** in the account menu, or the `link` word of the
+[install script](../../apps/ai/ops/README.md#install-and-update).
+
+- [ ] On a phone that is not connected, tap **Add a computer**, then **Scan QR code** and scan it. **Expect:** the computer's chats show. No sign-in.
+- [ ] Send a message there. **Expect:** the answer appears as it is written.
+- [ ] Also connect your website (below), then **Sign out**. **Expect:** the computer you added yourself stays, and still answers.
+- [ ] Remove the computer on the phone and add it again. Swipe the app away and open it. **Expect:** it is still there.
 
 ## Connect with a code (3 min)
 
@@ -37,7 +47,7 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
       **Expect:** the website says **Approved** and the thread list opens on the phone.
 - [ ] Open **Devices** on the website. **Expect:** your iPhone by its model name, last used today. With a Watch: **With Apple Watch.**
 - [ ] Tap the gear tab. **Expect:** **Account** shows your email.
-- [ ] Tap **Environments**. **Expect:** **pc** and **mac**, both connected.
+- [ ] Tap **Computers**. **Expect:** **pc** and **mac**, both connected.
 
 ## Chat and voice (4 min)
 
@@ -59,15 +69,31 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 - [ ] Type a wrong key and tap **Save key**. **Expect:** it is refused.
 - [ ] Paste your key and tap **Save key**. **Expect:** **Groq key** is ticked.
 - [ ] Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, but leave **Allow Full Access** off. In Notes, hold the globe key and pick **MeshRouter**.
-      **Expect:** **To dictate, turn on Full Access: Settings > General > Keyboard > Keyboards > MeshRouter.** Follow that path. Write down if it is wrong.
+      **Expect:** the keys, and no card. Type a sentence: letters and suggestions work. Then tap the microphone. **Expect:** **To dictate, turn on Full Access: Settings > General > Keyboard > Keyboards > MeshRouter.** Follow that path. Write down if it is wrong.
 - [ ] Turn on **Allow Full Access**. **Expect:** iOS warns that the keyboard can see what you type. Allow it.
-- [ ] In Notes with the MeshRouter keyboard, tap **Dictate**, say a sentence, tap **Done**. **Expect:** **Listening**, then **Writing…**, then your words at the cursor. The orange dot goes out.
+- [ ] In Notes with the MeshRouter keyboard, tap the microphone, say a sentence, tap **Done**. **Expect:** **Listening**, then **Writing…**, then your words at the cursor. The orange dot goes out.
 - [ ] Tap **Undo**. **Expect:** the text just inserted goes away.
-- [ ] Tap **Dictate**, then **Cancel**. **Expect:** nothing is inserted.
+- [ ] Tap the microphone, then **Cancel**. **Expect:** nothing is inserted.
 - [ ] Turn on Airplane Mode and dictate. **Expect:** **No internet. Your recording is kept.** Turn it off and tap **Retry**. **Expect:** your words.
-- [ ] Try the keys: space, comma, full stop, question mark, delete, return and the globe. **Expect:** each does its job.
+- [ ] Dictate again, and while it says **Writing…** tap the keyboard button above the keys and type. **Expect:** **Writing…** stays above the keys and the text goes in at the cursor.
 - [ ] In the app, dictate into a message box. **Expect:** your words, now written down with your own key.
-- [ ] In **Dictation**, tap **Remove key**, then **Remove**. In Notes, **expect:** **Add your Groq key in MeshRouter > Dictation.** Add the key again.
+- [ ] In **Dictation**, tap **Remove key**, then **Remove**. In Notes, tap the microphone. **Expect:** **Add your Groq key in MeshRouter > Dictation.** Add the key again.
+
+## Keyboard typing (8 min)
+
+Use the MeshRouter keyboard in Notes, then Safari and Messages. Keep Apple's keyboard at hand to compare.
+
+- [ ] Look at it upright and sideways, light and dark. **Expect:** the height and side margins fit iOS's glass, and nothing is cut. Write down how the dark colours differ from Apple's.
+- [ ] Type fast, also on the left and right edge keys (**q**, **p**, **a**, **l**). **Expect:** they answer at once, with a pop-up over the key.
+- [ ] Hold **e**, slide to an accent, lift. **Expect:** that accent. Tap **123**, **#+=**, **ABC** and the emoji key. **Expect:** each page, and recent emoji after you used one.
+- [ ] Type **teh** and a space. **Expect:** **the**. Delete once. **Expect:** **teh**.
+- [ ] Slide over the letters for a few words. **Expect:** the words, or a close guess above the keys. Write down how it feels.
+- [ ] Type two spaces after a word. **Expect:** a full stop. Shift twice. **Expect:** caps lock.
+- [ ] Hold **space** and slide, also over emoji. **Expect:** the cursor moves one sign at a time. Hold delete. **Expect:** it speeds up.
+- [ ] Turn **Clicks** on in iOS and **Haptics** on under the gear, with Full Access on and off. **Expect:** write down what you hear and feel each time.
+- [ ] Open a web address, an email, a search and a number field. **Expect:** the matching keys and return key. In a password or phone-number field, **expect:** Apple's keyboard.
+- [ ] With **On this iPhone** chosen and the model loaded, type while it writes. **Expect:** the keyboard stays. It needs 131 MB of memory; write down if iOS closes it.
+- [ ] Turn on VoiceOver and type a word. **Expect:** each key is named, and typing works. Turn VoiceOver off.
 
 ## Long chats (2 min)
 

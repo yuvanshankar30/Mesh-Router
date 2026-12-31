@@ -22,4 +22,6 @@ No serious finding is open. The tests ran on local copies with made-up computers
 
 ## Report a problem
 
-Do not open a public issue for a security problem. Contact the owner of this repository privately.
+MeshRouter has no private address yet. Open an
+[issue](https://github.com/yuvanshankar30/Mesh-Router/issues) that says you found a security problem,
+without the details.

@@ -43,6 +43,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { ATOMIC_WRITE_TEMP_PREFIX, writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
+import { savedApiAccountVariables } from "../apiProviders/apiAccountSettings.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
@@ -815,10 +816,15 @@ export const make = Effect.gen(function* () {
         const instanceConfig: ProviderUsageInstance<Config> = {
           instanceId: ProviderInstanceId.make(id),
           config: Option.getOrUndefined(decodeConfig(instance.config ?? {})),
-          environment: yield* mergeProviderInstanceEnvironment(
-            instance.environment,
-            hostEnvironment,
-          ),
+          environment: {
+            ...(yield* mergeProviderInstanceEnvironment(instance.environment, hostEnvironment)),
+            ...savedApiAccountVariables(
+              path,
+              config.stateDir,
+              ProviderInstanceId.make(id),
+              instance,
+            ),
+          },
           configured: Object.hasOwn(settings.providerInstances, id),
         };
         return instanceConfig;

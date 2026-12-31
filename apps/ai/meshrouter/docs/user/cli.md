@@ -1,6 +1,6 @@
 # CLI reference (`t3`)
 
-> The install and update commands on this page get the upstream project. MeshRouter has no published releases: to run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md).
+> MeshRouter has no published releases, so the install and update commands of `t3` do not apply: to run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md) and use the [install scripts](../../../ops/README.md).
 
 The `t3` command runs and manages MeshRouter servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
 
@@ -12,17 +12,16 @@ MeshRouter runs from source and installs no `t3` command. Where this page shows 
 | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                          |
 | `t3 serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
-| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                             |
 | `t3 up`                  | Interactive setup for remote access (LAN) plus background service (`--lan`, `--no-lan`, `--yes`).            |
 | `t3 status`              | Show how other devices can reach this host (`--json`).                                                       |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
+| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--address URL`, `--scope <scope>`).               |
 
 ## Background service and updates
 
 | Command        | Description                                                                                                                                         |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update`    | Refuses to run: published releases are MeshRouter. See [Updating MeshRouter](./updating.md).                                                        |
+| `t3 update`    | Refuses to run: MeshRouter publishes no releases. See [Updating MeshRouter](./updating.md).                                                        |
 | `t3 install`   | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
 | `t3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
 
