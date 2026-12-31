@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -76,16 +76,18 @@ it.each([
     </RegistryContext.Provider>,
   );
 
-  const popoverBadge = async (segment: RegExp, left: string) => {
-    await screen.getByRole("button", { name: segment }).first().hover();
-    // The outgoing segment's panel stays mounted while the shared popover moves.
-    const panel = () => page.getByRole("dialog").query()?.querySelector("[data-current]");
-    await expect.poll(() => panel()?.textContent).toContain(left);
-    return panel()?.querySelector("[aria-hidden]:not(svg)")?.textContent;
+  const popoverBadge = async (row: RegExp) => {
+    await screen.getByRole("button", { name: row }).click();
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog).toBeVisible();
+    const badge = dialog.element().querySelector("[aria-hidden]:not(svg)")?.textContent;
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).not.toBeInTheDocument();
+    return badge;
   };
   expect({
-    default: await popoverBadge(/12% left/, "12%"),
-    second: await popoverBadge(/100% left/, "100%"),
+    default: await popoverBadge(/12% left/),
+    second: await popoverBadge(/100% left/),
   }).toEqual({ default: defaultBadge, second: secondBadge });
 });
 

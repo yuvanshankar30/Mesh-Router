@@ -9,6 +9,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
+import { cn } from "~/lib/utils";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -179,14 +180,20 @@ function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices 
 /** The Usage page's own content until every listed agent has an answer. The rest of the app stays usable. */
 export function UsageAccessQuestion({
   prompts,
+  compact = false,
 }: {
   readonly prompts: readonly UsageAccessPrompt[];
+  /** Above other content, where the question takes only the height it needs. */
+  readonly compact?: boolean;
 }) {
   const choices = useUsageAccessChoices(prompts, () => {});
   return (
     <section
       aria-labelledby="usage-access-title"
-      className="mx-auto flex min-h-[min(34rem,70vh)] w-full max-w-sm flex-col justify-center gap-5"
+      className={cn(
+        "mx-auto flex w-full max-w-sm flex-col justify-center gap-5",
+        !compact && "min-h-[min(34rem,70vh)]",
+      )}
     >
       <div className="flex flex-col gap-1">
         <h2 id="usage-access-title" className="text-xl leading-snug font-semibold">
