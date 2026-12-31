@@ -17,8 +17,10 @@ import {
   mcpServerStartsEagerly,
 } from "@t3tools/shared/agentTools";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as Effect from "effect/Effect";
 
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 /**
  * A thread's tools from secret-materialized settings: project overrides, then
@@ -72,6 +74,26 @@ export function agentTools(
 
 const byName = (left: { readonly name: string }, right: { readonly name: string }) =>
   left.name.localeCompare(right.name);
+
+/**
+ * Has every enabled provider scan `cwd` for its skills. Only a folder's first scan is waited for:
+ * a later change moves `workspaceRescannedAt`, on which clients ask for the list again.
+ */
+export const scanWorkspaceTools = Effect.fn("scanWorkspaceTools")(function* (
+  registry: Pick<
+    ProviderRegistry.ProviderRegistry["Service"],
+    "getProviders" | "refreshWorkspaceSnapshot"
+  >,
+  folder: { readonly cwd: string; readonly scanCwd: string },
+) {
+  const providers = yield* registry.getProviders;
+  yield* Effect.forEach(
+    providers.filter((provider) => provider.enabled),
+    ({ instanceId }) =>
+      registry.refreshWorkspaceSnapshot({ instanceId, ...folder, allowStale: true }),
+    { concurrency: "unbounded", discard: true },
+  );
+});
 
 /**
  * What a thread's sessions get, for a client to show. Skills come from the

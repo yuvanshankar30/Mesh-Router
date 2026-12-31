@@ -67,7 +67,8 @@ build() {
       cd "$source" &&
         pnpm install --frozen-lockfile &&
         MESHROUTER_GATE=0 pnpm build &&
-        pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts "$work/app"
+        pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts "$work/app" &&
+        node scripts/trim-server-install.ts "$work/app"
     ) || stop "The build failed. The installed version was not changed."
     echo "$new" >"$work/app/meshrouter-version"
     backup_chats "$work/app/dist/bin.mjs" "$runner/app/dist/bin.mjs"
@@ -307,7 +308,8 @@ stage_version() {
   "$@" "$source" "$runner/app.new"
   # Its own copy, so an nvm upgrade cannot break it and macOS asks about folders under its own name.
   # Moved into place, because a program whose file is overwritten while it runs can be stopped.
-  cp "$node" "$runner/MeshRouter.new"
+  # On a Mac -c shares the file's room on the disk. Elsewhere cp may not know it.
+  cp -c "$node" "$runner/MeshRouter.new" 2>/dev/null || cp "$node" "$runner/MeshRouter.new"
   [ -n "$("$runner/MeshRouter.new" -v 2>/dev/null)" ] ||
     { rm -rf "$runner/MeshRouter.new" "$runner/app.new"; stop "$node does not work as a copy. Use Node from https://nodejs.org"; }
   mv -f "$runner/MeshRouter.new" "$runner/MeshRouter"

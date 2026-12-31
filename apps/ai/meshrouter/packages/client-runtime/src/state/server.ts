@@ -1331,6 +1331,7 @@ export function createServerEnvironmentAtoms<R, E>(
             instanceId: provider.instanceId,
             enabled: provider.enabled,
             skills: provider.skills,
+            workspaceRescannedAt: provider.workspaceRescannedAt,
             workspaceSnapshots: provider.workspaceSnapshots?.map((snapshot) => ({
               cwd: snapshot.cwd,
               skills: snapshot.skills,

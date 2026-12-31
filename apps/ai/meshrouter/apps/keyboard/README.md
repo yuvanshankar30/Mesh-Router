@@ -90,7 +90,9 @@ With a Groq key all six tones work. Without one, and with speech on the iPhone, 
 | Casual, Short       | The rules, then Apple's text model: iOS 27.2 or later with Apple Intelligence on |
 | My own instructions | Not possible                                                                     |
 
-The Engine says which tones work now (`DictationWriting.tones`). The others are dimmed and say what they need. A
+The Engine says which tones work now (`DictationWriting.tones`) and what stands in the way of Casual and Short
+(`toneObstacle`): no Apple Intelligence, a language that Apple's model doesn't know, or iOS having ended the
+keyboard over the model twice, which turns them off for a day. Tones that don't work are dimmed and say what they need. A
 saved tone that doesn't work stays saved and keeps its mark, and writes like Clean: the pill then says **Clean**,
 and the settings say why. With Groq chosen and no key, no tone works and the keyboard can't dictate.
 

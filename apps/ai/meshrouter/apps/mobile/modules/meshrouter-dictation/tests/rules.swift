@@ -560,10 +560,17 @@ func textModel() async {
     do {
         let text = FakeText()
         text.set { $0.isUsable = false }
-        check(makeRules("x", text: text).1.tones == rulesOnly, "Apple Intelligence is off")
+        let off = makeRules("x", text: text).1
+        check(off.tones == rulesOnly && off.toneObstacle == .noModel, "Apple Intelligence is off")
+        check(makeRules("x").1.toneObstacle == .noModel, "iOS is too old for it")
+        text.set { $0.isUsable = true; $0.languages = ["de"] }
+        let (foreign, polish, _) = makeRules("x", text: text)
+        foreign.settings.language = "pl"
+        check(polish.tones == rulesOnly && polish.toneObstacle == .language("Polish"), "a language it doesn't know")
         let (store, engine, _) = makeRules("x", text: FakeText())
+        check(engine.toneObstacle == nil, "nothing in the way")
         store.settings.speech = .groq
-        check(engine.tones.isEmpty, "Groq without a key")
+        check(engine.tones.isEmpty && engine.toneObstacle == nil, "Groq without a key")
         store.settings.speech = .phone
         store.settings.language = "de"
         check(engine.tones == withModel, "in German")
@@ -658,7 +665,7 @@ func textModel() async {
         // iOS ended two keyboards over it: the rules write, and say so, until a person asks again.
         let at = Date().timeIntervalSinceReferenceDate
         try! Data(#"{"process":"\#(UUID().uuidString)","at":\#(at),"row":2}"#.utf8).write(to: file)
-        check(!engine.tones.contains(.casual), "the tone is off")
+        check(!engine.tones.contains(.casual) && engine.toneObstacle == .stopped, "the tone is off, and says why")
         let model = FakeModel()
         model.set { $0.words = heard }
         engine.phone = PhoneSpeech(store: store, model: model, isKeyboard: true)
@@ -666,7 +673,7 @@ func textModel() async {
         let result = try? await engine.write(sound)
         check(result?.text == clean && result?.plainBecause == .cleanupFailed && text.asked.count == 1, "says so: \(String(describing: result))")
         let again = try? await engine.retone(heard)
-        check(again?.text == casual && engine.tones.contains(.casual), "Try tone again brings it back: \(String(describing: again))")
+        check(again?.text == casual && engine.tones.contains(.casual) && engine.toneObstacle == nil, "Try tone again brings it back: \(String(describing: again))")
     }
 
     // The keyboard opens: nothing big is loaded.
