@@ -46,7 +46,7 @@ it from the repo root:
 ./checks.sh              # list the parts
 ./checks.sh types web    # only the parts your change touches
 ./checks.sh gate         # the gate package
-./checks.sh apple        # dictation, watch, mac, iphone. Needs a Mac with Xcode
+./checks.sh apple        # dictation, modules, watch, mac, iphone. Needs a Mac with Xcode
 ./checks.sh all          # every part
 ```
 

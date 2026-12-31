@@ -6,7 +6,7 @@
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
 #   ./checks.sh install        the Mac and Linux install scripts, with stand-in tools. Needs a Mac
-#   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
+#   ./checks.sh apple          dictation, modules, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
 #   ./checks.sh scripts        type check, lint and test the app scripts
 #
 # Prints one PASS or FAIL line per part and exits with 1 if any part failed or could not run.
@@ -20,7 +20,7 @@ app=$root/apps/ai/meshrouter
 
 types='types-server types-web types-phone types-shared'
 translations='translations-phone translations-web'
-apple='dictation watch mac iphone'
+apple='dictation modules watch mac iphone'
 all="$types $translations gate install scripts shared phone web server $apple"
 
 part_app-packages() { pnpm install --frozen-lockfile; }
@@ -67,6 +67,7 @@ part_gate() {
 # Each uses its own temporary HOME, so nothing on this computer is installed or stopped.
 part_install() {
   python3 "$root/apps/ai/ops/test/voice-key.test.py"
+  node --test "$root/apps/ai/ops/compare-copies.test.mjs"
   # Its stand-ins still use the Mac's own tools.
   [[ $(uname) != Darwin ]] || python3 "$root/apps/ai/ops/install-iphone.test.py"
   "$root/apps/ai/ops/test/install.test.sh"
@@ -85,6 +86,12 @@ part_dictation() {
   apps/mobile/modules/meshrouter-dictation/tests/path/test.sh
   apps/keyboard/test.sh
   apps/local-speech/test.sh
+}
+# The phone's own native views and its text converter.
+part_modules() {
+  apps/mobile/modules/mesh-highlights/tests/run.sh
+  apps/mobile/modules/mesh-composer-editor/tests/run-ios.sh
+  apps/mobile/modules/mesh-review-diff/tests/run-ios.sh
 }
 part_watch() { apps/watch/test.sh; }
 part_mac() { apps/mac/test.sh; }
@@ -133,7 +140,7 @@ wrong_tools() {
 # Prints why a part cannot run here, or nothing.
 missing_for() {
   case $1 in
-    dictation | watch | mac | iphone)
+    dictation | modules | watch | mac | iphone)
       if [ "$(uname)" != Darwin ] || ! xcodebuild -version >/dev/null 2>&1; then
         echo 'needs a Mac with Xcode'
         return
@@ -146,7 +153,7 @@ missing_for() {
       command -v node >/dev/null || echo 'needs Node'
       return
       ;;
-    dictation | watch | mac) return ;;
+    dictation | modules | watch | mac) return ;;
     iphone) command -v pod >/dev/null || { echo 'needs CocoaPods'; return; } ;;
   esac
   echo "$tools_problem"
@@ -276,7 +283,7 @@ for part in "${parts[@]}"; do
     continue
   fi
   waiting+=("$part")
-  case $part in gate | install | dictation | watch | mac) ;; *) packages=needed ;; esac
+  case $part in gate | install | dictation | modules | watch | mac) ;; *) packages=needed ;; esac
 done
 
 echo "Logs: $logs"
@@ -288,7 +295,7 @@ if [ -n "$packages" ]; then
     kept=()
     for part in "${waiting[@]}"; do
       case $part in
-        gate | install | dictation | watch | mac) kept+=("$part") ;;
+        gate | install | dictation | modules | watch | mac) kept+=("$part") ;;
         *) fail "$part" 'did not run: the packages were not installed' ;;
       esac
     done
