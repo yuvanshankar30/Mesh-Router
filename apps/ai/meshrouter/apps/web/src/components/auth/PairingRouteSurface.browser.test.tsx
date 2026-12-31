@@ -5,7 +5,10 @@ import type { AuthSessionState } from "@t3tools/contracts/auth";
 
 import { render } from "../../../test/render";
 
-const state = vi.hoisted(() => ({ connect: vi.fn(), submit: vi.fn((_token: string) => Promise.resolve()) }));
+const state = vi.hoisted(() => ({
+  connect: vi.fn(),
+  submit: vi.fn((_token: string) => Promise.resolve()),
+}));
 
 vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.connect }));
