@@ -5,7 +5,7 @@
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
-#   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
+#   ./checks.sh install        the Mac and Linux install scripts, with stand-in tools. Needs a Mac
 #   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
 #   ./checks.sh scripts        type check, lint and test the app scripts
 #
