@@ -1313,8 +1313,17 @@ private nonisolated struct Speech {
     func isDescribed(_ start: Int, _ determiners: Set<String>, _ describes: (String) -> Bool) -> Bool {
         var index = start
         while index > 0, start - index < 3, !pauses(index), describes(words[index - 1].text) { index -= 1 }
-        return index < start && index > 0 && !pauses(index) && determiners.contains(words[index - 1].text)
+        guard index < start, index > 0, !pauses(index), determiners.contains(words[index - 1].text) else { return false }
+        // German gives the word right before a noun an ending: "ist das richtig Fragezeichen" asks.
+        if language == "de", !words[start].text.hasPrefix("neu"),
+           !["e", "er", "es", "en", "em"].contains(where: words[start - 1].text.hasSuffix) { return false }
+        // "Is that clear question mark" and "not that simple full stop" point at no thing.
+        return !(Self.pointing.contains(words[index - 1].text) && index > 1 && !pauses(index - 1)
+            && Self.beforePointing.contains(words[index - 2].text))
     }
+    /// Determiners that also stand alone or say how much.
+    private static let pointing = DictationRules.words("this that these those any no")
+    private static let beforePointing = DictationRules.words("is isn't are aren't was wasn't were weren't be it it's not")
 
     private static let decimalWords = [
         "de": #"(?!und$)(?:null|eins?|zwei|zwo|zwan|drei|vier|fünf|sechs?|sieb(?:en)?|acht|neun|zehn|elf|zwölf|und|zig|ßig|ssig|hundert|tausend)+"#,

@@ -68,6 +68,8 @@ private let cleaned: [(String, String)] = [
     ("When we, when we go home, call Sam.", "When we go home, call Sam."), ("Is, is it ready?", "Is it ready?"),
     ("Send me the report comma then the whole plan full stop", "Send me the report, then the whole plan."),
     ("Tell the family new line see you soon", "Tell the family\nSee you soon"),
+    ("Is that clear question mark", "Is that clear?"), ("Isn't this exciting question mark", "Isn't this exciting?"),
+    ("Are these different question mark", "Are these different?"), ("Keep it that simple full stop", "Keep it that simple."),
     ("You are the best exclamation mark", "You are the best!"),
     ("Move it from Monday to Tuesday, no Wednesday.", "Move it from Monday to Wednesday."),
     ("the the report is late", "the report is late"), ("I, I think it's fine.", "I think it's fine."), ("Do you, do you want tea?", "Do you want tea?"),
@@ -90,6 +92,7 @@ private let cleanedElsewhere: [(String, String, String)] = [
     ("Ich brauche ähm drei Stühle, nein, vier.", "Ich brauche vier Stühle.", "de"), ("Ich ich komme später.", "Ich komme später.", "de"),
     ("Hallo Anna Komma neue Zeile danke für den Bericht Ausrufezeichen", "Hallo Anna,\nDanke für den Bericht!", "de"),
     // One number, and lists of numbers.
+    ("Ist das richtig Fragezeichen", "Ist das richtig?", "de"), ("Das ist mir zu einfach Ausrufezeichen", "Das ist mir zu einfach!", "de"),
     ("Wir haben 3 Komma 5 Prozent mehr.", "Wir haben 3,5 Prozent mehr.", "de"), ("Es sind 0 Komma 05% mehr.", "Es sind 0,05% mehr.", "de"),
     ("Il fait 37 virgule 5 degrés.", "Il fait 37,5 degrés.", "fr"), ("Nimm zwei Komma drei Komma vier.", "Nimm zwei, drei, vier.", "de"),
     ("Prends 2 virgule 3 virgule 4.", "Prends 2, 3, 4.", "fr"), ("Ich nehme drei Komma danke.", "Ich nehme drei, danke.", "de"),
