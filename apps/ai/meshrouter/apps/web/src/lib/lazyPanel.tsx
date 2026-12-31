@@ -3,8 +3,10 @@ import { preloadChunk, trackRequiredChunkLoad } from "./chunkReloadGuard";
 
 // Suspense can keep its fallback for 300 ms after an import resolves. Mount panels from
 // state instead. The browser deduplicates imports, and a failed preload stays retryable.
+// `Loading` stands in for the panel while its code arrives; without it nothing shows.
 export function lazyPanel<Props extends object>(
   load: () => Promise<{ default: FunctionComponent<Props> }>,
+  Loading?: FunctionComponent<Props>,
 ) {
   type Module = Awaited<ReturnType<typeof load>>;
   let loaded: Module | undefined;
@@ -27,7 +29,8 @@ export function lazyPanel<Props extends object>(
 
   function Panel(props: Props) {
     const Component = usePanel();
-    return Component ? <Component {...props} /> : null;
+    if (Component) return <Component {...props} />;
+    return Loading ? <Loading {...props} /> : null;
   }
 
   function Ready({ children }: { children: ReactNode }) {

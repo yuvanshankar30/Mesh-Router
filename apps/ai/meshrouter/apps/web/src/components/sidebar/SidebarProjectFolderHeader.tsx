@@ -4,6 +4,7 @@ import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
+import { shallow } from "zustand/vanilla/shallow";
 
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -40,11 +41,7 @@ export function sidebarFolderRowId(projectKey: string) {
   return `folder:${projectKey}`;
 }
 
-/**
- * A project folder in the sidebar: a quiet heading with its chevron beside the name, a count
- * while closed, and a status dot whenever hidden threads need you.
- */
-export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
+interface SidebarProjectFolderHeaderProps {
   group: SidebarProjectSnapshot;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
@@ -58,7 +55,15 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
-}) {
+}
+
+/**
+ * A project folder in the sidebar: a quiet heading with its chevron beside the name, a count
+ * while closed, and a status dot whenever hidden threads need you.
+ */
+export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(
+  props: SidebarProjectFolderHeaderProps,
+) {
   const gt = useGT();
   const m = useMessages();
   const { group, collapsed, hiddenThreads } = props;
@@ -215,4 +220,12 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       </span>
     </li>
   );
-});
+}, samePropsByThread);
+
+// Every thread event rebuilds the folders' lists, mostly with the same threads in them.
+function samePropsByThread(
+  { hiddenThreads: previousThreads, ...previous }: SidebarProjectFolderHeaderProps,
+  { hiddenThreads: nextThreads, ...next }: SidebarProjectFolderHeaderProps,
+): boolean {
+  return shallow(previous, next) && shallow(previousThreads, nextThreads);
+}

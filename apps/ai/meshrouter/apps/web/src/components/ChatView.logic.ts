@@ -92,6 +92,7 @@ import {
   type DraftThreadState,
 } from "../composerDraftStore";
 import * as Schema from "effect/Schema";
+import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
 import { threadHasStarted } from "../lib/chatThreadActions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadDetails } from "../state/threads";
@@ -969,8 +970,24 @@ export function isBranchMismatchDismissedForSession(key: string | null): boolean
   return key !== null && sessionDismissedBranchMismatchKeys.has(key);
 }
 
-// Remember non-Git checkouts to avoid flashing the branch strip before delayed Git status arrives.
+const SAVED_CHECKOUT_IS_REPO_KEY = "meshrouter:checkout-is-repo";
+const SAVED_CHECKOUTS_MAX = 200;
+const SavedCheckoutsSchema = Schema.Array(Schema.Tuple([Schema.String, Schema.Boolean]));
+
+function readSavedCheckouts(): Map<string, boolean> {
+  try {
+    return new Map(getLocalStorageItem(SAVED_CHECKOUT_IS_REPO_KEY, SavedCheckoutsSchema));
+  } catch {
+    // Only what is drawn before Git answers depends on it.
+    return new Map();
+  }
+}
+
+// What Git answered since this page loaded. Actions may rely on it.
 const sessionCheckoutIsRepo = new Map<string, boolean>();
+// That and the answers of earlier visits. A folder can have gained Git since, so only what is
+// drawn before Git answers relies on it.
+let savedCheckoutIsRepo: Map<string, boolean> | null = null;
 
 function checkoutIsRepoKey(environmentId: EnvironmentId, cwd: string): string {
   return JSON.stringify([environmentId, cwd]);
@@ -981,7 +998,19 @@ export function rememberCheckoutIsRepo(
   cwd: string,
   isRepo: boolean,
 ): void {
-  sessionCheckoutIsRepo.set(checkoutIsRepoKey(environmentId, cwd), isRepo);
+  const key = checkoutIsRepoKey(environmentId, cwd);
+  if (sessionCheckoutIsRepo.get(key) === isRepo) return;
+  sessionCheckoutIsRepo.set(key, isRepo);
+  // Read again: another tab may have added folders.
+  const saved = readSavedCheckouts();
+  saved.delete(key);
+  saved.set(key, isRepo);
+  savedCheckoutIsRepo = new Map([...saved].slice(-SAVED_CHECKOUTS_MAX));
+  try {
+    setLocalStorageItem(SAVED_CHECKOUT_IS_REPO_KEY, [...savedCheckoutIsRepo], SavedCheckoutsSchema);
+  } catch {
+    // Without storage the answer lasts until the page closes.
+  }
 }
 
 export function recallCheckoutIsRepo(
@@ -991,6 +1020,16 @@ export function recallCheckoutIsRepo(
   return cwd === null
     ? undefined
     : sessionCheckoutIsRepo.get(checkoutIsRepoKey(environmentId, cwd));
+}
+
+/** Like `recallCheckoutIsRepo`, with earlier visits: for drawing only, never for an action. */
+export function recallDrawnCheckoutIsRepo(
+  environmentId: EnvironmentId,
+  cwd: string | null,
+): boolean | undefined {
+  if (cwd === null) return undefined;
+  savedCheckoutIsRepo ??= readSavedCheckouts();
+  return savedCheckoutIsRepo.get(checkoutIsRepoKey(environmentId, cwd));
 }
 
 // Imported history lacks a session until its first prompt; resolve its instance before locking the driver.

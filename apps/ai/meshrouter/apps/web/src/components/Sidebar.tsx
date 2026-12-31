@@ -15,7 +15,6 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
-import { computersPendingAtom } from "../state/shell";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
@@ -163,6 +162,7 @@ import {
 import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
+  useAllEnvironmentShellsBootstrapped,
   useDelegatedChildren,
   useDelegatedUnderParent,
   useProjects,
@@ -329,7 +329,27 @@ declare module "@tanstack/react-router" {
 
 let nextFileDropNavigationId = 0;
 
-function sameSidebarProviderEntries(
+/** The parts of a model a row draws; a status refresh sends the whole catalog as new objects. */
+function sameSidebarModels(
+  left: SidebarProviderEntry["models"],
+  right: SidebarProviderEntry["models"],
+): boolean {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((model, index) => {
+        const other = right[index]!;
+        return (
+          model.slug === other.slug &&
+          model.name === other.name &&
+          model.shortName === other.shortName &&
+          model.subProvider === other.subProvider
+        );
+      }))
+  );
+}
+
+export function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
   right: ReadonlyMap<string, SidebarProviderEntry>,
 ): boolean {
@@ -345,7 +365,7 @@ function sameSidebarProviderEntries(
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
       other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
       other.apiProviderId !== entry.apiProviderId ||
-      other.models !== entry.models
+      !sameSidebarModels(other.models, entry.models)
     ) {
       return false;
     }
@@ -2492,11 +2512,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
-  const computersPending = useAtomValue(computersPendingAtom);
+  // Until every computer's list has arrived, an empty list only means "not known yet".
+  const listsArrived = useAllEnvironmentShellsBootstrapped();
   const hasSavedRows = useOfflineRows((state) => state.rows.length > 0);
   const canShowEmptyState =
     showThreadList &&
-    !computersPending &&
+    listsArrived &&
     !(hasSavedRows && scopedProjectGroups.length === 0) &&
     draftIds.length === 0 &&
     !hasProjectFolders &&

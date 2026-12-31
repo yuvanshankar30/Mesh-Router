@@ -37,6 +37,7 @@ const state = vi.hoisted(() => ({
   commitHook: Promise.withResolvers<{ createdBranch?: string }>(),
 }));
 
+vi.mock("./rightPanelSurfacePreload", { spy: true });
 // The read of t3.json is a cache: a re-read is the only way to see what is on disk now.
 const t3File = vi.hoisted(() => ({
   /** Other files the folder has, by name. */
@@ -253,6 +254,7 @@ import { PopoverCreateHandle } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { preloadRightPanelSurface } from "./rightPanelSurfacePreload";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 import { ThreadPanelModelRow } from "./ThreadPanelEnvironmentRows";
 import { ThreadDetailsContext } from "./ThreadDetailsUsage";
@@ -359,12 +361,14 @@ function Panel({
   draftEnvMode,
   worktreePath,
   isGitRepo = false,
+  gitUnknown = false,
   offersWorkspaceModes = false,
   forceNewWorktree = false,
   onMachines = false,
   withScripts = false,
   threadId = threadRef.threadId,
   pendingBackgroundTasks = [],
+  onOpenChanges,
 }: {
   fixture: ReturnType<typeof setup>;
   draftId?: DraftId;
@@ -372,12 +376,15 @@ function Panel({
   draftEnvMode?: "local" | "worktree";
   worktreePath?: string | null;
   isGitRepo?: boolean;
+  /** The moment before the folder's first Git answer. */
+  gitUnknown?: boolean;
   offersWorkspaceModes?: boolean;
   forceNewWorktree?: boolean;
   onMachines?: boolean;
   withScripts?: boolean;
   threadId?: ThreadId;
   pendingBackgroundTasks?: ComponentProps<typeof ThreadDetailsPanel>["pendingBackgroundTasks"];
+  onOpenChanges?: () => void;
 }) {
   const noop = () => {};
   const scriptResult = async () => ({ ok: true }) as never;
@@ -419,7 +426,7 @@ function Panel({
           openInShortcutEnabled={false}
           gitCwd={state.folder}
           workspaceMutationId={null}
-          isGitRepo={isGitRepo}
+          isGitRepo={gitUnknown ? undefined : isGitRepo}
           offersWorkspaceModes={offersWorkspaceModes}
           forceNewWorktree={forceNewWorktree}
           envLocked={draftEnvMode === undefined}
@@ -442,6 +449,7 @@ function Panel({
           onOpenOutput={noop}
           pendingBackgroundTasks={pendingBackgroundTasks}
           replyRuns={false}
+          {...(onOpenChanges ? { onOpenChanges } : {})}
         />
       </ChatCanvasContext>
     </RegistryContext.Provider>
@@ -516,6 +524,45 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /additions/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("loads the Changes panel's code while the pointer or the keyboard is on its row", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    repo: {
+      currentBranch: "feature",
+      refs: [{ name: "feature", current: true, isDefault: false, worktreePath: "/work/repo" }],
+    },
+    workingTree: { insertions: 84, deletions: 2 },
+  });
+  await using _screen = await render(
+    <Panel fixture={fixture} isGitRepo onOpenChanges={() => {}} />,
+  );
+  const changes = page.getByRole("button", { name: /additions/ });
+  await expect.element(changes).toBeEnabled();
+  vi.mocked(preloadRightPanelSurface).mockClear();
+
+  await changes.hover();
+  expect(preloadRightPanelSurface).toHaveBeenCalledExactlyOnceWith("diff");
+  (changes.element() as HTMLElement).focus();
+  expect(preloadRightPanelSurface).toHaveBeenCalledTimes(2);
+});
+
+it("draws no Git row that a folder without Git would take away again", async () => {
+  using fixture = setup({ workspaceRoot: "/work/notes", folder: "/work/notes" });
+  state.statusAtom = Atom.make(AsyncResult.initial());
+  const gitActions = page.getByRole("button", { name: "Git action options" });
+  const initializeGit = page.getByRole("button", { name: "Initialize Git" });
+
+  await using screen = await render(<Panel fixture={fixture} gitUnknown />);
+  await expect.element(gitActions).not.toBeInTheDocument();
+  await expect.element(initializeGit).not.toBeInTheDocument();
+
+  // Remembered from the last visit, while Git has still not answered.
+  await screen.rerender(<Panel fixture={fixture} isGitRepo={false} />);
+  await expect.element(initializeGit).toBeInTheDocument();
+  await expect.element(gitActions).not.toBeInTheDocument();
 });
 
 it("keeps the message and left-out files of a commit that fails after you left the folder", async () => {

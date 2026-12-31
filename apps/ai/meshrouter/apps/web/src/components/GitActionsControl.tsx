@@ -4,6 +4,7 @@ import { mSource, msg, part, plural, T, useGT, useMessages, Var, select } from "
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
+import { preloadRightPanelSurface } from "./chat/rightPanelSurfacePreload";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -162,6 +163,8 @@ interface GitActionsViewProps {
   showChanges?: boolean;
   onOpenChanges?: () => void;
   workspaceMutationId?: string | null;
+  /** What to draw until the folder's Git status arrives; a repository when left out. */
+  isRepoBeforeStatus?: boolean | undefined;
 }
 
 interface GitActionsControlProps extends GitActionsViewProps {
@@ -982,6 +985,8 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   );
 }
 
+const preloadChanges = () => preloadRightPanelSurface("diff");
+
 interface FailedCommit {
   readonly message: string;
   readonly excludedFiles: ReadonlySet<string>;
@@ -1013,6 +1018,7 @@ function CheckoutGitActionsControl({
   showChanges = true,
   onOpenChanges,
   workspaceMutationId = null,
+  isRepoBeforeStatus = true,
 }: GitActionsControlProps) {
   const gt = useGT();
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
@@ -1071,7 +1077,7 @@ function CheckoutGitActionsControl({
   const sourceControlPresentation = getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const changeRequestTerminology = sourceControlPresentation.terminology;
   const SourceControlIcon = sourceControlPresentation.Icon;
-  const isRepo = gitStatus?.isRepo ?? true;
+  const isRepo = gitStatus?.isRepo ?? isRepoBeforeStatus;
   const hasPrimaryRemote = gitStatus?.hasPrimaryRemote ?? false;
   const gitStatusForActions = gitStatus;
   const ignoreWhitespaceSetting = useClientSettings((settings) => settings.diffIgnoreWhitespace);
@@ -1856,6 +1862,8 @@ function CheckoutGitActionsControl({
                 size="sm"
                 part="row"
                 disabled={!onOpenChanges}
+                onPointerEnter={preloadChanges}
+                onFocus={preloadChanges}
                 onClick={onOpenChanges}
               />
             }
