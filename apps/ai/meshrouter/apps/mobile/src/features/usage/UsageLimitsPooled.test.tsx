@@ -130,6 +130,55 @@ it.each([1, 3, 8])("gives each of %i accounts its own two bars", (size) => {
   expect(markup).not.toContain("@");
 });
 
+it("keeps an unavailable provider with empty windows in the no-limits list", () => {
+  show(
+    provider("alex", 0, 0, {
+      availability: "unavailable",
+      usageLimits: { checkedAt: "2026-01-10T11:00:00.000Z", windows: [] },
+    }),
+  );
+  const markup = renderLimits();
+  expect(markup).toContain("alex");
+  expect(markup).toContain("No limits reported.");
+  expect(markup).not.toContain("No session limit reported");
+});
+
+it.each(["claudeAgent", "codex"])(
+  "shows both missing limits for a readable empty %s account",
+  (driver) => {
+    show(
+      provider("alex", 0, 0, {
+        driver: ProviderDriverKind.make(driver),
+        usageLimits: { checkedAt: "2026-01-10T11:00:00.000Z", windows: [] },
+      }),
+    );
+    const markup = renderLimits();
+    expect(markup).toContain("No session limit reported");
+    expect(markup).toContain("No weekly limit reported");
+    expect(markup).not.toContain("No limits reported.");
+  },
+);
+
+it("keeps the actual limits when a second computer has a newer empty report", () => {
+  const auth = { status: "authenticated", email: "alex@example.com" } as const;
+  show(provider("alex", 20, 40, { auth }));
+  state.presentations.set(EnvironmentId.make("env-b"), {
+    entry: { target: { label: "Desktop" } },
+    serverConfig: {
+      providers: [
+        provider("alex", 0, 0, {
+          auth,
+          usageLimits: { checkedAt: "2026-01-10T11:45:00.000Z", windows: [] },
+        }),
+      ],
+    },
+  });
+  const markup = renderLimits();
+  expect(count(markup, "bg-bar-track")).toBe(2);
+  expect(markup).not.toContain("No session limit reported");
+  expect(markup).not.toContain("No limits reported.");
+});
+
 it("is read one window at a time", () => {
   show(provider("alex", 20, 95));
   const markup = renderLimits();

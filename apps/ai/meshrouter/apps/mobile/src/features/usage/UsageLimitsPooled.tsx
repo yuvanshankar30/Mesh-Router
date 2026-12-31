@@ -2,12 +2,15 @@ import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isProviderAvailable } from "@t3tools/contracts/server";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import {
   collectAccountsWithoutLimits,
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
+  type LimitAccount,
+  type LimitPresentations,
   paceRemainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
@@ -169,6 +172,37 @@ function LimitCard(props: {
   );
 }
 
+function showEmptyPlan(driver: LimitAccount["driver"], limits: LimitAccount["limits"]) {
+  return (
+    (driver === "claudeAgent" || driver === "codex") &&
+    limits.windows.length === 0 &&
+    !limits.unavailable &&
+    !limits.needsUsageAccess &&
+    !limits.externalUsage
+  );
+}
+
+// Accounts with two missing rows are already explained by their card.
+function remainingNotices(selected: LimitPresentations): LimitPresentations {
+  return new Map(
+    Array.from(selected, ([id, { entry, serverConfig }]) => [
+      id,
+      {
+        entry,
+        serverConfig: serverConfig && {
+          ...serverConfig,
+          providers: serverConfig.providers.filter(
+            (provider) =>
+              !isProviderAvailable(provider) ||
+              !provider.usageLimits ||
+              !showEmptyPlan(provider.driver, provider.usageLimits),
+          ),
+        },
+      },
+    ]),
+  );
+}
+
 export function UsageLimitsSection({
   now,
   failedLabels,
@@ -189,12 +223,13 @@ export function UsageLimitsSection({
     selectedEnvironmentIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const pools = collectLimitPools(collectLimitAccounts(selected, showEmptyPlan), now);
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
-  const notices = collectLimitNotices(selected, m);
+  const remaining = remainingNotices(selected);
+  const notices = collectLimitNotices(remaining, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
-  const withoutLimits = collectAccountsWithoutLimits(selected);
+  const withoutLimits = collectAccountsWithoutLimits(remaining);
   const gt = useGT();
   const environmentIds = selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds];
   const limitCards = [
@@ -345,7 +380,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
     selectedIds === null
       ? presentations
       : new Map([...presentations].filter(([id]) => selectedIds.has(id)));
-  const accounts = collectLimitAccounts(selected);
+  const accounts = collectLimitAccounts(selected, showEmptyPlan);
   const account = accounts.find((candidate) => candidate.key === accountKey);
   const [revealed, setRevealed] = useState(false);
   const gt = useGT();
