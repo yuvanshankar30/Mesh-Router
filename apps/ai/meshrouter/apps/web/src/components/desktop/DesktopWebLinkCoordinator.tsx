@@ -121,8 +121,8 @@ export function DesktopWebLinkCoordinator() {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not add backend`,
-        description: thrownErrorMessage(error, m) ?? gt`Failed to add backend.`,
+        title: gt`Could not add the computer`,
+        description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
       }),
     );
 
@@ -138,7 +138,7 @@ export function DesktopWebLinkCoordinator() {
       reportPairingFailure(error);
       return;
     }
-    const confirmed = (await requestConfirmDialog(gt`Add the backend at ${{ origin }}?`)) ?? false;
+    const confirmed = (await requestConfirmDialog(gt`Add the computer at ${{ origin }}?`)) ?? false;
     if (!confirmed) return;
     const result = await connectPairingEnvironment({ pairingUrl });
     if (result === null) return;
@@ -149,7 +149,7 @@ export function DesktopWebLinkCoordinator() {
     pairedUrlsRef.current.add(pairingUrl);
     toastManager.add({
       type: "success",
-      title: gt`Backend added`,
+      title: gt`Computer added`,
       description: gt`The computer is saved and will reconnect on app startup.`,
     });
   };

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
 import {
@@ -243,6 +244,7 @@ function HostPressureAgentRow(props: {
   readonly rankedBy: "memory" | "cpu";
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const threadId = props.agent.threadId;
   const threadRef = threadId === null ? null : scopeThreadRef(props.environmentId, threadId);
@@ -255,7 +257,7 @@ function HostPressureAgentRow(props: {
     thread !== null &&
     threadCanMoveNow(thread);
   const name =
-    thread?.title ??
+    (thread && shownThreadTitle(thread.title, m)) ??
     (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
   return (
     <li className="flex min-w-0 items-center gap-2 text-xs">

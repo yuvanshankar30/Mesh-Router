@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -35,14 +36,15 @@ function ChildApproval({
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const title = shownThreadTitle(entry.title, messages);
   const childLink = (
     <InlineButton onClick={() => onOpenThread(entry.thread.threadId, entry.thread.environmentId)}>
-      {entry.title}
+      {title}
     </InlineButton>
   );
   return (
     <section
-      aria-label={gt`Approval from ${{ title: entry.title }}`}
+      aria-label={gt`Approval from ${{ title }}`}
       className="rounded-lg border border-border bg-background p-3 text-xs"
     >
       <p className="mb-2 font-medium">

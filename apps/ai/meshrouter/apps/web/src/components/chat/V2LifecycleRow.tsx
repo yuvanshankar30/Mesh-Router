@@ -1,5 +1,6 @@
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
 import { textDirection } from "~/textDirection";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
@@ -161,6 +162,7 @@ export function V2LifecycleRow(props: {
     );
   }
   if (item.type === "thread_created") {
+    const title = item.title ? shownThreadTitle(item.title, m) : null;
     if (props.resourceSummary) {
       return (
         <div
@@ -172,16 +174,14 @@ export function V2LifecycleRow(props: {
           </span>
           <span
             className="min-w-0 flex-1 truncate text-sm font-medium"
-            dir={item.title ? textDirection(item.title) : undefined}
+            dir={title ? textDirection(title) : undefined}
           >
-            {item.title ?? gt`Created chat`}
+            {title ?? gt`Created chat`}
           </span>
           <Button
             size="xs"
             variant="outline"
-            aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created chat`
-            }
+            aria-label={title ? gt`Open ${{ title }}` : gt`Open created chat`}
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
             <T>Open chat</T>
@@ -194,9 +194,9 @@ export function V2LifecycleRow(props: {
         data-v2-item-type={item.type}
         icon={<T3Wordmark className="size-4 text-icon-muted" aria-hidden />}
         label={
-          item.title ? (
+          title ? (
             <T>
-              Created chat · <Var>{item.title}</Var>
+              Created chat · <Var>{title}</Var>
             </T>
           ) : (
             <T>Created chat</T>
@@ -204,9 +204,7 @@ export function V2LifecycleRow(props: {
         }
         trailing={
           <InlineButton
-            aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created chat`
-            }
+            aria-label={title ? gt`Open ${{ title }}` : gt`Open created chat`}
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
             <T>Open chat</T>

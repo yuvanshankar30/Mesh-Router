@@ -1,4 +1,5 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
@@ -105,6 +106,7 @@ export function useThreadReadTarget(
   sourceEnvironmentId: EnvironmentId,
   canNavigate: boolean,
 ) {
+  const m = useMessages();
   const target = threadReadTarget(entry.structuredPayload, sourceEnvironmentId);
   const ref = target?.ref ?? null;
   const remote = ref !== null && ref.environmentId !== sourceEnvironmentId;
@@ -118,7 +120,7 @@ export function useThreadReadTarget(
   const knownTitle = useThreadTitle(canNavigate ? ref : null, sourceEnvironmentId);
   if (target === null) return null;
   const { environmentId, threadId } = target.ref;
-  const title = knownTitle || target.title;
+  const title = knownTitle || shownThreadTitle(target.title ?? "", m);
   if (!title) return null;
   return {
     environmentId,
@@ -883,7 +885,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className="shrink-0 rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={
                 createdThread.title != null
-                  ? gt`Open ${{ title: createdThread.title }}`
+                  ? gt`Open ${{ title: shownThreadTitle(createdThread.title, m) }}`
                   : gt`Open created chat`
               }
               onClick={(event) => {

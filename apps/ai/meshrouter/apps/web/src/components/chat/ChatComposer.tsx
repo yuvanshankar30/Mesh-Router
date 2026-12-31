@@ -1,4 +1,5 @@
 import { copySnapshot } from "./copySnapshot";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
@@ -5500,7 +5501,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
                       activeThread
-                        ? gt`Message ${{ title: activeThread.title }}`
+                        ? gt`Message ${{ title: shownThreadTitle(activeThread.title, m) }}`
                         : gt({ context: "noun, label of the message input" })`Message`
                     }
                     suggestionListId={composerSuggestionListId}

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
@@ -273,9 +274,10 @@ function relationshipHint(
 function relationshipThreadTitle(input: {
   readonly title: string;
   readonly isSubagent: boolean;
+  readonly resolve: MessageResolver;
 }): string {
-  if (!input.isSubagent) return input.title;
-  return formatSubagentDisplayTitle(input.title);
+  const title = shownThreadTitle(input.title, input.resolve);
+  return input.isSubagent ? formatSubagentDisplayTitle(title) : title;
 }
 
 /** The full title, since the row truncates it, with what a click does. */
@@ -362,6 +364,7 @@ function RemoteSubagentRow(props: {
   const title = relationshipThreadTitle({
     title: childTitle ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
     isSubagent: true,
+    resolve: m,
   });
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   const trigger = useSideThreadTrigger();
@@ -439,6 +442,7 @@ function DelegatedFromRow(props: {
   readonly anyInstanceBadge: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
   const { delegatedFrom } = props;
@@ -449,7 +453,7 @@ function DelegatedFromRow(props: {
   const readParent = useAtomCommand(threadTitlesRead);
   const [opening, setOpening] = useState(false);
   const label = environmentLabel ?? props.fallbackLabel;
-  const title = parentTitle ?? delegatedFrom.title;
+  const title = shownThreadTitle(parentTitle ?? delegatedFrom.title, m);
   const opener = useLinkedThreadOpener(props.childRef, { ...parentRef, label: label ?? "" }, title);
   // The parent may have been deleted there since delegation, and the shell can't
   // tell a deleted parent from one this client never loaded, so ask its environment.
@@ -1005,6 +1009,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         agent?.title ??
         threadId,
       isSubagent,
+      resolve: m,
     });
     const childSelection = agent?.origin === "app_owned" ? childThread?.modelSelection : undefined;
     const providerInstanceId =

@@ -1,5 +1,6 @@
 import { getMessages, msg, mSource } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import {
   type EnvironmentThreadShell,
   type PendingSubagentRequest,
@@ -343,7 +344,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: shownThreadTitle(thread.title, m),
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -382,7 +383,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: shownThreadTitle(thread.title, m),
         // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag: windows || macDesktop ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,

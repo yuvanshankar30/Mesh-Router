@@ -285,7 +285,7 @@ export function WorkflowsPage() {
     }
   };
   const serverLabel = allServers
-    ? gt`All servers`
+    ? gt`All computers`
     : (away ??
       environments.find((environment) => environment.environmentId === (environmentId ?? asked))
         ?.label ??
@@ -403,7 +403,7 @@ export function WorkflowsPage() {
                 </SelectTrigger>
                 <SelectPopup>
                   {editing && (allServers || connected.length > 1) ? (
-                    <SelectItem value="">{gt`All servers`}</SelectItem>
+                    <SelectItem value="">{gt`All computers`}</SelectItem>
                   ) : null}
                   {connected.map((environment) => (
                     <SelectItem key={environment.environmentId} value={environment.environmentId}>

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
@@ -16,7 +17,7 @@ import { type ThreadIssueLink, threadIssueKeysEqual } from "@t3tools/contracts/i
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { useProjects } from "~/state/entities";
@@ -109,6 +110,7 @@ export function ThreadLinkPicker({
   onSelect: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const threads = useAtomValue(threadLinkPickerThreadsAtomFamily(environmentId));
   const projects = useProjects();
   const otherEnvironmentIds = useConnectedEnvironmentIds().filter((id) => id !== environmentId);
@@ -127,7 +129,7 @@ export function ThreadLinkPicker({
     projectNames.get(scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId)));
   const matches = threadLinkMatcher(query);
   const { candidates, matchesElsewhere } = threadLinkCandidates(threads, environmentId, (thread) =>
-    matches(`${thread.title} ${projectNameFor(thread) ?? ""}`),
+    matches(`${shownThreadTitle(thread.title, m)} ${projectNameFor(thread) ?? ""}`),
   );
   const notice = threadLinkPickerNotice({
     localPending: localSearch.isPending,
@@ -164,6 +166,7 @@ export function ThreadLinkPicker({
         ) : (
           candidates.map((thread) => {
             const linked = isLinked(thread);
+            const title = shownThreadTitle(thread.title, m);
             const projectName = projectNameFor(thread);
             return (
               <CommandItem
@@ -175,8 +178,8 @@ export function ThreadLinkPicker({
                 <PickerRowContent
                   icon={<MessageSquareIcon aria-hidden className="size-4 shrink-0" />}
                   title={
-                    <span className="truncate" dir={textDirection(thread.title)}>
-                      {thread.title || gt`Untitled chat`}
+                    <span className="truncate" dir={textDirection(title)}>
+                      {title || gt`Untitled chat`}
                     </span>
                   }
                   description={

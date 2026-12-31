@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -245,7 +246,7 @@ export default function SideThreadPane(props: {
       const confirmed = await settlePromise(() =>
         api.dialogs.confirm(
           [
-            gt`Delete side chat "${{ title: shell.title }}"?`,
+            gt`Delete side chat "${{ title: shownThreadTitle(shell.title, m) }}"?`,
             gt`This permanently clears its chat history.`,
           ].join("\n"),
           { variant: "destructive" },
@@ -356,7 +357,7 @@ export default function SideThreadPane(props: {
         ? gt`Side chat`
         : gt`Subagent`
       : isSideChat
-        ? thread.title
+        ? shownThreadTitle(thread.title, m)
         : formatSubagentDisplayTitle(thread.title);
 
   return (

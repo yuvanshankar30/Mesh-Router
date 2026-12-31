@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "./operations/threadTitle.ts";
 import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
@@ -35,7 +36,7 @@ export function threadChipCopyTarget(
   return {
     kind: "thread",
     value: hostedThreadLink(threadRef, hostedAppUrl),
-    description: record.title,
+    description: shownThreadTitle(record.title, resolve),
     fragment: { version: 1, source: { environmentId: threadRef.environmentId }, records: [record] },
     clipboardTarget: "thread",
     successTitle: resolve(msg("Chat copied")),

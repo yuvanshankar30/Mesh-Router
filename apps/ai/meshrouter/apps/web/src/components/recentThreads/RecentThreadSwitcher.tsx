@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -14,7 +15,7 @@ import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { use, useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -359,8 +360,10 @@ function RecentThreadRow(props: {
   const { threadKey, index, view, dispatch } = props;
   const thread = useQuietThreadShell(parseScopedThreadKey(threadKey));
   const gt = useGT();
+  const m = useMessages();
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   if (thread === null || thread.archivedAt !== null) return null;
+  const title = shownThreadTitle(thread.title, m);
   const current = index === 0 && !view.open.covered;
   const selected = index === view.open.highlight;
   const projectKey = `${thread.environmentId}:${thread.projectId}`;
@@ -373,7 +376,7 @@ function RecentThreadRow(props: {
     gt,
   );
   const spoken = [
-    thread.title,
+    title,
     project?.title,
     environmentLabel,
     topStatus?.label,
@@ -407,8 +410,8 @@ function RecentThreadRow(props: {
       ) : null}
       <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
         <span className="flex h-5 min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate font-medium" dir={textDirection(thread.title)}>
-            {thread.title}
+          <span className="min-w-0 flex-1 truncate font-medium" dir={textDirection(title)}>
+            {title}
           </span>
           <span className="flex shrink-0 items-center text-muted-foreground text-xs tabular-nums">
             {topStatus ? (

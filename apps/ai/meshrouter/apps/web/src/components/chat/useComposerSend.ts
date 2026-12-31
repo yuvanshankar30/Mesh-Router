@@ -1,5 +1,6 @@
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import {
@@ -694,10 +695,10 @@ export function useComposerSend(input: ComposerSendInput) {
           description:
             owner === null
               ? m(
-                  msg`This computer's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its computer to send.`,
+                  msg`This computer's agent can't read "${{ title: shownThreadTitle(strandedThread.title, m) }}". Remove it, or switch back to its computer to send.`,
                 )
               : m(
-                  msg`This computer's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
+                  msg`This computer's agent can't read "${{ title: shownThreadTitle(strandedThread.title, m) }}". Remove it, or switch back to ${{ owner }} to send.`,
                 ),
         }),
       );

@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
@@ -1840,7 +1841,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   // The ref write stops the compiler memoizing this, and every row receives it.
-  const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
+  const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, stored: string) => {
+    const title = shownThreadTitle(stored, messages);
     if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
     setRenamingThreadRef(threadRef);
     setRenamingTitle(title);
@@ -2228,7 +2230,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return false;
       }
       moveThreadContextDragGhost(point, {
-        title: folderMove.thread.title.trim() || gt`Chat`,
+        title: shownThreadTitle(folderMove.thread.title.trim(), messages) || gt`Chat`,
         count: 1,
       });
       return true;
@@ -2239,7 +2241,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const threadRef = parseScopedThreadKey(dragKey);
     const title =
       groupDragThreads(dragKey)[0]?.group?.name ||
-      (threadRef && readThreadShell(threadRef)?.title.trim()) ||
+      shownThreadTitle((threadRef && readThreadShell(threadRef)?.title.trim()) || "", messages) ||
       gt`Chat`;
     moveThreadContextDragGhost(point, { title, count: threads.length });
     return true;
@@ -3557,7 +3559,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add({
                 type: "success",
                 title: gt`Project created`,
-                description: thread.title,
+                description: shownThreadTitle(thread.title, messages),
               });
             } else if (!isAtomCommandInterrupted(result)) {
               const error = squashAtomCommandFailure(result);
@@ -3629,7 +3631,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "archive": {
             if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt`Archive chat "${{ title: thread.title }}"?`),
+                api.dialogs.confirm(
+                  gt`Archive chat "${{ title: shownThreadTitle(thread.title, messages) }}"?`,
+                ),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
             }
@@ -3659,7 +3663,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(
                   [
-                    gt`Delete chat "${{ title: thread.title }}"?`,
+                    gt`Delete chat "${{ title: shownThreadTitle(thread.title, messages) }}"?`,
                     gt`This permanently clears chat history for this chat.`,
                   ].join("\n"),
                   { variant: "destructive" },

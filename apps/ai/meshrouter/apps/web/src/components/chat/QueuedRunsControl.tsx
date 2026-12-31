@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -619,8 +620,11 @@ function QueuedMessage(props: {
     attribution === "agent" && props.message ? messageSenderReference(props.message) : null;
   const senderRef = sender === null ? null : threadReferenceRef(sender, props.environmentId);
   const [expanded, setExpanded] = useState(false);
+  const m = useMessages();
   const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
-  const senderTitle = useThreadTitle(senderRef, props.environmentId) || sender?.title?.trim();
+  const senderTitle =
+    useThreadTitle(senderRef, props.environmentId) ||
+    shownThreadTitle(sender?.title?.trim() ?? "", m);
   const summaryText =
     attribution === "automation" || attribution === "agent"
       ? assistantCitationsToPlainText(props.previewText).trim()

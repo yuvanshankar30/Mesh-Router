@@ -17,6 +17,8 @@ function deferred<T>() {
 const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
+  title: "Thread",
+  questions: [] as string[],
   running: false,
   latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
   completed: deferred<void>(),
@@ -66,7 +68,7 @@ vi.mock("../state/entities", () => ({
     id: "thread",
     environmentId: "secondary",
     projectId: "project",
-    title: "Thread",
+    title: state.title,
     branch: "main",
     worktreePath: null,
     lineage: { relationshipToParent: null },
@@ -111,7 +113,8 @@ vi.mock("../localApi", () => ({
   readLocalApi: () => ({
     contextMenu: { show: state.show, close: () => {} },
     dialogs: {
-      confirm: async () => {
+      confirm: async (question: string) => {
+        state.questions.push(question);
         recordEffect("confirm");
         return false;
       },
@@ -202,11 +205,26 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
 beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
+  state.title = "Thread";
+  state.questions = [];
   state.running = false;
   state.latestRun = null;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
 });
+
+it.each(["archive", "delete"] as const)(
+  "asks to %s a chat without a title as a new chat",
+  async (action) => {
+    state.granted.add("secondary");
+    // The stored title stays: the server knows by it that the chat still needs one.
+    state.title = "New thread";
+    state.show.mockResolvedValue(action);
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.questions[0]).toContain('chat "New chat"?');
+  },
+);
 
 describe("thread menu permissions", () => {
   it.each(["delete"] as const)("%s rechecks after the native menu closes", async (action) => {

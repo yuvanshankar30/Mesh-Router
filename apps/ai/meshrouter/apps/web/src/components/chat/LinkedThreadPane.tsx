@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { isLinkedThreadWorking, linkedThreadFailure } from "@t3tools/client-runtime/linked-thread";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -184,7 +185,7 @@ export function LinkedThread(props: {
     >
       {props.renderHeader?.(
         linkedThreadTitle(
-          { title: projection?.thread.title || surface.title },
+          { title: shownThreadTitle(projection?.thread.title || surface.title || "", m) },
           gt`Chat on ${{ label }}`,
         ),
       )}

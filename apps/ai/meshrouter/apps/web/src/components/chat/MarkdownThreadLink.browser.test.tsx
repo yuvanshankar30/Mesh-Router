@@ -236,6 +236,13 @@ it("resolves an unloaded thread with its icon and the correct destination", asyn
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/environment/older-thread"),
   );
+  await act(() =>
+    registry.set(
+      reply,
+      AsyncResult.success({ [threadId]: { title: "New thread", projectId: null } }),
+    ),
+  );
+  await expect.element(screen.getByRole("link", { name: "Chat, New chat" })).toBeVisible();
   await act(() => registry.set(reply, AsyncResult.success({})));
   await expect.element(screen.getByText("Chat no longer available", { exact: true })).toBeVisible();
 });

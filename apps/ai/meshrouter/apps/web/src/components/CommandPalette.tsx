@@ -3636,7 +3636,7 @@ function OpenCommandPaletteDialog(props: {
           stackedThreadToast({
             type: "error",
             title: gt`Could not add WSL project`,
-            description: gt`Start the matching WSL backend, then choose the folder again.`,
+            description: gt`Start MeshRouter in that WSL system, then choose the folder again.`,
           }),
         );
         return;

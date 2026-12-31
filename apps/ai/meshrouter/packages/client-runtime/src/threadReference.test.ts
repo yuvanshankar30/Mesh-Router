@@ -41,6 +41,12 @@ describe("resolveThreadReferenceCopyTarget", () => {
     });
   });
 
+  it("names a chat without a title as a new chat and keeps its stored title in the chip", () => {
+    const target = resolveThreadReferenceCopyTarget({ ...thread, title: "New thread" });
+    expect(target?.description).toBe("New chat");
+    expect(target?.fragment?.records[0]).toMatchObject({ title: "New thread" });
+  });
+
   it("copies a thread chip that pastes back as the same thread on its machine", () => {
     const target = resolveThreadReferenceCopyTarget({ ...thread, linkedPullRequestUrl: null });
 
