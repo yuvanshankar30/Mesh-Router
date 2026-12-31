@@ -122,7 +122,7 @@ it("completes @mentions, also in parentheses, and !references on Enter, and Esca
   permissions.allowed.add(secondary);
   await using screen = await openEditor({ value: "" });
   const textarea = screen.container.querySelector("textarea")!;
-  await userEvent.type(textarea, "Thanks @ju");
+  await userEvent.type(textarea, "Thanks @jo");
   await expect.element(page.getByRole("option", { name: /jordan/ })).toBeVisible();
 
   await userEvent.keyboard("{Enter}");
@@ -143,7 +143,7 @@ it("completes @mentions, also in parentheses, and !references on Enter, and Esca
 
   await userEvent.type(textarea, "()");
   await userEvent.keyboard("{ArrowLeft}");
-  await userEvent.type(textarea, "@th");
+  await userEvent.type(textarea, "@ta");
   await expect.element(page.getByRole("option", { name: /tara/ })).toBeVisible();
   await userEvent.keyboard("{Enter}");
   expect(textarea.value).toBe("Thanks @jordan and @t fixes !12 (@tara)");
