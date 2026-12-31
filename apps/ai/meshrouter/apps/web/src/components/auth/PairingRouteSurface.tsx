@@ -5,7 +5,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
+import { noComputerAnswered, usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
@@ -325,6 +325,10 @@ export function HostedPairingRouteSurface() {
 }
 
 function errorMessageFromUnknown(error: unknown, m: M): string {
+  if (noComputerAnswered(error)) {
+    console.warn("Could not add a computer.", error);
+    return m(msg("Couldn't add that computer. Check that it is on and reachable."));
+  }
   const detail = errorDisplayMessage(error, m);
   if (detail !== null) return detail;
 

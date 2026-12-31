@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { act, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ComputersView, pairingLinkProblem } from "./AddComputerDialog";
 import { ConnectComputerButton } from "./ConnectComputerButton";
@@ -74,6 +74,25 @@ describe("Connect a phone", () => {
     await expect.element(page.getByRole("img", { name: "QR code" })).toBeVisible();
     expect(qrPath()).toBe(qrCodePath("http://192.168.1.20:3773/pair#token=CODE2", "M", 2).path);
     expect(minted).toBe(2);
+  });
+
+  it("takes the code away when it stops working, and makes a new one", async () => {
+    using _timers = fakeTimers({ now: 0 });
+    const endpoints = [{ kind: "lan", httpBaseUrl: "http://192.168.1.20:3773/" }] as const;
+    let minted = 0;
+    const createCredential = async () => `CODE${++minted}`;
+    await using _screen = await render(phoneView({ endpoints, createCredential }));
+    await vi.waitFor(() => expect(qrPath()).toBeDefined());
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
+    expect(page.getByText("The code expired.").query()).not.toBeNull();
+
+    (page.getByRole("button", { name: "New code" }).element() as HTMLElement).click();
+    await vi.waitFor(() =>
+      expect(qrPath()).toBe(qrCodePath("http://192.168.1.20:3773/pair#token=CODE2", "M", 2).path),
+    );
   });
 
   it("says how to let phones in when no address is reachable, and makes no link", async () => {

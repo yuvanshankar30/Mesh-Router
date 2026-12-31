@@ -1,5 +1,6 @@
 import {
   type ConnectionOnboarding,
+  ConnectionTransientError,
   type ListedComputerError,
   pairAskingFirst,
 } from "@t3tools/client-runtime/connection";
@@ -8,6 +9,16 @@ import { useGT, useMessages } from "gt-react";
 import { requestConfirmDialog } from "../confirmDialog";
 import { useAtomCommand } from "../state/use-atom-command";
 import { connectPairing } from "./onboarding";
+
+/**
+ * Whether nothing usable answered at the address. The error then names the address and the technical
+ * cause, which belong in the browser's log and not on the page.
+ */
+export function noComputerAnswered(error: unknown): boolean {
+  if (!(error instanceof ConnectionTransientError) || error.failureCause !== undefined) return false;
+  const { reason } = error;
+  return reason === "network" || reason === "timeout" || reason === "remote-unavailable";
+}
 
 /**
  * Pairs with an address the person gave, asking before it takes over a computer the website lists.
