@@ -67,8 +67,8 @@ struct HomeView: View {
             }
             .refreshable { await model.refresh() }
             // A computer removed on the iPhone takes its open chat with it.
-            .onChange(of: model.home.computers.map(\.id)) { _, ids in
-                path.removeAll { !ids.contains($0.computer) }
+            .onChange(of: model.known) { _, known in
+                path.removeAll { !known.contains($0.computer) }
             }
             .navigationDestination(for: ChatLink.self) { ChatView(link: $0) }
             .sheet(isPresented: $starting, onDismiss: model.promptClosed) {

@@ -8,12 +8,14 @@ shared dictation engine when it has the person's Groq key.
 
 - `Gate.swift`: the calls, and the website's gate. `Direct.swift`: the same calls to a computer
   itself, and the list of those computers. `Model.swift` asks all of them at once and joins the
-  lists. `PhoneLink.swift`: sign-in, the computers, and the dictation key and settings, through the
+  lists. A computer that both name (they have a chat in common) shows once, by the way that works. `PhoneLink.swift`: sign-in, the computers, and the dictation key and settings, through the
   iPhone app (`apps/mobile/modules/meshrouter-watch`). `Recorder.swift` and `PromptView.swift`:
   voice. `Dictation.swift`: the Watch's copy of the key and settings, the tone name and plain-words
   notice on the prompt screen, and the shared engine with a key or the gate without one.
 - The iPhone makes a separate key for the Watch on each computer added by address. It may only read
-  chats and work in them, and shows there as "Apple Watch" under the connected devices. The list
+  chats and work in them, and shows there as "Apple Watch" under the connected devices. Removed there,
+  it stays removed: the iPhone makes a new one only after the computer is removed on it and added
+  again. One that ends soon is renewed, and the old one runs out by itself. The list
   with the keys comes over Apple's link to the iPhone, never in the application context, and is kept
   in the Watch's Keychain, for that Watch only. The Watch asks for it when the app becomes active and
   when the iPhone comes into reach. No answer, or an unreadable one, keeps what is there.

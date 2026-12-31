@@ -13,6 +13,8 @@ enum PhoneComputers {
   /// The parts the Watch needs. The session and its end stay here.
   nonisolated private struct Computer: Codable {
     let id, label, address, key: String
+    /// The Watch was removed on that computer.
+    let removed: Bool?
   }
 
   nonisolated static func isRequest(_ message: [String: Any]) -> Bool {

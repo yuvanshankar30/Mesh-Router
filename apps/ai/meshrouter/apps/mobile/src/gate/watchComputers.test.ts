@@ -248,25 +248,57 @@ describe("the Watch's own keys", () => {
     expect(mocks.list).toBe(saved);
   });
 
-  it("renews one that ends within 10 days, then ends the old one", async () => {
+  it("renews one that ends within 10 days, and lets the old one run out", async () => {
     lifetime = 9 * DAY;
     await launch([studio]);
     await vi.waitFor(() => expect(list()).toHaveLength(1));
     lifetime = 30 * DAY;
     mocks.appState!("active");
     await vi.waitFor(() => expect(list()[0]!.key).toBe("key-2"));
-    await vi.waitFor(() =>
-      expect(mocks.revoked).toEqual([{ from: `${studio.address}/`, sessionId: "session-1" }]),
-    );
+    await settled();
+    // A Watch away from the iPhone still uses it.
+    expect(mocks.revoked).toEqual([]);
     expect(list()).toHaveLength(1);
+    app.show([]);
+    expect(mocks.revoked.map((one) => one.sessionId)).toEqual(["session-2", "session-1"]);
   });
 
-  it("replaces one that the computer refuses, once the app is opened", async () => {
+  it("makes no new one after a person removed it on the computer, until it is added again", async () => {
     await launch([studio]);
     await vi.waitFor(() => expect(list()).toHaveLength(1));
     sessions.clear();
     mocks.appState!("active");
+    await vi.waitFor(() => expect(list()[0]).toMatchObject({ id: "a", key: "", removed: true }));
+    mocks.appState!("active");
+    app.show([{ ...studio, address: "http://192.0.2.9:3773" }]);
+    await settled();
+    expect(mocks.minted).toHaveLength(1);
+    app.show([]);
+    app.show([studio]);
     await vi.waitFor(() => expect(list()[0]!.key).toBe("key-2"));
+    expect(list()[0]).not.toHaveProperty("removed");
+  });
+
+  it("does not take a key in its last days for a removed one, nor the other way round", async () => {
+    lifetime = 9 * DAY;
+    await launch([studio]);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    lifetime = 30 * DAY;
+    sessions.clear();
+    mocks.appState!("active");
+    await vi.waitFor(() => expect(list()[0]).toMatchObject({ removed: true }));
+    expect(mocks.minted).toHaveLength(1);
+  });
+
+  it("replaces one that ran out", async () => {
+    lifetime = -DAY;
+    await launch([studio]);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    lifetime = 30 * DAY;
+    sessions.clear();
+    mocks.appState!("active");
+    await vi.waitFor(() => expect(list()[0]!.key).toBe("key-2"));
+    expect(list()[0]).not.toHaveProperty("previous");
   });
 
   it("keeps the key of a computer that does not answer", async () => {

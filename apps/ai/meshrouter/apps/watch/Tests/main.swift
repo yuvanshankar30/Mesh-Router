@@ -138,7 +138,8 @@ nonisolated final class FakeGate: URLProtocol, @unchecked Sendable {
     }
 
     private func answer(_ status: Int, _ text: String) {
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let type = text.hasPrefix("<") ? "text/html; charset=utf-8" : "application/json"
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": type])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(text.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -1183,6 +1184,8 @@ check(mine.phase == .ready && mine.home.computers.first?.threads.first?.title ==
 for (reply, words) in [
     (Reply.answer(401, #"{"error":"computer_token"}"#), "Open MeshRouter on your iPhone to connect Studio again."),
     (.answer(404, "Not Found"), "Update MeshRouter on Studio first."),
+    // What a version from before the Watch's calls says: its web page.
+    (.answer(200, "<!doctype html>"), "Update MeshRouter on Studio first."),
     (.lost(.cannotConnectToHost), "Studio isn't answering."),
     (.answer(502, "<html>"), "Studio isn't answering."),
 ] {
@@ -1212,6 +1215,27 @@ expectOwn(["\(studioHost) home": .first(.answer(401, #"{"error":"computer_token"
 await mine.refresh()
 check(mine.notes.isEmpty && ownVault.read() == [renewed], "a renewed key is taken at once")
 check(requests(to: studioHost).map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer key-s", "Bearer key-s2"], "and used")
+
+// Removed on the computer: the iPhone passes that on and makes no new key by itself.
+_ = try? await mine.chat("t1", on: "env-s")
+var ended = renewed
+ended.key = ""
+ended.removed = true
+let endedList = PhoneComputers.Saved.list(Data(#"[{"id":"env-s","label":"Studio","address":"http://192.0.2.7:3773","key":"","sessionId":"s","ends":"x","removed":true}]"#.utf8))
+check(DirectComputer.list(in: PhoneComputers.answer(endedList)) == [ended], "the iPhone says that the Watch was removed")
+PhoneLink.shared.computersReply = [ended]
+expectOwn(["\(studioHost) home": .answer(401, #"{"error":"computer_token"}"#)])
+await mine.refresh()
+check(mine.notes == ["This Watch was removed from Studio. To connect it again, remove Studio on your iPhone, then add it."], "it says how to get it back")
+check(mine.home.computers[0].threads.isEmpty && mine.knownChat("t1", on: "env-s") == nil, "its chats leave the Watch")
+let asksWhenRemoved = PhoneLink.shared.computerAsks
+expectOwn([:])
+await mine.refresh()
+check(requests(to: studioHost).isEmpty && PhoneLink.shared.computerAsks == asksWhenRemoved, "and nobody is asked again")
+PhoneLink.shared.computersReply = [renewed]
+expectOwn(["\(studioHost) home": studioHome])
+await mine.syncComputers()
+check(mine.notes.isEmpty && mine.home.computers[0].threads.count == 1, "added again, it is back")
 
 // One slow computer does not hold the others, and its answer still counts.
 PhoneLink.shared.computersReply = [renewed, handed[1]]
@@ -1283,7 +1307,7 @@ let bothDictation = Dictation(
     store: DictationStore(folder: folder, suite: suite, vault: bothKey), engine: engine, gate: gate,
     recording: recording, signedOut: false)
 let both = Model(gate: gate, direct: direct(bothVault), store: bothStore, dictation: bothDictation)
-func expectBoth(_ website: [String: Reply], studio: Reply = studioHome) {
+func expectBoth(_ website: [String: Reply], studio: Reply = .answer(200, ownHome("env-s", "Studio", chat: "t5"))) {
     expect(website)
     FakeGate.lock.withLock { FakeGate.replies["\(studioHost)/api/watch/home"] = studio }
 }
@@ -1305,6 +1329,22 @@ check(requests(to: "meshrouter.test").allSatisfy { $0.value(forHTTPHeaderField: 
 FakeGate.lock.withLock { FakeGate.replies["/gate/watch/thread"] = .answer(200, chatJSON) }
 _ = try await both.chat("t1", on: "mac")
 check(sent().last?.path == "watch/thread" && requests(to: "meshrouter.test").count == 4, "the website's chat comes from the website")
+
+// The same computer by both ways shows once. The way that works is the one that shows.
+expectBoth(["watch/home": .answer(200, homeJSON)], studio: studioHome)
+await both.refresh()
+check(both.home.computers.map(\.id) == ["env-s"], "one computer, asked by the Watch itself")
+check(both.known == ["mac", "env-s"], "a chat open through the website stays open")
+expectBoth(["watch/home": .answer(200, homeJSON)], studio: .lost(.cannotConnectToHost))
+await both.refresh()
+check(both.home.computers.map(\.id) == ["mac"] && both.notes.isEmpty, "through the website while only that works")
+expectBoth(["watch/home": .lost(.notConnectedToInternet)], studio: .lost(.cannotConnectToHost))
+await both.refresh()
+check(both.home.computers.map(\.id) == ["env-s"], "and once with neither")
+expectBoth(["watch/home": .answer(200, homeJSON)])
+await both.refresh()
+check(both.home.computers.map(\.id) == ["mac", "env-s"], "two computers stay two")
+
 expectBoth(["watch/home": .lost(.notConnectedToInternet)], studio: .answer(401, "{}"))
 PhoneLink.shared.computersReply = nil
 await both.refresh()

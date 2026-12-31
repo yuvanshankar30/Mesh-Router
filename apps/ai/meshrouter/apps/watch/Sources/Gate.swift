@@ -48,6 +48,7 @@ struct Home: Codable, Equatable {
             case "token": "The gate's key for \(computer.name) is wrong or expired. Issue a new one on that computer."
             case "slow": "\(computer.name) isn't answering."
             case "key": GateError.needsPhone(computer.name).message
+            case "removed": "This Watch was removed from \(computer.name). To connect it again, remove \(computer.name) on your iPhone, then add it."
             case "old": "Update MeshRouter on \(computer.name) first."
             default: "\(computer.name) is off."
             }
@@ -65,12 +66,18 @@ struct Computer: Codable, Equatable, Identifiable {
     var label: String? = nil
     var online: Bool
     /// "token" when the computer answers but refuses the gate's key, "slow" when it did not answer in time.
-    /// For one the Watch asks itself: "key" when it refuses the Watch's key, "old" when it can't answer a Watch.
+    /// For one the Watch asks itself: "key" when it refuses the Watch's key, "removed" when someone removed the
+    /// Watch there, "old" when it can't answer a Watch.
     var problem: String?
     var projects: [Project]
     var threads: [ChatSummary]
 
     var isSlow: Bool { problem == "slow" }
+    /// Whether both are one computer, asked in two ways. No two computers have the same chat.
+    func isSame(as other: Computer) -> Bool {
+        let chats = Set(threads.map(\.id))
+        return other.threads.contains { chats.contains($0.id) }
+    }
     /// Whether a new chat can be tried there. A slow computer often answers the next time.
     var canStart: Bool { online || (isSlow && !projects.isEmpty) }
     var name: String { label ?? id }

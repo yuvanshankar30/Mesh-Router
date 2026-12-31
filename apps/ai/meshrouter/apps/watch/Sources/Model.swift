@@ -67,8 +67,17 @@ final class Model {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
     }
 
-    /// The website's computers, then the others by name.
-    var home: Home { Home(computers: listed.computers + answered.computers) }
+    /// The website's computers, then the others by name. One that is both shows once: asked by the Watch
+    /// itself, or through the website while only that way works.
+    var home: Home {
+        let websiteWorks = website == .signedIn && problem == nil
+        let own = answered.computers.filter { one in
+            one.online || !websiteWorks || !listed.computers.contains { $0.online && $0.isSame(as: one) }
+        }
+        return Home(computers: listed.computers.filter { one in !own.contains { $0.isSame(as: one) } } + own)
+    }
+    /// Every computer that can be asked, also by the way that `home` leaves out. An open chat may use it.
+    var known: Set<String> { Set(listed.computers.map(\.id) + direct.map(\.id)) }
     /// What went wrong with the website, or with the Watch's own connection.
     private(set) var problem: String?
     /// What the list says above the chats.
@@ -198,11 +207,7 @@ final class Model {
         let gone = direct.map(\.id).filter { id in !list.contains { $0.id == id } }
         direct = list
         own.vault.save(list)
-        for id in gone {
-            answers[id] = nil
-            accountLists[id] = nil
-            chats = chats.filter { !$0.key.hasPrefix(id + " ") }
-        }
+        for id in gone { forgetAnswers(of: id) }
         if !gone.isEmpty {
             saveAnswers()
             forgetChoices { key in gone.contains { isChoice(key, on: $0) } }
@@ -210,7 +215,19 @@ final class Model {
         if list.isEmpty, hasWebsite, website == .signedOut { dictation?.signOut() }
     }
 
+    private func forgetAnswers(of id: String) {
+        answers[id] = nil
+        accountLists[id] = nil
+        chats = chats.filter { !$0.key.hasPrefix(id + " ") }
+    }
+
     private func refresh(_ computer: DirectComputer) async {
+        // It would only refuse. What it said before goes too: the Watch may not be its owner's any more.
+        if computer.removed == true {
+            forgetAnswers(of: computer.id)
+            place(computer, problem: "removed")
+            return saveAnswers()
+        }
         let clock = Task {
             try await Task.sleep(for: patience)
             place(computer, problem: "slow")

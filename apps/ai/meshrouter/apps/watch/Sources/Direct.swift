@@ -7,6 +7,8 @@ nonisolated struct DirectComputer: Codable, Equatable, Identifiable, Sendable {
     var label: String
     var address: String
     var key: String
+    /// Someone removed this Watch on that computer, so it has no key until the iPhone adds it again.
+    var removed: Bool? = nil
 
     /// The list in the iPhone's answer, which may be empty. Nil for anything else, such as an unreadable
     /// Keychain there or an older iPhone app's empty answer: the Watch then keeps what it has.
@@ -118,10 +120,14 @@ final class Direct {
                 throw GateError.refused("computer_slow")
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if (200..<300).contains(status) { return data }
+            if (200..<300).contains(status) {
+                // One without these calls yet answers with its web page.
+                guard response.mimeType == "application/json" else { throw GateError.refused("old_computer") }
+                return data
+            }
             if status == 401 { throw GateError.needsPhone(computer.label) }
             let code = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? ""
-            // It has none of these calls yet.
+            // Without a web page it has nothing there.
             throw GateError.refused(status == 404 && code.isEmpty ? "old_computer" : code)
         }
     }

@@ -34,6 +34,10 @@ interface WatchComputer {
   readonly key: string;
   readonly sessionId: string;
   readonly ends: string;
+  /** The key before this one, which a Watch out of the iPhone's reach still uses until it ends. */
+  readonly previous?: string;
+  /** Someone removed "Apple Watch" on that computer. No new key until the computer is added again. */
+  readonly removed?: true;
 }
 
 interface WatchLink {
@@ -192,6 +196,10 @@ export function installWatchComputers(): () => void {
         { reportFailure: false },
       );
   };
+  const endAll = (prepared: PreparedConnection | undefined, saved: WatchComputer) => {
+    if (!saved.removed) end(prepared, saved.sessionId);
+    if (saved.previous) end(prepared, saved.previous);
+  };
   const directNow = () => appAtomRegistry.get(directAtom);
 
   /** At once and before anything is asked: a computer removed here goes from the Watch. */
@@ -201,7 +209,7 @@ export function installWatchComputers(): () => void {
     if (!list) return;
     const removed = list.filter(({ id }) => !direct.some((one) => one.id === id));
     if (removed.length > 0 && save(list.filter((one) => !removed.includes(one)))) {
-      for (const { id, sessionId } of removed) end(connections.get(id), sessionId);
+      for (const one of removed) endAll(connections.get(one.id), one);
     }
     for (const id of connections.keys()) {
       if (!direct.some((one) => one.id === id)) {
@@ -211,17 +219,28 @@ export function installWatchComputers(): () => void {
     }
   };
 
+  const markRemoved = (saved: WatchComputer, connection: PreparedConnection) => {
+    const list = read();
+    if (stopped || !list?.some((one) => one.id === saved.id && one.key === saved.key)) return;
+    const { previous: _, ...rest } = saved;
+    const marked: WatchComputer = { ...rest, key: "", removed: true };
+    if (save(list.map((one) => (one.id === saved.id ? marked : one))) && saved.previous)
+      end(connection, saved.previous);
+  };
+
   const update = async (id: EnvironmentId, label: string, connection: PreparedConnection) => {
     const address = watchAddress(connection);
     const saved = read()?.find((one) => one.id === id);
-    if (address === null) return;
-    let stale = !saved || Date.parse(saved.ends) - Date.now() < RENEW_BEFORE_MS;
-    if (saved && !stale && !accepted.has(id)) {
+    if (address === null || saved?.removed) return;
+    const left = saved ? Date.parse(saved.ends) - Date.now() : 0;
+    if (saved && left > 0 && !accepted.has(id)) {
       const refused = await isRefused(address, saved.key);
       if (refused === false) accepted.add(id);
-      stale = refused === true;
+      // Before its last day only a person ends a key. Making another would undo that.
+      if (refused === true) return markRemoved(saved, connection);
     }
-    const made = stale ? await makeKey(id, address) : null;
+    const renew = left <= 0 || (left < RENEW_BEFORE_MS && accepted.has(id));
+    const made = renew ? await makeKey(id, address) : null;
     // Read again: the computer or the list may have changed while it was asked.
     const list = read();
     const still = directNow()?.some((one) => one.id === id) === true;
@@ -229,14 +248,14 @@ export function installWatchComputers(): () => void {
       if (made) end(connection, made.sessionId);
       return;
     }
-    const next = { ...saved, ...made, id, label, address } as WatchComputer;
+    const previous = made && saved && left > 0 ? { previous: saved.sessionId } : null;
+    const next = { ...saved, ...made, ...previous, id, label, address } as WatchComputer;
     if (saved && JSON.stringify(next) === JSON.stringify(saved)) return;
     const others = list.filter((one) => one.id !== id);
     const kept = save([...others, next].sort((a, b) => a.id.localeCompare(b.id)));
     if (!made) return;
     if (!kept) return end(connection, made.sessionId);
     accepted.add(id);
-    if (saved) end(connection, saved.sessionId);
   };
 
   let running = false;
