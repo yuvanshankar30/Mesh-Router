@@ -953,12 +953,13 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     }
   };
 
-  const parentTitle =
+  const storedParentTitle =
     mergeTargetThreadId === null
       ? null
       : isHiddenRelation(mergeTargetThreadId)
         ? null
         : (graph.nodes.get(mergeTargetThreadId)?.thread?.title ?? null);
+  const parentTitle = storedParentTitle && shownThreadTitle(storedParentTitle, m);
 
   const renderRelationshipRow = ({ threadId, edge }: ThreadRelationshipWalkRow) => {
     const node = graph.nodes.get(threadId);
