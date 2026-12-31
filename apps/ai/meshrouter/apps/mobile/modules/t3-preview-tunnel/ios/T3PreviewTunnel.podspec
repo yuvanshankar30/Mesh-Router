@@ -3,7 +3,7 @@ Pod::Spec.new do |s|
   s.version = '1.0.0'
   s.summary = 'Webview whose localhost is another MeshRouter environment.'
   s.description = "Loads an environment's loopback pages on the device through the server's preview tunnel, keeping their localhost origin."
-  s.author = 'T3 Tools'
+  s.author = 'MeshRouter'
   s.homepage = 'https://github.com/yuvanshankar30/Mesh-Router'
   s.platform = :ios, '18.0'
   s.source = { :path => '.' }

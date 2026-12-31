@@ -21,6 +21,8 @@ fi
 app=build/MeshRouter.app
 rm -rf "$app" build/AppIcon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/AppIcon.iconset
+# Code we build on: its licence says the notice travels with every copy.
+cp ../../third-party-licenses/base-code.txt "$app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
 
 xcrun swiftc -j 2 -swift-version 6 -warnings-as-errors -target arm64-apple-macosx15.0 \
   "${flags[@]}" -o "$app/Contents/MacOS/MeshRouter" Sources/*.swift

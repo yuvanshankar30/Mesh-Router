@@ -369,7 +369,7 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
           <MenuSeparator />
           <MenuItem
             className="text-xs text-muted-foreground"
-            render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
+            render={<a href="/third-party-notices.txt" target="_blank" rel="noreferrer noopener" />}
           >
             <T>Open source licenses</T>
           </MenuItem>

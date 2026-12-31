@@ -23,7 +23,7 @@ Nothing. You pay your own model/agent providers. If you set up [your own website
 
 ## Can I fork or redistribute MeshRouter?
 
-Yes. The code has the [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE): keep its copyright lines in every copy.
+Yes. The code has the [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE): keep its copyright line and the third-party notices in every copy.
 
 ## Why is my Claude 5-hour limit draining so fast?
 

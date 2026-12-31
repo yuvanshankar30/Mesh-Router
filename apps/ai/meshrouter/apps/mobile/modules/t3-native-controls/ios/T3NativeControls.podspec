@@ -3,7 +3,7 @@ Pod::Spec.new do |s|
   s.version        = '1.0.0'
   s.summary        = 'Native UIKit controls for MeshRouter mobile.'
   s.description    = 'UIKit-backed controls that match native iOS navigation chrome.'
-  s.author         = 'T3 Tools'
+  s.author         = 'MeshRouter'
   s.homepage       = 'https://github.com/yuvanshankar30/Mesh-Router'
   s.platforms      = {
     :ios => '18.0',

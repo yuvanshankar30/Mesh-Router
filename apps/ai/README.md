@@ -2,7 +2,7 @@
 
 | Folder | What is here |
 |---|---|
-| [`meshrouter/`](meshrouter/) | The app: server, web, Mac, iPhone and Watch. Based on T3 Code ([which version](meshrouter/SNAPSHOT.md)) |
+| [`meshrouter/`](meshrouter/) | The app: server, web, Mac, iPhone and Watch. |
 | [`gate/`](gate/README.md) | The gate: a small Cloudflare program that puts Google sign-in in front of your own website and passes requests to your computers. You only need it for a website |
 | [`ops/`](ops/README.md) | Scripts that keep the server running on a Mac or Windows PC, and that build the iPhone app |
 

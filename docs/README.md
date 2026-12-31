@@ -39,7 +39,6 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 - [What is in each folder](../apps/ai/README.md)
 - [How the sign-in gate works](../apps/ai/gate/README.md)
 - [Test the iPhone app](testing/iphone.md) and [test the Watch app](testing/watch.md) by hand
-- [Bring in updates from the original project](guides/update-from-upstream.md)
 - [Security review for 1.0](security-review.md)
 - [Release a version, or undo one](guides/production.md)
 - [Move a live site from an older private copy](guides/one-copy-plan.md)

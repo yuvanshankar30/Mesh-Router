@@ -88,6 +88,11 @@ export const buildNpmLauncher = Effect.fn("buildNpmLauncher")(function* (input: 
   yield* fs.copyFile(path.join(sourceDir, "t3.mjs"), path.join(stageDir, "bin/t3.mjs"));
   yield* fs.chmod(path.join(stageDir, "bin/t3.mjs"), 0o755);
   yield* fs.copyFile(path.join(sourceDir, "bin.mjs"), path.join(stageDir, "dist/bin.mjs"));
+  // Code we build on: its licence says the notice travels with every copy.
+  yield* fs.copyFile(
+    yield* path.fromFileUrl(new URL("../third-party-licenses/base-code.txt", import.meta.url)),
+    path.join(stageDir, "dist/THIRD_PARTY_NOTICES.txt"),
+  );
   const readme = yield* path.fromFileUrl(new URL("../apps/server/README.md", import.meta.url));
   if (yield* fs.exists(readme)) {
     yield* fs.copyFile(readme, path.join(stageDir, "README.md"));
