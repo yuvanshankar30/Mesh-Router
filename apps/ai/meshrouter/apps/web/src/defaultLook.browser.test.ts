@@ -1,7 +1,7 @@
 import { OLD_THEME_ROSE } from "@meshrouter/contracts/legacyNames";
 import "./index.css";
 
-import { OCEAN_THEME, ROSE_THEME } from "@meshrouter/shared/themePalettes";
+import { OCEAN_THEME } from "@meshrouter/shared/themePalettes";
 import { describe, expect, it } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
@@ -101,7 +101,7 @@ describe.each(["light", "dark"] as const)("default look, %s", (appearance) => {
     expect(token("--ring")).toEqual(rgb(colors.focus));
     expect(spread(token("--primary"))).toBeGreaterThan(12);
     applyThemePalette(OLD_THEME_ROSE, appearance);
-    expect(ROSE_THEME.id).toBe(root.dataset.themeId);
+    expect(root.dataset.themeId).toBe("rose");
     expect(spread(token("--primary"))).toBeGreaterThan(12);
   });
 });
@@ -168,4 +168,14 @@ it("starts with a grey splash accent", () => {
   const accents = [...splash.slice(0, splash.indexOf("};")).matchAll(/accent: "(#\w+)"/g)];
   expect(accents).toHaveLength(2);
   for (const [, accent] of accents) expect(spread(rgb(accent!))).toBeLessThanOrEqual(12);
+});
+
+it("ends a hint too long for its field in dots", () => {
+  using _page = page();
+  const field = document.createElement("input");
+  field.placeholder = "Paste a one-time token or pairing secret";
+  document.body.append(field);
+  expect(getComputedStyle(field).textOverflow).toBe("ellipsis");
+  field.value = "typed";
+  expect(getComputedStyle(field).textOverflow).toBe("clip");
 });

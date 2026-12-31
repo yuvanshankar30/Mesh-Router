@@ -113,6 +113,18 @@ describe("Connect a phone", () => {
     ]) {
       await expect.element(page.getByText(command, { exact: false })).toBeVisible();
     }
+    // A long command goes on in the next line between two words, not inside one.
+    const command = page
+      .getByText("bin.mjs serve --lan", { exact: false })
+      .element() as HTMLElement;
+    const start = command.textContent.lastIndexOf("serve");
+    const word = document.createRange();
+    for (let width = 26; width > 18; width -= 0.5) {
+      command.style.width = `${width}rem`;
+      word.setStart(command.firstChild!, start);
+      word.setEnd(command.firstChild!, start + "serve".length);
+      expect(word.getClientRects()).toHaveLength(1);
+    }
     expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
     expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
     expect(createCredential).not.toHaveBeenCalled();

@@ -1860,6 +1860,11 @@ body {
 /* Lighter default icon stroke. In the base layer so stroke-* utilities still win; any
    CSS beats lucide's stroke-width="2" attribute. */
 @layer base {
+  /* A long hint, as in German on a phone, ends in dots instead of half a letter. */
+  :where(input):placeholder-shown {
+    text-overflow: ellipsis;
+  }
+
   :where(svg.lucide[stroke-width="2"]) {
     stroke-width: 1.75;
   }

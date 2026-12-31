@@ -50,7 +50,7 @@ const TAILSCALE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs pair
 
 function Command({ children }: { children: string }) {
   return (
-    <code className="block rounded-md bg-muted px-2 py-1 font-mono text-xs break-all select-all">
+    <code className="block rounded-md bg-muted px-2 py-1 font-mono text-xs wrap-anywhere select-all">
       {children}
     </code>
   );
