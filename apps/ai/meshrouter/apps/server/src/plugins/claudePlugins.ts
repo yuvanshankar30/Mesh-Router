@@ -34,6 +34,7 @@ import {
   tildePath,
 } from "./pluginAccounts.ts";
 import {
+  dependencyIds,
   folderPluginFiles,
   isRecord,
   parseJson,
@@ -671,6 +672,8 @@ export interface InstalledHere {
   readonly canChange: boolean;
   readonly parts?: ReadonlyArray<PluginPart>;
   readonly asks: boolean;
+  /** The plugins its own files name as needed. */
+  readonly needs?: ReadonlyArray<string>;
   /** The folder it runs from. */
   readonly folder?: string;
 }
@@ -708,6 +711,7 @@ export const listClaudeInstalled = Effect.fn("Plugins.claude.installed")(functio
       canChange,
       ...(inside === undefined && parts.size === 0 ? {} : { parts: [...parts] }),
       asks: plugin.hasUserConfig === true,
+      needs: dependencyIds(inside?.manifest ?? {}, marketplace).filter((id) => id !== undefined),
       ...(folder === undefined ? {} : { folder }),
     });
   }

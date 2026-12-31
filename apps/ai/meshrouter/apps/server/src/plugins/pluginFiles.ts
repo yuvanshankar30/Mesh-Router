@@ -340,20 +340,27 @@ export const readManifest = Effect.fnUntraced(function* (files: PluginFiles, age
 });
 
 /**
- * The plugins this one names as needed, by the agent's own names for them. Claude Code installs
- * them along with it; Codex leaves them out.
+ * The plugins a manifest names as needed, by Claude Code's own names for them, and undefined for
+ * one that can't be read. A name without a marketplace is of the same one.
  */
+export const dependencyIds = (source: Readonly<Record<string, unknown>>, marketplace: string) =>
+  listOf(source.dependencies).map((value) => {
+    if (!(typeof value === "string" || isRecord(value))) return undefined;
+    const [name, from] = (isRecord(value) ? (textOf(value.name) ?? "") : value).split("@");
+    const market = (isRecord(value) ? textOf(value.marketplace) : undefined) ?? (from || undefined);
+    return name ? `${name}@${market ?? marketplace}` : undefined;
+  });
+
+/** The plugins this one needs. Claude Code installs them along with it; Codex leaves them out. */
 function readDependencies(
   draft: Draft,
   sources: ReadonlyArray<Readonly<Record<string, unknown>>>,
   marketplace: string,
 ) {
   const found = new Set<string>();
-  for (const value of sources.flatMap((source) => listOf(source.dependencies))) {
-    const [name, from] = (isRecord(value) ? (textOf(value.name) ?? "") : String(value)).split("@");
-    const market = (isRecord(value) ? textOf(value.marketplace) : undefined) ?? (from || undefined);
-    if (!name || !(typeof value === "string" || isRecord(value))) miss(draft, "dependencies");
-    else found.add(`${name}@${market ?? marketplace}`);
+  for (const id of sources.flatMap((source) => dependencyIds(source, marketplace))) {
+    if (id === undefined) miss(draft, "dependencies");
+    else found.add(id);
   }
   return [...found];
 }
