@@ -9,8 +9,9 @@ nonisolated extension WordEngine {
         let lower = Self.normalized(typed)
         guard !lexicon.excluded(lower) else { return unchanged }
         let snapshot = vocabulary
-        let kept = snapshot.saturated || (snapshot.history[lower]?.count ?? 0) >= 2
         let isPersonal = snapshot.personal[lower] != nil
+        let kept = snapshot.saturated || lexicon.keep.contains(lower)
+            || (snapshot.history[lower]?.count ?? 0) >= (lower == "i" ? 1 : 2)
         let layout = snapshot.keys
         let context = context(before)
         let touches = keys.filter { $0.letter.isLetter }
@@ -24,7 +25,8 @@ nonisolated extension WordEngine {
         var needsCapital = false
         // A name never takes the place of a word in small letters.
         var names = Set<String>()
-        if let fix = lexicon.fix(lower) { best.add(fix, 400) }
+        let fix = lexicon.fix(lower)
+        if let fix { best.add(fix, 400) }
 
         func score(_ word: String, _ weight: Int, cost: Double, isSmallToo: Bool = false) {
             let normalized = word.lowercased()
@@ -53,7 +55,7 @@ nonisolated extension WordEngine {
                     if cost == 0 || !view.isAsIs(i) {
                         let word = view.word(i)
                         if cost > 0, view.isName(i) { names.insert(word) }
-                        score(word, view.weight(i), cost: cost, isSmallToo: view.isSmallToo(i))
+                        score(word, view.weight(i), cost: cost, isSmallToo: view.isSmallToo(i) || view.isName(i))
                     }
                     i += 1
                 }
@@ -62,8 +64,13 @@ nonisolated extension WordEngine {
             lookup(original, 0)
             snapshot.each { entry in
                 if entry.bytes == original {
-                    score(entry.word, entry.weight, cost: 0)
-                } else if original.count >= 3 && Self.oneEdit(original, entry.bytes) {
+                    if entry.lower != lower && !entry.lower.contains("'") {
+                        // Keep a contact's accents in suggestions, even if the plain spelling exists.
+                        best.add(entry.word, 520)
+                    } else {
+                        score(entry.word, entry.weight, cost: 0)
+                    }
+                } else if entry.count != 1 && original.count >= 3 && Self.oneEdit(original, entry.bytes) {
                     score(entry.word, entry.weight, cost: 30)
                 }
             }
@@ -101,7 +108,7 @@ nonisolated extension WordEngine {
                         let drift = hypot(point.x - hit.x, point.y - hit.y) / layout.pitch
                         // Require stronger language evidence for centered hits.
                         let offset = (distance - drift) / max(0.1, gap)
-                        cost = max(1, 9 + 75 * (offset - 0.25)) + (drift < 0.2 ? 30 : 0)
+                        cost = max(1, 9 + 50 * (offset - 0.25)) + (drift < 0.2 ? 9 : 0)
                     }
                     edit[i] = c
                     lookup(edit, cost)
@@ -139,10 +146,36 @@ nonisolated extension WordEngine {
               original.count > 1 || lower == "i" else {
             return TapCorrection(guesses: guesses, replacement: nil)
         }
-        let mixedCase = typed.dropFirst().contains(where: \.isUppercase) && typed != typed.uppercased()
-        // Without its apostrophe a word may be another, so one that has it is only given its capital.
-        let replace = !mixedCase && (!lower.contains("'") || needsCapital) && !(isSmall && names.contains(first.word))
-        return TapCorrection(guesses: guesses, replacement: replace ? first.word : nil)
+        let suggest = TapCorrection(guesses: guesses, replacement: nil)
+        let caps = typed.count > 1 && typed == typed.uppercased()
+        let mixedCase = !caps && typed.dropFirst().contains(where: \.isUppercase)
+        // Only the explicit misspelling table can split a compound or rewrite a long
+        // all-caps word. Short acronyms and mixed-case identifiers stay as typed.
+        let explicitFix = fix != nil && best.items.first?.word == fix
+        guard !mixedCase, !lower.contains("'") || needsCapital,
+              !first.word.contains(" ") || explicitFix,
+              !isSmall || !names.contains(first.word) else { return suggest }
+        let spelling = Self.key(first.word)
+        if caps && (original.count <= 3 || (spelling != original && !explicitFix)) { return suggest }
+        if spelling != original {
+            let familiarTypo = explicitFix || lower == "teh" || lower == "adn"
+            let personal = snapshot.personal[Self.normalized(first.word)] != nil
+            // A capital after another word is much more likely to be a name than a typo.
+            if !caps && typed.first?.isUppercase == true {
+                guard Self.sentenceStart(before), familiarTypo || personal || first.score >= 175 else {
+                    return suggest
+                }
+            }
+            guard aligned || familiarTypo || personal else { return suggest }
+            // The center of the next key is still a possible slip. If several edits
+            // explain the taps equally well, let the person choose from the bar.
+            if !familiarTypo && !personal && guesses.count > 1 && first.score - guesses[1].score < 10 {
+                return suggest
+            }
+            // An English spelling variant is not a mistap.
+            if lower.hasSuffix("iser") && first.word.lowercased().hasSuffix("izer") { return suggest }
+        }
+        return TapCorrection(guesses: guesses, replacement: first.word)
     }
 
     /// "Monday", "iPhone", "I'm". Not "API": a lower-case one may be meant.

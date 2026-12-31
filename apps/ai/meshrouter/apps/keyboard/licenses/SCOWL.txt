@@ -46,6 +46,19 @@ Inflections database, is under the following copyright:
   any associated documentation shall at all times remain with
   Princeton University and LICENSEE agrees to preserve same.
 
+UK Advanced Cryptics Dictionary (UKACD)
+
+  Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.
+
+  The following restriction is placed on the use of this publication:
+  if The UK Advanced Cryptics Dictionary is used in a software package
+  or redistributed in any form, the copyright notice must be
+  prominently displayed and the text of this document must be included
+  verbatim.
+
+  There are no other restrictions: I would like to see the list
+  distributed as widely as possible.
+
 The VarCon package was used to create the American, British, Canadian,
 and Australian word list.  It is under the following copyright:
 

@@ -67,10 +67,10 @@ nonisolated struct Candidates {
         guard typed.first?.isUppercase == true else { return items }
         let caps = typed.count > 1 && typed == typed.uppercased()
         return items.map { guess in
-            // "iPhone" has its capital already.
-            let isMixed = guess.word.dropFirst().contains(where: \.isUppercase)
-            let word = caps ? guess.word.uppercased()
-                : isMixed ? guess.word : guess.word.prefix(1).uppercased() + guess.word.dropFirst()
+            let word: String
+            if caps { word = guess.word.uppercased() }
+            else if guess.word.contains(where: \.isUppercase) { word = guess.word }
+            else { word = guess.word.prefix(1).uppercased() + guess.word.dropFirst() }
             return WordGuess(word: word, score: guess.score)
         }
     }
@@ -90,7 +90,7 @@ nonisolated struct UserWord: Sendable {
         self.word = word
         self.lower = WordEngine.normalized(word)
         self.count = count
-        self.bytes = WordEngine.key(word)
+        self.bytes = WordEngine.key(word.folding(options: .diacriticInsensitive, locale: nil))
     }
 }
 
@@ -98,6 +98,7 @@ nonisolated struct Vocabulary: Sendable {
     var keys = KeyLayout()
     var personal = [String: UserWord]()
     var history = [String: UserWord]()
+    var singletons = [String]() // Normalized keys, oldest first.
     var saturated = false
 
     func each(_ body: (UserWord) -> Void) {
@@ -130,16 +131,40 @@ nonisolated final class WordEngine: @unchecked Sendable {
         return bytes.allSatisfy { (97...122).contains($0) } ? bytes : []
     }
 
+    private func allowed(_ entry: UserWord, learned: Bool) -> Bool {
+        let letters = String(decoding: entry.bytes, as: UTF8.self)
+        return learned ? !lexicon.neverOffer(letters) : !lexicon.excluded(letters)
+    }
+
     func addPersonal(_ words: [String]) {
         lock.withLock {
-            for word in words {
-                // "bill" and "art" stay words. Shift gives the name.
-                if lexicon.isEveryday(Self.key(word)) { continue }
-                guard state.personal.count < 1024 else { break }
-                if let entry = UserWord(word, count: 0), !lexicon.excluded(entry.lower) {
-                    state.personal[entry.lower] = entry
+            for name in words {
+                for part in name.split(whereSeparator: { $0.isWhitespace || "-‐‑".contains($0) }) {
+                    guard state.personal.count < 1024 else { return }
+                    let spelling = part.last == "." ? part.dropLast() : part
+                    // Keep the spelling of everyday words shared by names, such as Bill.
+                    if let entry = UserWord(self.spelling(String(spelling)), count: 0), allowed(entry, learned: false) {
+                        state.personal[entry.lower] = entry
+                    }
                 }
             }
+        }
+    }
+
+    // Do not learn sentence capitalization as part of an ordinary word.
+    private func spelling(_ word: String) -> String {
+        guard word.first?.isUppercase == true, !word.dropFirst().contains(where: \.isUppercase) else {
+            return word
+        }
+        let key = Self.key(word)
+        let lower = Self.normalized(word)
+        return lexicon.read { view in
+            var i = view.boundary(key)
+            while view.matches(i, key) {
+                if view.word(i) == lower { return lower }
+                i += 1
+            }
+            return word
         }
     }
 
@@ -148,16 +173,19 @@ nonisolated final class WordEngine: @unchecked Sendable {
         let key = Self.normalized(word)
         lock.withLock {
             let count = min(10, (state.history[key]?.count ?? 0) + 1)
-            guard let entry = UserWord(word, count: count) else { return }
+            guard let entry = UserWord(spelling(word), count: count), allowed(entry, learned: true) else { return }
             if count == 1 && state.history.count == 4096 {
-                if let old = state.history.first(where: { $0.value.count == 1 }) {
-                    state.history.removeValue(forKey: old.key)
+                if !state.singletons.isEmpty {
+                    let old = state.singletons.removeFirst()
+                    state.history.removeValue(forKey: old)
                 } else {
                     // Never silently start replacing kept spellings after eviction.
                     state.saturated = true
                     return
                 }
             }
+            if count == 1 { state.singletons.append(key) }
+            if count == 2 { state.singletons.removeAll { $0 == key } }
             state.history[key] = entry
         }
     }
@@ -165,36 +193,73 @@ nonisolated final class WordEngine: @unchecked Sendable {
     func forget(_ word: String) {
         let key = Self.normalized(word)
         lock.withLock {
-            state.history.removeValue(forKey: key)
+            if state.history.removeValue(forKey: key) != nil {
+                state.singletons.removeAll { $0 == key }
+                state.saturated = false
+            }
             state.personal.removeValue(forKey: key)
         }
     }
 
-    private nonisolated struct Saved: Codable {
+    private nonisolated struct Saved: Encodable {
         let words: [String: Int]
         let saturated: Bool
+        // Old saves mixed one-time entries into words, with no ordering.
+        let singletons: [String]?
     }
 
     var learned: Data {
         let snapshot = vocabulary
-        let saved = Saved(words: Dictionary(uniqueKeysWithValues: snapshot.history.values.map { ($0.word, $0.count) }),
-                          saturated: snapshot.saturated)
+        var words = [String: Int]()
+        for entry in snapshot.history.values where entry.count > 1 { words[entry.word] = entry.count }
+        let saved = Saved(words: words, saturated: snapshot.saturated,
+                          singletons: snapshot.singletons.compactMap { snapshot.history[$0]?.word })
         return (try? JSONEncoder().encode(saved)) ?? Data()
+    }
+
+    // Decode values independently so one damaged count or spelling cannot erase an undo.
+    private nonisolated struct Item<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(T.self)
+        }
+    }
+
+    private nonisolated struct Restored: Decodable {
+        let words: [String: Item<Int>]
+        let saturated: Bool
+        let singletons: [Item<String>]?
     }
 
     func restore(learned: Data) {
         guard learned.count <= 300_000,
-              let saved = try? JSONDecoder().decode(Saved.self, from: learned),
-              saved.words.count <= 4096 else { return }
+              let saved = try? JSONDecoder().decode(Restored.self, from: learned),
+              saved.words.count + (saved.singletons?.count ?? 0) <= 4096 else { return }
         var history = [String: UserWord]()
+        var singletons = [String]()
+        func restoreWord(_ word: String, count: Int) {
+            guard (1...10).contains(count), word.utf8.count <= 48,
+                  let entry = UserWord(spelling(word), count: count),
+                  allowed(entry, learned: true), history[entry.lower] == nil else { return }
+            history[entry.lower] = entry
+            if count == 1 { singletons.append(entry.lower) }
+        }
         for (word, count) in saved.words {
-            guard (1...10).contains(count), let entry = UserWord(word, count: count) else { return }
-            history[Self.normalized(word)] = entry
+            if let value = count.value { restoreWord(word, count: value) }
+        }
+        for word in saved.singletons ?? [] {
+            if let value = word.value { restoreWord(value, count: 1) }
         }
         lock.withLock {
             state.history = history
-            state.saturated = saved.saturated
+            state.singletons = singletons
+            state.saturated = saved.saturated && history.count == 4096 && singletons.isEmpty
         }
+    }
+
+    static func sentenceStart(_ before: String) -> Bool {
+        guard let last = before.last(where: { !$0.isWhitespace || $0.isNewline }) else { return true }
+        return last.isNewline || ".!?".contains(last)
     }
 
     func context(_ text: String) -> [String] {
@@ -214,7 +279,7 @@ nonisolated final class WordEngine: @unchecked Sendable {
 
     func next(after before: String) -> [WordGuess] {
         let choices = context(before)
-        let result = choices.isEmpty ? lexicon.followers("*") : choices
+        let result = choices.isEmpty && Self.sentenceStart(before) ? lexicon.followers("*") : choices
         return result.prefix(5).enumerated().map { WordGuess(word: $0.element, score: Double(5 - $0.offset)) }
     }
 
@@ -239,8 +304,9 @@ nonisolated final class WordEngine: @unchecked Sendable {
             }
         }
         vocabulary.each { entry in
-            let kept = entry.count > 0 ? 40 : 0
-            if entry.lower.hasPrefix(lower) { best.add(entry.word, Double(entry.weight + kept)) }
+            if entry.lower.hasPrefix(lower) || (!key.isEmpty && !lower.contains("'") && entry.bytes.starts(with: key)) {
+                best.add(entry.word, Double(entry.weight + (entry.count > 0 ? 40 : 0)))
+            }
         }
         return best.cased(prefix)
     }

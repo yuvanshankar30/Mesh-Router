@@ -9,15 +9,15 @@ import sys
 here = Path(__file__).resolve().parent
 output = here.parents[1] / "Resources/Typing/English.bin"
 words = {}
-# A word's flags, as Lexicon.View reads them.
+# Flags read by Lexicon.View.
 AS_IS, NAME, SMALL = 1, 2, 4
-# Keep these out of all indexes. A user may still add them locally.
+# Keep these out of all indexes. Only ordinary profanity can be learned locally.
 exclusions = (here / "excluded.txt").read_text()
 filters = {}
 for row in exclusions.splitlines():
     kind, *items = row.split()
     filters[kind] = items
-excluded = re.compile("|".join(filters["contains"]) + "|^(" + "|".join(filters["exact"]) + ")$")
+excluded = re.compile("|".join(filters["contains"]) + "|^(" + "|".join(filters["exact"] + filters["never"]) + ")$")
 
 
 def add(word, weight):
@@ -63,7 +63,7 @@ plain = {key for key, (_, weight) in base.items() if weight >= tiers[40]}
 # Rarer ones that are English words in small letters too.
 also_small = set(
     "aurora beau corolla corona dale dell docker emery hector jasmine jean manila mastodon paisley piper rowan "
-    "showtime sprite supercharger surrey".split()
+    "san showtime sprite supercharger surrey wifi ides".split()
 )
 
 
@@ -140,7 +140,21 @@ for key, choices in sorted(contexts.items()):
 index = struct.pack(f"<{len(positions) + 1}I", len(contexts), *positions)
 readme = (here.parents[1] / "Sources/Typing/README.md").read_text()
 notices = readme.split("## Notices from Copyright")[1].split("```text")[1].split("```")[0]
+app_notices = (here.parents[1] / "licenses/SCOWL.txt").read_text()
+copyright_text = (source / "Copyright").read_text()
+for start, stop in [("  Copyright 2000", "Alan Beale"), ("  This software and database", "The 40 level"),
+                    ("  Copyright (c) J Ross", "The 95 level"), ("The VarCon package", None)]:
+    block = copyright_text[copyright_text.index(start):]
+    if stop:
+        block = block[:block.index(stop)]
+    if block.strip() not in notices or block.strip() not in app_notices:
+        sys.exit(f"Missing notice starting with {start}")
 credit = "MeshRouter modified SCOWL, wordlist-english 1.2.1" + notices
+# Protect common borrowed words and command names without ranking them as English suggestions.
+keep = sorted(set(read("keep.txt")))
+exclusions += "keep " + " ".join(keep) + "\n"
+if len(exclusions.encode()) >= 8192:
+    sys.exit("Filter table exceeds reader limit")
 tail = index + rows + exclusions.encode() + b"\0" + credit.encode()
 print(len(base), "source spellings,", novel, "modern spellings absent from SCOWL")
 records, letters, groups = bytearray(), bytearray(), [[] for _ in range(26 * 26)]

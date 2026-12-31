@@ -16,9 +16,9 @@ func loadWords() throws -> WordEngine {
 ```
 
 - If loading fails, keep ordinary key entry available. The engine retains the mapped data. It validates byte ranges before queries and decodes individual results on demand.
-- Call `setKeys` after each layout change with all 26 letter frames. Use the same point coordinates for touches. Pass monotonic seconds for swipe samples. Supply the actual hit letter and point for each tap. A missing tap history still allows spelling edits.
+- Call `setKeys` after each layout change with all 26 letter frames. Use the same point coordinates for touches. Pass monotonic seconds for swipe samples. Supply the actual hit letter and point for each tap. Without matching touches, only familiar mistakes, personal suggestions and punctuation or case changes can trigger a replacement.
 - Pass the document text preceding the current word as `before`. Use `complete` while typing and `next` after a boundary. Run `swipe` on lift. Scores rank at most five guesses per query. The caller handles sentence capitalization and swipe shift state.
-- On space use `correct(...).replacement` only if non-nil and the text still matches. Keep the original for undo. Call `learn` on an explicit keep or undo. Two keeps protect a spelling across saves. `forget` removes a personal or learned entry. `addPersonal` imports up to 1,024 words without including them in the saved history.
+- On space use `correct(...).replacement` only if non-nil and the text still matches. Keep the original for undo. Call `learn` on an explicit keep or undo. Two keeps protect a spelling across saves. One undo protects lowercase `i`. `forget` removes a personal or learned entry. `addPersonal` imports up to 1,024 words without including them in the saved history.
 - Keep `learned` private on device and call `restore(learned:)` after loading. It contains readable words and counts. Do not learn from secure fields, log text or send history to a server. History holds up to 4,096 spellings. If all are protected and another is kept, automatic replacement stops to avoid forgetting a choice.
 - Engine calls are nonisolated and thread safe. Use a background queue for decoding, especially swipes. Discard stale results after edits or layout changes.
 
@@ -29,8 +29,10 @@ The included file is a **modified version of SCOWL**, from the English and Ameri
 Credit to Kevin Atkinson and the SCOWL contributors, including Alan Beale for 12Dicts and the Supplement.
 The original distribution's `Copyright` file documents public-domain contributions including MWords and the
 UK English Wordlist With Frequency Classification. This build uses unaccented ASCII spellings, without
-the level 80 or 95 lists. The applicable SCOWL, WordNet, VarCon and Ispell notices below travel inside
-the binary. Preserve these notices in distributed copies and supporting documentation.
+the level 80 or 95 lists. The package cites UKACD for tier 80 and accent information.
+The SCOWL, WordNet, UKACD, VarCon and Ispell notices below travel inside the binary.
+Preserve them in distributed copies and supporting documentation. Display the UKACD notice
+prominently with the app's third-party credits.
 
 From the keyboard folder, point the builder at the extracted npm package folder containing `Copyright`,
 `package.json` and the JSON lists. No npm installation is required.
@@ -46,7 +48,9 @@ two-word contexts. Weights estimate usefulness in messages. They are not measure
 `fixes.txt` lists common misspellings with the words they stand for, also where that is two words (`alot`).
 A name whose small form is an everyday word (`Will`, `Mark`) is not in the list, and an everyday word is never
 replaced by a name.
-Filtering removes unsupported spellings and excludes offensive terms from suggestions unless learned.
+Filtering removes unsupported spellings. An explicit keep can teach ordinary profanity.
+The never-offer list also applies to personal names and restored history. The keep list protects
+borrowed words and technical terms from correction without adding them to the suggestion rankings.
 The file stores letter sequences without apostrophes, original case, apostrophe positions, lookup indexes
 and a sorted context table. Longer contexts take priority. A sentence boundary uses the start row.
 
@@ -54,11 +58,24 @@ and a sorted context table. Longer contexts take priority. A sentence boundary u
 
 The first 500 words were sampled from separately written phone scenarios. Another 100 longer words,
 150 inflected forms, 100 modern terms and 200 less frequent spellings complete the fixed set.
-Commit b5cfe116 freezes the examples before the new ranking. The builder never reads the tests.
+The original examples overlap the hand rankings. The builder never reads the tests.
+A separate group of 100 words must stay outside the hand lists. Some are absent from SCOWL too.
+Another 128 inputs check names, acronyms, borrowed words and code with and without tap positions.
+They include intentionally protected spellings and measure regressions, not unseen vocabulary.
+A second set of 128 words was frozen before merging the code list. All but `readme` remain
+outside the dictionary and hand lists. It measures unfamiliar text at sentence start and in the middle of a sentence.
+Everyday messages measure unwanted edits, successful repairs and wrong replacements separately.
 Two seeds produce target jitter of 7 points per axis, a shared 3-point bias and 1.2-point sample noise
 on a 390-point layout. A stress run uses 11-point target jitter. Mistakes rotate between neighboring
-hits, omissions, extra taps and swaps. Only an actual space replacement counts as fixed. Rare words
-are tested for unwanted changes only. Use `--debug` for misses.
+hits, omissions, extra taps and swaps. Neighbor hits land 51–100% of the distance to the
+other key’s center. The original 51–79% range also runs for both seeds. Ambiguous edits
+stay in the suggestion bar. The first suggestion must be correct for at least 83% of each
+ranked group and 85% combined. The tests report the same targets for automatic replacements
+and enforce separate minimum fixes and maximum wrong replacements for each group and seed
+at both ranges. Only an actual space replacement counts as fixed. Run
+`Tests/typing/typing-test.sh --strict-taps` to require the original 83% and 85% automatic
+replacement targets as well. Four separate bands repeat
+the same 500 cases from border to center. Rare words are tested for unwanted changes only. Use `--debug` for misses.
 
 The test emits Swift 6 SIL for iOS 18 and runs optimized Mac checks. Timings are elapsed milliseconds.
 The ten-letter test averages 100 calls on a 60-point stroke. Mac physical footprint deltas include the
@@ -112,6 +129,19 @@ Inflections database, is under the following copyright:
   and/or database.  Title to copyright in this software, database and
   any associated documentation shall at all times remain with
   Princeton University and LICENSEE agrees to preserve same.
+
+UK Advanced Cryptics Dictionary (UKACD)
+
+  Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.
+
+  The following restriction is placed on the use of this publication:
+  if The UK Advanced Cryptics Dictionary is used in a software package
+  or redistributed in any form, the copyright notice must be
+  prominently displayed and the text of this document must be included
+  verbatim.
+
+  There are no other restrictions: I would like to see the list
+  distributed as widely as possible.
 
 The VarCon package was used to create the American, British, Canadian,
 and Australian word list.  It is under the following copyright:
