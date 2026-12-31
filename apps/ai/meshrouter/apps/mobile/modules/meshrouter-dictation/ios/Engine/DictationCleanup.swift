@@ -627,7 +627,7 @@ nonisolated enum DictationCleanup {
 
     static let links = #"[\w.+-]+@[\w-]+(\.[\w-]+)+|(https?://|www\.)[^\s,]*[\w/]|\b[\w-]+\.(com|org|net|io|dev|ai|app|edu|gov)\b(/[^\s,]*[\w/])?"#
 
-    static func keepsNumbersNamesAndLinks(
+    private static func keepsNumbersNamesAndLinks(
         _ got: String, heard: String, names: Bool, respelled: Set<String> = [], left: TakenBack? = nil
     ) -> Bool {
         // A name, number or link before the last "no, I mean …" may rightly be gone. What comes after it must stay.

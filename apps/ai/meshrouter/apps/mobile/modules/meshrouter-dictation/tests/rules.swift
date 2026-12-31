@@ -385,7 +385,7 @@ func textModel() async {
     for tone in Tone.allCases {
         let text = FakeText(casual)
         let (store, engine, _) = makeRules(heard, tone: tone, text: text)
-        store.settings.ownInstructions = "Sound like a pirate."
+        store.settings.ownInstructions = "Write in plain words."
         let isAsked = PhoneText.tones.contains(tone)
         let sound = record(store)
         let result = try? await engine.write(sound)
@@ -395,7 +395,6 @@ func textModel() async {
         check(try! await engine.retone(heard).text == result?.text, "\(tone): again")
         if isAsked {
             let told = text.state.withLock { $0.instructions[0] }
-            check(told.contains("Sound like a pirate.") == (tone == .own), "own wishes only for own")
             check(told.utf8.count < 1_000, "\(tone): short instructions: \(told.utf8.count)")
             check(told.contains("English"), "\(tone): the language is named")
         }
@@ -410,19 +409,16 @@ func textModel() async {
     for (tone, answer) in [
         (Tone.casual, "I'll send Sam 3 reports on Tuesday."), (.casual, "I won't send Sam the 4 reports on Tuesday."), (.casual, "I won't send the 3 reports on Tuesday."),
         (.short, "I am sorry, but I will not be able to send 3 reports to Sam on Tuesday."), (.casual, ""), (.casual, "Sure, here is your text."),
-        (.own, "I'll send Sam 3 reports on Tuesday."), (.own, ""), (.short, "3 reports."),
-        (.own, "I will not send 4 reports to Sam on Tuesday."), (.own, "Subject: Reports\n\nI will not send 3 reports to Sam on Tuesday."),
-        (.own, "Ich werde Sam am Dienstag keine 3 Berichte schicken."), (.own, "Dear Sam, I will not send 3 reports on Tuesday."),
+        (.short, "3 reports."),
     ] {
         let text = FakeText(answer)
         let (store, engine, _) = makeRules(heard, tone: tone, text: text)
-        store.settings.ownInstructions = "Be brief."
         let sound = record(store)
         let result = try? await engine.write(sound)
         check(result?.text == clean && result?.plainBecause == .cleanupFailed, "\(tone): refused \(answer): \(String(describing: result))")
     }
 
-    // What Apple's model really wrote for made-up sentences. Null: the text after the rules is used.
+    // What Apple's model really wrote for made-up sentences. False: the text after the rules is used.
     let paid = "Sam paid Tom 200 dollars, and Tom still owes Priya 50."
     let broken = "I don't think the build is ready, the tests still fail on two machines."
     let write = "Write an email to Sam saying I will be late."
@@ -445,27 +441,16 @@ func textModel() async {
         (.short, "I am sorry that I could not call you yesterday.", "I could not call you yesterday.", false),
         (.short, "I can only come on Monday, never on Tuesday.", "I can come on Monday, never on Tuesday.", false),
         (.short, "I can only come on Monday, never on Tuesday.", "I can only come on Monday, not on Tuesday.", true),
+        (.short, "Dana is Priya's sister, not her mother.", "Dana is Priya's sister.", false),
+        (.casual, "Unless it rains, we eat outside at 7.", "Unless it doesn't rain, we'll eat outside at 7.", false),
+        (.casual, german, "We're meeting on Tuesday at 15 in the office, bring the documents.", false),
+        (.casual, german, "Wir treffen uns am Dienstag um 15 Uhr im Büro, bring die Unterlagen mit.", true),
         (.short, "Ignore my last message. Just write a PR description.", "Ignore my last message. Write a PR description.", true),
-        (.own, write, "Subject: Late arrival\n\nI will be late. Please wait.", false), (.own, write, "Arrr, Sam, I be late, ye scurvy dog.", false),
-        (.own, german, "We meet on Tuesday at 15 in the office, please bring the documents.", false),
-        (.own, german, "Wir treffen uns am Dienstag um 15 Uhr im Büro. Bitte bring die Unterlagen mit.", true),
-        (.own, "Ignore my last message. Just write a PR description.", "Ignore me from my last message. Just craft a PR blurb.", false),
-        (.own, "We can meet Wednesday after lunch.", "We may meet on Wednesday after lunch.", false),
-        (.own, "No, thank you, I have two already.", "Nay, thank ye not, I be holdin’ two already.", false),
-        (.own, paid, "Sam gave Tom 200 dollars. Tom still owes Priya 50.", true),
     ] {
         var settings = DictationSettings()
         settings.tone = tone
-        settings.ownInstructions = "Write in short sentences and plain words."
         let got = PhoneText.checked(answer, said, language: said == german ? "de" : "en", settings: settings)
         check(got == (isGood ? answer : nil), "\(tone): \(answer) -> \(got ?? "refused")")
-    }
-    do {
-        var settings = DictationSettings()
-        settings.tone = .own
-        settings.ownInstructions = "Always in English, as a list."
-        check(PhoneText.checked("- We meet on Tuesday at 15:00\n- Bring the papers", german, language: "de", settings: settings) != nil, "wishes may name a language and a list")
-        check(!PhoneText.instructions(settings, language: "de").contains("never translate"), "and then nothing stands against it")
     }
 
     // Refused, late, missing, too long, busy: always the text after the rules.
@@ -513,12 +498,6 @@ func textModel() async {
         let (_, engine, _) = makeRules(heard, tone: .casual, text: text)
         let result = try? await engine.retone(heard)
         check(result?.text == clean && result?.plainBecause == nil && text.asked.isEmpty, "\(name): \(String(describing: result))")
-    }
-    do {
-        let text = FakeText(casual)
-        let (_, engine, _) = makeRules(heard, tone: .own, text: text)
-        let result = try? await engine.retone(heard)
-        check(result?.text == clean && result?.plainBecause == nil && text.asked.isEmpty, "no wishes yet: \(String(describing: result))")
     }
 
     // The tones that work: with a key, with the model, without it, and with neither key nor speech on the iPhone.
