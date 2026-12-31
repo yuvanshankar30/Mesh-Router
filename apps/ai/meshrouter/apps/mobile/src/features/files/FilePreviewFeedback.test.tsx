@@ -32,3 +32,28 @@ it("shows the spinner only after 300 ms, with its space held from the start", ()
   expect(held()).toBe("1");
   act(() => root.unmount());
 });
+
+it("does not blink when the next loader takes over from one on screen", () => {
+  vi.useFakeTimers();
+  vi.advanceTimersByTime(1000);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = (key: string) =>
+    act(() => root.render(<FilePreviewLoading key={key} message="Loading file…" />));
+  const held = () => container.querySelector("[data-opacity]")?.getAttribute("data-opacity");
+  show("address");
+  expect(held()).toBe("0");
+  act(() => void vi.advanceTimersByTime(300));
+  show("web view");
+  expect(held()).toBe("1");
+  // Mounted a moment after the last one went.
+  act(() => root.render(null));
+  act(() => void vi.advanceTimersByTime(50));
+  show("document");
+  expect(held()).toBe("1");
+  act(() => root.render(null));
+  act(() => void vi.advanceTimersByTime(500));
+  show("another file");
+  expect(held()).toBe("0");
+  act(() => root.unmount());
+});

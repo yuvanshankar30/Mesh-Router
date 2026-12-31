@@ -26,8 +26,8 @@ import {
 const TILE_SIZE = 48;
 
 type TileSource =
-  // Uncolored letters are drawn in theme colors, so each scheme keeps its own picture of them.
-  | (ProjectIconGlyph & { readonly scheme?: FaviconColorScheme })
+  // Uncolored letters are drawn in theme colors, so each set of colors keeps its own picture.
+  | (ProjectIconGlyph & { readonly themeColors?: string })
   | { readonly kind: "svg"; readonly uri: string; readonly scheme: FaviconColorScheme };
 type TileContent = ProjectIconGlyph | { readonly kind: "svg"; readonly ast: JsxAST };
 
@@ -110,13 +110,15 @@ export function readProjectChipImage(
   read: <A>(atom: Atom.Atom<A>) => A,
   icon: ProjectChipIcon,
   scheme: FaviconColorScheme,
+  /** Names the theme colors that uncolored letters are drawn in now. */
+  themeColors: string,
 ): string | null {
   if (icon.kind === "favicon" && !icon.uri.startsWith(SVG_DATA_URL_PREFIX)) return icon.uri;
   const image = tileImageAtom(
     icon.kind === "favicon"
       ? { kind: "svg", uri: icon.uri, scheme }
       : icon.kind === "monogram" && icon.color === null
-        ? { ...icon, scheme }
+        ? { ...icon, themeColors }
         : icon,
   );
   return AsyncResult.getOrElse(read(image), () => null);

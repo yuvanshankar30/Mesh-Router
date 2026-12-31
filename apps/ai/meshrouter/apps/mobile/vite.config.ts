@@ -76,7 +76,7 @@ const reactTests = [
   "src/widgets/SubscriptionUsageCoordinator.test.tsx",
   "src/features/review/ReviewSheet.test.tsx",
   "src/features/files/FilePreviewFeedback.test.tsx",
-  "src/lib/usePulledRefreshing.test.ts",
+  "src/lib/usePulledRefresh.test.ts",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;

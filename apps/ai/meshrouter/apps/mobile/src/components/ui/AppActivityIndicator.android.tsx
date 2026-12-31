@@ -9,6 +9,7 @@ import { useWaitShown } from "../../lib/useWaitShown";
 /** Holds its place from the start, and shows itself only for a wait worth showing. */
 function AndroidActivityIndicator({
   animating = true,
+  immediate = false,
   color,
   colorClassName: _colorClassName,
   className: _className,
@@ -16,9 +17,13 @@ function AndroidActivityIndicator({
   size = "small",
   style,
   ...viewProps
-}: ActivityIndicatorProps) {
+}: ActivityIndicatorProps & {
+  /** For a spinner whose parent already waits. */
+  readonly immediate?: boolean;
+}) {
   const { color: primaryColor } = useResolveClassNames("text-primary");
-  const shown = useWaitShown(animating);
+  const waited = useWaitShown(animating);
+  const shown = waited || (immediate && animating);
   const diameter = typeof size === "number" ? size : size === "large" ? 48 : 20;
 
   return (

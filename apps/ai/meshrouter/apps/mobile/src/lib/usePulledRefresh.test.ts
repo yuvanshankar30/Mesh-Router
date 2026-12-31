@@ -2,14 +2,14 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
-import { usePulledRefreshing } from "./usePulledRefreshing";
+import { usePulledRefresh } from "./usePulledRefresh";
 
 it("spins only for a pull, and stops when its read ends", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  let hook!: ReturnType<typeof usePulledRefreshing>;
+  let hook!: ReturnType<typeof usePulledRefresh>;
   const refresh = vi.fn();
   function Probe(props: { pending: boolean }) {
-    hook = usePulledRefreshing(props.pending, refresh);
+    hook = usePulledRefresh(props.pending, refresh);
     return null;
   }
   const root = createRoot(document.createElement("div"));

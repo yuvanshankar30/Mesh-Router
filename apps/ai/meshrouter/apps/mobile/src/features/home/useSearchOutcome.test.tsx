@@ -15,8 +15,10 @@ function Probe(props: Search) {
   });
   return null;
 }
-const search = (query: string, isPending: boolean, failed = false) => {
-  act(() => root.render(<Probe query={query} isPending={isPending} failed={failed} />));
+const search = (query: string, isPending: boolean, failed = false, empty = true) => {
+  act(() =>
+    root.render(<Probe query={query} isPending={isPending} failed={failed} empty={empty} />),
+  );
   return said;
 };
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -60,4 +62,12 @@ it("starts over once the search is empty", () => {
   search("abc", false);
   expect(search("", false)).toBeNull();
   expect(search("x", true)).toBeNull();
+});
+
+it("does not say that an earlier query with results found none", () => {
+  search("d", false);
+  search("de", false, false, false);
+  expect(search("dex", true)).toBeNull();
+  wait(300);
+  expect(said).toBe("searching");
 });

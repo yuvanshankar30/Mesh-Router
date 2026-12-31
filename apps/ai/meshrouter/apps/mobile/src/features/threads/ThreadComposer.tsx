@@ -1058,8 +1058,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       }}
     >
       <ComposerFade
+        // While the composer floats something, its fade is over the cards too, so it stays off them.
         above={
-          COMPOSER_FADE_ABOVE + (props.floatingStatusShown ? FLOATING_WORKING_CONTROL_COVERAGE : 0)
+          overlay === null
+            ? COMPOSER_FADE_ABOVE +
+              (props.floatingStatusShown ? FLOATING_WORKING_CONTROL_COVERAGE : 0)
+            : 0
         }
         bottomInset={(props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER}
       />

@@ -20,6 +20,8 @@ export function useSearchOutcome(search: {
   readonly query: string;
   readonly isPending: boolean;
   readonly failed: boolean;
+  /** Whether the list has no rows. With rows the search did find something, so nothing is said. */
+  readonly empty: boolean;
 }): SearchOutcome | "searching" | null {
   const active = search.query !== "";
   const searching = useDelayedStatus(
@@ -31,6 +33,10 @@ export function useSearchOutcome(search: {
   const kind = search.failed ? "failed" : "none";
   if (!active) {
     if (last !== null) setLast(null);
+    return null;
+  }
+  if (!search.empty) {
+    if (!search.isPending && last !== null) setLast(null);
     return null;
   }
   if (!search.isPending && (last?.kind !== kind || last.query !== search.query))

@@ -16,7 +16,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Delayed } from "../../components/ui/Delayed";
 import * as Dialog from "../../components/ui/Dialog";
-import { usePulledRefreshing } from "../../lib/usePulledRefreshing";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import { Menu } from "../../components/ui/Menu";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
@@ -153,7 +153,7 @@ Trace ID: ${{ traceId }}`
   );
   const isInitialLoad =
     !environmentsState.accountId || (environmentsState.data === null && !environmentsState.error);
-  const pull = usePulledRefreshing(environmentsState.isPending, () => {
+  const pull = usePulledRefresh(environmentsState.isPending, () => {
     environmentsState.refresh();
     hostRequests.refresh();
   });
