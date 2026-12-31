@@ -1,15 +1,15 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
-import { collectExternalUsageLinks } from "@t3tools/shared/usageLimitsCopy";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { CHATGPT_USAGE_URL } from "@meshrouter/shared/usageLimits";
+import { collectExternalUsageLinks } from "@meshrouter/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";
 import { use } from "react";
-import { Pressable, View } from "react-native";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
+import { ManageUsageLink } from "./UsageLimitsSection";
 
 export function ChatGptUsageSummary({
   selectedEnvironmentIds,
@@ -38,15 +38,7 @@ export function ChatGptUsageSummary({
             <T>ChatGPT shared usage</T>
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="link"
-          className="min-h-11 justify-center"
-          onPress={() => void tryOpenExternalUrl(usage.url)}
-        >
-          <Text className="text-sm font-t3-medium text-primary">
-            <T>Manage usage</T>
-          </Text>
-        </Pressable>
+        <ManageUsageLink url={usage.url} />
       </View>
       <Text className="text-xs text-foreground-muted">
         <T>

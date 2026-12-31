@@ -1,17 +1,17 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import type {
   OrchestrationV2Notification,
   OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import type {
   PullRequestCheck,
   PullRequestComment,
   PullRequestDetail,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import {
   threadPullRequestKeysEqual,
   threadPullRequestsOf,
@@ -643,7 +643,7 @@ const WATCHING_CLOSING_PLURAL =
 
 /** Only the agent knows whether its reply leaves something open once the thread can settle. */
 export const PULL_REQUEST_ENDED_CLOSING =
-  "A merged or closed PR can settle this thread when your turn ends. If you leave work unfinished or need the user's answer, first call t3_thread_organize with action unsettle to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
+  "A merged or closed PR can settle this thread when your turn ends. If you leave work unfinished or need the user's answer, first call mesh_thread_organize with action unsettle to keep it open. A later wake clears that, so call it again if that turn also leaves something open.";
 
 export interface PullRequestWatchWake {
   readonly text: string;

@@ -1,18 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
-import { deriveProviderSubagentStatus } from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
+import { formatSubagentDisplayTitle } from "@meshrouter/client-runtime/state/subagent-display";
+import { deriveProviderSubagentStatus } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   deriveThreadRelationshipGraph,
   immediateThreadRelationships,
@@ -23,14 +24,14 @@ import {
   selectLatestSubagentsByChildThread,
   type ThreadRelationshipEdge,
   type ThreadRelationshipWalkRow,
-} from "@t3tools/client-runtime/state/thread-relationships";
-import { isPreferredRemoteSubagent } from "@t3tools/client-runtime/state/thread-subagents";
+} from "@meshrouter/client-runtime/state/thread-relationships";
+import { isPreferredRemoteSubagent } from "@meshrouter/client-runtime/state/thread-subagents";
 import {
   canDetachThreadProviderSession,
   resolveLatestMergeBackRun,
-} from "@t3tools/client-runtime/state/thread-workflows";
-import { NodeId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/state/thread-workflows";
+import { NodeId, type EnvironmentId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   canStopNativeSubagent,
   isProviderNativeSubagentThread,
@@ -38,9 +39,9 @@ import {
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -63,7 +64,7 @@ import type { MessageResolver } from "~/i18n/messages";
 
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import type { SideThreadOpenIntent } from "@meshrouter/client-runtime/side-thread";
 import { readLinkedThreadOpen, useLinkedThreadOpener } from "../../state/linkedThreadView";
 import {
   useProjects,
@@ -153,7 +154,7 @@ function ThreadLineageRowList(props: {
       <ul
         ref={listRef}
         tabIndex={-1}
-        aria-label={gt`Related threads`}
+        aria-label={gt`Related chats`}
         className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 has-data-workflow-expanded:max-h-[min(28rem,55dvh)]"
       >
         {props.children}
@@ -267,15 +268,16 @@ function relationshipHint(
   }
   return edge.sourceThreadId === currentThreadId
     ? resolve(msg("Open fork in this chat"))
-    : resolve(msg("Open parent thread in this chat"));
+    : resolve(msg("Open parent chat here"));
 }
 
 function relationshipThreadTitle(input: {
   readonly title: string;
   readonly isSubagent: boolean;
+  readonly resolve: MessageResolver;
 }): string {
-  if (!input.isSubagent) return input.title;
-  return formatSubagentDisplayTitle(input.title);
+  const title = shownThreadTitle(input.title, input.resolve);
+  return input.isSubagent ? formatSubagentDisplayTitle(title) : title;
 }
 
 /** The full title, since the row truncates it, with what a click does. */
@@ -362,6 +364,7 @@ function RemoteSubagentRow(props: {
   const title = relationshipThreadTitle({
     title: childTitle ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
     isSubagent: true,
+    resolve: m,
   });
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   const trigger = useSideThreadTrigger();
@@ -418,7 +421,7 @@ function RemoteSubagentRow(props: {
             title={title}
             hint={
               opener?.mode === "linked"
-                ? gt`Read the thread on ${{ label: remoteChild.label }}`
+                ? gt`Read the chat on ${{ label: remoteChild.label }}`
                 : gt`Open on ${{ label: remoteChild.label }}`
             }
           />
@@ -439,6 +442,7 @@ function DelegatedFromRow(props: {
   readonly anyInstanceBadge: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
   const { delegatedFrom } = props;
@@ -449,7 +453,7 @@ function DelegatedFromRow(props: {
   const readParent = useAtomCommand(threadTitlesRead);
   const [opening, setOpening] = useState(false);
   const label = environmentLabel ?? props.fallbackLabel;
-  const title = parentTitle ?? delegatedFrom.title;
+  const title = shownThreadTitle(parentTitle ?? delegatedFrom.title, m);
   const opener = useLinkedThreadOpener(props.childRef, { ...parentRef, label: label ?? "" }, title);
   // The parent may have been deleted there since delegation, and the shell can't
   // tell a deleted parent from one this client never loaded, so ask its environment.
@@ -465,12 +469,12 @@ function DelegatedFromRow(props: {
     // The read can outlast the user's stay on this thread; a late answer must not pull them back.
     if (router.latestLocation !== location) return;
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: gt`Could not open the parent thread` });
+      toastManager.add({ type: "error", title: gt`Could not open the parent chat` });
       return;
     }
     // Deleted and unknown threads are absent from the titles.
     if (result.value[delegatedFrom.threadId] === undefined) {
-      toastManager.add({ type: "info", title: gt`The parent thread was deleted` });
+      toastManager.add({ type: "info", title: gt`The parent chat was deleted` });
       return;
     }
     void navigate({
@@ -532,7 +536,7 @@ function DelegatedFromRow(props: {
             hint={
               label
                 ? gt`Open parent agent on ${{ label }}`
-                : gt`Open parent agent on a linked environment`
+                : gt`Open parent agent on a linked computer`
             }
           />
         </TooltipPopup>
@@ -949,12 +953,13 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     }
   };
 
-  const parentTitle =
+  const storedParentTitle =
     mergeTargetThreadId === null
       ? null
       : isHiddenRelation(mergeTargetThreadId)
         ? null
         : (graph.nodes.get(mergeTargetThreadId)?.thread?.title ?? null);
+  const parentTitle = storedParentTitle && shownThreadTitle(storedParentTitle, m);
 
   const renderRelationshipRow = ({ threadId, edge }: ThreadRelationshipWalkRow) => {
     const node = graph.nodes.get(threadId);
@@ -1005,6 +1010,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         agent?.title ??
         threadId,
       isSubagent,
+      resolve: m,
     });
     const childSelection = agent?.origin === "app_owned" ? childThread?.modelSelection : undefined;
     const providerInstanceId =
@@ -1164,7 +1170,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                   aria-label={
                     parentTitle
                       ? gt`Merge back to ${{ parentTitle }}`
-                      : gt`Merge back to source conversation`
+                      : gt`Merge back to source chat`
                   }
                   aria-disabled={!canMerge || busyAction !== null || undefined}
                   onClick={() => void merge()}
@@ -1180,8 +1186,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                 latestMergeBackRun === null
                   ? gt`Complete a run in this fork before merging it back`
                   : parentTitle
-                    ? gt`Merge this conversation back into ${{ parentTitle }}`
-                    : gt`Merge this conversation back into its source`
+                    ? gt`Merge this chat back into ${{ parentTitle }}`
+                    : gt`Merge this chat back into its source`
               }
               side="left"
             />
@@ -1281,7 +1287,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                           size="icon-xs"
                           variant="ghost"
                           part="icon"
-                          aria-label={gt`More thread actions`}
+                          aria-label={gt`More chat actions`}
                           disabled={busyAction !== null}
                         />
                       }

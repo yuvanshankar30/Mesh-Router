@@ -6,6 +6,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
 import { describe, it, assert, expect } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -23,28 +25,28 @@ import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   ServerProvider,
   type ServerProviderSlashCommand,
   type ServerProviderUpdateState,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   ClaudeSettings,
   CodexSettings,
   DEFAULT_SERVER_SETTINGS,
   ServerSettings,
   type ServerSettings as ContractServerSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { WindowsShellEnvironment } from "@t3tools/shared/shell";
-import { deepMerge } from "@t3tools/shared/Struct";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { WindowsShellEnvironment } from "@meshrouter/shared/shell";
+import { deepMerge } from "@meshrouter/shared/Struct";
+import { createModelCapabilities } from "@meshrouter/shared/model";
+import { applyServerSettingsPatch } from "@meshrouter/shared/serverSettings";
 
 import {
   checkCodexProviderStatus,
@@ -54,15 +56,16 @@ import {
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
 import { checkClaudeProviderStatus, probeClaudeWorkspaceSnapshot } from "./ClaudeProvider.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import { scanWorkspaceTools } from "../mcp/resolveAgentTools.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
-import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderLatestVersions from "@meshrouter/provider-core/server/ProviderLatestVersions";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as OpenCodeRuntime from "@meshrouter/provider-opencode/server/OpenCodeRuntime";
+import * as OpenCodeServerLedger from "@meshrouter/provider-opencode/server/OpenCodeServerLedger";
+import * as ProviderEventLoggers from "@meshrouter/provider-core/server/ProviderEventLoggers";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ApiBridgeLive from "../apiProviders/bridge/ApiBridgeLive.ts";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
@@ -75,19 +78,20 @@ import {
   resolveProviderStatusCachePath,
   writeProviderStatusCache,
 } from "./providerStatusCache.ts";
-import { COMPACT_SLASH_COMMAND } from "@t3tools/provider-core/server/snapshotProbe";
+import { COMPACT_SLASH_COMMAND } from "@meshrouter/provider-core/server/snapshotProbe";
 import type {
   AnyProviderDriver,
   ProviderInstance,
   ProviderWorkspaceSnapshot,
-} from "@t3tools/provider-core/server/driver";
+} from "@meshrouter/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
+import { ProviderDriverError } from "@meshrouter/provider-core/server/errors";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@meshrouter/provider-core/server/maintenanceResolver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as ProviderHostPathWatcher from "./ProviderHostPathWatcher.ts";
 import { runUnlessUpdating } from "./providerMaintenanceCommandCoordinator.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
@@ -113,7 +117,7 @@ const defaultClaudeSettings: ClaudeSettings = Schema.decodeSync(ClaudeSettings)(
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 const defaultCodexSettings: CodexSettings = Schema.decodeSync(CodexSettings)({});
 
-process.env.T3CODE_CURSOR_ENABLED = "1";
+process.env.MESHROUTER_CURSOR_ENABLED = "1";
 
 const encoder = new TextEncoder();
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
@@ -169,7 +173,9 @@ const layerBackgroundPolicyAlwaysRun = Layer.succeed(
   }),
 );
 
-const makeWorkspaceRescanHarness = Effect.gen(function* () {
+const makeWorkspaceRescanHarness = Effect.fnUntraced(function* (options?: {
+  readonly upkeep: boolean;
+}) {
   const instanceId = ProviderInstanceId.make("claude");
   const driver = ProviderDriverKind.make("claudeCode");
   const provider = {
@@ -189,6 +195,7 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     readonly cwd: string;
     readonly result: Deferred.Deferred<ProviderWorkspaceSnapshot>;
   }>();
+  const usageReads = yield* Ref.make<ReadonlyArray<boolean>>([]);
   const makeInstance = Effect.gen(function* () {
     const rescans = yield* Queue.unbounded<string>();
     const reports = yield* Queue.unbounded<string>();
@@ -210,6 +217,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
         refresh: Effect.succeed(provider),
         streamChanges: Stream.empty,
         applyUsageLimits: () => Effect.void,
+        refreshUsage: (options) =>
+          Ref.update(usageReads, (reads) => [...reads, options?.fresh === true]),
       },
       // A pull-based stream pulls the next report only after the registry queued the last.
       workspaceRescans: Stream.fromQueue(rescans).pipe(
@@ -235,6 +244,11 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     ProviderRegistry.layer.pipe(
       Layer.provide(layerUnusedMutator),
       Layer.provideMerge(
+        options?.upkeep
+          ? ProviderUpkeep.layer.pipe(Layer.provide(layerBackgroundPolicyAlwaysRun))
+          : Layer.empty,
+      ),
+      Layer.provideMerge(
         Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
           getInstance: (id) =>
             Ref.get(instances).pipe(Effect.map((all) => all.find((i) => i.instanceId === id))),
@@ -244,7 +258,9 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
           subscribeChanges: PubSub.subscribe(changes),
         }),
       ),
-      Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-rescan-" })),
+      Layer.provideMerge(
+        ServerConfig.layerTest(process.cwd(), { prefix: "mesh-workspace-rescan-" }),
+      ),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
   ).pipe(Scope.provide(scope));
@@ -256,10 +272,15 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
   const nextScan = Effect.fnUntraced(function* (cwd: string) {
     const scan = yield* Queue.take(scans);
     assert.equal(scan.cwd, cwd);
-    return (name: string, workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"]) =>
+    return (
+      name: string,
+      workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"],
+      slashCommandsPending?: boolean,
+    ) =>
       Deferred.succeed(scan.result, {
         ...snapshot(name),
         ...(workspaceModels ? { workspaceModels } : {}),
+        ...(slashCommandsPending ? { slashCommandsPending } : {}),
       });
   });
   const refresh = (cwd: string, fresh = false) =>
@@ -299,6 +320,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     drainRescans,
     skillsOf,
     rescannedAtOf,
+    usageReads: Ref.get(usageReads),
+    upkeep: Context.getOption(services, ProviderUpkeep.ProviderUpkeep),
   };
 });
 
@@ -389,7 +412,7 @@ function layerMockSpawner(
 const writeFakeCodexCli = Effect.fn("writeFakeCodexCli")(function* (script: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fake-codex-" });
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-fake-codex-" });
   const binaryPath = path.join(directory, "codex");
   yield* fs.writeFileString(binaryPath, `#!/bin/sh\n${script}\n`);
   yield* fs.chmod(binaryPath, 0o755);
@@ -565,7 +588,7 @@ const buildRegistryOverSnapshot = Effect.fn("buildRegistryOverSnapshot")(functio
       Layer.provide(layerUnusedMutator),
       Layer.provideMerge(layerInstanceRegistry),
       Layer.provideMerge(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-registry-update-state-" }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "mesh-provider-registry-update-state-" }),
       ),
       Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -581,7 +604,7 @@ const layerDefaultCodexAndSecrets = Layer.mergeAll(
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-registry-defaults-" }).pipe(
+      ServerConfig.layerTest(process.cwd(), { prefix: "mesh-provider-registry-defaults-" }).pipe(
         Layer.provide(NodeServices.layer),
       ),
       layerTestHttpClient,
@@ -729,7 +752,7 @@ it.layer(
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
         const codexHome = yield* FileSystem.FileSystem.pipe(
-          Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-codex-home-" })),
+          Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "mesh-codex-home-" })),
         );
         const { binaryPath } = yield* writeFakeCodexCli(
           [
@@ -879,7 +902,7 @@ it.layer(
               }),
             ),
             Layer.provideMerge(
-              ServerConfig.layerTest(process.cwd(), { prefix: "t3-shared-sign-in-" }),
+              ServerConfig.layerTest(process.cwd(), { prefix: "mesh-shared-sign-in-" }),
             ),
             Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -1561,7 +1584,7 @@ it.layer(
         checkedAt: "2026-10-03T00:02:00.000Z",
         status: "ready",
         version: "1.0.0",
-        message: "Pi is available, but T3 Code could not refresh its models and commands.",
+        message: "Pi is available, but MeshRouter could not refresh its models and commands.",
       } satisfies ServerProvider;
 
       it("retains Pi inventories during incomplete probes without restoring removed custom models", () => {
@@ -1592,7 +1615,7 @@ it.layer(
         // PATH. Installed instances may hold live sessions, so it must not be rebuilt.
         const failsEarly = mode === "installed error";
         const replay = mode === "replay" || failsEarly;
-        const host = { PATH: "/early/bin", T3CODE_CODEX_LAUNCH_ARGS: "hidden" };
+        const host = { PATH: "/early/bin", MESHROUTER_CODEX_LAUNCH_ARGS: "hidden" };
         const environment = providerHostEnvironment(
           { organization: "PATH test", lockedSettings: [] },
           host,
@@ -1748,7 +1771,7 @@ it.layer(
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          ServerConfig.layerTest(process.cwd(), { prefix: "t3-late-path-" }).pipe(
+          ServerConfig.layerTest(process.cwd(), { prefix: "mesh-late-path-" }).pipe(
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
           ),
         ),
@@ -1908,7 +1931,7 @@ it.layer(
         }).pipe(
           Effect.provide(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-codex-retired-model-cache-",
+              prefix: "mesh-codex-retired-model-cache-",
             }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
           ),
         ),
@@ -1986,7 +2009,7 @@ it.layer(
         }).pipe(
           Effect.provide(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-codex-probed-before-boot-",
+              prefix: "mesh-codex-probed-before-boot-",
             }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
           ),
         ),
@@ -2404,7 +2427,7 @@ it.layer(
               Layer.provide(layerUnusedMutator),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-model-cache-",
+                  prefix: "mesh-provider-registry-model-cache-",
                 }),
               ),
               Layer.provideMerge(NodeServices.layer),
@@ -2483,7 +2506,7 @@ it.layer(
               Layer.provideMerge(layerInstanceRegistry),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-shared-workspace-scan-",
+                  prefix: "mesh-provider-registry-shared-workspace-scan-",
                 }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -2512,7 +2535,7 @@ it.layer(
     const withLateLoginShell = <A, E, R>(effect: (shell: string) => Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-login-shell-" });
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-login-shell-" });
         const shell = `${dir}/sh`;
         yield* fs.writeFileString(
           shell,
@@ -2606,7 +2629,7 @@ it.layer(
                 ),
                 Layer.provideMerge(
                   ServerConfig.layerTest(process.cwd(), {
-                    prefix: "t3-provider-registry-path-",
+                    prefix: "mesh-provider-registry-path-",
                   }),
                 ),
                 Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -2630,7 +2653,7 @@ it.layer(
 
     it.effect("scans a cwd whose folder came back while its fallback scan was running", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         const instanceId = h.first.instance.instanceId;
         const fallback = yield* h.registry
           .refreshWorkspaceSnapshot({ instanceId, cwd: "/workspace", scanCwd: "/project" })
@@ -2660,7 +2683,7 @@ it.layer(
       "skips the scan of a provider without workspace models for a models-only lookup",
       () =>
         Effect.gen(function* () {
-          const h = yield* makeWorkspaceRescanHarness;
+          const h = yield* makeWorkspaceRescanHarness();
           const instanceId = h.first.instance.instanceId;
           yield* h.registry.refreshWorkspaceSnapshot({
             instanceId,
@@ -2674,7 +2697,7 @@ it.layer(
 
     it.effect("rescans a requested cwd whose snapshot is still current", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
@@ -2692,9 +2715,72 @@ it.layer(
       }),
     );
 
-    it.effect("rescans a current cwd when T3 changed its workspace", () =>
+    it.effect("forgets every folder's scan of an account whose plugins or skills changed", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
+        const { instanceId } = h.first.instance;
+        yield* h.seed("/workspace");
+        yield* h.seed("/other");
+        // Began before the change, so it must not put the old skills back.
+        const early = yield* h.refresh("/early").pipe(Effect.forkChild);
+        const completeEarly = yield* h.nextScan("/early");
+
+        yield* h.registry.rescanInstance(instanceId);
+        const told = yield* h.rescannedAtOf;
+        assert.isString(told);
+        yield* completeEarly("initial");
+        yield* Fiber.join(early);
+        for (const cwd of ["/workspace", "/other", "/early"]) {
+          assert.isUndefined(yield* h.skillsOf(cwd));
+          const asked = yield* h.registry
+            .refreshWorkspaceSnapshot({ instanceId, cwd, allowStale: true })
+            .pipe(Effect.forkChild);
+          yield* (yield* h.nextScan(cwd))("added");
+          yield* Fiber.join(asked);
+          assert.deepEqual(yield* h.skillsOf(cwd), ["added"]);
+        }
+        // A second change in the same moment is told too.
+        yield* h.registry.rescanInstance(instanceId);
+        assert.notEqual(yield* h.rescannedAtOf, told);
+      }),
+    );
+
+    it.effect("tells of a folder's change after another folder's later scan was told", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        yield* h.seed("/one");
+        yield* h.seed("/two");
+        yield* TestClock.adjust("6 minutes");
+        const ask = (cwd: string) =>
+          h.registry.refreshWorkspaceSnapshot({
+            instanceId: h.first.instance.instanceId,
+            cwd,
+            allowStale: true,
+          });
+        yield* ask("/one");
+        const completeOne = yield* h.nextScan("/one");
+        // Two readers of one folder: its change is told once.
+        yield* ask("/one");
+        yield* TestClock.adjust("1 second");
+        yield* ask("/two");
+        const completeTwo = yield* h.nextScan("/two");
+        yield* completeTwo("added two");
+        yield* h.drainRescans;
+        const second = yield* h.rescannedAtOf;
+        assert.isString(second);
+        yield* completeOne("added one");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/one"), ["added one"]);
+        const first = yield* h.rescannedAtOf;
+        // One step: told, and only once.
+        assert.equal(Date.parse(first!) - Date.parse(second!), 1);
+      }),
+    );
+
+    it.effect("rescans a current cwd when MeshRouter changed its workspace", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         yield* h.registry.rescanWorkspace("/workspace");
@@ -2703,6 +2789,146 @@ it.layer(
         yield* h.drainRescans;
         assert.deepEqual(yield* h.skillsOf("/workspace"), ["linked"]);
         assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect(
+      "answers from an expired scan at once and tells clients when the rescan differs",
+      () =>
+        Effect.gen(function* () {
+          const h = yield* makeWorkspaceRescanHarness();
+          yield* h.seed("/barrier");
+          yield* h.seed("/workspace");
+          yield* TestClock.adjust("6 minutes");
+          // No scan has been answered yet when this returns.
+          const stale = yield* h.registry.refreshWorkspaceSnapshot({
+            instanceId: h.first.instance.instanceId,
+            cwd: "/workspace",
+            allowStale: true,
+          });
+          assert.deepEqual(
+            stale[0]?.workspaceSnapshots
+              ?.find((snapshot) => snapshot.cwd === "/workspace")
+              ?.skills.map((skill) => skill.name),
+            ["initial"],
+          );
+          const complete = yield* h.nextScan("/workspace");
+          yield* complete("added");
+          yield* h.drainRescans;
+          assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+          assert.isString(yield* h.rescannedAtOf);
+        }),
+    );
+
+    it.effect("lists a folder's tools again without waiting for the agents to scan it", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        const folder = { cwd: "/workspace", scanCwd: "/workspace" };
+        const first = yield* scanWorkspaceTools(h.registry, folder).pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial");
+        yield* Fiber.join(first);
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
+        yield* TestClock.adjust("6 minutes");
+        // No scan has been answered yet when this returns.
+        yield* scanWorkspaceTools(h.registry, folder);
+        yield* (yield* h.nextScan("/workspace"))("added");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect("tells of a change that a scan already running for someone else finds", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        yield* h.seed("/workspace");
+        yield* TestClock.adjust("6 minutes");
+        const other = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        yield* complete("added");
+        yield* Fiber.join(other);
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect("puts off a usage read nobody asked for, and none that a person did", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness({ upkeep: true });
+        const upkeep = Option.getOrThrow(h.upkeep);
+        yield* TestClock.adjust("1 hour");
+        yield* upkeep.clientConnected;
+        yield* h.registry.refreshUsageLimits();
+        yield* TestClock.adjust("9 seconds");
+        assert.deepEqual(yield* h.usageReads, []);
+        // Opening the limits does not wait behind the read held back, which then has no more to do.
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* TestClock.adjust("1 minute");
+        yield* h.registry.refreshUsageLimits();
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        yield* TestClock.adjust("1 minute");
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* h.registry.refreshUsageLimits(undefined, { fresh: true });
+        assert.deepEqual(yield* h.usageReads, [false, true]);
+      }),
+    );
+
+    it.effect("answers from an incomplete scan at once and tells clients when it completes", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        const first = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* Fiber.join(first);
+        const ask = h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        // Neither rescan has been answered when its request returns.
+        yield* ask;
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* h.drainRescans;
+        assert.isUndefined(yield* h.rescannedAtOf);
+        yield* ask;
+        yield* (yield* h.nextScan("/workspace"))("initial");
+        yield* h.drainRescans;
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect("tells a client whose incomplete answer was completed by another reader's scan", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        const first = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* Fiber.join(first);
+        // A reader without allowStale waits.
+        const waiting = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        const answer = yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        const pending = answer[0]?.workspaceSnapshots?.find((s) => s.cwd === "/workspace");
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        yield* complete("initial");
+        yield* Fiber.join(waiting);
+        yield* h.drainRescans;
+        const told = yield* h.rescannedAtOf;
+        assert.isTrue(pending?.slashCommandsPending !== true || told !== undefined);
       }),
     );
 
@@ -2772,7 +2998,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-scan-cwd-",
+                prefix: "mesh-provider-registry-scan-cwd-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -2903,7 +3129,7 @@ it.layer(
             Layer.provideMerge(instanceRegistryLayer),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-shared-refresh-",
+                prefix: "mesh-provider-registry-shared-refresh-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3100,7 +3326,7 @@ it.layer(
                   }),
                 ),
                 Layer.provideMerge(
-                  ServerConfig.layerTest(process.cwd(), { prefix: "t3-stale-snapshot-" }),
+                  ServerConfig.layerTest(process.cwd(), { prefix: "mesh-stale-snapshot-" }),
                 ),
                 Layer.provideMerge(layerSlowDisk),
                 Layer.provideMerge(NodeServices.layer),
@@ -3194,7 +3420,7 @@ it.layer(
             Layer.provideMerge(instanceRegistryLayer),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-enriched-refresh-",
+                prefix: "mesh-provider-registry-enriched-refresh-",
               }),
             ),
             Layer.provideMerge(NodeServices.layer),
@@ -3331,7 +3557,7 @@ it.layer(
               Layer.provideMerge(layerInstanceRegistry),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-opencode-authoritative-persist-",
+                  prefix: "mesh-provider-registry-opencode-authoritative-persist-",
                 }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3435,7 +3661,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-refresh-failure-",
+                prefix: "mesh-provider-registry-refresh-failure-",
               }),
             ),
             Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
@@ -3493,8 +3719,8 @@ it.layer(
 
     it.effect("re-probes when settings change the codex binaryPath", () =>
       Effect.gen(function* () {
-        const firstMissing = `t3code_codex_first_`;
-        const secondMissing = `t3code_codex_second_`;
+        const firstMissing = `meshrouter_codex_first_`;
+        const secondMissing = `meshrouter_codex_second_`;
         const spawnedCommands: Array<string> = [];
         const secondProbeStarted = yield* Deferred.make<void>();
         const releaseSecondProbe = yield* Deferred.make<void>();
@@ -3543,7 +3769,7 @@ it.layer(
           Layer.provideMerge(ServerSecretStore.layer),
           Layer.provideMerge(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-provider-registry-",
+              prefix: "mesh-provider-registry-",
             }),
           ),
           Layer.provideMerge(layerTestHttpClient),
@@ -3733,7 +3959,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-stale-stream-",
+                prefix: "mesh-provider-registry-stale-stream-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3780,6 +4006,39 @@ it.layer(
           );
           assert.ok(!status.message?.includes("private-token"));
         }
+      }),
+    );
+
+    it.effect("shares a version between accounts, but not one a launcher answers", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-fake-claude-" });
+        let asked = 0;
+        const versionsOf = Effect.fnUntraced(function* (content: string) {
+          const binaryPath = path.join(directory, `claude-${asked}`);
+          yield* fs.writeFileString(binaryPath, content);
+          yield* fs.chmod(binaryPath, 0o755);
+          const check = checkClaudeProviderStatus({ ...defaultClaudeSettings, binaryPath }).pipe(
+            Effect.map((status) => status.version),
+          );
+          return [yield* check, yield* check];
+        });
+        yield* Effect.gen(function* () {
+          assert.deepEqual(yield* versionsOf("program"), ["2.1.1", "2.1.1"]);
+          // The Claude behind a launcher can be updated while the launcher stays the same.
+          assert.deepEqual(yield* versionsOf("#!/bin/sh\n"), ["2.1.2", "2.1.3"]);
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              layerMockSpawner(() => ({ stdout: `2.1.${++asked}\n`, stderr: "", code: 0 })),
+              ProviderUpkeep.layer.pipe(
+                Layer.provide(layerBackgroundPolicyAlwaysRun),
+                Layer.provide(ServerSettingsModule.layerTest()),
+              ),
+            ),
+          ),
+        );
       }),
     );
 
@@ -3898,7 +4157,7 @@ it.layer(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-home-" });
+        const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-claude-skills-home-" });
         yield* fs.makeDirectory(path.join(homePath, "skills", "review"), { recursive: true });
         yield* fs.writeFileString(
           path.join(homePath, "skills", "review", "SKILL.md"),
@@ -4000,7 +4259,7 @@ it.layer(
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const configDir = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-claude-settings-",
+          prefix: "mesh-claude-settings-",
         });
         yield* fileSystem.writeFileString(
           path.join(configDir, "settings.json"),

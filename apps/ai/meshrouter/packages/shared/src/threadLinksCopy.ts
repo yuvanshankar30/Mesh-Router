@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -18,8 +18,8 @@ export function unknownThreadLinkLabel(
   resolve: M = mSource,
 ): string {
   return link.environmentId === null || link.environmentId === messageEnvironmentId
-    ? resolve(msg("Thread no longer available"))
-    : resolve(msg("Thread on another machine"));
+    ? resolve(msg("Chat no longer available"))
+    : resolve(msg("Chat on another computer"));
 }
 
 /**

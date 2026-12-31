@@ -1,5 +1,5 @@
 import { msg, useGT, useMessages } from "gt-react";
-import type { VoiceInputErrorCode } from "@t3tools/client-runtime/voice-input";
+import type { VoiceInputErrorCode } from "@meshrouter/client-runtime/voice-input";
 import { CircleAlertIcon, XIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
@@ -21,6 +21,7 @@ const VOICE_ERROR_LABELS: Readonly<Record<VoiceInputErrorCode, string>> = {
   "transcription-failed": msg("Transcription failed"),
   "draft-changed": msg("Draft changed"),
   "no-speech": msg("No speech heard"),
+  "nothing-to-write": msg("Nothing to write"),
   "microphone-failed": msg("Mic failed"),
   "microphone-disconnected": msg("Mic disconnected"),
 };

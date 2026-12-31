@@ -1,6 +1,6 @@
-import { searchIconNames } from "@t3tools/client-runtime/icon-search";
-import { ProjectMonogramText } from "@t3tools/contracts/project";
-import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
+import { searchIconNames } from "@meshrouter/client-runtime/icon-search";
+import { ProjectMonogramText } from "@meshrouter/contracts/project";
+import { countProjectMonogramGraphemes } from "@meshrouter/shared/projectMonogram";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react";
 import { lucideIconNames } from "./lib/lucideIconByName";

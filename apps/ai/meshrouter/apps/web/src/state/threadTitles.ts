@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { useMessages } from "gt-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -17,14 +19,15 @@ const selectTitles = (result: AsyncResult.AsyncResult<Record<ThreadId, string>, 
 const NO_ENVIRONMENT = Atom.make(null);
 
 /**
- * A thread's title, asked of its environment when the shells leave the thread out, as they do for
- * archived, older settled and idle child threads. Null until it is known, and for a thread this
+ * A thread's title as people see it, asked of its environment when the shells leave the thread out,
+ * as they do for archived, older settled and idle child threads. Null until it is known, and for a thread this
  * client cannot reach or that was deleted. `environmentId` is the one the title is shown in.
  */
 export function useThreadTitle(
   ref: ScopedThreadRef | null,
   environmentId: EnvironmentId,
 ): string | null {
+  const m = useMessages();
   const shellTitle = useQuietThreadShellSelector(ref, selectShellTitle);
   const remote = ref !== null && ref.environmentId !== environmentId;
   const connected = useAtomValue(
@@ -40,5 +43,6 @@ export function useThreadTitle(
       : null,
     selectTitles,
   );
-  return shellTitle || (ref === null ? null : titles?.[ref.threadId]?.trim()) || null;
+  const title = shellTitle || (ref === null ? null : titles?.[ref.threadId]?.trim());
+  return title ? shownThreadTitle(title, m) : null;
 }

@@ -1,15 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
-import { findErrorTraceId, thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type CloudLinkDesiredState, reconcileCloudLink } from "@t3tools/client-runtime/cloud-link";
+import { findErrorTraceId, thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import {
+  type CloudLinkDesiredState,
+  reconcileCloudLink,
+} from "@meshrouter/client-runtime/cloud-link";
 import { useState } from "react";
 import { useMessages, msg } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
 
 import { stackedThreadToast } from "../components/ui/toastHelpers";
-import { relayFailureReason } from "@t3tools/client-runtime/relay";
+import { relayFailureReason } from "@meshrouter/client-runtime/relay";
 import { relayEnvironmentDiscovery } from "../state/relay";
 import {
   readEnvironmentCanConfigureRelay,
@@ -27,7 +30,7 @@ import { readCachedCloudLinkState, useCloudLinkState } from "./cloudLinkState";
 import {
   cloudChangeReplacesLink,
   isManagedTunnelActive,
-} from "@t3tools/client-runtime/t3-connect-state";
+} from "@meshrouter/client-runtime/mesh-connect-state";
 import { resolveRelayClerkTokenOptions } from "./publicConfig";
 
 export function useCloudLinkController(environmentId: EnvironmentId | null) {
@@ -57,7 +60,11 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     const message =
       thrownErrorMessage(cause, m) ?? m(msg("Could not update MeshRouter Connect access."));
     const traceId = findErrorTraceId(cause);
-    console.error("[t3-connect] Could not update MeshRouter Connect", { message, traceId, cause });
+    console.error("[mesh-connect] Could not update MeshRouter Connect", {
+      message,
+      traceId,
+      cause,
+    });
     setOperationError(traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message);
     toastManager.add(
       stackedThreadToast({
@@ -101,7 +108,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
     setTunnelLimit(null);
     const target = cloudLinkState.target;
     if (!target) {
-      reportUpdateFailure(new Error(m(msg("Choose an environment first."))));
+      reportUpdateFailure(new Error(m(msg("Choose a computer first."))));
       return false;
     }
     const change = await reconcileCloudLink(

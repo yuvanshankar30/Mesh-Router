@@ -2,13 +2,13 @@ import {
   connectionRoutes,
   type ConnectionRoute,
   type ConnectionTarget,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   REMOTE_CAPABLE_EDITOR_IDS,
   type EditorId,
   type RemoteOpenTarget,
-} from "@t3tools/contracts/editor";
+} from "@meshrouter/contracts/editor";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
@@ -20,6 +20,7 @@ import { isLoopbackHostname } from "~/environments/primary/target";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { environmentPresentations } from "~/state/presentation";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export interface RemoteOpenHost {
   readonly kind: "ssh-alias" | RemoteOpenTarget["kind"];
@@ -200,7 +201,7 @@ export async function openRemoteEditorUrl(url: string): Promise<boolean> {
   return true;
 }
 
-const REMOTE_OPEN_HINT_KEY = "t3code:remote-open-hint-seen";
+const REMOTE_OPEN_HINT_KEY = `${OLD_KEY}:remote-open-hint-seen` as const;
 
 export function useRemoteOpenHint(): readonly [seen: boolean, markSeen: () => void] {
   const [seen, setSeen] = useLocalStorage(REMOTE_OPEN_HINT_KEY, false, Schema.Boolean);

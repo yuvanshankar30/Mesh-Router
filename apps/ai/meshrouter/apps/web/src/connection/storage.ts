@@ -24,10 +24,10 @@ import {
   makeStoredThreadSnapshotEncoder,
   makeThreadCacheWriteOrder,
   storedThreadIsOlderThan,
-} from "@t3tools/client-runtime/platform";
-import { TokenStore } from "@t3tools/client-runtime/authorization";
+} from "@meshrouter/client-runtime/platform";
+import { TokenStore } from "@meshrouter/client-runtime/authorization";
 import { getMessages, msg } from "gt-react";
-import { translatableDetail, translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableDetail, translatableMessage } from "@meshrouter/client-runtime/errors";
 import {
   ConnectionTransientError,
   ConnectionBlockedError,
@@ -37,11 +37,11 @@ import {
   StoredPullRequestRoutingPermission,
   pullRequestRoutingConnectionKey,
   pullRequestRoutingPermissionFor,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentQueryStore } from "@t3tools/client-runtime/state/query-persistence";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { VcsListRefsResult } from "@t3tools/contracts/git";
-import { ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/connection";
+import { EnvironmentQueryStore } from "@meshrouter/client-runtime/state/query-persistence";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { VcsListRefsResult } from "@meshrouter/contracts/git";
+import { ServerConfig } from "@meshrouter/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -54,8 +54,9 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const DATABASE_NAME = "t3code:connection-runtime";
+const DATABASE_NAME = `${OLD_KEY}:connection-runtime` as const;
 const DATABASE_VERSION = 5;
 const CATALOG_STORE_NAME = "catalog";
 const SHELL_STORE_NAME = "shell";
@@ -167,19 +168,19 @@ const PERSISTENCE_FAILURE = {
     msg`Could not set connection pinned: ${{ cause }}`,
   "load-shell": ({ cause }: { cause: string }) => msg`Could not load shell: ${{ cause }}`,
   "save-shell": ({ cause }: { cause: string }) => msg`Could not save shell: ${{ cause }}`,
-  "load-thread": ({ cause }: { cause: string }) => msg`Could not load thread: ${{ cause }}`,
-  "save-thread": ({ cause }: { cause: string }) => msg`Could not save thread: ${{ cause }}`,
-  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove thread: ${{ cause }}`,
+  "load-thread": ({ cause }: { cause: string }) => msg`Could not load chat: ${{ cause }}`,
+  "save-thread": ({ cause }: { cause: string }) => msg`Could not save chat: ${{ cause }}`,
+  "remove-thread": ({ cause }: { cause: string }) => msg`Could not remove chat: ${{ cause }}`,
   "load-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not load server config: ${{ cause }}`,
+    msg`Could not load the computer's settings: ${{ cause }}`,
   "save-server-config": ({ cause }: { cause: string }) =>
-    msg`Could not save server config: ${{ cause }}`,
+    msg`Could not save the computer's settings: ${{ cause }}`,
   "load-vcs-refs": ({ cause }: { cause: string }) => msg`Could not load vcs refs: ${{ cause }}`,
   "save-vcs-refs": ({ cause }: { cause: string }) => msg`Could not save vcs refs: ${{ cause }}`,
   "remove-vcs-refs": ({ cause }: { cause: string }) => msg`Could not remove vcs refs: ${{ cause }}`,
   "clear-vcs-refs": ({ cause }: { cause: string }) => msg`Could not clear vcs refs: ${{ cause }}`,
   "clear-environment": ({ cause }: { cause: string }) =>
-    msg`Could not clear environment: ${{ cause }}`,
+    msg`Could not clear computer: ${{ cause }}`,
 };
 
 function persistenceError(operation: keyof typeof PERSISTENCE_FAILURE, cause: unknown) {
@@ -702,8 +703,8 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
 
 // The stored names predate the rename and stay, so a tab still on an older version and an
 // updated one read and revoke the same grants.
-const PULL_REQUEST_ROUTING_KEY_PREFIX = "t3code:github-routing:";
-const PULL_REQUEST_ROUTING_CHANGED = "t3code:github-routing-changed";
+const PULL_REQUEST_ROUTING_KEY_PREFIX = `${OLD_KEY}:github-routing:` as const;
+const PULL_REQUEST_ROUTING_CHANGED = `${OLD_KEY}:github-routing-changed` as const;
 const isStoredPullRequestRoutingPermission = Schema.is(StoredPullRequestRoutingPermission);
 const encodeStoredPullRequestRoutingPermission = Schema.encodeSync(
   Schema.fromJsonString(StoredPullRequestRoutingPermission),
@@ -785,7 +786,7 @@ export function makeBrowserPullRequestRoutingPermissions(
       if (connectionKey === null)
         return yield* new ConnectionBlockedError({
           reason: "configuration",
-          ...translatableDetail(msg("This environment does not have a saved connection endpoint.")),
+          ...translatableDetail(msg("This computer does not have a saved connection endpoint.")),
         });
       return yield* write(
         entry.target.environmentId,

@@ -1,14 +1,16 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { knownLineChanges } from "@meshrouter/client-runtime/state/thread-line-changes";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { OrchestrationV2ThreadChanges } from "@meshrouter/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import type {
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
 
 import {
@@ -16,7 +18,7 @@ import {
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestBadge,
   threadPullRequestKeyOf,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import { mSource, msg, select, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -31,6 +33,8 @@ export interface ThreadPrPresentation {
   readonly isDraft: boolean;
   readonly updatedAt: string | null;
   readonly url: string;
+  /** Lines against its base. Null for a stack, several links, or a host that gave no numbers. */
+  readonly changes: OrchestrationV2ThreadChanges | null;
   readonly changeRequest: ChangeRequestTerminology;
   readonly label: string;
   readonly accessibilityLabel: string;
@@ -47,7 +51,10 @@ function prStateKey(state: ThreadPr["state"] | "draft" | null) {
   return state ?? "pending";
 }
 
-/** Render callers pass `useMessages()` so the label follows a language switch. */
+/**
+ * Render callers pass `useMessages()` so the label follows a language switch. A Git status has no
+ * line counts, so `changes` is null here.
+ */
 export function presentThreadPr(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
@@ -63,6 +70,7 @@ export function presentThreadPr(
     isDraft,
     updatedAt: pr.updatedAt ?? null,
     url: pr.url,
+    changes: null,
     changeRequest,
     label: String(pr.number),
     accessibilityLabel: resolve(
@@ -140,6 +148,7 @@ export function presentThreadLinkedPullRequests(
     isDraft,
     updatedAt: snapshot?.updatedAt ?? null,
     url: link.url,
+    changes: isMultiple ? null : knownLineChanges(snapshot),
     changeRequest,
     label,
     accessibilityLabel:

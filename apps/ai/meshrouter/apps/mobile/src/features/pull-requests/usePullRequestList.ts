@@ -1,19 +1,19 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   editHeldPullRequestListEntries,
   pullRequestHostAnswer,
   pullRequestPendingEditsAtom,
   pullRequestPendingEditsFor,
-} from "@t3tools/client-runtime/state/pull-requests";
+} from "@meshrouter/client-runtime/state/pull-requests";
 import { RegistryContext, useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import {
   executeAtomQuery,
   isAwaitingAnswer,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDiffStat, PullRequestListInput } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDiffStat, PullRequestListInput } from "@meshrouter/contracts/pullRequest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -22,6 +22,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { type M, getMessages, msg, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
 import { environmentCatalog } from "../../connection/catalog";
+import { useHeldAnswer } from "../../lib/useHeldAnswer";
 import {
   composerPullRequests,
   pullRequestListPagesFamily,
@@ -240,7 +241,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     registry.set(refreshAtom, undefined);
   };
 
-  const data = useMemo(
+  const answer = useMemo(
     () =>
       mergeEnvironmentPullRequestPages(
         sources.flatMap(({ target, pages, stats }) =>
@@ -263,6 +264,16 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
         ),
       ),
     [sources],
+  );
+  // A new search or filter keeps the rows shown until it has an answer or an error of its own.
+  const { value: data } = useHeldAnswer(
+    JSON.stringify(
+      targets.map(({ environmentId, input }) => [environmentId, input.projectId, input.projectIds]),
+    ),
+    sources.length > 0 &&
+      sources.every(({ result, pages }) => pages === null && isAwaitingAnswer(result)),
+    scopeKey,
+    answer,
   );
   const [visible, setVisible] = useState<{
     key: string;
@@ -387,7 +398,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     entries,
     answeredHeads,
     error: errors.map((error) => error.message).join("\n") || null,
-    isPending: sources.some(({ result }) => isAwaitingAnswer(result)) && !data.entries.length,
+    isPending: sources.some(({ result }) => isAwaitingAnswer(result)) && !answer.entries.length,
     continued: data.continued,
     loadMore,
     onRefresh,

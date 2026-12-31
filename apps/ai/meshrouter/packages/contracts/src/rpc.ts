@@ -18,6 +18,28 @@ import {
   AgentToolsListInput,
 } from "./agentTools.ts";
 import {
+  PluginContents,
+  PluginDetail,
+  PluginsChange,
+  PluginsChangeResult,
+  PluginsError,
+  PluginsIcons,
+  PluginsIconsInput,
+  PluginsInspectInput,
+  PluginsInstalled,
+  PluginsItemInput,
+  PluginsOptions,
+  PluginsOptionsInput,
+  PluginsOverview,
+  PluginsOverviewInput,
+  PluginsRegistrySearchInput,
+  PluginsRegistrySearchResult,
+  PluginsSearchInput,
+  PluginsSearchResult,
+  PluginsSkillCheck,
+  PluginsSkillCheckInput,
+} from "./plugins.ts";
+import {
   McpAppCallToolInput,
   McpAppCallToolResult,
   McpAppReadResourceInput,
@@ -661,6 +683,17 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  pluginsOverview: "plugins.overview",
+  pluginsSearch: "plugins.search",
+  pluginsRegistrySearch: "plugins.registrySearch",
+  pluginsDetail: "plugins.detail",
+  pluginsIcons: "plugins.icons",
+  pluginsRefresh: "plugins.refresh",
+  pluginsInstalled: "plugins.installed",
+  pluginsInspect: "plugins.inspect",
+  pluginsOptions: "plugins.options",
+  pluginsSkillCheck: "plugins.skillCheck",
+  pluginsChange: "plugins.change",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
@@ -873,10 +906,9 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
      */
     modelCatalogOnly: Schema.optional(Schema.Boolean),
     /**
-     * Usage limits view refreshed: refresh usage limit sources and provider usage limits in
-     * parallel without full provider health checks, PATH/maintenance lookups, or model discovery.
-     * The config stream carries the result. Set `fresh` only for a user's refresh, so providers
-     * that read limits at most once per interval, such as Antigravity, read again now.
+     * Refresh usage limits only, with no health checks or model discovery. The config stream
+     * carries the result. `fresh` is true for a user's refresh, which reads every provider again
+     * now, false when a person opened the limits, and left out by a timer, whose reads may wait.
      */
     limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
@@ -1045,11 +1077,70 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-/** Servers the environment's agents load from their own configs, ready to add to T3's list. */
+/** Servers the environment's agents load from their own configs, ready to add to MeshRouter's list. */
 const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+const PluginsRpcError = Schema.Union([PluginsError, EnvironmentAuthorizationError]);
+const WsPluginsOverviewRpc = Rpc.make(WS_METHODS.pluginsOverview, {
+  payload: PluginsOverviewInput,
+  success: PluginsOverview,
+  error: PluginsRpcError,
+});
+const WsPluginsSearchRpc = Rpc.make(WS_METHODS.pluginsSearch, {
+  payload: PluginsSearchInput,
+  success: PluginsSearchResult,
+  error: PluginsRpcError,
+});
+const WsPluginsRegistrySearchRpc = Rpc.make(WS_METHODS.pluginsRegistrySearch, {
+  payload: PluginsRegistrySearchInput,
+  success: PluginsRegistrySearchResult,
+  error: PluginsRpcError,
+});
+const WsPluginsDetailRpc = Rpc.make(WS_METHODS.pluginsDetail, {
+  payload: PluginsItemInput,
+  success: PluginDetail,
+  error: PluginsRpcError,
+});
+const WsPluginsIconsRpc = Rpc.make(WS_METHODS.pluginsIcons, {
+  payload: PluginsIconsInput,
+  success: PluginsIcons,
+  error: PluginsRpcError,
+});
+/** Reads every list again, past what is kept. */
+const WsPluginsRefreshRpc = Rpc.make(WS_METHODS.pluginsRefresh, {
+  payload: Schema.Struct({}),
+  error: PluginsRpcError,
+});
+const WsPluginsInstalledRpc = Rpc.make(WS_METHODS.pluginsInstalled, {
+  payload: Schema.Struct({}),
+  success: PluginsInstalled,
+  error: PluginsRpcError,
+});
+/** Reads the files of a plugin that is not installed. Nothing of it runs. */
+const WsPluginsInspectRpc = Rpc.make(WS_METHODS.pluginsInspect, {
+  payload: PluginsInspectInput,
+  success: PluginContents,
+  error: PluginsRpcError,
+});
+const WsPluginsOptionsRpc = Rpc.make(WS_METHODS.pluginsOptions, {
+  payload: PluginsOptionsInput,
+  success: PluginsOptions,
+  error: PluginsRpcError,
+});
+const WsPluginsSkillCheckRpc = Rpc.make(WS_METHODS.pluginsSkillCheck, {
+  payload: PluginsSkillCheckInput,
+  success: PluginsSkillCheck,
+  error: PluginsRpcError,
+});
+/** Installing runs somebody else's code, so every change needs the grant that manages agents. */
+const WsPluginsChangeRpc = Rpc.make(WS_METHODS.pluginsChange, {
+  payload: PluginsChange,
+  success: PluginsChangeResult,
+  error: PluginsRpcError,
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -2819,7 +2910,7 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
 });
 
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
-  "t3/contracts/RpcScopeAuthorization",
+  "meshrouter/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
 ) {}
 
@@ -2845,6 +2936,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsPluginsOverviewRpc,
+  WsPluginsSearchRpc,
+  WsPluginsRegistrySearchRpc,
+  WsPluginsDetailRpc,
+  WsPluginsIconsRpc,
+  WsPluginsRefreshRpc,
+  WsPluginsInstalledRpc,
+  WsPluginsInspectRpc,
+  WsPluginsOptionsRpc,
+  WsPluginsSkillCheckRpc,
+  WsPluginsChangeRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,

@@ -1,9 +1,9 @@
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { formatDiffCount } from "@meshrouter/client-runtime/diff-count";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   addableTaskFolderRepositories,
   pinnableThreadRepositories,
@@ -15,15 +15,16 @@ import {
   type RepositorySectionSummary,
   type ThreadRepositorySection,
   type ThreadRepositorySections,
-} from "@t3tools/client-runtime/state/thread-repositories";
-import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
+} from "@meshrouter/client-runtime/state/thread-repositories";
+import { AuthFilesystemReadScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { TaskFolder } from "@meshrouter/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { memo, useState, type ComponentProps } from "react";
 
 import { AppText as Text } from "../../../components/ui/AppText";
+import { DiffCounts } from "../../../components/ui/DiffCounts";
 import * as Dialog from "../../../components/ui/Dialog";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
@@ -38,7 +39,7 @@ import {
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../state/use-thread-detail";
 import { vcsEnvironment } from "../../../state/vcs";
-import { DetailDiffStat, DetailRow } from "../ThreadDetailsRow";
+import { DetailRow } from "../ThreadDetailsRow";
 
 function repositoryRowDescription(
   summary: RepositorySectionSummary | null,
@@ -99,10 +100,7 @@ const RepositoryRow = memo(function RepositoryRow(props: {
         ellipsize="middle"
         detail={
           summary?.isRepository && summary.changedFiles > 0 ? (
-            <DetailDiffStat
-              additions={formatDiffCount(summary.insertions)}
-              deletions={formatDiffCount(summary.deletions)}
-            />
+            <DiffCounts size="small" additions={summary.insertions} deletions={summary.deletions} />
           ) : (
             (summary?.branch ?? description)
           )
@@ -267,8 +265,8 @@ export function ThreadRepositoryRows(props: {
       {explainsEmpty ? (
         <Text textRole="footnote" className="px-4 py-3 text-foreground-muted">
           {taskFolder === null
-            ? gt`Repositories appear here once this thread changes them.`
-            : gt`This thread has no repository worktrees yet.`}
+            ? gt`Repositories appear here once this chat changes them.`
+            : gt`This chat has no repository worktrees yet.`}
         </Text>
       ) : null}
       {sections.visible.map((section) => (
@@ -301,7 +299,7 @@ export function ThreadRepositoryRows(props: {
             isPickerOpen || addingName !== null
               ? undefined
               : taskFolder === null
-                ? gt`Add a tracked repository to this thread`
+                ? gt`Add a tracked repository to this chat`
                 : gt`Add a worktree of a tracked repository`
           }
           disabled={addingName !== null}

@@ -1,25 +1,25 @@
 import { textDirection } from "~/textDirection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderAuthState, ProviderInstallState } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { resolveProviderInstanceDisplayName as agentName } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { plaintextStorageQuestion } from "@t3tools/client-runtime/provider-sign-in";
-import { vendorInstallerNote } from "@t3tools/client-runtime/provider-install";
-import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
+} from "@meshrouter/client-runtime/state/runtime";
+import { plaintextStorageQuestion } from "@meshrouter/client-runtime/provider-sign-in";
+import { vendorInstallerNote } from "@meshrouter/client-runtime/provider-install";
+import { vendorCliInstallCommand } from "@meshrouter/shared/vendorCliInstall";
 import type * as Atom from "effect/reactivity/Atom";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { isWebUrl } from "@t3tools/shared/url";
+import { isWebUrl } from "@meshrouter/shared/url";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
@@ -199,7 +199,7 @@ export function useWelcomeSetup({
   const closedRef = useRef(false);
   // The sign-in method the user picked under Other ways to sign in.
   const [methods, setMethods] = useState<ReadonlyMap<ProviderInstanceId, string>>(() => new Map());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the waits on server state when the page unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- ends the waits on server state when the page unmounts
   useEffect(() => {
     const controllers = controllersRef.current;
     closedRef.current = false;
@@ -569,7 +569,7 @@ export function SetupAgentRow({
   const name = agentName(provider);
   const state = welcomeAgentState(provider, settings);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the server's sign-in flow when its step becomes current, so the vendor's link is ready before the user presses Open
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the server's sign-in flow when its step becomes current, so the vendor's link is ready before the user presses Open
   useEffect(() => {
     if (open && phase === "signIn" && authQuery.isSuccess && !isAuthRunning(auth)) {
       setup.beginSignIn(provider);
@@ -952,7 +952,7 @@ function StepBody({
           <>
             {title}
             <StepText>
-              <T>This server cannot install it for you. Install it in a terminal here.</T>
+              <T>This computer cannot install it for you. Install it in a terminal here.</T>
             </StepText>
             <StepActions>
               <Button size="xs" disabled={!terminalAvailable} onClick={onOpenTerminal}>

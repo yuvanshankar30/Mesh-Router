@@ -1,5 +1,5 @@
 /**
- * Turns a saved API account into what the Claude or Codex driver launches with: its own config
+ * Turns a saved API account into what the Claude, Codex or Pi driver launches with: its own config
  * folder, the loopback bridge's address and token, and none of the person's own credentials.
  * Nothing here is saved, because the port and token change on every run.
  */
@@ -7,28 +7,31 @@ import {
   API_ACCOUNT_KEY_VARIABLE,
   API_ACCOUNT_MARKER_VARIABLE,
   type ServerApiProvider,
-} from "@t3tools/contracts/apiProvider";
+} from "@meshrouter/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
   ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/providerInstance";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
 import {
   type ApiProviderEndpoint,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
-import { readCustomModelEntries } from "@t3tools/shared/model";
+} from "@meshrouter/shared/apiProviders";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { readCustomModelEntries } from "@meshrouter/shared/model";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import type * as Path from "effect/Path";
+import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 
 import { CLAUDE_HOST_SESSION_VARIABLES } from "../provider/Drivers/ClaudeHome.ts";
 import type * as ApiBridge from "./ApiBridge.ts";
-import { apiAccountHomePath } from "./apiAccountSettings.ts";
+import { apiAccountHomePath, apiAccountPiVariables } from "./apiAccountSettings.ts";
+import { writePiAccountFiles } from "./piAccountFiles.ts";
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
 export interface PreparedApiAccount {
@@ -51,6 +54,8 @@ const BRIDGE_TOKEN_VARIABLE = "MESHROUTER_BRIDGE_TOKEN";
 const DEFAULT_CONTEXT_TOKENS = 128_000;
 const LOOPBACK_NO_PROXY = "127.0.0.1,localhost";
 const INHERITED_PREFIXES = ["CLAUDE_", "ANTHROPIC_", "OPENAI_", "CODEX_"];
+// Another Pi's settings would move this account's folder or sessions.
+const PI_INHERITED_PREFIXES = [...INHERITED_PREFIXES, "PI_"];
 // The driver sets these itself, or clears them.
 const DRIVER_OWNED = new Set(["CODEX_HOME", "CLAUDE_CONFIG_DIR"]);
 const CLAUDE_DRIVER_OWNED = new Set([
@@ -124,6 +129,25 @@ const codexLaunchArgs = ({ endpoint, origin, contextTokens }: LaunchInput) =>
     .map((value) => `-c ${JSON.stringify(value)}`)
     .join(" ");
 
+/** Where Pi's installer and npm put `pi`, after PATH's own entries. */
+const piPath = Effect.fnUntraced(function* (inherited: NodeJS.ProcessEnv) {
+  const windows = (yield* HostProcess.Platform) === "win32";
+  const home = yield* HostProcess.HomeDirectory;
+  const current = Object.entries(inherited).findLast(([name]) =>
+    windows ? name.toUpperCase() === "PATH" : name === "PATH",
+  )?.[1];
+  if (current === undefined) return undefined;
+  const separator = windows ? "\\" : "/";
+  const present = new Set(current.split(windows ? ";" : ":"));
+  const missing = [
+    [home, ".pi", "agent", "bin"],
+    [home, ".local", "bin"],
+  ]
+    .map((segments) => segments.join(separator))
+    .filter((directory) => !present.has(directory));
+  return [current, ...missing].join(windows ? ";" : ":");
+});
+
 export const makePrepareApiAccount = (services: {
   readonly bridge: ApiBridge.ApiBridge["Service"];
   readonly fileSystem: FileSystem.FileSystem;
@@ -141,7 +165,7 @@ export const makePrepareApiAccount = (services: {
     }
     const harness = apiHarnessOf(entry.driver);
     if (!entry.apiProvider || harness === undefined) {
-      return yield* fail("An API account runs with Claude Code or Codex.");
+      return yield* fail("An API account runs with Claude Code, Codex or Pi.");
     }
     const resolved = resolveApiProviderEndpoint(entry.apiProvider, harness);
     if (!resolved.ok) {
@@ -166,11 +190,14 @@ export const makePrepareApiAccount = (services: {
     if (models.length === 0) return yield* fail(`Add at least one model for ${accountName}.`);
 
     // Codex fails to start when CODEX_HOME does not exist.
+    const folderProblem = "MeshRouter could not create this account's folder.";
     const homePath = apiAccountHomePath(services.path, services.stateDir, instanceId);
-    yield* services.fileSystem.makeDirectory(homePath, { recursive: true, mode: 0o700 }).pipe(
-      Effect.andThen(services.fileSystem.chmod(homePath, 0o700)),
-      Effect.catch(() => fail("MeshRouter could not create this account's folder.")),
-    );
+    const makePrivateFolder = (folder: string) =>
+      services.fileSystem.makeDirectory(folder, { recursive: true, mode: 0o700 }).pipe(
+        Effect.andThen(services.fileSystem.chmod(folder, 0o700)),
+        Effect.catch(() => fail(folderProblem)),
+      );
+    yield* makePrivateFolder(homePath);
 
     const info = entry.apiProvider.modelInfo ?? {};
     const address = yield* services.bridge
@@ -197,20 +224,59 @@ export const makePrepareApiAccount = (services: {
     const noProxy = [inherited.NO_PROXY || inherited.no_proxy, LOOPBACK_NO_PROXY]
       .filter(Boolean)
       .join(",");
+    let programVariables: Record<string, string>;
+    if (harness === "claudeAgent") {
+      programVariables = claudeVariables(launch);
+    } else if (harness === "codex") {
+      programVariables = { [BRIDGE_TOKEN_VARIABLE]: launch.token };
+    } else {
+      const windows = (yield* HostProcess.Platform) === "win32";
+      const personDirectory =
+        inherited.PI_CODING_AGENT_DIR?.trim() ||
+        services.path.join(yield* HostProcess.HomeDirectory, ".pi", "agent");
+      const piVariables = apiAccountPiVariables(services.path, homePath);
+      yield* makePrivateFolder(piVariables.PI_CODING_AGENT_DIR);
+      yield* writePiAccountFiles({
+        directory: piVariables.PI_CODING_AGENT_DIR,
+        endpoint,
+        origin: address.origin,
+        tokenVariable: BRIDGE_TOKEN_VARIABLE,
+        models: readCustomModelEntries(driverConfig.customModels).map(({ slug, name }) => ({
+          slug,
+          name,
+          info: info[slug],
+        })),
+        personSettingsPath: windows
+          ? services.path.join(personDirectory, "settings.json")
+          : undefined,
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, services.fileSystem),
+        Effect.provideService(Path.Path, services.path),
+        Effect.catch(() => fail(folderProblem)),
+      );
+      const path = yield* piPath(inherited);
+      programVariables = {
+        [BRIDGE_TOKEN_VARIABLE]: launch.token,
+        ...piVariables,
+        // Pi's own update checks and downloads are not this account's to make.
+        PI_OFFLINE: "1",
+        ...(path === undefined ? {} : { PATH: path }),
+      };
+    }
     const own: Record<string, string> = {
-      ...(harness === "claudeAgent"
-        ? claudeVariables(launch)
-        : { [BRIDGE_TOKEN_VARIABLE]: launch.token }),
+      ...programVariables,
       [API_ACCOUNT_MARKER_VARIABLE]: "1",
       NO_PROXY: noProxy,
       no_proxy: noProxy,
     };
     // A shell that carried another program's session would otherwise reach the provider.
-    const blanked = [...Object.keys(inherited), "T3CODE_CODEX_LAUNCH_ARGS"].filter((name) => {
+    const blanked = [...Object.keys(inherited), "MESHROUTER_CODEX_LAUNCH_ARGS"].filter((name) => {
       const upper = name.toUpperCase();
       return (
-        (upper === "T3CODE_CODEX_LAUNCH_ARGS" ||
-          INHERITED_PREFIXES.some((prefix) => upper.startsWith(prefix))) &&
+        (envNamesOf("MESHROUTER_CODEX_LAUNCH_ARGS").includes(upper) ||
+          (harness === "pi" ? PI_INHERITED_PREFIXES : INHERITED_PREFIXES).some((prefix) =>
+            upper.startsWith(prefix),
+          )) &&
         !DRIVER_OWNED.has(upper) &&
         !(harness === "claudeAgent" && CLAUDE_DRIVER_OWNED.has(upper))
       );
@@ -233,10 +299,17 @@ export const makePrepareApiAccount = (services: {
       ],
       config: {
         ...driverConfig,
-        homePath,
         ...(harness === "claudeAgent"
-          ? { launchArgs: claudeLaunchArgs(endpoint) }
-          : { launchArgs: codexLaunchArgs(launch), shadowHomePath: "", setupMode: "existing" }),
+          ? { homePath, launchArgs: claudeLaunchArgs(endpoint) }
+          : harness === "codex"
+            ? {
+                homePath,
+                launchArgs: codexLaunchArgs(launch),
+                shadowHomePath: "",
+                setupMode: "existing",
+              }
+            : // Keeps Pi quiet about not loading a project's own Pi files.
+              { launchArgs: "--no-approve" }),
       },
       provider: { id: provider.id, name: provider.name },
       setAccountName: (nextEntry) => {

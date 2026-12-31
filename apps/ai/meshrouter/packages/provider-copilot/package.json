@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/provider-copilot",
+  "name": "@meshrouter/provider-copilot",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,16 +8,16 @@
     "./server": "./src/server.ts"
   },
   "dependencies": {
+    "@meshrouter/contracts": "workspace:*",
+    "@meshrouter/provider-acp": "workspace:*",
+    "@meshrouter/provider-core": "workspace:*",
+    "@meshrouter/shared": "workspace:*",
     "@microsoft/copilot-sdk": "2.0.16",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-acp": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
-    "@t3tools/provider-testing": "workspace:*",
+    "@meshrouter/provider-testing": "workspace:*",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

@@ -4,18 +4,18 @@ import { Button } from "./ui/Button";
 import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { filePreviewKind } from "@meshrouter/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { formatAttachmentSize } from "@meshrouter/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-import { videoMimeType } from "@t3tools/shared/video";
+import { videoMimeType } from "@meshrouter/shared/video";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,7 +47,7 @@ function ContextField(props: {
       <Text className="text-xs text-foreground-muted">{props.label}</Text>
       {props.code && props.language ? (
         <View
-          className="overflow-hidden rounded-xl border border-border"
+          className="overflow-hidden rounded-[12px] bg-md-code-bg"
           style={{ height: Math.min(260, Math.max(100, props.value.split("\n").length * 22 + 36)) }}
         >
           <SourceFileSurface
@@ -251,7 +251,7 @@ export function ComposerContextSheet(props: {
           <>
             {record.kind === "terminal" ? (
               <View
-                className="overflow-hidden rounded-xl"
+                className="overflow-hidden rounded-[12px]"
                 style={{ backgroundColor: terminalTheme.background }}
               >
                 <ScrollView
@@ -385,10 +385,10 @@ export function ComposerContextSheet(props: {
             ) : null}
             {record.kind === "thread" ? (
               <View className="gap-3">
-                <ContextField label={gt({ context: "noun" })`Thread`} value={record.title} />
+                <ContextField label={gt({ context: "noun" })`Chat`} value={record.title} />
                 {props.onOpenThread ? (
                   <Button
-                    label={gt`Open thread`}
+                    label={gt`Open chat`}
                     tone="secondary"
                     onPress={() =>
                       props.onOpenThread?.({
@@ -402,7 +402,7 @@ export function ComposerContextSheet(props: {
               </View>
             ) : null}
             {record.kind === "environment" ? (
-              <ContextField label={gt({ context: "computer" })`Machine`} value={record.label} />
+              <ContextField label={gt({ context: "computer" })`Computer`} value={record.label} />
             ) : null}
             {record.kind === "skill" ? (
               <View className="gap-3">
@@ -457,7 +457,7 @@ export function ComposerContextSheet(props: {
                 ),
               );
             }}
-            className="rounded-xl bg-subtle p-4"
+            className="rounded-[12px] bg-subtle p-4"
           >
             <Text className="text-foreground">
               {gt`Open ${select(

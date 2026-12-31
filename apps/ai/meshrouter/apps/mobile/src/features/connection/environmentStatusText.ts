@@ -2,8 +2,8 @@ import {
   connectionErrorText,
   connectionStatusText,
   type EnvironmentConnectionPresentation,
-} from "@t3tools/client-runtime/connection";
-import type { MarkedText } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/connection";
+import type { MarkedText } from "@meshrouter/client-runtime/errors";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";

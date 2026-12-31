@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-timers -- Runs in the browser and in a WebView, without an Effect runtime.
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts/ipc";
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@meshrouter/contracts/ipc";
 
 import { type AnnotationMark, paintMark } from "./annotationMarks.ts";
 import {

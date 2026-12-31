@@ -1,6 +1,10 @@
 import { DeviceHostUpdates } from "./DeviceHostUpdates";
-import type { DevicePlatform, DeviceServiceState, DeviceSummary } from "@t3tools/contracts/device";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  DevicePlatform,
+  DeviceServiceState,
+  DeviceSummary,
+} from "@meshrouter/contracts/device";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "lucide-react";
 import { useAtomMount } from "@effect/atom-react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -374,7 +378,7 @@ export function DevicePanel(props: {
                     >
                       {state.hostStatus === "failed"
                         ? (state.hostStatusDetail ?? gt`The device hub failed to start.`)
-                        : gt`No simulators or emulators were found on this environment.`}
+                        : gt`No simulators or emulators were found on this computer.`}
                     </p>
                   </>
                 ) : null}

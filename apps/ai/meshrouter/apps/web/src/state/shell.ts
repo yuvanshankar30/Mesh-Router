@@ -1,19 +1,19 @@
 import {
   AVAILABLE_CONNECTION_STATE,
   connectionProjectionPhase,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import {
   createEnvironmentShellAtoms,
   createEnvironmentSnapshotAtom,
   createShellEnvironmentAtoms,
   type EnvironmentShellState,
   type EnvironmentShellStatus,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
-} from "@t3tools/client-runtime/state/connections";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/connections";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -93,6 +93,9 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
       () => AVAILABLE_CONNECTION_STATE,
     );
     // An enabled environment only reads as available until its supervisor publishes.
+    // After three failed tries it counts as away, also while a later try runs: a computer that is
+    // off must not take the empty page's text and button away on every try.
+    if (connection.phase === "connecting" && connection.attempt > 3) continue;
     if (
       connection.phase === "available" ||
       connectionProjectionPhase(connection) !== "disconnected"

@@ -1,28 +1,28 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import type { CommandId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { FilesystemBrowseError } from "@t3tools/contracts/filesystem";
-import type { ProjectMutation, ProjectTrackedFolder } from "@t3tools/contracts/project";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { CommandId, EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { FilesystemBrowseError } from "@meshrouter/contracts/filesystem";
+import type { ProjectMutation, ProjectTrackedFolder } from "@meshrouter/contracts/project";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   type SourceControlDiscoveryResult,
   type SourceControlRepositoryInfo,
   SourceControlProviderKind,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import {
   cloneUrlProtocol,
   cloneUrlRepositoryPath,
   isScpLikeCloneUrl,
   withoutScpQuery,
-} from "@t3tools/shared/cloneUrl";
+} from "@meshrouter/shared/cloneUrl";
 import {
   isAbsolutePath,
   isExplicitRelativePath,
   isHostPath,
   newProjectFolderName,
-} from "@t3tools/shared/path";
-import { parseUrl } from "@t3tools/shared/url";
-import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/shared/path";
+import { parseUrl } from "@meshrouter/shared/url";
+import { parseGitRemoteHost } from "@meshrouter/source-control-core/shared/definition";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
@@ -478,13 +478,13 @@ export function resolveAddProjectPath(
   if (isUnsupportedWindowsProjectPath(rawPath, input.platform)) {
     return {
       ok: false,
-      error: resolve(msg("Windows-style paths are only supported on Windows environments.")),
+      error: resolve(msg("Windows-style paths are only supported on Windows computers.")),
     };
   }
   if (isExplicitRelativeProjectPath(rawPath) && !input.currentProjectCwd) {
     return {
       ok: false,
-      error: resolve(msg("Relative paths require an active project in this environment.")),
+      error: resolve(msg("Relative paths require an active project on this computer.")),
     };
   }
   const path = resolveProjectPathForDispatch(rawPath, input.currentProjectCwd, input.platform);

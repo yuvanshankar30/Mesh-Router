@@ -1,9 +1,10 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ProjectReadFileResult } from "@t3tools/contracts/project";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import type { ProjectReadFileResult } from "@meshrouter/contracts/project";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -29,7 +30,11 @@ import {
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
-import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
+import {
+  normalizeProjectPathForComparison,
+  resolveWorkspaceFilePath,
+} from "@meshrouter/shared/path";
 
 export type {
   CreateProjectInput,
@@ -88,7 +93,7 @@ export class ScratchProjectNotLoadedError extends Schema.TaggedError<ScratchProj
 
   get i18nMessage(): MarkedText {
     return [
-      msg("The folder for threads without a project has not reached this device yet. Try again."),
+      msg("The folder for chats without a project has not reached this device yet. Try again."),
     ];
   }
 }
@@ -100,6 +105,21 @@ const FILE_CACHE_IDLE_TTL_MS = 5 * 60_000;
 const fileWriteRevisions = Atom.family((_key: string) => Atom.make(0).pipe(Atom.keepAlive));
 export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: string) =>
   fileWriteRevisions(JSON.stringify([environmentId, normalizeProjectPathForComparison(cwd)]));
+
+/**
+ * Reads a file. A project without the settings file can have it under its old name, which a
+ * computer that is up to date has looked for already.
+ */
+const readFileOrOlder = (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
+  request(WS_METHODS.projectsReadFile, input).pipe(
+    Effect.filterOrElse(
+      (result) =>
+        result.exists !== false ||
+        input.relativePath !== MESH_PROJECT_FILE_NAME ||
+        result.relativePath === OLD_PROJECT_FILE,
+      () => request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE }),
+    ),
+  );
 
 export function createProjectEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | SecureRandom.SecureRandom | R, E>,
@@ -134,7 +154,7 @@ export function createProjectEnvironmentAtoms<R, E>(
           registry.set(atom, null);
       }),
     execute: (input) =>
-      fileMetadata.seedAfterRead(request(WS_METHODS.projectsReadFile, input), (result, isCurrent) =>
+      fileMetadata.seedAfterRead(readFileOrOlder(input), (result, isCurrent) =>
         result.exists === false
           ? Effect.void
           : fileMetadata.rememberFile(input.cwd, result, isCurrent),

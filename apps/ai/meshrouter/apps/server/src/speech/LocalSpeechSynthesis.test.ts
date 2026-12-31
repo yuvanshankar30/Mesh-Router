@@ -1,9 +1,10 @@
+import { AUDIO_CPP_REPOSITORY, OLD_VOICE_DONE } from "@meshrouter/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { AUDIO_CPP_ESPEAK_DATA, AUDIO_CPP_VERSION, audioCppRuntime } from "@t3tools/audio-cpp";
-import { WORD_TIMING_MODEL_ID } from "@t3tools/contracts/readAloud";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AUDIO_CPP_ESPEAK_DATA, AUDIO_CPP_VERSION, audioCppRuntime } from "@meshrouter/audio-cpp";
+import { WORD_TIMING_MODEL_ID } from "@meshrouter/contracts/readAloud";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -37,7 +38,7 @@ const withService = <A, E>(
     );
     if (options.runtime !== false) {
       yield* fs.makeDirectory(path.join(runtime, "libs"), { recursive: true });
-      yield* fs.writeFileString(path.join(runtime, ".t3-complete"), AUDIO_CPP_VERSION);
+      yield* fs.writeFileString(path.join(runtime, OLD_VOICE_DONE), AUDIO_CPP_VERSION);
       yield* fs.writeFileString(path.join(runtime, "libs", "libaudiocpp.0.1.0.dylib"), "");
     }
     return yield* body(yield* LocalSpeechSynthesis.LocalSpeechSynthesis);
@@ -58,7 +59,7 @@ const withService = <A, E>(
             }),
           ),
         ),
-        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-local-speech-" })),
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-local-speech-" })),
         Layer.provide(NodeCrypto.layerSecureRandom),
         Layer.provideMerge(NodeServices.layer),
       ),
@@ -74,7 +75,7 @@ it.effect(
       {
         isReady: (file) =>
           Effect.succeed(
-            file.id !== "pingdotgg/audio.cpp" &&
+            file.id !== AUDIO_CPP_REPOSITORY &&
               !file.filename.startsWith("Piper") &&
               !file.filename.endsWith("-alba.safetensors"),
           ),
@@ -264,7 +265,7 @@ it.effect("keeps eSpeak data and voice clips while another installed model reads
             !file.filename.startsWith("Piper") &&
               !file.filename.startsWith("Qwen3-TTS-12Hz-0.6B") &&
               (installed.some((name) => file.filename.toLowerCase().includes(name.toLowerCase())) ||
-                file.id === "pingdotgg/audio.cpp"),
+                file.id === AUDIO_CPP_REPOSITORY),
           ),
         remove: (file) => Effect.sync(() => void removed.push(file.filename)),
       },

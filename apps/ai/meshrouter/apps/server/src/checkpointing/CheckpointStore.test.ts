@@ -1,12 +1,13 @@
 // oxlint-disable effecttsgo/node-builtin-import -- joins fixture repo paths inline where yielding Path would only add noise
+import { OLD_REFS } from "@meshrouter/contracts/legacyNames";
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { CheckpointRef, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { VcsError } from "@t3tools/contracts/vcs";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CheckpointRef, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { VcsError } from "@meshrouter/contracts/vcs";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -22,11 +23,13 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ServerConfig from "../config.ts";
 
 function checkpointRefForThreadTurn(threadId: ThreadId, turnCount: number): CheckpointRef {
-  return CheckpointRef.make(`refs/t3/checkpoints/${Base64Url.encode(threadId)}/turn/${turnCount}`);
+  return CheckpointRef.make(
+    `${OLD_REFS}checkpoints/${Base64Url.encode(threadId)}/turn/${turnCount}`,
+  );
 }
 
 const layerServerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
-  prefix: "t3-checkpoint-store-test-",
+  prefix: "mesh-checkpoint-store-test-",
 });
 const layerVcsProcessTest = VcsProcess.layer.pipe(
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -584,8 +587,8 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           yield* initRepoWithCommit(NodePath.join(tmp, clone));
         }
         const refs = {
-          fromCheckpointRef: CheckpointRef.make("refs/t3/test/nested/0"),
-          toCheckpointRef: CheckpointRef.make("refs/t3/test/nested/1"),
+          fromCheckpointRef: CheckpointRef.make("refs/meshrouter/test/nested/0"),
+          toCheckpointRef: CheckpointRef.make("refs/meshrouter/test/nested/1"),
         };
         // Captured before the clone was tracked, so this snapshot holds it as a gitlink.
         yield* checkpointStore.captureCheckpoint({
@@ -630,7 +633,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         const head = yield* git(tmp, ["rev-parse", "HEAD"]);
 
         expect(yield* checkpointStore.resolveCleanHead(tmp)).toBe(head);
-        const checkpointRef = CheckpointRef.make("refs/t3/test/clean/head");
+        const checkpointRef = CheckpointRef.make("refs/meshrouter/test/clean/head");
         yield* checkpointStore.captureHeadCheckpoint({ cwd: tmp, checkpointRef, head, seenAt: 1 });
         expect(yield* git(tmp, ["ls-tree", "-r", checkpointRef])).toBe(
           yield* git(tmp, ["ls-tree", "-r", "HEAD"]),
@@ -651,7 +654,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         yield* writeTextFile(NodePath.join(tmp, "later.txt"), "later\n");
         yield* git(tmp, ["add", "later.txt"]);
         yield* git(tmp, ["commit", "-m", "later"], { committedAt: "@1000 +0000" });
-        const toCheckpointRef = CheckpointRef.make("refs/t3/test/clean/after");
+        const toCheckpointRef = CheckpointRef.make("refs/meshrouter/test/clean/after");
         yield* checkpointStore.captureCheckpoint({ cwd: tmp, checkpointRef: toCheckpointRef });
         expect(
           yield* checkpointStore.listAuthoredPaths({
@@ -678,7 +681,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         yield* writeTextFile(hook, `#!/bin/sh\ncat >> '${hookLog}'\n`);
         yield* fileSystem.chmod(hook, 0o755);
         yield* git(tmp, ["config", "core.hooksPath", hooks]);
-        const ref = (name: string) => CheckpointRef.make(`refs/t3/test/hooks/${name}`);
+        const ref = (name: string) => CheckpointRef.make(`refs/meshrouter/test/hooks/${name}`);
         const captured = ref("1");
         const copy = { cwd: tmp, fromCheckpointRef: captured };
 
@@ -703,7 +706,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           checkpointRefs: [ref("3"), ref("4"), ref("in..valid")],
         });
 
-        expect(yield* git(tmp, ["for-each-ref", "refs/t3/"])).toBe("");
+        expect(yield* git(tmp, ["for-each-ref", OLD_REFS])).toBe("");
         expect(yield* fileSystem.readFileString(hookLog)).toBe("");
         // The hook does run for the user's own Git commands.
         yield* git(tmp, ["update-ref", "refs/heads/user", "HEAD"]);

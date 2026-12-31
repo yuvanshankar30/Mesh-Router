@@ -35,8 +35,10 @@ export function ThreadUndoNotice(props: {
   readonly visible: boolean;
   readonly onOpenThread: OpenThread;
   readonly onClearanceChange: (clearance: number) => void;
-  /** Height of what the screen keeps fixed over its tab bar. */
-  readonly minimumBottom?: number;
+  /** The phone's start field is on screen. A selection bar takes its place. */
+  readonly hasStartField?: boolean;
+  /** The list shows the load warning itself. */
+  readonly pressureInList?: boolean;
   /** Shown in place of the load pill and undo toast while selecting threads. */
   readonly selectionBar?: ReactNode;
 }) {
@@ -47,12 +49,14 @@ export function ThreadUndoNotice(props: {
   const columnMetrics = useNativeColumnLayoutMetrics();
   const rootMetrics = useNativeLayoutMetrics();
   const workspace = useWorkspaceTabControls();
+  const dock = workspace?.phoneDock;
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const deviceType = useDeviceType();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
   const fabTop = use(FabTopContext);
-  const horizontalInsets =
-    Platform.OS === "ios"
+  const horizontalInsets = dock
+    ? { left: 16, right: 16 }
+    : Platform.OS === "ios"
       ? deviceType === "phone"
         ? { left: 29, right: 23 }
         : { left: 20, right: 20 }
@@ -75,8 +79,12 @@ export function ThreadUndoNotice(props: {
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
     threadsTab?.searchMode === "resting";
-  const restingBottom =
-    Platform.OS === "ios"
+  const bottom = dock
+    ? Math.max(
+        props.hasStartField ? dock.startTop + 8 : dock.startBottom,
+        keyboardHeight === 0 ? 0 : keyboardHeight + 8,
+      )
+    : Platform.OS === "ios"
       ? foldedResting
         ? // Sit level with the rail's tab pill, which floats inside the bottom safe area.
           Math.max(
@@ -100,8 +108,6 @@ export function ThreadUndoNotice(props: {
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
-  // Sit above what the screen keeps over its tab bar, unless the keyboard covers both.
-  const bottom = Math.max(restingBottom, keyboardHeight === 0 ? (props.minimumBottom ?? 0) : 0);
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
     props.onClearanceChange(height === null ? 0 : bottom + height + 8);
@@ -119,30 +125,30 @@ export function ThreadUndoNotice(props: {
           ? gt`${plural(
               { count: noticeCount },
               {
-                one: part`Settled ${{ count: noticeCount }} thread`,
-                other: part`Settled ${{ count: noticeCount }} threads`,
+                one: part`Settled ${{ count: noticeCount }} chat`,
+                other: part`Settled ${{ count: noticeCount }} chats`,
               },
             )}`
           : notice.action === "Snoozed"
             ? gt`${plural(
                 { count: noticeCount },
                 {
-                  one: part`Snoozed ${{ count: noticeCount }} thread`,
-                  other: part`Snoozed ${{ count: noticeCount }} threads`,
+                  one: part`Snoozed ${{ count: noticeCount }} chat`,
+                  other: part`Snoozed ${{ count: noticeCount }} chats`,
                 },
               )}`
             : gt`${plural(
                 { count: noticeCount },
                 {
-                  one: part`Unpinned ${{ count: noticeCount }} thread`,
-                  other: part`Unpinned ${{ count: noticeCount }} threads`,
+                  one: part`Unpinned ${{ count: noticeCount }} chat`,
+                  other: part`Unpinned ${{ count: noticeCount }} chats`,
                 },
               )}`
         : notice.action === "Settled"
-          ? gt`Settled thread`
+          ? gt`Settled chat`
           : notice.action === "Snoozed"
-            ? gt`Snoozed thread`
-            : gt`Unpinned thread`;
+            ? gt`Snoozed chat`
+            : gt`Unpinned chat`;
   return (
     <View
       key={hasSelectionBar ? "selection-bar" : instance.key}
@@ -163,6 +169,8 @@ export function ThreadUndoNotice(props: {
     >
       {hasSelectionBar ? (
         props.selectionBar
+      ) : notice === null && props.pressureInList ? (
+        <StoreUpdateToast onCollapsedHeightChange={reportPillHeight} />
       ) : notice === null ? (
         <HostPressurePill
           onOpenThread={props.onOpenThread}

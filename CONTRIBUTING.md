@@ -1,7 +1,7 @@
 # Contributing
 
-MeshRouter is an unofficial fork based on the T3 Code source (MIT). It is not made, endorsed or
-supported by the T3 Code team. Keep the credit, the licence and `apps/ai/meshrouter/TRADEMARK.md`.
+MeshRouter is under the [MIT licence](apps/ai/meshrouter/LICENSE). Some of its code carries an older
+notice, kept in `apps/ai/meshrouter/third-party-licenses/base-code.txt`: never edit or remove that file.
 
 It is for the browser, Mac, iPhone and Apple Watch. There is no Android app and no App Store
 release.
@@ -43,7 +43,19 @@ change touches them (`.github/workflows/apple.yml`). A red check is a real failu
 
 - It prints one PASS or FAIL line per part. A part that could not run counts as FAIL.
 - `iphone` also needs CocoaPods. It creates or updates `apps/ai/meshrouter/apps/mobile/ios`, which Git ignores.
-- `scripts` is T3 Code's and fails today; on GitHub it does not block.
+
+GitHub also uses the iPhone app in simulators: one run adds a computer with made-up chats, sends a
+message, types in the terminal and opens a localhost page. Others take pictures in light, dark and the
+largest text, and on a small iPhone. The pictures and results are at the bottom of the run's page for
+14 days. To run the same on a Mac with Apple silicon and an iOS 26 simulator or newer:
+
+```sh
+.github/apple/build.sh                                    # the app, into built/
+.github/apple/phone-tests.sh use built/MeshRouter.app     # or: looks, small
+```
+
+It makes its own simulator and deletes it. The pictures go to a new folder in `screenshots/`. New
+tests go in `.github/apple/ui-tests/PhoneTests/PhoneTests.swift`, and their names in `phone-tests.sh`.
 
 5. Open a pull request and fill in the template. Say what you did not test.
 
@@ -53,6 +65,16 @@ change touches them (`.github/workflows/apple.yml`). A red check is a real failu
 - A maintainer merges. Never push to main, merge or deploy yourself.
 - UI changes need before and after screenshots, uploaded to the pull request.
 - Fix every red check before asking for review.
+
+## Protect main (not turned on yet)
+
+The owner turns these settings on in GitHub. They describe what to do now; they do not say GitHub already enforces them.
+
+- **Changes reach `main` only by pull request.** Direct pushes are blocked. The two people and their agents work on branches and stop at a pull request; no agent pushes to `main`.
+- **One review is required before merging.** A person reads the diff before it lands. An agent's own approval does not count.
+- **Required checks are `Checks passed` and `Apple builds passed`.** These are the summary jobs in `.github/workflows/checks.yml` and `.github/workflows/apple.yml`. A red or missing check stops the merge.
+- **Force pushes to `main` are blocked.** A rewritten history cannot replace commits others built on.
+- **Secret scanning with push protection.** It stops a key or token before it is pushed and tells the pusher. Keep secrets out of the repo anyway.
 
 ## Check the setup guide
 

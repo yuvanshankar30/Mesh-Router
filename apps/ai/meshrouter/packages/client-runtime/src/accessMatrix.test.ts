@@ -3,8 +3,8 @@ import type {
   AuthClientSession,
   AuthConnectDevice,
   AuthSessionState,
-} from "@t3tools/contracts/auth";
-import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -153,7 +153,7 @@ describe("access clients", () => {
       ["MeshRouter · cups", null, [1]],
     ]);
     expect(otherClientsRevocationCopy(environments, mSource).message).toContain(
-      "Links from other machines stop working: cups.",
+      "Links from other computers stop working: cups.",
     );
   });
 

@@ -2,16 +2,16 @@
 import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A digest needs no service.
 import * as NodeCrypto from "node:crypto";
-import { BUILT_IN_SESSION_TYPES, type BuiltInSessionType } from "@t3tools/contracts/sessionType";
+import { BUILT_IN_SESSION_TYPES, type BuiltInSessionType } from "@meshrouter/contracts/sessionType";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
-declare const __T3CODE_SESSION_TYPES__: Record<BuiltInSessionType, string>;
+declare const __MESHROUTER_SESSION_TYPES__: Record<BuiltInSessionType, string>;
 
 /** The built-in types' instructions, one Markdown file each in `sessionTypes/`. */
 export const BUILT_IN_SESSION_TYPE_INSTRUCTIONS: Record<BuiltInSessionType, string> =
-  typeof __T3CODE_SESSION_TYPES__ === "object"
-    ? __T3CODE_SESSION_TYPES__
+  typeof __MESHROUTER_SESSION_TYPES__ === "object"
+    ? __MESHROUTER_SESSION_TYPES__
     : (Object.fromEntries(
         BUILT_IN_SESSION_TYPES.map((type) => [
           type,

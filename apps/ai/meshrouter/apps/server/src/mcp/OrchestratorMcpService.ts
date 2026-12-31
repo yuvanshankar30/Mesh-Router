@@ -1,6 +1,6 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
+import { canonicalJsonDigest } from "@meshrouter/contracts/canonicalDigest";
 import {
   CommandId,
   MessageId,
@@ -9,9 +9,12 @@ import {
   ThreadId,
   type RunId,
   type ProjectId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   sideChatContextThreadId,
   idleCompactionOf,
@@ -19,6 +22,7 @@ import {
   type OrchestrationV2AccountOffer,
   latestProviderTurnForAttempt,
   liveQuestionRequestIds,
+  linkOriginIsFenced,
   type OrchestrationV2ForceStopThreadResult,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
@@ -26,7 +30,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
@@ -73,44 +77,44 @@ import {
   type OrchestratorMcpThreadTimelineItem,
   type OrchestratorMcpThreadWaitInput,
   type OrchestratorMcpThreadWaitResult,
-} from "@t3tools/contracts/orchestratorMcp";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import {
   type ProviderInteractionMode,
   type RuntimeMode,
   ProviderRequestKind,
-} from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerPolicy";
 import {
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
-} from "@t3tools/contracts/scheduledTask";
-import { SECRET_REQUEST_UNSAVED_NOTE } from "@t3tools/contracts/secretRequest";
+} from "@meshrouter/contracts/scheduledTask";
+import { SECRET_REQUEST_UNSAVED_NOTE } from "@meshrouter/contracts/secretRequest";
 import {
   isProviderAvailable,
   type ServerProvider,
   type ServerProviderModel,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   resolveProjectProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValues,
-} from "@t3tools/contracts/settings";
-import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+} from "@meshrouter/contracts/settings";
+import { ownAccountsFirst } from "@meshrouter/shared/apiProviders";
+import { expandAssistantCitationsForProvider } from "@meshrouter/shared/assistantCitations";
 import {
   getProviderOptionCurrentValue,
   selectableProviderOptionChoices,
   withLegacyUltracodeEffort,
-} from "@t3tools/shared/model";
-import { foldSearchText, isNetworkPath, workspaceRelativeFilePath } from "@t3tools/shared/path";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
-import { fileChangeOperation } from "@t3tools/shared/toolActivity";
+} from "@meshrouter/shared/model";
+import { foldSearchText, isNetworkPath, workspaceRelativeFilePath } from "@meshrouter/shared/path";
+import { backgroundWorkHoldsCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
+import { runRanAfter } from "@meshrouter/shared/orchestrationV2ThreadError";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
+import { resolveModelFavoriteSlug } from "@meshrouter/shared/serverSettings";
+import { formatThreadLink } from "@meshrouter/shared/threadLinks";
+import { threadPullRequestUpdatedAtMs } from "@meshrouter/shared/threadPullRequests";
+import { fileChangeOperation } from "@meshrouter/shared/toolActivity";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -146,7 +150,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,
@@ -172,7 +176,7 @@ import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingEr
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { closeAccountOffers, writeAccountOfferNotice } from "./accountOfferNotice.ts";
@@ -204,6 +208,7 @@ import {
   withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
 import { helperLimitFailure } from "./helperLimitFailure.ts";
+import { assertSameLink } from "./linkOrigin.ts";
 import { TASK_EVIDENCE_TURN_ITEM_TYPES, taskVerification } from "./delegatedTaskProof.ts";
 import {
   assertSendableThread,
@@ -331,7 +336,7 @@ export interface OrchestratorMcpServiceShape {
 export class OrchestratorMcpService extends Context.Service<
   OrchestratorMcpService,
   OrchestratorMcpServiceShape
->()("t3/mcp/OrchestratorMcpService") {}
+>()("meshrouter/mcp/OrchestratorMcpService") {}
 
 export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManagementError);
 
@@ -3295,47 +3300,110 @@ const make = Effect.gen(function* () {
     return task;
   });
 
-  // The job's lead runs in a linked environment; its helpers here belong to it by that name.
-  const stopLinkedJob = (
+  // The job's lead runs in a linked environment; its helpers here belong to it by that name. The
+  // lead's own environment stops all of them. Another one is passing that stop on, and reaches only
+  // what its own link started here.
+  const stopLinkedJob = Effect.fnUntraced(function* (
     scope: Parameters<OrchestratorMcpService["Service"]["interruptThread"]>[0],
     input: OrchestratorMcpThreadInterruptInput,
     job: NonNullable<OrchestratorMcpThreadInterruptInput["job"]>,
-  ) => {
+  ) {
     const failed = failure("orchestration_error", "Unable to stop every thread of this job here.");
-    const stopMembers = Effect.gen(function* () {
-      // Only the computer the lead runs on may stop its job this way.
-      if (
-        scope.client?.linked !== true ||
-        scope.client.senderThread?.environmentId !== job.environmentId
-      )
-        return yield* failed;
+    const client = scope.client;
+    if (client?.linked !== true) return yield* failed;
+    const fromJob = client.senderThread?.environmentId === job.environmentId;
+    const answer = (
+      status: OrchestratorMcpThreadInterruptResult["status"],
+      unreached: OrchestratorMcpThreadInterruptResult["unreached"] = [],
+    ): OrchestratorMcpThreadInterruptResult => ({
+      threadId: input.threadId,
+      runId: null,
+      status,
+      ...(unreached.length === 0 ? {} : { unreached }),
+    });
+    // Every thread here that works or worked for the job: a finished one may have left a helper
+    // running in another environment.
+    const snapshot = yield* threadManagement.getShellSnapshot().pipe(Effect.mapError(() => failed));
+    const linked = [...snapshot.threads, ...snapshot.archivedThreads].filter(
+      (thread) => thread.linkOrigin !== undefined,
+    );
+    const inJob = new Set(
+      yield* threadManagement.helperPlaces
+        .inJob(
+          job.threadId,
+          job.environmentId,
+          linked.map((thread) => thread.id),
+        )
+        .pipe(Effect.mapError(() => failed)),
+    );
+    const here = linked.filter((thread) => inJob.has(thread.id));
+    const own = here.filter((thread) => thread.linkOrigin?.sessionId === client.sessionId);
+    // A link that started nothing of this job here changes nothing. Checked first: a stop that has
+    // begun refuses the job new helpers.
+    if (!fromJob && own.length === 0) return answer("no_active_run");
+    // Passed on only for work that could have used this environment's links, and by a link whose
+    // own work that is, or one with full access: the stop goes out as this environment.
+    const passOn = (fromJob && client.access === "full-access" ? here : own).some(
+      (thread) => thread.linkOrigin !== undefined && !linkOriginIsFenced(thread.linkOrigin),
+    );
+    const key = yield* requestKey(input.clientRequestId);
+
+    const stop = Effect.gen(function* () {
       const members = yield* threadManagement.helperPlaces
         .localWorkingMembers(job.threadId, job.environmentId)
         .pipe(Effect.mapError(() => failed));
-      const key = yield* requestKey(input.clientRequestId);
       // Every member is tried, whichever of them refuses.
       const stops = yield* Effect.forEach(members, (threadId) =>
-        Effect.exit(
-          service.interruptThread(scope, {
-            threadId,
-            stop: true,
-            clientRequestId: `${key}:${threadId}`,
-          }),
+        // The tool's own link check saw only the lead, and the link itself says whose lead that is.
+        loadTargetThread(scope, threadId).pipe(
+          Effect.flatMap(({ thread }) =>
+            !fromJob && thread.linkOrigin?.sessionId !== client.sessionId
+              ? Effect.succeed(false)
+              : assertSameLink({ scope, caller: undefined }, thread).pipe(
+                  Effect.andThen(
+                    service.interruptThread(scope, {
+                      threadId,
+                      stop: true,
+                      clientRequestId: `${key}:${threadId}`,
+                    }),
+                  ),
+                  Effect.as(true),
+                ),
+          ),
+          Effect.exit,
         ),
       );
+      const unreached = passOn
+        ? yield* remoteDelegation.passJobStop({
+            // The link's own limits travel on. This environment's links are used for it, which
+            // `passOn` has allowed, so it no longer counts as linked work.
+            scope: {
+              environmentId: scope.environmentId,
+              requestNamespace: `job-stop:${job.environmentId}/${job.threadId}`,
+              thread: undefined,
+              client: { ...client, linked: false },
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
+            },
+            job: { environmentId: job.environmentId, threadId: job.threadId },
+            via: job.via ?? [],
+            requestId: key,
+          })
+        : [];
       if (stops.some(Exit.isFailure)) return yield* failed;
-      return {
-        threadId: input.threadId,
-        runId: null,
-        status: members.length === 0 ? "no_active_run" : "interrupt_requested",
-      } satisfies OrchestratorMcpThreadInterruptResult;
+      return answer(
+        stops.some((exit) => Exit.isSuccess(exit) && exit.value)
+          ? "interrupt_requested"
+          : "no_active_run",
+        unreached,
+      );
     });
-    return Effect.acquireUseRelease(
+    return yield* Effect.acquireUseRelease(
       threadManagement.helperPlaces.beginJobStop(job.threadId, job.environmentId),
-      () => stopMembers,
+      () => stop,
       (release) => release,
     );
-  };
+  });
 
   const service: OrchestratorMcpService["Service"] = OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {

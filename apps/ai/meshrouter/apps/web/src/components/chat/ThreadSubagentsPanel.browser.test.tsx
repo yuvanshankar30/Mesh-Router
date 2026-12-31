@@ -1,18 +1,18 @@
-import { EnvironmentId, EventId, NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, EventId, NodeId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { resolveJobAgentFacts } from "@t3tools/client-runtime/state/job-tree";
+import { resolveJobAgentFacts } from "@meshrouter/client-runtime/state/job-tree";
 
 import "~/index.css";
 
@@ -32,7 +32,7 @@ import {
 import { openApp } from "../../../test/openApp";
 
 // The socket is the only fake layer, matching the other openApp browser tests.
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- swaps the WebSocket driver for fakeEnvironment
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- swaps the WebSocket driver for fakeEnvironment
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
   async (importOriginal) => {
@@ -46,8 +46,8 @@ vi.mock(
 );
 
 // Every agent row calls this as it renders, so its calls count row renders.
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- spies only, the real code runs
-vi.mock(import("@t3tools/client-runtime/state/job-tree"), { spy: true });
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- spies only, the real code runs
+vi.mock(import("@meshrouter/client-runtime/state/job-tree"), { spy: true });
 
 const START = DateTime.makeUnsafe("2026-03-17T19:00:00.000Z");
 const END = DateTime.makeUnsafe("2026-03-17T19:05:00.000Z");

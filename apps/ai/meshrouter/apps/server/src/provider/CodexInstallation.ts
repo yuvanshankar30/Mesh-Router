@@ -1,16 +1,17 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Effect has no incremental digest.
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ProviderInstallState } from "@t3tools/contracts/providerSetup";
-import type { ServerProviderCompatibilityAdvisory } from "@t3tools/contracts/server";
-import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
-import { cliArchiveTarCommand, parseChecksums } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ProviderInstallState } from "@meshrouter/contracts/providerSetup";
+import type { ServerProviderCompatibilityAdvisory } from "@meshrouter/contracts/server";
+import { stripAppImageRuntimeEnv } from "@meshrouter/shared/appImageRuntimeEnv";
+import { cliArchiveTarCommand, parseChecksums } from "@meshrouter/shared/cliRelease";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { resolveCommandPath, resolveSpawnCommand } from "@meshrouter/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -158,6 +159,8 @@ interface CodexInstallationService {
   ) => Effect.Effect<ProviderInstallState, CodexInstallationError>;
   readonly state: Effect.Effect<ProviderInstallState>;
   readonly changes: Stream.Stream<ProviderInstallState>;
+  /** Done once the check made at startup has answered; absent where there is none. */
+  readonly settled?: Effect.Effect<void>;
   /**
    * Looks up OpenAI's newest Codex release, at most hourly, and offers it
    * through `state.version` when it is newer than the managed install.
@@ -170,7 +173,7 @@ interface CodexInstallationService {
 export class CodexInstallation extends Context.Service<
   CodexInstallation,
   CodexInstallationService
->()("t3/provider/CodexInstallation") {
+>()("meshrouter/provider/CodexInstallation") {
   static readonly layer = Layer.effect(
     CodexInstallation,
     Effect.gen(function* () {
@@ -955,7 +958,24 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
     ),
   );
 
-  yield* Effect.gen(function* () {
+  // Looks at what is installed without holding up the server start: a slow Codex takes seconds.
+  const settled = yield* Deferred.make<void>();
+  yield* SubscriptionRef.update(
+    state,
+    (current) =>
+      ({
+        ...current,
+        phase: "verifying",
+        message: "Checking Codex.",
+      }) satisfies ProviderInstallState,
+  );
+  // Nothing was found, or the check stopped early: no longer checking.
+  const stopChecking = SubscriptionRef.update(state, (current) =>
+    current.phase === "verifying" && current.operationId === null
+      ? ({ ...current, phase: "idle", message: null } satisfies ProviderInstallState)
+      : current,
+  );
+  const reconcile = Effect.gen(function* () {
     // Shared-home installs do not refresh parent mtimes; remove only staging directories far older than the 45-minute download cap.
     let canRemove = false;
     if (yield* fs.exists(managedDirectory)) {
@@ -991,6 +1011,8 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
         ({
           ...current,
           ...offer(kept),
+          phase: "idle",
+          message: null,
           installedVersion: installed.version,
           executablePath: installed.executablePath,
           source: "managed",
@@ -1013,19 +1035,36 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
     ),
   );
 
-  // A startup install prunes when it activates; pruning now could delete the release it is verifying.
-  if (!isRunning(yield* SubscriptionRef.get(state))) yield* pruneInactiveReleases;
+  yield* reconcile.pipe(
+    Effect.andThen(stopChecking),
+    // A startup install prunes when it activates; pruning now could delete the release it is verifying.
+    Effect.andThen(SubscriptionRef.get(state)),
+    Effect.flatMap((current) => (isRunning(current) ? Effect.void : pruneInactiveReleases)),
+    Effect.ignoreCause({ log: true }),
+    Effect.ensuring(Deferred.succeed(settled, undefined)),
+    Effect.forkIn(serviceScope),
+  );
+  const checked = Deferred.await(settled);
+  // `remove` passes its arguments through; its inferred type does not say so.
+  const removeInstall: CodexInstallationService["remove"] = remove;
 
   return CodexInstallation.of({
+    settled: checked,
     managedDirectory,
     resolve,
     acquire,
     compatibility,
-    start,
-    cancel,
+    start: Effect.andThen(checked, start),
+    cancel: Effect.fnUntraced(function* (operationId: string) {
+      yield* checked;
+      return yield* cancel(operationId);
+    }),
     state: SubscriptionRef.get(state),
     changes: SubscriptionRef.changes(state),
-    checkForUpdate,
-    remove,
+    checkForUpdate: Effect.andThen(checked, checkForUpdate),
+    remove: Effect.fnUntraced(function* (protectedBinaryPaths?: ReadonlyArray<string>) {
+      yield* checked;
+      return yield* removeInstall(protectedBinaryPaths);
+    }),
   });
 });

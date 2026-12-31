@@ -1,11 +1,11 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import {
   DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
   SIDEBAR_ROW_LAYOUT_GUIDE,
   sidebarRowLayoutProblem,
-} from "@t3tools/shared/sidebarRowLayout";
-import { THEME_GUIDE } from "@t3tools/shared/themeCss";
-import { MOBILE_THEME_IDS } from "@t3tools/shared/themePalettes";
+} from "@meshrouter/shared/sidebarRowLayout";
+import { THEME_GUIDE } from "@meshrouter/shared/themeCss";
+import { MOBILE_THEME_IDS, shownThemeId } from "@meshrouter/shared/themePalettes";
 import * as Effect from "effect/Effect";
 import * as Struct from "effect/Struct";
 import * as EnvironmentTheme from "../../../environmentTheme.ts";
@@ -16,7 +16,7 @@ import { unavailable } from "../../threadAccess.ts";
 import { ThemeToolkit } from "./tools.ts";
 
 export const layer = McpToolAccess.toLayer(ThemeToolkit, {
-  t3_theme_read: McpToolAccess.reads(({ themeId }) =>
+  mesh_theme_read: McpToolAccess.reads(({ themeId }) =>
     Effect.gen(function* () {
       const themes = yield* EnvironmentTheme.EnvironmentThemeService;
       const {
@@ -35,13 +35,13 @@ export const layer = McpToolAccess.toLayer(ThemeToolkit, {
         }),
       );
       return {
-        current,
+        current: shownThemeId(current),
         // Written out, so an agent moving one item knows where the others are.
         sidebarRowLayout:
           Object.keys(sidebarRowLayout).length > 0
             ? sidebarRowLayout
             : DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
-        builtIn: MOBILE_THEME_IDS,
+        builtIn: MOBILE_THEME_IDS.map(shownThemeId),
         published: published.map(({ id, name, css, background }) => ({
           id,
           name,
@@ -54,7 +54,7 @@ export const layer = McpToolAccess.toLayer(ThemeToolkit, {
       };
     }),
   ),
-  t3_theme_set: McpToolAccess.writesEnvironment(
+  mesh_theme_set: McpToolAccess.writesEnvironment(
     ({ themeId, theme, appearance, sidebarRowLayout }, check) =>
       Effect.gen(function* () {
         if (

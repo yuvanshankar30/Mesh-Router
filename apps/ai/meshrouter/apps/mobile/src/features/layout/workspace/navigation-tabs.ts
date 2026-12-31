@@ -17,10 +17,7 @@ import { resolveWorkspaceTabOrder } from "./workspace-tabs-state";
 export const WORKSPACE_TAB_LABELS = {
   ...NAVIGATION_TAB_LABELS,
   ...(Platform.OS === "ios"
-    ? {
-        threads: msg({ context: "navigation tab, list of chat threads" })`Chats`,
-        pullRequests: msg({ context: "navigation tab, pull requests" })`PRs`,
-      }
+    ? { pullRequests: msg({ context: "navigation tab, pull requests" })`PRs` }
     : {}),
 };
 

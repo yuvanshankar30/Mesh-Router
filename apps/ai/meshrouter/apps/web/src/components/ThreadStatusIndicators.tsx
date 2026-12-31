@@ -3,31 +3,31 @@ import {
   scopeProjectRef,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { readRightPanelSheetLayout } from "~/hooks/useRightPanelSheetLayout";
 
-import { pullRequestDetailToVcsStatus } from "@t3tools/client-runtime/state/pull-requests";
+import { pullRequestDetailToVcsStatus } from "@meshrouter/client-runtime/state/pull-requests";
 import {
   findNamedThreadPullRequest,
   foldSearchQuery,
   referencesNameLink,
-} from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/shared/paletteSearch";
 import {
   threadSearchPullRequests,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ThreadIssueLink } from "@t3tools/contracts/issue";
-import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/shared/threadPullRequests";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ThreadIssueLink } from "@meshrouter/contracts/issue";
+import type { PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import { mSource, msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { FolderGit2Icon, TerminalIcon } from "lucide-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -44,15 +44,9 @@ import {
   type PullRequestListLine,
   resolveThreadCurrentPullRequestLink,
   type ThreadPullRequestBadge,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
-import {
-  type ComponentType,
-  type ReactNode,
-  type AnimationEvent,
-  type MouseEvent,
-  type ReactElement,
-} from "react";
+import { type ComponentType, type ReactNode, type MouseEvent, type ReactElement } from "react";
 import { cn } from "../lib/utils";
 import { textDirection } from "../textDirection";
 import {
@@ -75,7 +69,7 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useBranchPullRequestLinkedElsewhere } from "../state/threads";
 import { vcsEnvironment } from "../state/vcs";
 import { useUiStateStore } from "../uiStateStore";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import {
   pullRequestMatchesSearchQuery,
   resolveThreadLastVisitedAt,
@@ -111,7 +105,6 @@ export interface PrStatusIndicator {
 export interface TerminalStatusIndicator {
   label: string;
   colorClass: string;
-  pulse: boolean;
 }
 
 export type ThreadPr = VcsStatusResult["pr"];
@@ -1102,19 +1095,8 @@ export function terminalStatusFromRunningIds(
   }
   return {
     label: resolve(msg("Terminal process running")),
-    colorClass: "text-teal-600 dark:text-teal-300/90",
-    pulse: true,
+    colorClass: "text-foreground",
   };
-}
-
-function synchronizeTerminalPulse(event: AnimationEvent<SVGSVGElement>) {
-  if (event.animationName !== "status-pulse") return;
-
-  for (const animation of event.currentTarget.getAnimations()) {
-    if ("animationName" in animation && animation.animationName === "status-pulse") {
-      animation.startTime = 0;
-    }
-  }
 }
 
 export function ThreadTerminalStatusButton({
@@ -1166,10 +1148,7 @@ export function ThreadTerminalStatusButton({
       }
       label={label}
     >
-      <TerminalIcon
-        className="size-3.5 motion-safe:animate-status-pulse"
-        onAnimationStart={synchronizeTerminalPulse}
-      />
+      <TerminalIcon className="size-3.5" />
     </SharedTooltipTrigger>
   );
 }
@@ -1378,10 +1357,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
           }
           label={terminalStatus.label}
         >
-          <TerminalIcon
-            className={`size-3 ${terminalStatus.pulse ? "motion-safe:animate-status-pulse" : ""}`}
-            onAnimationStart={synchronizeTerminalPulse}
-          />
+          <TerminalIcon className="size-3" />
         </SharedTooltipTrigger>
       ) : null}
       {isRemoteThread ? (

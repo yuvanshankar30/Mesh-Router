@@ -1,6 +1,12 @@
 {
   "customNotices": [
     {
+      "bundles": ["assets", "desktop", "mobile", "web"],
+      "license": "MIT",
+      "name": "MeshRouter base code",
+      "noticeFile": "third-party-licenses/base-code.txt"
+    },
+    {
       "bundles": ["web", "mobile"],
       "license": "MIT",
       "name": "LobeHub icons (@lobehub/icons-static-svg path data)",
@@ -100,6 +106,27 @@
         {
           "licenseId": "MIT",
           "copyrights": ["Copyright (c) 2026 Christopher Langton"]
+        }
+      ]
+    },
+    {
+      "bundles": ["mobile"],
+      "license": "SCOWL",
+      "name": "SCOWL word lists (changed, the keyboard's English words)",
+      "version": "1.2.1",
+      "sourceUrl": "https://www.npmjs.com/package/wordlist-english",
+      "noticeFile": "apps/keyboard/licenses/SCOWL.txt"
+    },
+    {
+      "bundles": ["mobile"],
+      "license": "MIT",
+      "name": "Emojibase (the keyboard's emoji list)",
+      "version": "18.0.0",
+      "sourceUrl": "https://github.com/milesj/emojibase",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2017-2019 Miles Johnson"]
         }
       ]
     },
@@ -259,7 +286,7 @@
       "bundles": ["mobile"],
       "license": "MIT",
       "name": "react-native-uitextview",
-      "noticeFile": "apps/mobile/modules/t3-source-text/LICENSE",
+      "noticeFile": "apps/mobile/modules/mesh-source-text/LICENSE",
       "sourceUrl": "https://github.com/bluesky-social/react-native-uitextview",
       "version": "2.2.0"
     },
@@ -267,7 +294,7 @@
       "bundles": ["mobile"],
       "license": "MIT",
       "name": "Expo text editor implementation",
-      "noticeFile": "apps/mobile/modules/t3-composer-editor/LICENSE",
+      "noticeFile": "apps/mobile/modules/mesh-composer-editor/LICENSE",
       "sourceUrl": "https://github.com/expo/expo"
     },
     {
@@ -275,7 +302,7 @@
       "license": "Apache-2.0",
       "name": "wasm2c runtime (WABT)",
       "version": "1.0.42",
-      "noticeFile": "apps/mobile/modules/t3-highlights/Vendor/wasm2c/LICENSE",
+      "noticeFile": "apps/mobile/modules/mesh-highlights/Vendor/wasm2c/LICENSE",
       "sourceUrl": "https://github.com/WebAssembly/wabt/tree/1.0.42/wasm2c"
     },
     {
@@ -283,7 +310,7 @@
       "license": "MIT",
       "name": "SIMD Everywhere",
       "version": "0.8.2",
-      "noticeFile": "apps/mobile/modules/t3-highlights/Vendor/simde/LICENSE",
+      "noticeFile": "apps/mobile/modules/mesh-highlights/Vendor/simde/LICENSE",
       "sourceUrl": "https://github.com/simd-everywhere/simde/tree/v0.8.2"
     },
     {
@@ -682,11 +709,11 @@
     },
     {
       "name": "@expo/sdk-runtime-versions",
-      "noticeFile": "apps/mobile/modules/t3-composer-editor/LICENSE"
+      "noticeFile": "apps/mobile/modules/mesh-composer-editor/LICENSE"
     },
     {
       "name": "@expo/ws-tunnel",
-      "noticeFile": "apps/mobile/modules/t3-composer-editor/LICENSE"
+      "noticeFile": "apps/mobile/modules/mesh-composer-editor/LICENSE"
     },
     {
       "name": "stream-buffers",

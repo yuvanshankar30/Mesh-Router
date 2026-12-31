@@ -1,18 +1,18 @@
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
-} from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/thread-execution";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import * as Clipboard from "expo-clipboard";
 import { useMessages, T, useGT } from "gt-react-native";
 
@@ -106,7 +106,7 @@ export function UsageLimitRecoveryCard({
   async function toggle(action: "resume" | "snooze") {
     if (!resetAt || !runId || !canSchedule) return;
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
-      setError(gt`The reset time has passed. Retry the thread manually.`);
+      setError(gt`The reset time has passed. Retry the chat manually.`);
       return;
     }
     setPending(true);
@@ -162,7 +162,7 @@ export function UsageLimitRecoveryCard({
   return (
     <View
       accessibilityRole={chatGptLimit ? "alert" : undefined}
-      className="mx-3 mb-2 flex-row gap-2 rounded-xl border border-warning-foreground/25 bg-screen p-3"
+      className="mx-[16px] mb-2 flex-row gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]"
     >
       {chatGptLimit ? (
         <View className="pt-0.5">
@@ -171,7 +171,7 @@ export function UsageLimitRecoveryCard({
       ) : null}
       <View className="min-w-0 flex-1 gap-1">
         {chatGptLimit ? (
-          <Text className="text-sm font-t3-medium text-foreground">
+          <Text className="text-sm font-mesh-medium text-foreground">
             <T>ChatGPT usage limit reached</T>
           </Text>
         ) : null}
@@ -255,13 +255,13 @@ function RecoveryAction(props: {
       disabled={props.disabled}
       hitSlop={{ left: 8, right: 8 }}
       onPress={props.onPress}
-      className="min-h-11 justify-center active:opacity-70"
+      className="min-h-[44px] justify-center active:opacity-70"
     >
       <Text
         className={
           props.disabled
-            ? "text-sm font-t3-medium text-foreground-muted"
-            : "text-sm font-t3-medium text-primary"
+            ? "text-sm font-mesh-medium text-foreground-muted"
+            : "text-sm font-mesh-medium text-primary"
         }
       >
         {props.label}

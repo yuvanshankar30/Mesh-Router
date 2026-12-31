@@ -1,27 +1,36 @@
 import {
   apiAccountCheckInput,
+  apiAccountHarnesses,
   apiAccountModelsOf,
+  apiAccountsRunOnPi,
   apiHarnessLabel,
+  apiHarnessOfAccount,
+  apiProgramName,
+  isApiProgramMissing,
   savedApiModelChoice,
   withApiAccountAddress,
+  withApiAccountHarness,
   withApiAccountKey,
   withApiAccountModels,
   withFoundModels,
-} from "@t3tools/client-runtime/api-accounts";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/api-accounts";
+import { useAtomValue } from "@effect/atom-react";
+import { missingApiProgramNote } from "@meshrouter/client-runtime/new-provider";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { withProviderAccentColor } from "@meshrouter/client-runtime/provider-instance-settings";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   accountUsesSmallestContextWindow,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import { useGT, useMessages } from "gt-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 
@@ -30,6 +39,7 @@ import {
   usePersistEnvironmentProviderInstanceMutation,
 } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
+import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -40,11 +50,14 @@ import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { AddressHint, ApiProviderMark, CheckButton, CheckStatus, Field } from "./ApiAccountForm";
+import { ApiHarnessChoice } from "./ApiHarnessChoice";
 import { ApiModelPicker } from "./ApiModelPicker";
+import { PiInstallHint } from "./PiInstallHint";
+import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { SecretInput } from "./SecretInput";
 import { useApiProviderCheck } from "./useApiProviderCheck";
 
-interface ManageProps {
+export interface ManageProps {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
@@ -57,7 +70,9 @@ interface ManageProps {
 export function ManageApiAccountDialog(props: ManageProps) {
   const gt = useGT();
   const settings = useEnvironmentSettings(props.environmentId);
-  const instance = settings.providerInstances[props.instanceId];
+  // The server drops a removed account before it answers, so the form keeps what it last showed.
+  const [removing, setRemoving] = useState<ProviderInstanceConfig | null>(null);
+  const instance = removing ?? settings.providerInstances[props.instanceId];
   return (
     <Dialog
       open
@@ -67,7 +82,7 @@ export function ManageApiAccountDialog(props: ManageProps) {
     >
       <WizardPopup>
         {instance?.apiProvider ? (
-          <ManageForm {...props} instance={instance} />
+          <ManageForm {...props} instance={instance} onRemoving={setRemoving} />
         ) : (
           <>
             <WizardHeader title={gt`Manage account`} />
@@ -93,7 +108,12 @@ function ManageForm({
   instance,
   onClose,
   onKeySaved,
-}: ManageProps & { readonly instance: ProviderInstanceConfig }) {
+  onRemoving,
+}: ManageProps & {
+  readonly instance: ProviderInstanceConfig;
+  /** What to keep showing while the account is removed; null once that failed. */
+  readonly onRemoving: (instance: ProviderInstanceConfig | null) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const id = useId();
@@ -103,7 +123,24 @@ function ManageForm({
   const providerId = instance.apiProvider!.id;
   const provider = getApiProvider(providerId);
   const providerName = provider?.name ?? providerId;
-  const harness = instance.driver === "codex" ? "codex" : "claudeAgent";
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const savedHarness = apiHarnessOfAccount(instance.driver);
+  // Only what the person changed here, so a change made on another device meanwhile stays.
+  const [harnessDraft, setHarness] = useState<typeof savedHarness>();
+  const harness = harnessDraft ?? savedHarness;
+  const onPi = apiAccountsRunOnPi(config);
+  const harnesses = apiAccountHarnesses(providerId, onPi);
+  const savedProvider = providers?.find((entry) => entry.instanceId === instanceId);
+  // The saved account reports for itself; a program only chosen here is judged by the others.
+  const piMissing =
+    harness === "pi" &&
+    (savedHarness === "pi"
+      ? savedProvider !== undefined && isApiProgramMissing(savedProvider)
+      : missingApiProgramNote(
+          { providers: providers ?? [], config, label: environmentLabel },
+          harness,
+        ) !== null);
   const editableAddress = provider !== undefined && provider.address !== "fixed";
   const savedName = instance.displayName ?? providerName;
   const savedAddress =
@@ -113,11 +150,17 @@ function ManageForm({
   );
   const savedModels = apiAccountModelsOf(instance);
 
-  const [name, setName] = useState(savedName);
-  const [enabled, setEnabled] = useState(instance.enabled !== false);
-  const [choice, setChoice] = useState(() => savedApiModelChoice(instance));
+  const [nameDraft, setName] = useState<string>();
+  const name = nameDraft ?? savedName;
+  const [colorDraft, setAccentColor] = useState<string>();
+  const accentColor = colorDraft ?? instance.accentColor ?? "";
+  const [enabledDraft, setEnabled] = useState<boolean>();
+  const enabled = enabledDraft ?? instance.enabled !== false;
+  const [choiceDraft, setChoice] = useState<ReturnType<typeof savedApiModelChoice>>();
+  const choice = choiceDraft ?? savedApiModelChoice(instance);
   const { models } = choice;
-  const [address, setAddress] = useState(savedAddress);
+  const [addressDraft, setAddress] = useState<string>();
+  const address = addressDraft ?? savedAddress;
   const [changingKey, setChangingKey] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -125,8 +168,9 @@ function ManageForm({
   const keyRef = useRef<HTMLInputElement>(null);
 
   const addressChanged = editableAddress && address.trim() !== savedAddress;
-  const keyChanged = apiKey.trim() !== "";
   const showKeyField = changingKey || (addressChanged && hasKey);
+  // A key typed for a new address is out of sight, and not saved, once the saved address is back.
+  const keyChanged = showKeyField && apiKey.trim() !== "";
   const addressProblem =
     addressChanged &&
     !resolveApiProviderEndpoint({ id: providerId, baseUrl: address.trim() }, harness).ok;
@@ -134,9 +178,20 @@ function ManageForm({
   const modelsChanged =
     models.length !== savedModels.length ||
     models.some((model, index) => model.id !== savedModels[index]?.id);
-  const nameChanged = name.trim() !== "" && name.trim() !== savedName;
+  // An empty name goes back to the provider's own.
+  const nextName = name.trim() || providerName;
+  const nameChanged = nextName !== savedName;
+  const colorChanged = accentColor !== (instance.accentColor ?? "");
   const enabledChanged = enabled !== (instance.enabled !== false);
-  const changed = nameChanged || enabledChanged || modelsChanged || addressChanged || keyChanged;
+  const harnessChanged = harness !== savedHarness;
+  const changed =
+    nameChanged ||
+    colorChanged ||
+    enabledChanged ||
+    harnessChanged ||
+    modelsChanged ||
+    addressChanged ||
+    keyChanged;
   // A new key or address is saved only after it was checked.
   const needsCheck = addressChanged || keyChanged;
   const unreachable =
@@ -145,6 +200,7 @@ function ManageForm({
   const canSave = valid && (!needsCheck || check.state === "ok");
 
   const runCheck = () => {
+    if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     void start(
       addressChanged
         ? apiAccountCheckInput({
@@ -157,7 +213,7 @@ function ManageForm({
       {
         // At the saved address every saved model stays, whether or not the list has it.
         found: (found) =>
-          setChoice((current) =>
+          setChoice((current = choice) =>
             withFoundModels(addressChanged ? current : { ...current, listed: [] }, found),
           ),
         badKey: () => keyRef.current?.focus(),
@@ -176,10 +232,12 @@ function ManageForm({
     if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     let next: ProviderInstanceConfig = {
       ...instance,
-      enabled,
-      ...(nameChanged ? { displayName: name.trim() } : {}),
+      ...(enabledChanged ? { enabled } : {}),
+      ...(nameChanged ? { displayName: nextName } : {}),
     };
+    if (colorChanged) next = withProviderAccentColor(next, accentColor);
     if (modelsChanged) next = withApiAccountModels(next, models);
+    if (harnessChanged) next = withApiAccountHarness(next, harness);
     if (addressChanged) next = withApiAccountAddress(next, address, apiKey);
     else if (keyChanged) next = withApiAccountKey(next, apiKey);
     setBusy(true);
@@ -189,7 +247,7 @@ function ManageForm({
     if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
     toastManager.add({
       type: "success",
-      title: gt`${{ provider: name.trim() || savedName }} saved`,
+      title: gt`${{ provider: nextName }} saved`,
     });
     if (keyChanged) onKeySaved?.(instanceId);
     onClose();
@@ -204,9 +262,13 @@ function ManageForm({
     if (!confirmed) return;
     setBusy(true);
     setSaveError(null);
+    onRemoving(instance);
     const result = await persist({ operation: "remove", instanceId });
     setBusy(false);
-    if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
+    if (result._tag === "Failure") {
+      onRemoving(null);
+      return fail(squashAtomCommandFailure(result));
+    }
     toastManager.add({ type: "success", title: gt`${{ provider: savedName }} removed` });
     onClose();
   };
@@ -225,18 +287,24 @@ function ManageForm({
     <>
       <WizardHeader title={gt`Manage account`} />
       <WizardPanel>
-        <form id={`${id}-form`} noValidate className="grid min-w-0 gap-4" onSubmit={submit}>
+        <form
+          id={`${id}-form`}
+          noValidate
+          className="grid min-w-0 grid-cols-1 gap-4"
+          onSubmit={submit}
+        >
           <div className="flex items-center gap-3">
             <ApiProviderMark
               providerId={providerId}
               name={savedName}
+              accentColor={accentColor}
               harness={harness}
               className="size-6"
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{providerName}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {apiHarnessLabel(instance.driver, m)}
+                {apiHarnessLabel(harness, m)}
               </p>
             </div>
           </div>
@@ -246,9 +314,16 @@ function ManageForm({
               id={`${id}-name`}
               size="sm"
               value={name}
+              placeholder={providerName}
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
+
+          <ProviderAccentColorPicker
+            displayName={savedName}
+            value={accentColor}
+            onCommit={setAccentColor}
+          />
 
           {editableAddress ? (
             <Field label={gt`Address`} htmlFor={`${id}-address`}>
@@ -278,6 +353,34 @@ function ManageForm({
               ) : null}
               <AddressHint provider={provider} environmentLabel={environmentLabel} />
             </Field>
+          ) : null}
+
+          {provider ? (
+            <ApiHarnessChoice
+              provider={provider}
+              harnesses={harnesses}
+              value={harness}
+              environmentLabel={environmentLabel}
+              runsOnPi={config === null || onPi}
+              onChange={(next) => {
+                reset();
+                setHarness(next);
+              }}
+            >
+              {harnessChanged ? (
+                <p className="text-xs text-warning-foreground">
+                  {gt`Chats on this account carry on in ${{ program: apiProgramName(harness) }}. Each gets a summary of the chat so far. A reply that is running now may stop.`}
+                </p>
+              ) : null}
+              {piMissing ? (
+                <PiInstallHint
+                  environmentId={environmentId}
+                  environmentLabel={environmentLabel}
+                  // Not saved on Pi yet: the other Pi accounts say whether it is installed.
+                  instanceId={savedHarness === "pi" ? instanceId : undefined}
+                />
+              ) : null}
+            </ApiHarnessChoice>
           ) : null}
 
           <div className="grid min-w-0 gap-1.5">
@@ -353,7 +456,7 @@ function ManageForm({
           <ApiModelPicker
             found={check.state === "ok" ? check.models : []}
             chosen={models}
-            onChange={(next) => setChoice((current) => ({ ...current, models: next }))}
+            onChange={(next) => setChoice((current = choice) => ({ ...current, models: next }))}
             problem={models.length === 0 ? gt`Choose at least one model.` : null}
             usesSmallestContext={
               provider !== undefined && accountUsesSmallestContextWindow(provider, harness)
@@ -391,7 +494,12 @@ function ManageForm({
           {gt`Cancel`}
         </Button>
         {valid && needsCheck && unreachable ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void save()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !canManage}
+            onClick={() => void save()}
+          >
             {gt`Save anyway`}
           </Button>
         ) : null}

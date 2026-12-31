@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { DevicePlatform } from "@t3tools/contracts/device";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { DevicePlatform } from "@meshrouter/contracts/device";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { renewDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
-import { resolveDeviceShape } from "@t3tools/client-runtime/device/shape-profile";
+import { resolveDeviceShape } from "@meshrouter/client-runtime/device/shape-profile";
 import { deviceKeyboard, deviceModel } from "./deviceModels";
 import { fitDeviceFrame } from "./deviceFrameLayout";
 import { DeviceDuoViewport } from "./DeviceDuoViewport";
@@ -26,7 +26,10 @@ import {
   type DeviceStreamSession,
   IDLE_DEVICE_STREAM_STATE,
 } from "./deviceStreamSession";
-import type { DeviceHardwareButton, DeviceScreenSize } from "@t3tools/client-runtime/device/stream";
+import type {
+  DeviceHardwareButton,
+  DeviceScreenSize,
+} from "@meshrouter/client-runtime/device/stream";
 import { observeResize } from "~/lib/observeResize";
 import { isPressMove } from "~/lib/pressPointer";
 
@@ -218,7 +221,7 @@ export function DeviceStreamView(props: {
     x: number;
     y: number;
   } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pointer ownership when its device input connection disconnects or is replaced
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- clears pointer ownership when its device input connection disconnects or is replaced
   useEffect(() => {
     if (!client || !inputState.connected) return;
     return () => {
@@ -421,7 +424,7 @@ export function DeviceStreamView(props: {
                   }}
                 >
                   {element.label ? (
-                    <span className="absolute -top-3.5 left-0 max-w-full truncate rounded-sm bg-info px-1 text-3xs leading-3.5 text-white">
+                    <span className="absolute -top-3.5 left-0 max-w-full truncate rounded-sm bg-info px-1 text-3xs leading-3.5 text-background">
                       {element.label}
                     </span>
                   ) : null}

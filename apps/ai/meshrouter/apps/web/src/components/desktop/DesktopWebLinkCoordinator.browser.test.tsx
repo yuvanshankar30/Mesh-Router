@@ -1,6 +1,6 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
@@ -140,7 +140,7 @@ const pullRequestView = {
 };
 
 const pairingUrl = "https://vps.example.com/pair#token=ABC123";
-const pairLink = `t3code://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
+const pairLink = `meshrouter://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
 
 function setup() {
   vi.clearAllMocks();
@@ -260,7 +260,7 @@ it("adds the backend from a pairing link after the user confirms its host", asyn
     expect(state.connectPairing).toHaveBeenCalledExactlyOnceWith({ pairingUrl }),
   );
   expect(state.confirm).toHaveBeenCalledExactlyOnceWith(
-    "Add the backend at https://vps.example.com?",
+    "Add the computer at https://vps.example.com?",
   );
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -271,7 +271,7 @@ it("does not spend the pairing token when the user declines", async () => {
   state.confirm.mockResolvedValueOnce(false);
   await using _coordinator = await mount(
     pairLink,
-    `t3code://pair?pairingUrl=${encodeURIComponent(otherPairingUrl)}`,
+    `meshrouter://pair?pairingUrl=${encodeURIComponent(otherPairingUrl)}`,
   );
   await vi.waitFor(() => expect(state.connectPairing).toHaveBeenCalled());
   expect(state.confirm).toHaveBeenCalledTimes(2);

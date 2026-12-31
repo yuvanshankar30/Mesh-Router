@@ -17,22 +17,12 @@ import * as Flag from "effect/cli/Flag";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { fromYaml } from "@t3tools/shared/schemaYaml";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { fromYaml } from "@meshrouter/shared/schemaYaml";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
 import rootPackageJson from "../package.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
-import {
-  assertStagedPathWithinStageDir,
-  createStagePatchedDependencies,
-  createStageWorkspaceConfig,
-  pruneCursorSdkBuilds,
-  pruneOnnxBindings,
-  resolveFffNativeDependencies,
-  STAGE_INSTALL_ARGS,
-  wslRuntimeArchiveStem,
-} from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
 import { signWithJsign } from "./lib/windows-jsign.ts";
@@ -50,7 +40,7 @@ const WorkspaceConfig = Schema.Struct({
   patchedDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   allowBuilds: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
 });
-const decodeWorkspaceConfig = Schema.decodeEffect(fromYaml(WorkspaceConfig));
+export const decodeWorkspaceConfig = Schema.decodeEffect(fromYaml(WorkspaceConfig));
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const StageWorkspaceConfig = Schema.Struct({
   enableGlobalVirtualStore: Schema.optional(Schema.Boolean),
@@ -65,6 +55,178 @@ const StageWorkspaceConfig = Schema.Struct({
   nodeLinker: Schema.optional(Schema.Literals(["hoisted"])),
 });
 const encodeStageWorkspaceConfig = Schema.encodeEffect(fromYaml(StageWorkspaceConfig));
+
+export class StagePackageMutationOutsideStageError extends Schema.TaggedError<StagePackageMutationOutsideStageError>()(
+  "StagePackageMutationOutsideStageError",
+  {
+    stageDir: Schema.String,
+    targetPath: Schema.String,
+    resolvedPath: Schema.String,
+    operation: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Refusing to ${this.operation} outside stage directory (${this.stageDir}): ${this.targetPath} resolves to ${this.resolvedPath}`;
+  }
+}
+
+const STAGE_INSTALL_ARGS = ["install", "--prod"] as const;
+
+function resolveFffNativeDependencies(
+  platform: BuildPlatform,
+  arch: BuildArch,
+  version: string,
+): Record<string, string> {
+  if (platform === "mac") {
+    return { [`@ff-labs/fff-bin-darwin-${arch}`]: version };
+  }
+
+  if (platform === "win") {
+    return { [`@ff-labs/fff-bin-win32-${arch}`]: version };
+  }
+
+  // Linux builds link glibc, so a musl host cannot start them and never loads fff's musl binary.
+  return { [`@ff-labs/fff-bin-linux-${arch}-gnu`]: version };
+}
+
+const assertStagedPathWithinStageDir = Effect.fn("assertStagedPathWithinStageDir")(function* (
+  stageDir: string,
+  targetPath: string,
+  operation: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const resolvedStageDir = yield* fs.realPath(stageDir);
+  const resolvedPath = yield* fs.realPath(targetPath);
+  const relativePath = path.relative(resolvedStageDir, resolvedPath);
+  if (
+    relativePath === "" ||
+    relativePath === ".." ||
+    relativePath.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePath)
+  ) {
+    return yield* new StagePackageMutationOutsideStageError({
+      stageDir: resolvedStageDir,
+      targetPath,
+      resolvedPath,
+      operation,
+    });
+  }
+  return resolvedPath;
+});
+
+export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
+  stageDir: string,
+  platform: BuildPlatform,
+  arch: BuildArch,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = yield* assertStagedPathWithinStageDir(
+    stageDir,
+    path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6"),
+    "prune onnxruntime-node bindings",
+  );
+  const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
+  for (const system of yield* fs.readDirectory(bin)) {
+    const dir = path.join(bin, system);
+    if (!os.includes(system)) {
+      yield* fs.remove(dir, { recursive: true });
+      continue;
+    }
+    for (const machine of yield* fs.readDirectory(dir)) {
+      const machineDir = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(machineDir, { recursive: true });
+      } else if (system === "darwin") {
+        // The binding loads @rpath/libonnxruntime.1.dylib. The npm package ships the same bytes
+        // under the full version too, and signing both turns them into distinct binaries.
+        const staged = yield* assertStagedPathWithinStageDir(
+          stageDir,
+          machineDir,
+          "prune ONNX dylib",
+        );
+        const library = path.join(staged, "libonnxruntime.1.dylib");
+        if ((yield* fs.exists(library)) && (yield* fs.realPath(library)) === library) {
+          for (const file of yield* fs.readDirectory(staged)) {
+            if (/^libonnxruntime\.1\.\d+\.\d+\.dylib$/.test(file)) {
+              yield* fs.remove(path.join(staged, file));
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+// The server loads the Cursor SDK with require(), which resolves to dist/cjs. The npm package
+// repeats the same code as ES modules and as a Bun bundle.
+export const pruneCursorSdkBuilds = Effect.fn("pruneCursorSdkBuilds")(function* (stageDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dist = yield* assertStagedPathWithinStageDir(
+    stageDir,
+    path.join(stageDir, "node_modules/@cursor/sdk/dist"),
+    "prune Cursor SDK builds",
+  );
+  if (!(yield* fs.exists(path.join(dist, "cjs/index.js")))) return;
+  for (const build of ["esm", "bundled"]) {
+    yield* fs.remove(path.join(dist, build), { recursive: true, force: true });
+  }
+});
+
+function createStageWorkspaceConfig(input: {
+  readonly platform: BuildPlatform;
+  readonly arch: BuildArch;
+  readonly allowBuilds?: Record<string, boolean>;
+  readonly patchedDependencies?: Record<string, string>;
+  readonly overrides?: Record<string, string>;
+}): typeof StageWorkspaceConfig.Type {
+  const { platform, arch, allowBuilds, patchedDependencies, overrides } = input;
+  const hostOs = platform === "mac" ? "darwin" : platform === "win" ? "win32" : "linux";
+  const hostCpu = [arch];
+  // Linux archives require glibc native optional dependencies; tell pnpm explicitly.
+  const supportedArchitectures =
+    platform === "linux"
+      ? {
+          os: [hostOs],
+          cpu: hostCpu,
+          libc: ["glibc"],
+        }
+      : {
+          os: [hostOs],
+          cpu: hostCpu,
+        };
+
+  return {
+    // Staging mutates installed packages in place; never link into a shared global virtual store.
+    enableGlobalVirtualStore: false,
+    supportedArchitectures,
+    ...(allowBuilds && Object.keys(allowBuilds).length > 0 ? { allowBuilds } : {}),
+    ...(patchedDependencies && Object.keys(patchedDependencies).length > 0
+      ? { patchedDependencies }
+      : {}),
+    ...(overrides && Object.keys(overrides).length > 0 ? { overrides } : {}),
+  };
+}
+
+function createStagePatchedDependencies(
+  patchedDependencies: Record<string, string>,
+  dependencies: Record<string, unknown>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(patchedDependencies).filter(([patchKey]) =>
+      Object.hasOwn(dependencies, getPatchedDependencyPackageName(patchKey)),
+    ),
+  );
+}
+
+function getPatchedDependencyPackageName(patchKey: string): string {
+  const versionSeparator = patchKey.lastIndexOf("@");
+  return versionSeparator > 0 ? patchKey.slice(0, versionSeparator) : patchKey;
+}
+
+const wslRuntimeArchiveStem = (arch: BuildArch): string => `mesh-linux-${arch}`;
 
 const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),
@@ -103,7 +265,7 @@ export function cliArchivePlatformKey(platform: BuildPlatform, arch: BuildArch):
 }
 
 export function cliArchiveStem(version: string, platform: BuildPlatform, arch: BuildArch): string {
-  return `t3-${version}-${cliArchivePlatformKey(platform, arch)}`;
+  return `mesh-${version}-${cliArchivePlatformKey(platform, arch)}`;
 }
 
 export function cliArchiveFileName(version: string, platform: BuildPlatform, arch: BuildArch) {
@@ -176,7 +338,7 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
   yield* fs.writeFileString(
     path.join(input.stageDir, "package.json"),
     `${yield* encodeJsonString({
-      name: "t3-runtime",
+      name: "mesh-runtime",
       version: input.version,
       private: true,
       packageManager: rootPackageJson.packageManager,
@@ -279,7 +441,7 @@ const stageWebClient = Effect.fn("stageWebClient")(function* (source: string, ta
   }
 });
 
-/** Node links libatomic.so.1, which Ubuntu server and container images lack, so t3 carries its own. */
+/** Node links libatomic.so.1, which Ubuntu server and container images lack, so meshrouter carries its own. */
 const bundleLinuxLibatomic = Effect.fn("bundleLinuxLibatomic")(function* (input: {
   readonly repoRoot: string;
   readonly contentDir: string;
@@ -343,8 +505,8 @@ const bundleLinuxLibatomic = Effect.fn("bundleLinuxLibatomic")(function* (input:
 });
 
 const MacSigningConfig = Config.all({
-  identity: Config.String("T3CODE_CLI_MAC_SIGN_IDENTITY").pipe(Config.option),
-  // oxlint-disable-next-line t3code/prefer-redacted-config -- not the key: notarytool's --key takes the path of the .p8 file
+  identity: Config.String("MESHROUTER_CLI_MAC_SIGN_IDENTITY").pipe(Config.option),
+  // oxlint-disable-next-line meshrouter/prefer-redacted-config -- not the key: notarytool's --key takes the path of the .p8 file
   appleApiKey: Config.String("APPLE_API_KEY").pipe(Config.option),
   appleApiKeyId: Config.String("APPLE_API_KEY_ID").pipe(Config.option),
   appleApiIssuer: Config.String("APPLE_API_ISSUER").pipe(Config.option),
@@ -427,7 +589,7 @@ const requireAccepted = Effect.fn("requireAccepted")(function* (
       status: submission.status ?? "without a status",
     });
   }
-  yield* Effect.log(`[cli-archive] Notarized t3 (${submission.id}).`);
+  yield* Effect.log(`[cli-archive] Notarized meshrouter (${submission.id}).`);
 });
 
 /** Apple Silicon requires signed binaries; notarization's hardened runtime also requires every native addon signed. */
@@ -451,7 +613,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
         entry.endsWith(".node") ||
         entry.endsWith(".dylib") ||
         entry.endsWith("spawn-helper") ||
-        entry.endsWith("t3-resource-monitor"),
+        entry.endsWith("mesh-resource-monitor"),
     )
     .map((entry) => path.join(input.contentDir, entry));
 
@@ -469,7 +631,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
     );
   }
   if (identity === "-") {
-    yield* Effect.log("[cli-archive] Signed ad hoc (no T3CODE_CLI_MAC_SIGN_IDENTITY).");
+    yield* Effect.log("[cli-archive] Signed ad hoc (no MESHROUTER_CLI_MAC_SIGN_IDENTITY).");
     return;
   }
   if (Option.isNone(credentials)) {
@@ -479,7 +641,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
     return;
   }
   // notarytool requires an archive; bare executables rely on online tickets because they cannot be stapled.
-  const notarizeZip = path.join(path.dirname(input.executablePath), ".notarize-t3.zip");
+  const notarizeZip = path.join(path.dirname(input.executablePath), ".notarize-meshrouter.zip");
   yield* runCommand(
     ChildProcess.make("ditto", ["-c", "-k", "--keepParent", input.executablePath, notarizeZip]),
     "ditto (notarization zip)",
@@ -495,7 +657,7 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
   // The ticket lives with Apple, not in the archive, so the archive bytes are final before approval.
   yield* fs.writeFileString(deferred, submission.id);
   yield* Effect.log(
-    `[cli-archive] Submitted t3 for notarization (${submission.id}). Run await-notarization before publishing.`,
+    `[cli-archive] Submitted meshrouter for notarization (${submission.id}). Run await-notarization before publishing.`,
   );
 });
 
@@ -509,7 +671,7 @@ export const awaitCliNotarization = Effect.fn("awaitCliNotarization")(function* 
   if (Option.isNone(credentials)) {
     if (submitted) {
       return yield* new CliArchiveInputMissingError({
-        inputPath: "T3CODE_CLI_MAC_SIGN_IDENTITY and APPLE_API_KEY*",
+        inputPath: "MESHROUTER_CLI_MAC_SIGN_IDENTITY and APPLE_API_KEY*",
         hint: `${submissionFile} names a submission, but its credentials are not set.`,
       });
     }
@@ -581,7 +743,7 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
   yield* stripStaleAuthenticodeEntry(executablePath);
   if ((yield* HostProcess.Platform) !== "win32") {
     yield* signWithJsign([executablePath]);
-    yield* Effect.log("[cli-archive] Signed t3.exe (Azure Trusted Signing via jsign).");
+    yield* Effect.log("[cli-archive] Signed meshrouter.exe (Azure Trusted Signing via jsign).");
     return;
   }
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -598,16 +760,16 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
   ].join(" ");
   yield* runCommand(
     ChildProcess.make("pwsh", ["-NoProfile", "-NonInteractive", "-Command", script]),
-    "Invoke-TrustedSigning t3.exe",
+    "Invoke-TrustedSigning meshrouter.exe",
   );
-  yield* Effect.log("[cli-archive] Signed t3.exe (Azure Trusted Signing).");
+  yield* Effect.log("[cli-archive] Signed meshrouter.exe (Azure Trusted Signing).");
 });
 
 // The server's ETags compare only size and mtime, so only web files with a content hash in their name
 // may get a fixed time.
 const HASHED_WEB_ASSET = /^client\/assets\/[^/]+-[\w-]{8}(\.[^/]+)?$/;
 const changesEveryRelease = (name: string) =>
-  name === "t3" ||
+  name === "meshrouter" ||
   (/^client\/(?!assets$)/.test(name) &&
     (!HASHED_WEB_ASSET.test(name) || /\.(js|css|json)$/.test(name)));
 const changesOften = (name: string) => /^node_modules\/@cursor(\/|$)/.test(name);
@@ -684,13 +846,13 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const path = yield* Path.Path;
   const repoRoot = yield* RepoRoot;
   const serverDir = path.join(repoRoot, "apps/server");
-  const executableName = input.platform === "win" ? "t3.exe" : "t3";
+  const executableName = input.platform === "win" ? "meshrouter.exe" : "meshrouter";
   // tsdown suffixes cross-built executables; prefer the exact target over the plain host build.
   const targetKey = `${input.platform === "mac" ? "darwin" : input.platform}-${input.arch}`;
   const targetExecutable = path.join(
     serverDir,
     "dist-exe",
-    `t3-${targetKey}${input.platform === "win" ? ".exe" : ""}`,
+    `mesh-${targetKey}${input.platform === "win" ? ".exe" : ""}`,
   );
   // The unsuffixed executable is valid only for the host platform and architecture.
   const hostPlatform = yield* HostProcess.Platform;
@@ -709,7 +871,10 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     builtExecutable,
     `Run \`node apps/server/scripts/cli.ts build-exe${targetKey === hostKey ? "" : ` --target ${targetKey}`}\` first.`,
   );
-  yield* requireInput(path.join(webClient, "index.html"), "Run `vp run --filter t3 build` first.");
+  yield* requireInput(
+    path.join(webClient, "index.html"),
+    "Run `vp run --filter meshrouter build` first.",
+  );
   yield* requireInput(
     resourceMonitorDir,
     "Build the resource monitor or pass --resource-monitor-dir.",
@@ -719,7 +884,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     input.platform === "linux"
       ? wslRuntimeArchiveStem(input.arch)
       : cliArchiveStem(input.version, input.platform, input.arch);
-  const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-archive-" });
+  const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-cli-archive-" });
   const contentDir = path.join(stageRoot, stem);
   yield* fs.makeDirectory(contentDir, { recursive: true });
 
@@ -818,7 +983,7 @@ const command = Command.make(
   },
   (input) => buildCliArchive(input).pipe(Effect.scoped),
 ).pipe(
-  Command.withDescription("Package the t3 single-executable into a per-platform archive."),
+  Command.withDescription("Package the meshrouter single-executable into a per-platform archive."),
   Command.withSubcommands([
     Command.make(
       "await-notarization",

@@ -1,3 +1,4 @@
+import { OLD_MCP_APP_KEY } from "@meshrouter/contracts/legacyNames";
 import {
   CheckpointId,
   CheckpointScopeId,
@@ -11,13 +12,13 @@ import {
   RunAttemptId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2RunAttempt,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId, ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import { v2Projection } from "../state/orchestrationV2TestFixtures.ts";
 import { mergeOlderHistoryIntoProjection } from "../state/threadHistoryMerge.ts";
 import { summarizeToolGroup } from "./presentation.ts";
@@ -77,7 +78,7 @@ it("shows a captured MCP app for a failed deferred write", () => {
     toolName: "github.create_pull_request",
     status: "failed",
     input: {},
-    output: { t3McpApp: mcpApp, result: { content: [], isError: true } },
+    output: { [OLD_MCP_APP_KEY]: mcpApp, result: { content: [], isError: true } },
   };
   expect(buildThreadFeed([projected(item, 0)])).toMatchObject([
     { type: "activity-group" },
@@ -98,7 +99,7 @@ it("keeps an MCP app call's tool activity beside its app card", () => {
     toolName: "repro.aggregate_rum_events",
     input: { query: "@type:view" },
     output: {
-      t3McpApp: mcpApp,
+      [OLD_MCP_APP_KEY]: mcpApp,
       result: { content: [{ type: "text", text: "Notice\nview\tcount\n/home\t42" }] },
     },
   };
@@ -156,7 +157,7 @@ it("finds text an agent sent with send_to_user by its item id", () => {
   const item: OrchestrationV2TurnItem = {
     ...base("sent-draft", "2026-08-29T00:00:00.000Z", 1),
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__send_to_user",
+    toolName: "mcp__meshrouter__send_to_user",
     input: {},
     output: { sentMessage: "Draft plan" },
   };
@@ -169,7 +170,7 @@ it("finds a cited HTML preview by its tool item id", () => {
   const item: OrchestrationV2TurnItem = {
     ...base("chart", "2026-08-29T00:00:00.000Z", 1),
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__html_render",
+    toolName: "mcp__meshrouter__html_render",
     input: {},
     output: { htmlRender: { attachmentId: "report", title: "Chart", height: 240 } },
   };
@@ -1043,6 +1044,28 @@ describe("buildThreadFeed", () => {
     expect(summarizeToolGroup([activity.workEntry]).summary).toBe("Changed 3 files");
   });
 
+  it("sums the changed lines of a finished group of edits, and none when one is unknown", () => {
+    const edit = (id: string, lines: { additions?: number; deletions?: number }) =>
+      ({
+        ...base(id, "2026-06-20T00:00:04.000Z", 3),
+        type: "file_change",
+        fileName: `src/${id}.ts`,
+        ...lines,
+      }) satisfies OrchestrationV2TurnItem;
+    const toggle = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed(items.map((item, index) => projected(item, index))),
+        null,
+        new Set([runId]),
+      ).find((row) => row.type === "work-toggle");
+    const first = edit("a", { additions: 40, deletions: 1 });
+    const failed = { ...edit("c", { additions: 9, deletions: 9 }), status: "failed" as const };
+    expect(toggle([first, edit("b", { additions: 2, deletions: 2 }), failed])).toMatchObject({
+      lineChanges: { additions: 42, deletions: 3 },
+    });
+    expect(toggle([first, edit("b", {})])).not.toHaveProperty("lineChanges");
+  });
+
   it("labels a running command without command text by its status", () => {
     const item: OrchestrationV2TurnItem = {
       ...base("commandless", "2026-06-20T00:00:02.000Z", 1),
@@ -1250,7 +1273,7 @@ describe("buildThreadFeed", () => {
     ["local", undefined],
     ["inherited", undefined],
     ["synthetic", undefined],
-    ["synthetic", "Forked from conversation"],
+    ["synthetic", "Forked from chat"],
   ] as const)(
     "labels a %s fork row with title %s without exposing its target ID",
     (visibility, title) => {
@@ -1273,8 +1296,8 @@ describe("buildThreadFeed", () => {
         ),
       ]).flatMap((entry) => (entry.type === "activity-group" ? entry.activities : []))[0]!;
 
-      expect(workEntryRowLabel(activity.workEntry)).toBe(title ?? "Thread forked");
-      expect(workEntryRowLabel(activity.workEntry, true)).toBe(title ?? "Thread forked");
+      expect(workEntryRowLabel(activity.workEntry)).toBe(title ?? "Chat forked");
+      expect(workEntryRowLabel(activity.workEntry, true)).toBe(title ?? "Chat forked");
       expect(activity.canExpand).toBe(true);
       expect(activity.getFullDetail()).toContain(threadId);
     },
@@ -1485,7 +1508,7 @@ describe("buildThreadFeed", () => {
     const watchTool: OrchestrationV2TurnItem = {
       ...base("item-watch", "2026-06-20T00:00:03.000Z", 3),
       type: "dynamic_tool",
-      toolName: "mcp__t3-code__watch_pull_request",
+      toolName: "mcp__meshrouter__watch_pull_request",
       input: { number: 25632 },
       output: { watching: true },
     };
@@ -2316,7 +2339,7 @@ describe("retained v2 feed presentation", () => {
           {
             ...base(id, "2026-06-20T00:00:02.000Z", index),
             type: "dynamic_tool",
-            toolName: "t3-code.delegate_task",
+            toolName: "meshrouter.delegate_task",
             input: { task: "Identical task" },
             output,
             ...overrides,
@@ -2984,7 +3007,7 @@ describe("streamed feed updates", () => {
   const delegation: OrchestrationV2TurnItem = {
     ...item("delegation", 3, runs[0]),
     type: "dynamic_tool",
-    toolName: "t3-code.delegate_task",
+    toolName: "meshrouter.delegate_task",
     input: { task: "Check" },
     output: { taskId: "child" },
   };

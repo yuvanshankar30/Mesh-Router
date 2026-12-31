@@ -1,6 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -321,6 +321,28 @@ describe("provider workspace snapshot refresh atom", () => {
     expect(run).toHaveBeenCalledTimes(4);
     unmount();
   });
+
+  it.each([
+    ["during the cooldown", 5_000, 1],
+    ["after the last attempt", 60_000, 3],
+  ] as const)(
+    "fetches when the server says a pending scan completed %s",
+    async (_n, wait, before) => {
+      vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
+      const { registry, atom, providersAtom, responses, run, unmount } = setup(
+        withSnapshot("2026-01-01T00:00:00.000Z", true),
+      );
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(run).toHaveBeenCalledTimes(before);
+      responses.push(() => withSnapshot("2026-01-01T00:01:00.000Z"));
+      // workspaceRescannedAt changed: withFetchedWorkspaceSnapshots drops the held pending snapshot.
+      registry.set(providersAtom, noSnapshot);
+      registry.get(atom);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(run).toHaveBeenCalledTimes(before + 1);
+      unmount();
+    },
+  );
 
   it("reports skills loading while a missing snapshot is scanned, until it arrives", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });

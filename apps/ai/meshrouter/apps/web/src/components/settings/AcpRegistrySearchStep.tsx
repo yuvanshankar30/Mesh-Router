@@ -2,23 +2,23 @@ import {
   ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH,
   type AcpRegistryPrepareResult,
   type AcpRegistrySearchAgent,
-} from "@t3tools/contracts/acpRegistry";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/acpRegistry";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type ProviderInstanceConfig,
   ProviderDriverKind,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   acpRegistrySearchInput,
   isConfiguredAcpRegistryAgent,
   isFirstClassAcpAgent,
-} from "@t3tools/client-runtime/acp-agents";
+} from "@meshrouter/client-runtime/acp-agents";
 import { ChevronDownIcon, ExternalLinkIcon, SearchIcon } from "lucide-react";
 import { type M, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type FormEvent, type Ref, useState } from "react";

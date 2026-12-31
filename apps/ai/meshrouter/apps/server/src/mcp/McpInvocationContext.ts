@@ -1,24 +1,25 @@
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2HelperJob,
   OrchestrationV2LinkedSender,
   OrchestrationV2ThreadReference,
-} from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import {
   McpCapabilityUnavailableError,
   PreviewAutomationUnavailableError,
-} from "@t3tools/contracts/previewAutomation";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/previewAutomation";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { AgentFeedbackMode } from "@meshrouter/contracts/settings";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
-import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+import type { McpToolExposureMode } from "@meshrouter/provider-core/server/mcpSession";
+import { formatThreadLink, hostedThreadLink } from "@meshrouter/shared/threadLinks";
+import { OLD_LINK_HEADER } from "@meshrouter/contracts/legacyNames";
 
 const ALL_MCP_CAPABILITIES = [
   "preview",
@@ -44,62 +45,62 @@ export interface McpClientCaller {
   readonly label: string;
   readonly access: AuthMcpClientAccess;
   /**
-   * Another T3 Code environment's peer link. What it starts here carries its
+   * Another MeshRouter environment's peer link. What it starts here carries its
    * session as `linkOrigin`, and it changes only that work (`linkOrigin.ts`).
    */
   readonly linked?: boolean | undefined;
-  /** When a peer link's session ends unless it is used again, answered as `T3-Link-Expires-At`. */
+  /** When a peer link's session ends unless it is used again, answered as `MeshRouter-Link-Expires-At`. */
   readonly linkExpiresAt?: DateTime.Utc | undefined;
   /**
-   * Narrower modes the client asked for on this request (`T3-Mode-Limit`):
+   * Narrower modes the client asked for on this request (`MeshRouter-Mode-Limit`):
    * another environment passing on the limits of the agent it calls for.
    */
   readonly narrowedTo?: ClientModes | undefined;
-  /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
+  /** A linked environment's thread this request is made for (`MeshRouter-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
-  /** That thread's place in its job (`T3-Sender-Job`); an older environment names none. */
+  /** That thread's place in its job (`MeshRouter-Sender-Job`); an older environment names none. */
   readonly senderJob?: OrchestrationV2HelperJob | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
 
 /**
- * `T3-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
+ * `MeshRouter-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
  * a request below what it was approved with: another environment passes on
  * the limits of the agent it calls for. It can only narrow (see
  * `clientModeCeiling`), so a client gains nothing by sending a broad one.
  */
-export const MODE_LIMIT_HEADER = "t3-mode-limit";
+export const MODE_LIMIT_HEADER = `${OLD_LINK_HEADER}mode-limit` as const;
 
 /**
- * `T3-Link-Expires-At: <ISO time>` answers a peer link's request with when its
+ * `MeshRouter-Link-Expires-At: <ISO time>` answers a peer link's request with when its
  * session now ends. Using a link renews it, so the linking side keeps this.
  */
-export const LINK_EXPIRES_AT_HEADER = "t3-link-expires-at";
+export const LINK_EXPIRES_AT_HEADER = `${OLD_LINK_HEADER}link-expires-at` as const;
 
 /**
- * `T3-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
+ * `MeshRouter-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
  * thread another environment makes a request for, so what it sends here can name
  * it. Read only from a linked client.
  */
-export const SENDER_THREAD_HEADER = "t3-sender-thread";
+export const SENDER_THREAD_HEADER = `${OLD_LINK_HEADER}sender-thread` as const;
 
 /**
- * `T3-Sender-Job: <environmentId>/<threadId>/<depth>`, URI-encoded: the job the calling thread
+ * `MeshRouter-Sender-Job: <environmentId>/<threadId>/<depth>`, URI-encoded: the job the calling thread
  * works in and its depth there, so helpers it starts here count together. Read only from a linked
  * client.
  */
-export const SENDER_JOB_HEADER = "t3-sender-job";
+export const SENDER_JOB_HEADER = `${OLD_LINK_HEADER}sender-job` as const;
 
 /** A header because older peers reject unknown tool arguments. */
-export const QUESTION_CURSOR_HEADER = "t3-question-cursor";
+export const QUESTION_CURSOR_HEADER = `${OLD_LINK_HEADER}question-cursor` as const;
 
 /**
- * `T3-Link-Label: <URI-encoded name>`: a linked environment's current name. The
+ * `MeshRouter-Link-Label: <URI-encoded name>`: a linked environment's current name. The
  * session keeps the name it had when it paired, so a rename reaches here this way.
  * Read only from a linked client.
  */
-export const LINK_LABEL_HEADER = "t3-link-label";
+export const LINK_LABEL_HEADER = `${OLD_LINK_HEADER}link-label` as const;
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
@@ -187,13 +188,13 @@ export interface McpInvocationScope {
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
   /**
-   * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
+   * The origin this `/mcp` request reached, e.g. a MeshRouter Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
    */
   readonly origin?: string | undefined;
-  /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
+  /** False when the calling thread's project is on no forge MeshRouter reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
-  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  /** Set from `mesh-tool-exposure` when an ACP client defers optional MeshRouter MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -204,7 +205,7 @@ export const callerThread = (
   scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
 
 /**
- * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
+ * MeshRouter renders `mesh-thread://` links as thread chips. Other MCP clients cannot open them, so
  * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
@@ -223,14 +224,14 @@ export const threadLinkFor = (
 export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
->()("t3/mcp/McpInvocationContext") {}
+>()("meshrouter/mcp/McpInvocationContext") {}
 
 export const pendingUploadOwner = (scope: McpInvocationScope): string =>
   scope.thread?.threadId ?? scope.requestNamespace;
 
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.
- * EnabledWhen only receives the MCP client profile, so read the T3 caller from the request fiber.
+ * EnabledWhen only receives the MCP client profile, so read the MeshRouter caller from the request fiber.
  */
 export const hiddenFromSubagents = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -289,7 +290,7 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   return scope?.threadGroups === true;
 };
 
-/** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
+/** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `meshrouter feedback`. */
 export const hiddenWhileFeedbackOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);

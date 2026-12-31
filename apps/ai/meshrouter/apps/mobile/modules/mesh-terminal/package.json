@@ -1,0 +1,17 @@
+{
+  "name": "@meshrouter/mobile-terminal-native",
+  "version": "0.0.0",
+  "private": true,
+  "expo-module": {
+    "ios": {
+      "modules": [
+        "MeshTerminalModule"
+      ]
+    },
+    "android": {
+      "modules": [
+        "expo.modules.meshterminal.MeshTerminalModule"
+      ]
+    }
+  }
+}

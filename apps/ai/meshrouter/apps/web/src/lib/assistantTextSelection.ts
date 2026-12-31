@@ -1,18 +1,18 @@
-import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import type { AssistantCitation } from "@meshrouter/contracts/assistantCitations";
 
-import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@t3tools/shared/markdownClipboard";
+import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@meshrouter/shared/markdownClipboard";
 
 export {
   createAssistantTextSelector,
   findAssistantCitationText,
-} from "@t3tools/shared/assistantCitations";
+} from "@meshrouter/shared/assistantCitations";
 import {
   createAssistantTextSelector,
   findAssistantCitationText,
   splitsSurrogatePair,
   type AssistantTextSelector,
-} from "@t3tools/shared/assistantCitations";
-export type { AssistantTextSelector } from "@t3tools/shared/assistantCitations";
+} from "@meshrouter/shared/assistantCitations";
+export type { AssistantTextSelector } from "@meshrouter/shared/assistantCitations";
 
 export type AssistantCitationSourceAnchor = {
   source: HTMLElement;

@@ -11,15 +11,15 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
 import {
   MAX_TOOL_OUTPUT_IMAGES,
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
-} from "@t3tools/shared/toolOutput";
+} from "@meshrouter/shared/toolOutput";
 
-import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
+import { signalProcessGroup } from "@meshrouter/provider-core/server/processGroup";
 
 export class PiRpcError extends Schema.TaggedError<PiRpcError>()("PiRpcError", {
   operation: Schema.String,
@@ -59,6 +59,14 @@ export function piRecordNumber(input: unknown, key: string): number | undefined 
   return Predicate.isNumber(value) && Number.isFinite(value) ? value : undefined;
 }
 
+/** The provider MeshRouter gives an API account's Pi, whose model slugs are the bare model ids. */
+const PI_API_ACCOUNT_PROVIDER = "meshrouter";
+
+/** The slug MeshRouter knows a model Pi reports by. */
+export function piModelSlug(provider: string, modelId: string): string {
+  return provider === PI_API_ACCOUNT_PROVIDER ? modelId : `${provider}/${modelId}`;
+}
+
 // Pi provider names and model ids may both contain "/", so a slug only splits
 // reliably through the `{provider, id}` pairs `get_available_models` reported.
 export function findReportedPiModel(
@@ -66,6 +74,14 @@ export function findReportedPiModel(
   reportedModels: unknown,
 ): { provider: string; modelId: string } | undefined {
   if (!Array.isArray(reportedModels)) return undefined;
+  // Before any split: an API account's "vendor/model" is one model id.
+  for (const model of reportedModels) {
+    if (
+      piRecordString(model, "provider") === PI_API_ACCOUNT_PROVIDER &&
+      piRecordString(model, "id") === slug
+    )
+      return { provider: PI_API_ACCOUNT_PROVIDER, modelId: slug };
+  }
   for (const model of reportedModels) {
     const provider = piRecordString(model, "provider");
     const modelId = piRecordString(model, "id");
@@ -78,7 +94,13 @@ export function findReportedPiModel(
 export function resolvePiModelSlug(
   slug: string,
   reportedModels: unknown,
+  environment?: NodeJS.ProcessEnv,
 ): { provider: string; modelId: string } | null {
+  // An API account pays one provider. A slug it no longer lists must not reach one of Pi's own,
+  // which a key this computer happens to hold would pay for.
+  if (environment?.MESHROUTER_API_ACCOUNT === "1") {
+    return { provider: PI_API_ACCOUNT_PROVIDER, modelId: slug };
+  }
   const reported = findReportedPiModel(slug, reportedModels);
   if (reported !== undefined) return reported;
   const separator = slug.indexOf("/");
@@ -478,7 +500,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
     record: PiRpcRecord,
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
   ): Effect.fn.Return<unknown, PiRpcError | PiRpcTimeoutError> {
-    const id = `t3-${nextRequestId++}`;
+    const id = `mesh-${nextRequestId++}`;
     const deferred = yield* Deferred.make<unknown, PiRpcError>();
     const operation = String(record["type"] ?? "request");
     pendingRequests.set(id, { operation, deferred });

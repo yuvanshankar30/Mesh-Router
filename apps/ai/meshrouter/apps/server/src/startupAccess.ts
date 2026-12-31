@@ -7,21 +7,19 @@ import {
   formatHostForUrl,
   isBenchmarkingAddressHost,
   isPrivateNetworkHost,
-  isSharedAddressSpaceHost,
   isWildcardHost,
-} from "@t3tools/shared/hostClassification";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { QrCode } from "@t3tools/shared/qrCode";
-import { buildPairingAppLink } from "@t3tools/shared/remote";
+} from "@meshrouter/shared/hostClassification";
+import { QrCode } from "@meshrouter/shared/qrCode";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
+import * as Option from "effect/Option";
 
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import { hostShellWord } from "./cli/invocation.ts";
+import { resolveHostCliHint } from "./cli/invocation.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "./os-jank.ts";
 
@@ -153,8 +151,6 @@ export const resolveLocalOrigin = (host: string | undefined, port: number): stri
 const resolveHeadlessConnectionHost = (
   host: string | undefined,
   interfaces: NetworkInterfacesMap,
-  privateNetworkOnly: boolean,
-  platform: NodeJS.Platform,
 ): string => {
   if (!host) {
     return loopbackAddressFor(host);
@@ -164,39 +160,17 @@ const resolveHeadlessConnectionHost = (
     return normalizeHost(host);
   }
 
-  // The private-network filter keeps non-Docker `br-*` bridges, and an isolated one can be listed
-  // before the NIC. Unfiltered, a host bridge must stay ahead of `docker0`.
-  const isLastResort = (name: string) => privateNetworkOnly && name.startsWith("br-");
-  const interfaceEntries = Object.entries(interfaces)
-    .toSorted(([a], [b]) => Number(isLastResort(a)) - Number(isLastResort(b)))
-    .flatMap(([name, entries]) =>
-      privateNetworkOnly && isVirtualInterface(name, platform) ? [] : (entries ?? []),
-    );
+  const interfaceEntries = Object.values(interfaces).flatMap((entries) => entries ?? []);
   const eligibleIpv4Entries = interfaceEntries.filter(
-    (entry) =>
-      !entry.internal &&
-      isIpv4Family(entry.family) &&
-      (!privateNetworkOnly ||
-        (isPrivateNetworkAddress(entry.address) &&
-          !(platform === "win32" && WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)))),
+    (entry) => !entry.internal && isIpv4Family(entry.family),
   );
   // Proxy TUN adapters use 198.18.0.0/15 for fake-IP routing; use one only when nothing else is
   // external, since falling back to loopback would point the scanning device at itself.
-  const routableIpv4Entries = eligibleIpv4Entries.filter(
-    (entry) => !isBenchmarkingAddressHost(entry.address),
-  );
-  const externalIpv4Entries =
-    routableIpv4Entries.length > 0 ? routableIpv4Entries : eligibleIpv4Entries;
-  // A tailnet or other CGNAT address reaches fewer devices than the LAN one.
-  const externalIpv4 = privateNetworkOnly
-    ? (externalIpv4Entries.find((entry) => !isSharedAddressSpaceHost(entry.address)) ??
-      externalIpv4Entries[0])
-    : externalIpv4Entries[0];
+  const externalIpv4 =
+    eligibleIpv4Entries.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    eligibleIpv4Entries[0];
   if (externalIpv4) {
     return externalIpv4.address;
-  }
-  if (privateNetworkOnly) {
-    return loopbackAddressFor(host);
   }
 
   const externalIpv6 = interfaceEntries.find(
@@ -205,23 +179,15 @@ const resolveHeadlessConnectionHost = (
   return externalIpv6 ? normalizeHost(externalIpv6.address) : loopbackAddressFor(host);
 };
 
+/**
+ * The address of a listener that is not limited to the private network. A link for any listener
+ * comes from `DirectEndpoints.resolvePairingOrigin`.
+ */
 export const resolveHeadlessConnectionString = (
   host: string | undefined,
   port: number,
-  options: {
-    readonly interfaces?: NetworkInterfacesMap;
-    readonly privateNetworkOnly?: boolean | undefined;
-    readonly platform: NodeJS.Platform;
-  },
-): string => {
-  const connectionHost = resolveHeadlessConnectionHost(
-    host,
-    options.interfaces ?? NodeOS.networkInterfaces(),
-    options.privateNetworkOnly === true,
-    options.platform,
-  );
-  return `http://${formatHostForUrl(connectionHost)}:${port}`;
-};
+  interfaces: NetworkInterfacesMap,
+): string => `http://${formatHostForUrl(resolveHeadlessConnectionHost(host, interfaces))}:${port}`;
 
 const resolveListeningPort = (address: unknown, fallbackPort: number): number => {
   if (
@@ -265,34 +231,64 @@ export const renderTerminalQrCode = (value: string, margin = 2): string => {
   return rows.join("\n");
 };
 
-const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string =>
-  [
+/**
+ * What to say instead of a QR code when no other device can reach the link. `lan` is whether the
+ * server already listens for the network.
+ */
+export const unreachableLinkNote = (lan: boolean): string =>
+  lan
+    ? "No address on this computer can be reached from your other devices. For other devices use --tailscale or --address."
+    : "Only this computer can open this link. For other devices use --tailscale, --address, or start it with --lan.";
+
+const formatHeadlessServeOutput = (
+  accessInfo: HeadlessServeAccessInfo,
+  unreachable: { readonly lan: boolean; readonly pairCommand: string },
+): string => {
+  const loopback = isLoopbackHost(new URL(accessInfo.connectionString).hostname);
+  return [
     "MeshRouter server is ready.",
     `Connection string: ${accessInfo.connectionString}`,
     `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
-    `App link: ${buildPairingAppLink(accessInfo.pairingUrl)}`,
-    ...(accessInfo.connectionString.startsWith("https://") ||
-    isLoopbackHost(new URL(accessInfo.connectionString).hostname)
-      ? []
-      : [
+    // A code that only this computer can open is no use to scan.
+    ...(loopback
+      ? [
           "",
-          "Warning: this address uses plain HTTP. Anyone on the same network can read the",
-          "token and control this machine. Use it over a VPN or tailnet you trust.",
+          unreachableLinkNote(unreachable.lan),
+          `--tailscale and --address go with: ${unreachable.pairCommand}`,
+          "",
+        ]
+      : [
+          ...(accessInfo.connectionString.startsWith("https://")
+            ? []
+            : [
+                "",
+                "Warning: this address uses plain HTTP. Anyone on the same network can read the",
+                "token and control this computer. Use it over a VPN or tailnet you trust.",
+              ]),
+          "",
+          renderTerminalQrCode(accessInfo.pairingUrl),
+          "",
         ]),
-    "",
-    renderTerminalQrCode(accessInfo.pairingUrl),
-    "",
   ].join("\n");
+};
 
 const resolveServeConnectionString = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const httpServer = yield* HttpServer.HttpServer;
-  const platform = yield* HostProcess.Platform;
-  return resolveHeadlessConnectionString(
-    serverConfig.host,
-    resolveListeningPort(httpServer.address, serverConfig.port),
-    { privateNetworkOnly: serverConfig.privateNetworkOnly, platform },
+  return yield* DirectEndpoints.resolvePairingOrigin({
+    host: serverConfig.host,
+    port: resolveListeningPort(httpServer.address, serverConfig.port),
+    privateNetworkOnly: serverConfig.privateNetworkOnly,
+  });
+});
+
+/** `pair` for this server, as typed in a terminal. */
+const resolveServePairCommand = Effect.gen(function* () {
+  const { baseDir } = yield* ServerConfig.ServerConfig;
+  return yield* resolveHostCliHint(
+    "pair",
+    baseDir === (yield* resolveBaseDir(undefined)) ? Option.none() : Option.some(baseDir),
   );
 });
 
@@ -343,7 +339,7 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
 });
 
 /**
- * What `t3 serve` prints once it is ready. A terminal gets pairing details. The background
+ * What `meshrouter serve` prints once it is ready. A terminal gets pairing details. The background
  * service's output is its log file, so it gets the address and the command that pairs a device.
  */
 export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (options: {
@@ -351,22 +347,22 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   /** Ends with whether Tailscale Serve setup published this server. */
   readonly awaitTailscaleServePublished?: Effect.Effect<boolean>;
 }) {
+  const serverConfig = yield* ServerConfig.ServerConfig;
   if (!options.serviceManaged) {
     return formatHeadlessServeOutput(
       yield* issueHeadlessServeAccessInfo(
         options.awaitTailscaleServePublished ?? Effect.succeed(true),
       ),
+      {
+        lan: serverConfig.privateNetworkOnly === true || isWildcardHost(serverConfig.host),
+        pairCommand: yield* resolveServePairCommand,
+      },
     );
   }
-  const { baseDir } = yield* ServerConfig.ServerConfig;
-  const pairCommand =
-    baseDir === (yield* resolveBaseDir(undefined))
-      ? "t3 pair"
-      : `t3 pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "MeshRouter server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,
-    `Run \`${pairCommand}\` on this machine to connect a device.`,
+    `Run \`${yield* resolveServePairCommand}\` on this computer to connect a device.`,
     "",
   ].join("\n");
 });

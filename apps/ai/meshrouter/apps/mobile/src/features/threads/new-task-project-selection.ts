@@ -1,14 +1,14 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
+import { availableScratchWorkspaceRoot } from "@meshrouter/client-runtime/operations/projects";
 import {
   isPickableProjectMember,
   isRepositoryRootProject,
-} from "@t3tools/client-runtime/state/project-grouping";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { fileBasename, foldLatinDiacritics } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/project-grouping";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@meshrouter/contracts/environment";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { fileBasename, foldLatinDiacritics } from "@meshrouter/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { HomeProjectScope } from "../home/homeThreadList";

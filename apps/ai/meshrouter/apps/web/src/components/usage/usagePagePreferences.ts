@@ -1,9 +1,10 @@
-import { UsageProviderKind } from "@t3tools/contracts/usage";
+import { UsageProviderKind } from "@meshrouter/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const STORAGE_KEY = "t3code:usage-page-preferences:v1";
+const STORAGE_KEY = `${OLD_KEY}:usage-page-preferences:v1` as const;
 const UsagePagePreferencesSchema = Schema.Struct({
   metric: Schema.Literals(["cost", "tokens", "limits"]),
   windowDays: Schema.Literals([1, 7, 30, 90, "lifetime"]),

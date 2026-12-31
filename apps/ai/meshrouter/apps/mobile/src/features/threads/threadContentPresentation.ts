@@ -1,5 +1,5 @@
-import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
+import { type EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
+import type { EnvironmentThreadStatus } from "@meshrouter/client-runtime/state/threads";
 import { type M, mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -34,14 +34,14 @@ export function projectThreadContentPresentation(
   if (input.detailDeleted) {
     return {
       kind: "unavailable",
-      title: resolve(msg("Thread unavailable")),
-      detail: resolve(msg("This thread was deleted or is no longer available.")),
+      title: resolve(msg("Chat unavailable")),
+      detail: resolve(msg("This chat was deleted or is no longer available.")),
     };
   }
   if (input.detailError !== null) {
     return {
       kind: "unavailable",
-      title: resolve(msg("Could not load conversation")),
+      title: resolve(msg("Could not load chat")),
       detail: input.detailError,
     };
   }
@@ -55,7 +55,7 @@ export function projectThreadContentPresentation(
   return {
     kind: "unavailable",
     title: resolve(msg("Messages not cached")),
-    detail: resolve(msg("Reconnect this environment to load the conversation.")),
+    detail: resolve(msg("Reconnect this computer to load the chat.")),
   };
 }
 

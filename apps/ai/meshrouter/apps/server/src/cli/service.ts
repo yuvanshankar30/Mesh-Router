@@ -1,6 +1,7 @@
 import * as NodeUtil from "node:util";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { newEnvName, withBothEnvNames } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -14,7 +15,7 @@ import * as Prompt from "effect/cli/Prompt";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
-import { requireReleaseSource } from "../cloud/releaseSource.ts";
+import { requireServiceRelease } from "../cloud/releaseSource.ts";
 import type { PinnedRuntimeProgress } from "../cloud/pinnedRuntime.ts";
 import * as ServiceProtection from "../cloud/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";
@@ -56,12 +57,16 @@ const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([^\s#=][^=]*)=/u;
 
 /**
  * Sets or removes (`undefined`) entries in `service.env` text and keeps every
- * other line, including comments, as the user wrote it.
+ * other line, including comments, as the user wrote it. A line can hold a setting's old name: it is
+ * the same setting, and keeps that name. New lines get the new one.
  */
 export const upsertServiceEnv = (
   contents: string,
   entries: Readonly<Record<string, string | undefined>>,
 ): string => {
+  const changes = new Map(
+    Object.entries(entries).map(([name, value]) => [newEnvName(name), value] as const),
+  );
   const written = new Set<string>();
   const source = contents.split("\n");
   const lines: string[] = [];
@@ -84,24 +89,25 @@ export const upsertServiceEnv = (
     const span = source.slice(index, end);
     offset += span.reduce((length, part) => length + part.length + 1, 0);
     index = end;
-    const key = match?.[1]?.trimEnd();
-    if (key === undefined || !Object.hasOwn(entries, key)) {
+    const name = match?.[1]?.trimEnd();
+    const key = name === undefined ? undefined : newEnvName(name);
+    if (key === undefined || !changes.has(key)) {
       lines.push(span.join("\n"));
       continue;
     }
-    const value = entries[key];
+    const value = changes.get(key);
     if (value === undefined || written.has(key)) continue;
     written.add(key);
-    lines.push(`${key}=${value}`);
+    lines.push(`${name}=${value}`);
   }
   while (lines.at(-1) === "") lines.pop();
-  for (const [key, value] of Object.entries(entries)) {
+  for (const [key, value] of changes) {
     if (value !== undefined && !written.has(key)) lines.push(`${key}=${value}`);
   }
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 };
 
-/** `service.env` under `baseDir`, parsed as the service launcher parses it. */
+/** `service.env` under `baseDir`, parsed as the service launcher parses it: each setting under both its names. */
 export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = (yield* Path.Path).join(baseDir, SERVICE_ENV_FILE);
@@ -109,7 +115,7 @@ export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseD
   const entries = Object.entries(NodeUtil.parseEnv(contents)).flatMap(([key, value]) =>
     value === undefined ? [] : [[key, value] as const],
   );
-  return { path, contents, entries: Object.fromEntries(entries) };
+  return { path, contents, entries: withBothEnvNames(Object.fromEntries(entries)) };
 });
 
 export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
@@ -143,12 +149,12 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
     return { changed: false, status } satisfies ServiceReconcileResult;
   }
   // Installing the service downloads the release it runs.
-  yield* requireReleaseSource;
+  yield* requireServiceRelease;
   if (status.supported && !status.installed) {
-    // A new service listens on this machine only, until `t3 up` opens the local network.
+    // A new service listens on this machine only, until `meshrouter up` opens the local network.
     const { entries } = yield* readServiceEnv(baseDir);
-    if (entries.T3CODE_LAN === undefined && entries.T3CODE_HOST === undefined) {
-      yield* writeServiceEnv(baseDir, { T3CODE_LAN: "false" });
+    if (entries.MESHROUTER_LAN === undefined && entries.MESHROUTER_HOST === undefined) {
+      yield* writeServiceEnv(baseDir, { MESHROUTER_LAN: "false" });
     }
   }
   if (
@@ -173,9 +179,9 @@ export function formatServiceChange(
   result: Extract<ServiceReconcileResult, { readonly changed: true }>,
 ): string {
   if (result.plan.handedOff === true) {
-    return `Service update to t3@${packageJson.version} queued. This session will disconnect.\nLog: ${result.plan.logPath}`;
+    return `Service update to meshrouter@${packageJson.version} queued. This session will disconnect.\nLog: ${result.plan.logPath}`;
   }
-  return `Service ${result.previouslyInstalled ? "updated" : "installed"} · t3@${packageJson.version}\nLog: ${result.plan.logPath}`;
+  return `Service ${result.previouslyInstalled ? "updated" : "installed"} · meshrouter@${packageJson.version}\nLog: ${result.plan.logPath}`;
 }
 
 const MEMORY_CONTROLLER_DISABLED =
@@ -189,8 +195,8 @@ function formatProtection(
     !protection.memoryControllerAvailable
       ? `  Memory protection: unavailable, ${MEMORY_CONTROLLER_DISABLED}`
       : protection.unprotected === undefined
-        ? `  Memory protection: on${protection.setByProtect ? " (t3 service protect)" : ""}`
-        : `  Memory protection: off, ${protection.unprotected} grants none. Run \`t3 service protect\`.`,
+        ? `  Memory protection: on${protection.setByProtect ? " (meshrouter service protect)" : ""}`
+        : `  Memory protection: off, ${protection.unprotected} grants none. Run \`meshrouter service protect\`.`,
     ...(protection.oomScoreAdj === undefined ? [] : [`  OOM score: ${protection.oomScoreAdj}`]),
   ];
 }
@@ -226,7 +232,7 @@ function formatServiceStatus(
   ) {
     return [
       "MeshRouter service",
-      `  Status: installed · t3@${installedVersion} (newer than this t3@${cliVersion} CLI)`,
+      `  Status: installed · meshrouter@${installedVersion} (newer than this meshrouter@${cliVersion} CLI)`,
       `  Unit: ${status.unitPath}`,
       `  Logs: ${status.logPath}`,
       ...formatProtection(protection),
@@ -236,7 +242,7 @@ function formatServiceStatus(
   }
   return [
     "MeshRouter service",
-    `  Status: ${status.current ? `installed · t3@${installedVersion}` : "needs an update or repair"}`,
+    `  Status: ${status.current ? `installed · meshrouter@${installedVersion}` : "needs an update or repair"}`,
     `  Unit: ${status.unitPath}`,
     `  Logs: ${status.logPath}`,
     ...formatProtection(protection),
@@ -264,7 +270,7 @@ const serviceReconcileFlags = {
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
   Command.withDescription(
-    "Install MeshRouter as a background service for this user. `t3 up` also chooses how your other devices reach it.",
+    "Install MeshRouter as a background service for this user. `meshrouter up` also chooses how your other devices reach it.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -277,7 +283,7 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
         }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
-            `MeshRouter service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `MeshRouter service is already installed with meshrouter@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -292,19 +298,19 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
 );
 
 const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
-  Command.withDescription("Deprecated. Run `t3 update` to move to a newer release."),
+  Command.withDescription("Deprecated. Run `meshrouter update` to move to a newer release."),
   Command.unlisted,
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
       Effect.gen(function* () {
         yield* Console.log(
-          "`t3 service update` is deprecated: run `t3 update` to move to a newer release, or `t3 service install` to repair the service. Repairing now.",
+          "`meshrouter service update` is deprecated: run `meshrouter update` to move to a newer release, or `meshrouter service install` to repair the service. Repairing now.",
         );
         const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
         if (!result.changed) {
           yield* Console.log(
-            `MeshRouter service is already using t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `MeshRouter service is already using meshrouter@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -316,7 +322,7 @@ const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
 
 const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe(
   Command.withDescription(
-    "Restart the background service. Picks up a version installed by `t3 update` that was not restarted at the time.",
+    "Restart the background service. Picks up a version installed by `meshrouter update` that was not restarted at the time.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -326,7 +332,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
         const status = yield* service.status;
         const outcome = yield* service.restart;
         const onVersion =
-          status.installedVersion === undefined ? "" : ` on t3@${status.installedVersion}`;
+          status.installedVersion === undefined ? "" : ` on meshrouter@${status.installedVersion}`;
         yield* Console.log(
           outcome === "restarted"
             ? `Restarted the MeshRouter service${onVersion}.`
@@ -377,11 +383,10 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
       flags,
       Effect.gen(function* () {
         const service = yield* BootService.BootService;
-        const path = yield* Path.Path;
         const status = yield* service.status;
         const protection =
           status.installed && (yield* HostProcess.Platform) === "linux"
-            ? yield* ServiceProtection.readProtection(path.dirname(status.unitPath)).pipe(
+            ? yield* ServiceProtection.readProtection(status.unitPath).pipe(
                 Effect.provide(ProcessRunner.layer),
               )
             : undefined;
@@ -424,10 +429,10 @@ const serviceProtectCommand = Command.make("protect", {
     Effect.gen(function* () {
       const unsupported = "Service protection needs Linux with systemd.";
       if ((yield* HostProcess.Platform) !== "linux") return yield* Console.log(unsupported);
-      // Before resolving config, which creates T3 directories that root would then own.
+      // Before resolving config, which creates MeshRouter directories that root would then own.
       if ((yield* HostProcess.UserId) === 0) {
         return yield* Console.log(
-          "Run `t3 service protect` as the user that runs MeshRouter, without sudo. It asks for sudo when it needs root.",
+          "Run `meshrouter service protect` as the user that runs MeshRouter, without sudo. It asks for sudo when it needs root.",
         );
       }
       return yield* runServiceCommand(
@@ -439,31 +444,38 @@ const serviceProtectCommand = Command.make("protect", {
           if (uid === undefined || remote === undefined || unitPath === "") {
             return yield* Console.log(unsupported);
           }
-          const userUnitDir = (yield* Path.Path).dirname(unitPath);
+          const { basename, dirname } = yield* Path.Path;
+          const [userUnitDir, serviceUnit] = [dirname(unitPath), basename(unitPath)];
           const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
 
           if (flags.undo) {
-            const installed = yield* ServiceProtection.installedProtection(
-              ServiceProtection.protectionPlan({
-                uid,
-                userUnitDir,
-                remoteAccessUnits: ServiceProtection.REMOTE_ACCESS_UNITS,
-              }),
-            );
-            if (installed === undefined) {
+            const installed = (yield* Effect.forEach(ServiceProtection.PROTECT_DROP_INS, (file) =>
+              ServiceProtection.installedProtection(
+                ServiceProtection.protectionPlan({
+                  uid,
+                  userUnitDir,
+                  remoteAccessUnits: ServiceProtection.REMOTE_ACCESS_UNITS,
+                  serviceUnit,
+                  file,
+                }),
+              ),
+            )).filter((plan) => plan !== undefined);
+            if (installed.length === 0) {
               return yield* Console.log("MeshRouter service protection is not set up.");
             }
             yield* Console.log(
               [
                 "Removes:",
-                ...[...installed.system, ...installed.user, installed.managerDefaults].map(
-                  ({ path, shared }) =>
-                    `  ${path}${shared === true ? " (kept while another user is protected)" : ""}`,
-                ),
+                ...installed
+                  .flatMap((plan) => [...plan.system, ...plan.user, plan.managerDefaults])
+                  .map(
+                    ({ path, shared }) =>
+                      `  ${path}${shared === true ? " (kept while another user is protected)" : ""}`,
+                  ),
               ].join("\n"),
             );
             if (!(yield* confirm(flags.yes, "Remove MeshRouter service protection?"))) return;
-            yield* ServiceProtection.removeProtection(installed);
+            yield* Effect.forEach(installed, ServiceProtection.removeProtection);
             return yield* Console.log(
               `Removed MeshRouter service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
@@ -474,7 +486,7 @@ const serviceProtectCommand = Command.make("protect", {
               "Keeps MeshRouter running when agents fill this machine's memory:",
               "  - reserves memory for the MeshRouter server, so the kernel takes memory from agents first",
               "  - makes the out-of-memory killer pick agents before the server",
-              "It adds systemd drop-in files and changes nothing else. Undo with `t3 service protect --undo`.",
+              "It adds systemd drop-in files and changes nothing else. Undo with `meshrouter service protect --undo`.",
             ].join("\n"),
           );
           const names = remote.map((unit) => unit.replace(/\.service$/, "")).join(" and ");
@@ -488,6 +500,7 @@ const serviceProtectCommand = Command.make("protect", {
             uid,
             userUnitDir,
             remoteAccessUnits: protectRemote ? remote : [],
+            serviceUnit,
           });
           yield* Console.log(
             [
@@ -505,8 +518,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? `Protected MeshRouter. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`t3 service protect --undo\`.`
-              : `Protected MeshRouter's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`t3 service protect --undo\`.`,
+              ? `Protected MeshRouter. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`meshrouter service protect --undo\`.`
+              : `Protected MeshRouter's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`meshrouter service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );

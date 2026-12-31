@@ -3,13 +3,13 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeModule from "node:module";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
 import { workspaceDetailRouter } from "../layout/workspace/workspace-detail-selection";
 import type { NavigationState } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { act, createElement, isValidElement, type ReactNode } from "react";
@@ -265,7 +265,7 @@ function cloneAction() {
 describe("clone project permissions", () => {
   beforeEach(async () => {
     state.baseDirectory = await NodeFSP.mkdtemp(
-      NodePath.join(NodeOS.tmpdir(), "t3-clone-permissions-"),
+      NodePath.join(NodeOS.tmpdir(), "mesh-clone-permissions-"),
     );
     state.scopes = new Set([AuthSourceControlWriteScope]);
     state.projects = [];
@@ -289,6 +289,7 @@ function mountProjectFlow(
   withChooser = true,
   withPullRequest = false,
   screenName = "AddProjectLocal",
+  chooserParams?: object,
 ) {
   const { StackRouter, StackActions, CommonActions } = loadRouters();
   const base = StackRouter({});
@@ -327,7 +328,7 @@ function mountProjectFlow(
   }
   const draftKey = withDraft ? current.routes[current.index]!.key : null;
   for (const name of [...(withChooser ? ["NewTaskProject"] : []), "AddProject", screenName]) {
-    apply(StackActions.push(name));
+    apply(StackActions.push(name, name === "NewTaskProject" ? chooserParams : undefined));
   }
   state.navigationState = current;
   state.dispatch.mockImplementation((action) =>
@@ -441,7 +442,7 @@ describe("add project source environment", () => {
 });
 
 describe("local project navigation", () => {
-  function setup(baseDirectory = "/tmp/t3-mobile-audit-fixture") {
+  function setup(baseDirectory = "/tmp/mesh-mobile-audit-fixture") {
     state.navigationState = undefined;
     state.scopes = new Set([AuthOrchestrationOperateScope]);
     state.baseDirectory = baseDirectory;
@@ -473,7 +474,7 @@ describe("local project navigation", () => {
       const submission = submit();
       created.resolve(AsyncResult.success(undefined));
       await created.promise;
-      expect(state.projects).toEqual(["/tmp/t3-mobile-audit-fixture"]);
+      expect(state.projects).toEqual(["/tmp/mesh-mobile-audit-fixture"]);
       expect(navigation.getState()).toBe(before);
       projected.resolve({ environmentId: "environment", id: "project" });
       await submission;
@@ -483,11 +484,30 @@ describe("local project navigation", () => {
         draft: {
           environmentId: "environment",
           projectId: "project",
-          title: "t3-mobile-audit-fixture",
+          title: "mesh-mobile-audit-fixture",
         },
       });
       navigation.back();
       expect(navigation.getState().routes).toEqual([navigation.home]);
     },
   );
+
+  it("keeps the id of the new chat that asked for a project, so that chat still listens", async () => {
+    const { created, projected, submit } = setup();
+    const navigation = mountProjectFlow(false, true, false, "AddProjectLocal", {
+      requestId: "new-chat-1",
+    });
+    const submission = submit();
+    created.resolve(AsyncResult.success(undefined));
+    projected.resolve({ environmentId: "environment", id: "project" });
+    await submission;
+    expect(navigation.getState().routes.at(-1)?.params).toEqual({
+      draft: {
+        environmentId: "environment",
+        projectId: "project",
+        title: "mesh-mobile-audit-fixture",
+        requestId: "new-chat-1",
+      },
+    });
+  });
 });

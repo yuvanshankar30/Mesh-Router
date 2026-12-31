@@ -1,9 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { EventId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderReplayEntry } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { EventId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderReplayEntry } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,7 +15,7 @@ import {
   ClaudeOrchestratorReplayHarness,
   makeClaudeRestartReplayHarness,
 } from "../src/orchestration-v2/Adapters/ClaudeAdapter.testkit.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as EffectWorker from "../src/orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../src/orchestration-v2/Orchestrator.ts";
@@ -30,8 +30,8 @@ import {
 import { runOrchestratorV2ProviderReplayScenario } from "../testkit/ProviderReplayHarness.ts";
 import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import { runOrchestratorV2Scenario } from "../testkit/OrchestratorScenario.ts";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
-import { readProviderReplayTranscript } from "@t3tools/provider-testing/replayTranscript";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
+import { readProviderReplayTranscript } from "@meshrouter/provider-testing/replayTranscript";
 
 const SCENARIO = "claude_background_subagent_after_root";
 const SESSION_ID = "cca274e4-25ae-4171-b972-bbb31118517e";
@@ -140,7 +140,7 @@ const runRestart = Effect.fn("runRestart")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const tempDir = yield* Effect.acquireRelease(
-    fs.makeTempDirectory({ prefix: "t3-orchestration-v2-restart-note-" }),
+    fs.makeTempDirectory({ prefix: "mesh-orchestration-v2-restart-note-" }),
     (directory) => fs.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
   );
   const materialized = yield* materializeFixtureInput({

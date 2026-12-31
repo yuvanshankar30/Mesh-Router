@@ -6,7 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { Linking, Platform, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -35,6 +35,8 @@ import {
   voiceGrantAtom,
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
+import { micWriterMessage } from "../voice-input/dictationMessages";
+import { dictationStateAtom } from "../voice-input/dictationState";
 import {
   EnvironmentVoiceStatus,
   LocalModelChoice,
@@ -43,7 +45,7 @@ import {
 } from "./VoiceModelSection";
 import { CloudVoiceChoice, CloudVoiceSheet, CloudVoiceStatus } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -140,7 +142,7 @@ function saveDestination(id: EnvironmentId | null, m: M) {
       m(msg("Could not save transcription choice")),
       m(
         msg(
-          "Dictation on an environment is off for this session. Save again before closing the app, or your previous choice may return when it restarts.",
+          "Dictation on a computer is off for this session. Save again before closing the app, or your previous choice may return when it restarts.",
         ),
       ),
     );
@@ -172,7 +174,7 @@ function EnvironmentChoice({
           ? gt`Not connected`
           : !usable
             ? gt`Transcription unavailable`
-            : (environment.displayUrl ?? gt`Send finished recordings to this environment.`)
+            : (environment.displayUrl ?? gt`Send finished recordings to this computer.`)
       }
       separated
       onPress={() => {
@@ -181,7 +183,7 @@ function EnvironmentChoice({
         Dialog.confirm({
           title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
           message: gt`Finished recordings will be sent to ${{ destination: environment.displayUrl ?? environment.label }} for transcription. You can switch back to This device at any time.`,
-          confirmText: gt`Use environment`,
+          confirmText: gt`Use computer`,
           onConfirm: () => saveDestination(environment.environmentId, m),
         });
       }}
@@ -248,6 +250,7 @@ export function SettingsVoiceRouteScreen() {
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
+  const dictation = useAtomValue(dictationStateAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
@@ -289,11 +292,19 @@ export function SettingsVoiceRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
-          footer={isGateApp ? gt`Voice typing uses ${{ provider: "Groq" }}.` : undefined}
+          footer={
+            !isGateApp
+              ? undefined
+              : !hasMeshRouterDictation
+                ? gt`Voice typing uses ${{ provider: "Groq" }}.`
+                : dictation
+                  ? m(micWriterMessage(dictation))
+                  : undefined
+          }
         >
           <SettingsSwitchRow
             label={gt`Enable dictation`}
@@ -331,7 +342,7 @@ export function SettingsVoiceRouteScreen() {
                 ))}
               {isReady && grant && !grantEnvironment ? (
                 <ListChoiceRow
-                  label={gt`Previously selected environment`}
+                  label={gt`Previously selected computer`}
                   description={gt`No longer paired`}
                   separated
                   selected
@@ -474,14 +485,14 @@ export function SettingsVoiceAdvancedRouteScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {isGateApp || !hasEnvironmentVoiceCapture ? null : grantEnvironment ? (
           <EnvironmentMethodSections environment={grantEnvironment} grant={grant} />
         ) : environments.length > 0 ? (
           <Text className="px-2 text-sm text-foreground-muted">
-            {gt`Choose an environment under Transcribe on to manage its models and cloud provider.`}
+            {gt`Choose a computer under Transcribe on to manage its models and cloud provider.`}
           </Text>
         ) : null}
         <SettingsSection
@@ -600,11 +611,11 @@ function MicrophoneRow(props: {
     <Reanimated.View
       style={style}
       onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}
-      className={cn(
-        props.position > 1 && !lifted && "border-t border-border-subtle",
-        lifted && "bg-grouped-card shadow-md",
-      )}
+      className={cn(lifted && "bg-grouped-card shadow-md")}
     >
+      {props.position > 1 && !lifted ? (
+        <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      ) : null}
       {onForget ? (
         <ThreadSwipeable
           backgroundColor="transparent"

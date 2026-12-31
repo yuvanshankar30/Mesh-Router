@@ -4,13 +4,13 @@ import {
   type PullRequestInvolvement,
   type PullRequestListFilters,
   type PullRequestViewerPermissions,
-} from "@t3tools/contracts/pullRequest";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/pullRequest";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { rollupCheckStatuses } from "@t3tools/source-control-core/server/pullRequestChecks";
+import { rollupCheckStatuses } from "@meshrouter/source-control-core/server/pullRequestChecks";
 
 import * as BitbucketApi from "./BitbucketApi.ts";
 import * as BitbucketPullRequestApi from "./BitbucketPullRequestApi.ts";
@@ -22,7 +22,7 @@ import {
   type ProviderChangeRequestDetail,
   type ProviderChangeRequestSummary,
   type PullRequestProviderApi,
-} from "@t3tools/source-control-core/server/PullRequestProvider";
+} from "@meshrouter/source-control-core/server/PullRequestProvider";
 import type { BitbucketPullRequest } from "./bitbucketPullRequestJson.ts";
 import { definition } from "../shared/definition.ts";
 

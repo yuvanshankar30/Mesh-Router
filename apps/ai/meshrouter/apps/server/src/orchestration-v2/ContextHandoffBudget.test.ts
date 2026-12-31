@@ -1,4 +1,4 @@
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import { assert, describe, it } from "@effect/vitest";
 import {
   ContextHandoffId,
@@ -7,14 +7,14 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
 import {
   OrchestrationV2ContextHandoff,
   type OrchestrationV2HistoricalMessage,
   type OrchestrationV2ProviderThread,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -29,7 +29,7 @@ import {
   limitCommandOutput,
   selectHistory,
   historicalMessage,
-} from "@t3tools/provider-core/server/handoffBudget";
+} from "@meshrouter/provider-core/server/handoffBudget";
 import { projectContextHandoffForWire } from "./WireProjection.ts";
 import { deliverContextHandoffs } from "./ContextHandoffDelivery.ts";
 
@@ -90,7 +90,7 @@ const handoff: OrchestrationV2ContextHandoff = {
   summaryText: "",
   history: {
     messages,
-    coverage: "Historical context; retrieve thread:handoff with t3_thread_read.",
+    coverage: "Historical context; retrieve thread:handoff with mesh_thread_read.",
     omittedItems: 0,
   },
   createdByProviderInstanceId: null,
@@ -893,7 +893,6 @@ describe("handoff delivery", () => {
     }),
   );
 
-  // https://github.com/pingdotgg/t3code/issues/48600
   it.effect("fits a short retry handoff into a large window that has not reached compaction", () =>
     Effect.gen(function* () {
       const resumed: OrchestrationV2ProviderThread = {

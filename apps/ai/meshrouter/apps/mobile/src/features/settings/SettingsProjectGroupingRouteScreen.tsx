@@ -1,7 +1,7 @@
 import { msg, useGT, useMessages } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
+import type { SidebarProjectGroupingMode } from "@meshrouter/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -56,7 +56,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />

@@ -9,6 +9,7 @@ import {
   type MobileThemeId,
   type MobileThemeVariables,
 } from "./mobileTheme";
+import type { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
 
 const defaults = defaultThemeVariables as Readonly<
   Record<MobileThemeAppearance, MobileThemeVariables>
@@ -42,12 +43,20 @@ function withVisibleSelection(variables: MobileThemeVariables): MobileThemeVaria
   };
 }
 
+function usesDefaultPalette(
+  themeId: MobileThemeId,
+): themeId is typeof OLD_THEME_DEFAULT | "material-you" {
+  return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
+}
+
 export function getMobileThemeRuntimeVariables(
   themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
   platform: string,
 ): MobileThemeVariables {
-  return withVisibleSelection(platformThemeVariables(themeId, appearance, platform));
+  const variables = platformThemeVariables(themeId, appearance, platform);
+  // The default palette's selected row is chosen so changed-line and status colours stay readable.
+  return usesDefaultPalette(themeId) ? variables : withVisibleSelection(variables);
 }
 
 function platformThemeVariables(
@@ -55,25 +64,15 @@ function platformThemeVariables(
   appearance: MobileThemeAppearance,
   platform: string,
 ): MobileThemeVariables {
-  const usesDefaultPalette = themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
-  const variables = usesDefaultPalette
+  const variables = usesDefaultPalette(themeId)
     ? defaults[appearance]
     : getMobileThemeVariables(themeId, appearance);
-  const frame = themeColorWithAlpha(
-    variables[usesDefaultPalette ? "--color-row-hover" : "--color-drawer"],
-    1,
-  );
-  if (platform === "ios" && usesDefaultPalette && appearance === "light") {
-    return {
-      ...variables,
-      "--color-header": frame,
-      "--color-header-foreground": variables["--color-drawer-foreground"],
-      "--color-drawer": frame,
-      "--color-drawer-foreground-muted": variables["--color-foreground-muted"],
-    };
-  }
   if (platform !== "android") return variables;
 
+  const frame = themeColorWithAlpha(
+    variables[usesDefaultPalette(themeId) ? "--color-row-hover" : "--color-drawer"],
+    1,
+  );
   // Android paints the drawer as the page inside a lighter frame, so dark cards lift off both.
   const screen = variables["--color-screen"];
   const groupedCard =

@@ -1,7 +1,8 @@
 # Set up your own website
 
-A website lets you reach your computers from any browser, and the iPhone and Watch apps need it. You don't
-need it to use MeshRouter on one computer, or for the Mac app with that Mac's own server.
+A website is optional. It lets you reach your computers from any browser, anywhere. You don't need it to use
+MeshRouter on one computer, for the Mac app with that Mac's own server, to
+[connect a phone](meshrouter-setup.md#connect-a-phone) straight to a computer, or for the Apple Watch app.
 
 How it fits together:
 
@@ -19,8 +20,8 @@ with your own, and keep your real values out of public commits.
 - A Cloudflare account with your own domain (for example `example.com`). You should see the domain in
   the Cloudflare dashboard.
 - A Firebase project for Google sign-in. Step 2 makes it. Firebase is Google's service for app sign-in.
-- One or more computers to run your agents, Mac or Windows. This guide calls them `mac` and `pc`; you
-  choose the names.
+- One or more computers to run your agents: Mac, Linux or Windows. This guide calls them `mac`, `linux` and
+  `pc`; you choose the names. The Linux scripts have not been run on a real computer yet.
 - On the computer you set this up from: this repo, Node 26.15.1 and pnpm 12.26.0
   ([how to get them](meshrouter-setup.md#run-it)).
 
@@ -52,15 +53,16 @@ Voice typing has its own note in step 6, and section 7 needs a Mac.
    - `origin`: your full site address with `https://` and no slash at the end (for example
      `https://meshrouter.example.com`).
    - `workerName`: a name for the Cloudflare Worker.
-   - `allowedEmails`: your own email addresses (for example `you@example.com`).
-     > **Important:** Every email in this list has full power over all computers and devices. Any
-     > listed email can see and remove every connected device.
+   - `people`: you, with a short id and your own email addresses (for example `you@example.com`).
+     > **Important:** Every email here has full power over that person's computers and devices. To add
+     > someone else, read [People](../../apps/ai/gate/README.md#people) first.
    - `firebase`: the four values from step 2.
-   - `computers`: one entry for each computer, with the name you want to see. Leave `vpcServiceId` for
-     step 4, and remove a computer you don't have.
+   - `computers`: one entry for each computer, with the name you want to see and, as `owner`, the id of the
+     person it belongs to. Leave `vpcServiceId` for step 4, and remove a computer you don't have.
    - `appBundleId`: your own reverse-DNS app id, for the iPhone and Mac apps.
 
-The commands below stop and say what is wrong while a value is missing. You get each `vpcServiceId` in step 4.
+An older file with `allowedEmails` in place of `people` still works: it means one person who owns every
+computer. The commands below stop and say what is wrong while a value is missing. You get each `vpcServiceId` in step 4.
 
 ## 4. Connect each computer
 
@@ -69,7 +71,11 @@ Do this once for each computer. The names and ports are:
 | Computer | Tunnel name in this guide | Port | Name in `settings.json` |
 |---|---|---|---|
 | Mac | `meshrouter-mac` | `47821` | `mac` |
+| Linux | `meshrouter-linux` | `47821` | `linux` |
 | Windows PC | `meshrouter-pc` | `47820` | `pc` |
+
+A Linux computer also needs `cloudflared` 2025.7.0 or newer
+([downloads](https://developers.cloudflare.com/tunnel/downloads/)).
 
 Cloudflare calls the private link from a Worker to a computer a
 [Workers VPC service](https://developers.cloudflare.com/workers-vpc/get-started/). It is in beta, so its
@@ -89,8 +95,11 @@ pages and commands can change.
    install command. Don't run it: MeshRouter's scripts start the tunnel for you.
 3. **Copy the tunnel token.** Open the tunnel and find **Tunnel token** on its **Overview** tab. This token
    is a password for the tunnel. The next step asks for it.
-4. **Set up the server and the tunnel on that computer.** Run the [install command](../../apps/ai/ops/README.md#install-and-update)
-   for Mac or Windows there. Paste the token when it asks.
+4. **Set up the server and the tunnel on that computer.** For a Mac, run
+   `apps/ai/ops/mac/meshrouter.sh install --website` from the root of the repo. For Linux, run
+   `apps/ai/ops/linux/meshrouter.sh install --website`. For Windows, run the
+   [install command](../../apps/ai/ops/README.md#install-and-update). Paste the token when it asks.
+   Both are safe to run again if MeshRouter is already installed.
    You should then see the tunnel as **Healthy** in the dashboard. If it doesn't, check that your
    network allows outgoing UDP on port 7844.
 5. **Find the tunnel's id.** Back in `apps/ai/gate`:
@@ -104,6 +113,8 @@ pages and commands can change.
    ```bash
    pnpm exec wrangler vpc service create meshrouter-mac --type http --tunnel-id TUNNEL_ID --ipv4 127.0.0.1 --http-port 47821
    ```
+
+   For Linux, the same line with `meshrouter-linux` in place of `meshrouter-mac`.
 
    For the Windows PC:
 
@@ -151,6 +162,12 @@ Each block starts from the root of the repo.
    apps/ai/ops/mac/meshrouter.sh renew
    ```
 
+   On Linux:
+
+   ```bash
+   apps/ai/ops/linux/meshrouter.sh renew
+   ```
+
    On the Windows PC, in an administrator PowerShell:
 
    ```powershell
@@ -159,7 +176,7 @@ Each block starts from the root of the repo.
 
    The token works for 90 days. Then run `renew` again: see [the two tokens](../../apps/ai/ops/README.md#the-two-tokens).
 4. Open your site in a browser (for example `https://meshrouter.example.com`). Choose **Sign in with
-   Google** and use an email from `allowedEmails`. You should see MeshRouter, with your computers online.
+   Google** and use an email from `people`. You should see MeshRouter, with your computers online.
 5. Check that the site is ready for the Mac and iPhone apps:
 
    ```bash
@@ -190,25 +207,25 @@ older than that file, read [Upgrade an existing Worker](../../apps/ai/gate/READM
 The script needs a Mac. On Windows, run `pnpm exec wrangler secret put GROQ_API_KEY` in `apps/ai/gate`
 and paste the key when asked.
 
-Without `GROQ_API_KEY`, voice typing shows as unavailable.
+Without `GROQ_API_KEY`, voice typing shows as unavailable. The iPhone app's microphone comes here only when
+neither [the speech model nor your own Groq key](../../apps/ai/meshrouter/docs/user/voice-input.md#which-speech-to-text-the-apps-microphone-uses) is chosen on the phone. If this site has no key, or you are signed out, the phone
+uses Apple's built-in dictation (iOS 26 or later).
 
-### Saved chat list (Firestore)
+### Saved chat list
 
-In a browser, MeshRouter can save a short list of your chats in Firestore so you still see them when
-a computer is offline. Apps connected with a code do not have a Google user in the page, so this list
-runs only in a browser.
+The gate keeps a short list of your chats, so you still see them when a computer is offline. There is
+nothing to set up. Each person sees only their own.
 
-This repo does not include a Firestore rules file. In Firebase, create rules for the
-`ai_mesh_sessions` collection that allow read and write only when:
+Older versions kept this list in Firestore. Once your site runs a version that keeps it in the gate, delete the
+`ai_mesh_sessions` collection in Firebase and let your Firestore rules refuse everything.
 
-- `request.auth != null`
-- `request.auth.token.email_verified == true`
-- `request.auth.token.email` is one of your own email addresses
+The list has each chat's title, a one-line summary, its status, computer, AI provider, account name and times, never
+its messages. The gate keeps up to 5,000 chats per person and the apps show the newest 1,000. It fills again while the
+website or Mac app is open and a computer is connected. When someone else signs in, the apps first clear the chats
+and drafts they had saved.
 
-Each document in `ai_mesh_sessions` uses only these fields: `sessionId`, `title`, `status`,
-`computer`, `provider`, `accountLabel`, `createdAt`, `updatedAt` and `summary`.
-
-You should see the rules published in Firebase. Keep real email lists out of public commits.
+A browser, the Mac app and the Watch also clear them when your own sign-in ends, so send or copy unsent text first.
+The iPhone keeps yours if your sign-in only ran out and you connect it again with the same Google account.
 
 ## 7. Build and connect your apps
 
@@ -226,14 +243,14 @@ You need a Mac with Xcode. The builds take your site address and app id from `ap
    `apps/ai/meshrouter/apps/mac/build/release/MeshRouter.app`, for this Mac only. It opens this Mac's own
    server; use **View > Show All Computers** to reach your website. More in the
    [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#install).
-3. Connect each device from your website in a browser. In the Mac app, **MeshRouter > Connect a
-   Device…** opens that page for you (if the browser asks you to sign in, sign in and then follow the
-   steps below):
+3. Connect each device from your website in a browser. In the Mac app, choose **View > Show All
+   Computers** first. Once you are signed in there, **MeshRouter > Connect a Phone…** opens your
+   website for you (if the browser asks you to sign in, sign in and then follow the steps below):
    1. Open the account menu and choose **Devices**.
    2. Choose **Connect a device**. Sign in with Google again if asked.
       You should see a QR code and a copyable code starting with `MR-`. It works once for 5 minutes.
-   3. On your iPhone, open MeshRouter and tap **Scan code** (or **Paste code**). On a Mac, click
-      **Copy code** and paste it into the Mac app.
+   3. On your iPhone, open MeshRouter and tap **Scan website code** (or **Paste website code**). On a Mac,
+      click **Copy code** and paste it into the Mac app.
       Both screens should show the same 4-digit number.
    4. Only if the number matches your device, click **Connect** on the website.
       You should see `Approved`, and your device connects in a moment.
@@ -242,7 +259,8 @@ A connected device stays signed in for up to 30 days, or 14 days without use. A 
 in for up to 24 hours, or 8 hours without use. The Apple Watch follows its iPhone.
 
 To see or end sessions on a computer's own server, see [the Mac steps](../../apps/ai/ops/README.md#mac-mac) or
-[the setup guide](meshrouter-setup.md#run-it).
+[the setup guide](meshrouter-setup.md#run-it). On Linux, use the Mac steps with the program and data in
+`~/.local/share/meshrouter/runner`.
 
 ## 8. Lost or stolen device
 
@@ -253,7 +271,12 @@ To see or end sessions on a computer's own server, see [the Mac steps](../../app
 3. Click **Remove** next to the lost device and confirm.
 
 The device is signed out right away (along with its Apple Watch). It deletes its saved chats and
-computers the next time it is online.
+computers from the website the next time it is online.
+
+This does not end a connection the device made straight to a computer. End that on each computer: open the
+account menu, choose **Connect a phone** and click **Remove** next to the device under **Connected devices**.
+Its Apple Watch is signed out there too. If an **Apple Watch** of that iPhone is still listed, remove it as well: a key
+made by an older version stays until you do.
 
 An iPhone keeps the Groq key you typed in its **Dictation** tab and its saved dictations: removing it
 or signing it out does not delete them. If you don't get it back, also do step 3 below.
@@ -263,20 +286,20 @@ or signing it out does not delete them. If you don't get it back, also do step 3
 Removing the device is not enough: a connected device can use a terminal on your computers.
 
 1. Open **Devices** on your website and choose **Sign out everywhere**.
-   Every browser, phone, Mac app and Watch is signed out right away.
+   Every browser, phone, Mac app and Watch of yours is signed out right away. Other people on your site stay signed in.
 2. Make a new Groq API key and replace `GROQ_API_KEY`: run `python3 apps/ai/ops/set-voice-key.py`.
 3. If it was an iPhone, delete the key you typed in its **Dictation** tab at
    <https://console.groq.com/keys>. Then type a new one in the **Dictation** tab on your own iPhone.
    Step 2 changes only the website's key. Nothing here can delete the dictations saved on the stolen
    iPhone.
-4. Replace both computer tokens (`pc` and `mac`):
+4. Replace every computer's token (such as `pc`, `mac` and `linux`):
    - On each computer, run `renew` as in [step 5](#5-build-deploy-and-sign-in), part 3. Open that computer on
      your site while `renew` waits: the old token ends once the site uses the new one.
    - Run `status` in place of `renew` to see that the old one is gone.
 5. Look over both computers for unexpected files, running programs, or changed settings.
-6. If a **browser** was stolen, also revoke that Google account's refresh tokens in Firebase
-   Authentication, so it cannot keep reading the saved chat list in Firestore.
+6. If a **browser** was stolen and you still have the old saved chat list in Firestore, also revoke that Google
+   account's refresh tokens in Firebase Authentication, so it cannot keep reading that list.
 
-If you cannot sign in to the website at all, remove both tokens from Cloudflare first:
-`pnpm exec wrangler secret delete T3_TOKEN_PC` and `pnpm exec wrangler secret delete T3_TOKEN_MAC`,
-then revoke those sessions on both computers.
+If you cannot sign in to the website at all, remove the tokens from Cloudflare first: run
+`pnpm exec wrangler secret delete NAME` for each of `MESH_TOKEN_PC`, `MESH_TOKEN_MAC` and `MESH_TOKEN_LINUX` that
+you have, then revoke those sessions on the computers.

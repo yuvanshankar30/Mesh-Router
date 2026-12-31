@@ -1,19 +1,19 @@
-import type { AssetResource } from "@t3tools/contracts/assets";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AssetResource } from "@meshrouter/contracts/assets";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,
   mediaMimeTypeFromExtension,
-} from "@t3tools/shared/mediaPreview";
+} from "@meshrouter/shared/mediaPreview";
 
 import {
   classifyMarkdownImageSource,
   markdownImageSourceFragment,
   type MarkdownImageSource,
 } from "./markdownImages.ts";
-import { fileBasename } from "@t3tools/shared/path";
-import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
-import { splitMarkdownLinkSearchAndHash } from "@t3tools/shared/markdownLinks";
+import { fileBasename } from "@meshrouter/shared/path";
+import { splitFilePathPosition } from "@meshrouter/shared/fileLinks";
+import { splitMarkdownLinkSearchAndHash } from "@meshrouter/shared/markdownLinks";
 import {
   mediaFileReference,
   mediaReferenceFileName,

@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@t3tools/contracts/ipc";
+import type { DesktopPreviewPointerEvent } from "@meshrouter/contracts/ipc";
 import { MousePointer2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -66,7 +66,7 @@ export function AgentCursorMark(props: {
   const [inactiveSequence, setInactiveSequence] = useState<number | null>(null);
   const active = inactiveSequence !== sequence;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timer fades the agent cursor after each move or click
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- timer fades the agent cursor after each move or click
   useEffect(() => {
     const timeout = window.setTimeout(() => setInactiveSequence(sequence), CURSOR_ACTIVE_MS);
     return () => window.clearTimeout(timeout);
@@ -85,7 +85,7 @@ export function AgentCursorMark(props: {
       {phase === "click" ? (
         <span
           key={sequence}
-          className="absolute left-0.5 top-0.5 size-4 animate-status-ping rounded-full bg-primary/25 motion-reduce:animate-none"
+          className="absolute left-0.5 top-0.5 size-4 animate-click-ripple rounded-full bg-primary/25 opacity-0 motion-reduce:animate-none"
         />
       ) : null}
       <MousePointer2 className="relative size-5 -translate-x-0.5 -translate-y-0.5 fill-background stroke-2 text-primary drop-shadow-sm" />

@@ -1,32 +1,35 @@
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   legacyThreadPullRequestKey,
   threadPullRequestKeyOf,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import {
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
-} from "@t3tools/client-runtime/composerThreadItems";
+} from "@meshrouter/client-runtime/composerThreadItems";
 import {
   composerSearchQuery,
   settleComposerSearch,
-} from "@t3tools/client-runtime/composer-editor/trigger-continuation";
+} from "@meshrouter/client-runtime/composer-editor/trigger-continuation";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { PullRequestListInput } from "@t3tools/contracts/pullRequest";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { PullRequestListInput } from "@meshrouter/contracts/pullRequest";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,
   withLinkedComposerPullRequestsFirst,
-} from "@t3tools/shared/composerPullRequestMatches";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { matchesPullRequestQuery } from "@t3tools/shared/pullRequestComposerTrigger";
+} from "@meshrouter/shared/composerPullRequestMatches";
+import { formatProviderSkillDisplayName } from "@meshrouter/shared/inlineSkills";
+import { matchesPullRequestQuery } from "@meshrouter/shared/pullRequestComposerTrigger";
 
 import type { ComposerTrigger } from "../../composer-logic";
 import type { DraftId } from "../../composerDraftStore";
@@ -35,7 +38,7 @@ import {
   dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@meshrouter/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
@@ -61,13 +64,12 @@ import { threadOpens } from "~/state/threadOpens";
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
 // React Compiler will not cache `items` around inline gt`` calls, which re-rendered every row per keypress.
-const MODEL_COMMAND_DESCRIPTION = msg("Switch response model for this thread");
+const MODEL_COMMAND_DESCRIPTION = msg("Switch response model for this chat");
 const SECRET_COMMAND_DESCRIPTION = msg("Add a key or password, kept out of chat");
 const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
-const WRAPPED_COMMAND_DESCRIPTION = msg("Open your MeshRouter Wrapped 2026");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -290,13 +292,6 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-        {
-          id: "slash:wrapped",
-          type: "slash-command",
-          command: "wrapped",
-          label: "/wrapped",
-          description: messages(WRAPPED_COMMAND_DESCRIPTION),
-        },
         ...(secretAvailable
           ? ([
               {
@@ -378,7 +373,7 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
-      // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
+      // MeshRouter's `/clear` replaces the provider's, which would clear a session MeshRouter still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&

@@ -1,11 +1,12 @@
-import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
-import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
+import { CommandId, MessageId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { canonicalJsonDigest } from "@meshrouter/contracts/canonicalDigest";
+import type { OrchestrationMessageContext } from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { remapComposerContextAttachments } from "@meshrouter/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export const FORGET_SIDE_CHAT_ATTEMPT = msg("Forget this send attempt?");
 export const SIDE_CHAT_UNCONFIRMED = msg(
@@ -62,7 +63,7 @@ export function makeUnconfirmedSideChatForks(storage: () => UnconfirmedSideChatF
   const written = new Map<string, UnconfirmedSideChatFork | null>();
   const removing = new Map<string, Promise<void>>();
   const keyOf = (parent: ScopedThreadRef, turnKey?: string) => {
-    const key = `t3code.side-chat-unconfirmed-fork.${parent.environmentId}.${parent.threadId}`;
+    const key = `${OLD_KEY}.side-chat-unconfirmed-fork.${parent.environmentId}.${parent.threadId}`;
     return turnKey === undefined ? key : `${key}.${turnKey}`;
   };
 

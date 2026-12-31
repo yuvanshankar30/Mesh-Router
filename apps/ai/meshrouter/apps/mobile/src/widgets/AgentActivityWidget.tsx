@@ -46,19 +46,19 @@ export function AgentActivityWidget(
     if (monochrome) return primaryForeground;
     switch (phase) {
       case "waiting_for_approval":
-        return isLightScheme ? "#d97706" : "#fcd34d";
+        return isLightScheme ? "#8a5200" : "#f0b429";
       case "waiting_for_input":
-        return isLightScheme ? "#4f46e5" : "#a5b4fc";
+        return isLightScheme ? "#8a5200" : "#f0b429";
       case "failed":
-        return isLightScheme ? "#dc2626" : "#fca5a5";
+        return isLightScheme ? "#b42318" : "#ff7a7a";
       case "completed":
-        return isLightScheme ? "#059669" : "#6ee7b7";
+        return isLightScheme ? "#1c1c1c" : "#eeeeee";
       case "stale":
         return secondaryForeground;
       case "starting":
       case "running":
       default:
-        return isLightScheme ? "#0284c7" : "#7dd3fc";
+        return isLightScheme ? "#666666" : "#9c9c9c";
     }
   };
   const phasePriority = (phase: AgentActivityPhase): number => {
@@ -106,7 +106,7 @@ export function AgentActivityWidget(
       : null;
   const deepLink = rowDeepLink(rows[0]);
 
-  const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#1c1c1e";
+  const background = accessory ? "clear" : isLightScheme ? "#ffffff" : "#191919";
   const rootModifiers = [
     containerBackground(background, "widget"),
     ...(deepLink ? [widgetURL(deepLink)] : []),
@@ -118,7 +118,7 @@ export function AgentActivityWidget(
     <HStack
       modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(primaryForeground)]}
     >
-      <Image assetName="T3Mark" modifiers={[resizable()]} />
+      <Image assetName="MeshMark" modifiers={[resizable()]} />
     </HStack>
   );
 

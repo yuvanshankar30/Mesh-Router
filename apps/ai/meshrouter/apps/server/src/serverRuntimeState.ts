@@ -4,9 +4,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { formatHostForUrl, isWildcardHost } from "@t3tools/shared/hostClassification";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { formatHostForUrl, isWildcardHost } from "@meshrouter/shared/hostClassification";
 import packageJson from "../package.json" with { type: "json" };
 import type * as ServerConfig from "./config.ts";
 

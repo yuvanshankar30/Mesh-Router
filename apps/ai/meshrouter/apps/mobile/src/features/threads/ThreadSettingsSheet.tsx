@@ -1,39 +1,38 @@
-import {
-  accountFavoriteChanges,
-  tightestUsageWindow,
-} from "@t3tools/client-runtime/model-picker-accounts";
-import { remainingPercent } from "@t3tools/shared/usageLimits";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { accountFavoriteChanges } from "@meshrouter/client-runtime/model-picker-accounts";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
 import { useNowMinuteMs } from "../../lib/clock";
 import {
   getPromptControlledTraits,
   getTraitSelectChange,
-} from "@t3tools/client-runtime/model-traits";
+} from "@meshrouter/client-runtime/model-traits";
 import { Menu } from "../../components/ui/Menu";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@meshrouter/contracts/settings";
 import {
   modelPreferencesMigrationPatch,
   resolveModelFavoriteSlug,
   resolveModelPreferences,
-} from "@t3tools/shared/serverSettings";
+} from "@meshrouter/shared/serverSettings";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import { pushSettingsPage } from "../settings/settings-navigation";
-import { apiHarnessLabel, apiServiceName } from "@t3tools/client-runtime/api-accounts";
+import { apiHarnessLabel, apiServiceName } from "@meshrouter/client-runtime/api-accounts";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
@@ -61,7 +60,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import {
+  resolveProviderInstanceBadges,
+  resolveProviderInstanceInitials,
+  sharesApiProviderLogo,
+  shouldShowInstanceBadge,
+} from "@meshrouter/client-runtime/state/provider-instance-display";
+import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { withUniwind } from "uniwind";
@@ -77,7 +82,7 @@ import {
   type ProviderGroup,
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import { groupModelsBySubProvider } from "@meshrouter/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
@@ -103,7 +108,7 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -134,8 +139,11 @@ import {
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
+  accountUsageLine,
+  chosenModelName,
+  initialModelScroll,
 } from "./thread-settings-sheet-state";
-import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
+import { formatProviderUpdateRequiredNotice } from "@meshrouter/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
 
 /** Keep measured size changes stable; let catalog mutations return underflowing filtered lists to the top. */
@@ -168,17 +176,17 @@ function ProviderHeader(props: {
     <>
       {props.detail ? (
         <View className="min-w-0 flex-1 py-1">
-          <Text className="text-sm font-t3-medium text-foreground-muted">{props.label}</Text>
+          <Text className="text-sm font-mesh-medium text-foreground-muted">{props.label}</Text>
           <Text className="text-xs text-foreground-muted">{props.detail}</Text>
         </View>
       ) : (
-        <Text className="text-sm font-t3-medium text-foreground-muted">{props.label}</Text>
+        <Text className="text-sm font-mesh-medium text-foreground-muted">{props.label}</Text>
       )}
       {props.collapsible ? (
         <>
           <View className="flex-1" />
           {props.collapsed ? (
-            <Text className="text-2xs font-t3-medium text-foreground-muted">
+            <Text className="text-2xs font-mesh-medium text-foreground-muted">
               {props.modelCount}
             </Text>
           ) : null}
@@ -237,6 +245,8 @@ function OptionMenu(props: {
   }>;
   readonly isLast?: boolean;
   readonly compact?: boolean;
+  /** Lines the value may wrap to before it is cut. */
+  readonly valueLines?: number;
   /** Drawn before the value: a native menu row can't hold the logo itself. */
   readonly leading?: ReactNode;
   readonly extraAction?: { readonly label: string; readonly onPress: () => void } | undefined;
@@ -251,12 +261,12 @@ function OptionMenu(props: {
             ? "min-w-0 shrink text-xs text-foreground-muted"
             : "min-w-0 shrink text-[15px] text-foreground-muted"
         }
-        numberOfLines={stacked ? undefined : 1}
+        numberOfLines={stacked ? undefined : (props.valueLines ?? 1)}
       >
         {props.value}
       </Text>
       <SymbolView
-        name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
+        name="chevron.up.chevron.down"
         size={12}
         tintColorClassName="accent-icon-subtle"
         type="monochrome"
@@ -333,6 +343,7 @@ function AccountMenu(props: {
   const gt = useGT();
   const m = useMessages();
   const now = useNowMinuteMs();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const group = session.catalog.byId.get(props.id);
   const accounts =
     group?.accounts.filter(
@@ -348,13 +359,10 @@ function AccountMenu(props: {
     const provider = entry.snapshot;
     const option = props.options?.find((model) => model.selection.instanceId === entry.instanceId);
     const disabled = !entry.selectable || !!option?.isUnavailable || !!option?.isHidden;
-    const limit = tightestUsageWindow(provider, props.model, now);
     const usage =
       entry.apiProviderId !== undefined
         ? `${apiHarnessLabel(entry.driverKind, m)} · ${gt`Usage limits unknown`}`
-        : limit
-          ? gt`${{ remaining: remainingPercent(limit) }}% left`
-          : undefined;
+        : accountUsageLine(provider, props.model, now, showUsed, m);
     const reason = !disabled
       ? undefined
       : !provider.installed
@@ -376,6 +384,7 @@ function AccountMenu(props: {
     <OptionMenu
       compact={!!props.options}
       isLast
+      valueLines={props.options ? 1 : 2}
       label={gt`Account`}
       value={
         props.options
@@ -385,10 +394,15 @@ function AccountMenu(props: {
       choices={choices}
       leading={
         selected?.apiProviderId === undefined ? undefined : (
-          <ProviderIcon
+          <ProviderInstanceIcon
             provider={selected.driverKind}
+            iconUrl={selected.snapshot.iconUrl}
             apiProviderId={selected.apiProviderId}
             displayName={selected.displayName}
+            accentColor={selected.accentColor}
+            showBadge={shouldShowInstanceBadge(selected, accounts, sharesApiProviderLogo)}
+            badgeText={resolveProviderInstanceInitials(selected, accounts, sharesApiProviderLogo)}
+            surfaceClassName="border-grouped-card"
             size={16}
           />
         )
@@ -493,6 +507,8 @@ type ThreadSettingsSessionValue = {
   readonly pressModel: (option: ModelOption) => void;
   readonly setSearchQuery: (query: string) => void;
   readonly toggleProvider: (providerKey: string) => void;
+  /** Closes the whole sheet. */
+  readonly onClose: () => void;
   /** The provider whose catalog for this folder the picker keeps fresh. */
   readonly workspaceScan: { readonly instanceId: ProviderInstanceId; readonly cwd: string } | null;
 };
@@ -543,7 +559,7 @@ function ThreadSettingsSessionProvider(
     favorites: legacyFavorites,
   }).favorites;
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the one-time legacy model favorites migration to server settings once per connection
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- writes the one-time legacy model favorites migration to server settings once per connection
   useEffect(() => {
     if (
       !props.environmentId ||
@@ -819,7 +835,7 @@ function ThreadSettingsSessionProvider(
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
-    currentModelLabel: appliedModel?.shortName ?? props.selectedModel?.model,
+    currentModelLabel: chosenModelName(appliedModel, props.selectedModel),
     reportedModelSelection: props.reportedModelSelection ?? null,
     favoriteKeys,
     favoritesLoaded,
@@ -842,6 +858,7 @@ function ThreadSettingsSessionProvider(
     toggleProvider,
     toggleFavorite,
     workspaceScan,
+    onClose: props.onClose,
   } satisfies ThreadSettingsSessionValue;
 
   return (
@@ -1098,7 +1115,7 @@ function ThreadSettingsOptionsItem(props: {
     <View className="px-[10px] pt-[10px] pb-[12px]">
       <ChatGptSharingStatus provider={selectedProvider} />
       <View className={cn("mb-1.5 gap-1.5 pl-1.5", !stacked && "flex-row items-center")}>
-        <Text className="text-xs font-t3-semibold text-foreground-muted">
+        <Text className="text-xs font-mesh-medium text-foreground-muted">
           <T>Options</T>
         </Text>
         {props.showModel && session.currentModelLabel ? (
@@ -1225,11 +1242,13 @@ function ModelRail() {
   const gt = useGT();
   const m = useMessages();
   const session = useThreadSettingsSession();
+  const railTargets = session.catalog.providers.map(({ target }) => target);
+  const badgeTextByInstanceId = resolveProviderInstanceBadges(railTargets);
   const choices = [
     {
       key: FAVORITES_SECTION_KEY,
       label: gt({ context: "section heading for favorite models" })`Favorites`,
-      provider: undefined,
+      target: undefined,
     },
     ...session.catalog.providers.map(({ key, target }) => ({
       key,
@@ -1238,7 +1257,7 @@ function ModelRail() {
         : target.driverKind === "acpRegistry"
           ? target.displayName
           : (PROVIDER_DISPLAY_NAMES[target.driverKind] ?? target.displayName),
-      provider: target.snapshot,
+      target,
     })),
   ];
   return (
@@ -1251,8 +1270,9 @@ function ModelRail() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {choices.map(({ key, label, provider }) => {
+        {choices.map(({ key, label, target }) => {
           const selected = session.rail === key;
+          const badgeText = target ? badgeTextByInstanceId.get(target.instanceId) : undefined;
           return (
             <Pressable
               key={key}
@@ -1265,14 +1285,18 @@ function ModelRail() {
               )}
               onPress={() => session.selectRail(key)}
             >
-              {provider ? (
+              {target ? (
                 <View style={{ opacity: selected ? 1 : 0.72 }}>
-                  <ProviderIcon
-                    provider={provider.driver}
-                    iconUrl={provider.iconUrl}
-                    apiProviderId={provider.apiProvider?.id}
-                    displayName={provider.displayName}
-                    size={24}
+                  <ProviderInstanceIcon
+                    provider={target.driverKind}
+                    iconUrl={target.snapshot.iconUrl}
+                    apiProviderId={target.apiProviderId}
+                    displayName={target.displayName}
+                    accentColor={target.accentColor}
+                    showBadge={badgeText !== undefined}
+                    badgeText={badgeText}
+                    surfaceClassName={selected ? "border-grouped-card" : "border-screen"}
+                    size={22}
                   />
                 </View>
               ) : (
@@ -1331,7 +1355,7 @@ function ThreadSettingsMainContent(props: {
     if (config?.environment.capabilities.modelCatalogRefresh !== true) return;
     void refreshProvidersCommand({ environmentId, input: { modelCatalogOnly: true } });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server for newly released models when the model list opens
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the server for newly released models when the model list opens
   useEffect(() => {
     refreshModelCatalog();
   }, []);
@@ -1386,6 +1410,11 @@ function ThreadSettingsMainContent(props: {
   const options = (
     <ThreadSettingsOptionsItem animationsReady={animationsReady} showModel={showModel} />
   );
+  const initialScroll = initialModelScroll(
+    listItems,
+    (item) => item.kind === "model" && session.isApplied(item.option),
+    searching,
+  );
   // Rows recycle without an entering fade: keyed fades remounted every row scrolled into view and
   // showed it half transparent. The list's item layout animation still moves rows on filter changes.
   const renderCatalogItem = (itemProps: LegendListRenderItemProps<ThreadSettingsCatalogItem>) => {
@@ -1398,13 +1427,27 @@ function ThreadSettingsMainContent(props: {
           className="flex-row items-center gap-[6px] px-[14px] pt-[5px] pb-[6px]"
         >
           {model ? (
-            <ProviderIcon
-              provider={model.providerDriver}
-              iconUrl={model.providerIconUrl}
-              apiProviderId={model.providerApiId}
-              displayName={model.providerLabel}
-              size={15}
-            />
+            model.providerBadge?.showBadge ? (
+              <ProviderInstanceIcon
+                provider={model.providerDriver}
+                iconUrl={model.providerIconUrl}
+                apiProviderId={model.providerApiId}
+                displayName={model.providerBadge.displayName}
+                accentColor={model.providerBadge.accentColor}
+                badgeText={model.providerBadge.initials}
+                showBadge
+                surfaceClassName="border-screen"
+                size={15}
+              />
+            ) : (
+              <ProviderIcon
+                provider={model.providerDriver}
+                iconUrl={model.providerIconUrl}
+                apiProviderId={model.providerApiId}
+                displayName={model.providerLabel}
+                size={15}
+              />
+            )
           ) : (
             <SymbolView
               name="star.fill"
@@ -1414,7 +1457,7 @@ function ThreadSettingsMainContent(props: {
             />
           )}
           <Text
-            className="shrink text-xs font-t3-semibold text-foreground-muted"
+            className="shrink text-xs font-mesh-medium text-foreground-muted"
             numberOfLines={fontScale >= LARGE_TEXT_SCALE ? undefined : 1}
           >
             {(item.group &&
@@ -1488,12 +1531,14 @@ function ThreadSettingsMainContent(props: {
       <View className="my-2 w-px bg-foreground/[0.08]" />
       <View className="flex-1" onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         <View className="flex-1">
-          {
-            // oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling.
+          {/* Drawn once measured: the pinned options and the start row both depend on the height. */}
+          {height > 0 ? (
+            // oxlint-disable-next-line meshrouter/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling.
             <AnimatedLegendList
               alwaysBounceVertical
               automaticallyAdjustsScrollIndicatorInsets
               key={searching ? "search" : session.rail}
+              {...(initialScroll === undefined ? {} : { initialScrollIndex: initialScroll })}
               className="flex-1"
               contentContainerStyle={{ paddingTop: 6, paddingBottom: pinsOptions ? 20 : 16 }}
               contentInsetAdjustmentBehavior="never"
@@ -1519,7 +1564,7 @@ function ThreadSettingsMainContent(props: {
               showImmediately
               showsVerticalScrollIndicator={false}
             />
-          }
+          ) : null}
           {props.topInset > 0 ? <PickerFade edge="top" colorClassName="accent-screen" /> : null}
           {pinsOptions ? <PickerFade edge="bottom" colorClassName="accent-screen" /> : null}
         </View>
@@ -1534,7 +1579,6 @@ const ThreadSettingsPickerStack = createNativeStackNavigator<{ ThreadSettingsMod
 function ThreadSettingsModelsScreen() {
   const gt = useGT();
   const session = useThreadSettingsSession();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const overlap = useBarOverlap();
   const search: AppBarSearch = {
@@ -1549,10 +1593,9 @@ function ThreadSettingsModelsScreen() {
   return (
     <>
       <AppBar
-        title=""
-        onBack={() => navigation.goBack()}
+        title={gt`Model`}
+        actions={[{ accessibilityLabel: gt`Close`, icon: "xmark", onPress: session.onClose }]}
         search={search}
-        hideBarWithBottomSearch
         hideBottomBorder
       />
       <ScreenContent surface="screen" avoidsKeyboard>

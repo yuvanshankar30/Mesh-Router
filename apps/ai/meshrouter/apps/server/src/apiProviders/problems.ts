@@ -1,7 +1,7 @@
-import type { ApiHarness, ApiProviderEndpointProblem } from "@t3tools/shared/apiProviders";
+import type { ApiHarness, ApiProviderEndpointProblem } from "@meshrouter/shared/apiProviders";
 
 export const apiHarnessOf = (driver: string): ApiHarness | undefined =>
-  driver === "claudeAgent" || driver === "codex" ? driver : undefined;
+  driver === "claudeAgent" || driver === "codex" || driver === "pi" ? driver : undefined;
 
 /** Our own sentence for an account whose addresses cannot be worked out. */
 export const endpointProblemDetail = (
@@ -13,7 +13,7 @@ export const endpointProblemDetail = (
     case "unknownProvider":
       return "This version of MeshRouter does not know that API provider.";
     case "harnessUnavailable":
-      return `${harness === "codex" ? "Codex" : "Claude Code"} can't use ${name}.`;
+      return `${harness === "codex" ? "Codex" : harness === "pi" ? "Pi" : "Claude Code"} can't use ${name}.`;
     case "addressMissing":
       return `Enter the address for ${name}.`;
     case "addressInvalid":

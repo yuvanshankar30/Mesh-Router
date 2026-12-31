@@ -1,7 +1,7 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   UsageLimitsReport,
   ProviderConsumeResetCreditInput,
@@ -10,16 +10,16 @@ import type {
   UsageLimitSourceAccount,
   UsageLimitSourceSnapshot,
   UsageLimitSourceSnapshots,
-} from "@t3tools/contracts/providerUsageLimits";
+} from "@meshrouter/contracts/providerUsageLimits";
 import {
   type ServerProviderSlashCommand,
   type ServerProvider,
   isProviderAvailable,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   type ServerSettings,
   resolveProjectProviderInstanceEnabled,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 
 import * as DateTime from "effect/DateTime";
 
@@ -477,7 +477,13 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
-export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
+export function collectLimitAccounts(
+  presentations: LimitPresentations,
+  includeEmpty?: (driver: LimitAccount["driver"], limits: ServerProviderUsageLimits) => boolean,
+): readonly LimitAccount[] {
+  const readable = (driver: LimitAccount["driver"], limits: ServerProviderUsageLimits) =>
+    limitsNotice(limits) === null ||
+    (limits.windows.length === 0 && includeEmpty?.(driver, limits));
   const accounts = new Map<string, LimitAccount>();
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
@@ -513,7 +519,11 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       accounts.set(key, next);
       return;
     }
-    const fresher = Date.parse(next.limits.checkedAt) > Date.parse(previous.limits.checkedAt);
+    // A placeholder cannot replace actual windows reported on another computer.
+    const fresher =
+      (next.limits.windows.length === 0) !== (previous.limits.windows.length === 0)
+        ? next.limits.windows.length > 0
+        : Date.parse(next.limits.checkedAt) > Date.parse(previous.limits.checkedAt);
     const environments = [
       ...previous.environments,
       ...next.environments.filter(
@@ -556,7 +566,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   for (const [environmentId, presentation] of presentations) {
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
-      if (!provider.usageLimits || limitsNotice(provider.usageLimits) !== null) continue;
+      if (!provider.usageLimits || !readable(provider.driver, provider.usageLimits)) continue;
       merge(nativeRowKey(resolveKey, environmentId, provider), {
         key: `${environmentId}:${provider.instanceId}`,
         driver: provider.driver,
@@ -579,7 +589,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         ? `${presentation.entry.target.label} · ${source.label}`
         : source.label;
       for (const account of source.accounts) {
-        if (limitsNotice(account.usageLimits) !== null) continue;
+        if (!readable(account.driver, account.usageLimits)) continue;
         const resolved = resolveKey(account);
         // A resolved account already has an identity; its public key must stay distinct from others'.
         const hub = resolved ? `${environmentId}:${source.id}` : hubIdentity(environmentId, source);

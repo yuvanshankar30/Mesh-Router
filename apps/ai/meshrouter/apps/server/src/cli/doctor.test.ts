@@ -1,8 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as BootService from "../cloud/bootService.ts";
+import { SERVICE_NAMES } from "../cloud/serviceProtocol.ts";
 import { doctorCommand, runDoctor } from "./doctor.ts";
 import { DatabaseMaintenance } from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -28,19 +29,13 @@ const makeBootServiceLayer = (stateDir: string, calls: Array<string>) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const homeDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-service-home-" });
-      const unitPath = path.join(
-        homeDir,
-        ".config",
-        "systemd",
-        "user",
-        BootService.BOOT_SERVICE_UNIT_FILE,
-      );
+      const homeDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-service-home-" });
+      const unitPath = path.join(homeDir, ".config", "systemd", "user", SERVICE_NAMES.unitFile);
       yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
       yield* fs.writeFileString(
         unitPath,
         BootService.renderBootServiceUnit({
-          program: ["/usr/bin/t3", "__service-launcher"],
+          program: ["/usr/bin/meshrouter", "__service-launcher"],
           baseDir: stateDir,
           logPath: path.join(stateDir, BootService.BOOT_SERVICE_LOG_FILE),
           unitPath,
@@ -106,7 +101,7 @@ it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-dry-run-" });
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-dry-run-" });
     const stateDir = path.join(baseDir, "userdata");
     const attachmentsDir = path.join(stateDir, "attachments");
     const upload = path.join(attachmentsDir, "upload.part");
@@ -129,8 +124,8 @@ it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              MESHROUTER_PORT: "3773",
+              MESHROUTER_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
@@ -150,7 +145,7 @@ it.effect("doctor distinguishes missing, unreadable and invalid settings files",
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-settings-" });
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-settings-" });
     const stateDir = path.join(baseDir, "userdata");
     const settingsPath = path.join(stateDir, "settings.json");
     yield* fs.makeDirectory(stateDir, { recursive: true });
@@ -168,8 +163,8 @@ it.effect("doctor distinguishes missing, unreadable and invalid settings files",
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              MESHROUTER_PORT: "3773",
+              MESHROUTER_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
@@ -205,7 +200,7 @@ it.effect(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-" });
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-" });
       const serverRuntimeStatePath = path.join(stateDir, "server-runtime.json");
       const dbPath = path.join(stateDir, "statev2.sqlite");
       yield* fs.writeFileString(dbPath, "");
@@ -293,7 +288,7 @@ it.effect(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-space-" });
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-space-" });
       const dbPath = path.join(stateDir, "statev2.sqlite");
       yield* fs.writeFileString(dbPath, "");
       const file = yield* fs.stat(dbPath);

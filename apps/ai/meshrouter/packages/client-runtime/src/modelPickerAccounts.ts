@@ -1,13 +1,16 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   exhaustedUsageWindow,
   planUsageWindows,
   resetCountdown,
   windowLimitsModel,
-} from "@t3tools/shared/usageLimits";
-import { modelFavoriteChanges } from "@t3tools/shared/serverSettings";
+} from "@meshrouter/shared/usageLimits";
+import { modelFavoriteChanges } from "@meshrouter/shared/serverSettings";
 import { providerModelKey } from "./modelOrdering.ts";
 
 interface Account {

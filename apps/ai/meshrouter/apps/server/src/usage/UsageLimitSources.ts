@@ -1,20 +1,20 @@
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import {
   HttpQuotaResponse,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
   type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts/providerUsageLimits";
+} from "@meshrouter/contracts/providerUsageLimits";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   UsageLimitSourceConfig,
   type ServerSettings,
-} from "@t3tools/contracts/settings";
-import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
-import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
-import { hubRoutes, windowLimitsModel } from "@t3tools/shared/usageLimits";
+} from "@meshrouter/contracts/settings";
+import { settingsSecretLiteral } from "@meshrouter/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
+import { resolveServerBackgroundActivitySettings } from "@meshrouter/shared/backgroundActivitySettings";
+import { hubRoutes, windowLimitsModel } from "@meshrouter/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -33,7 +33,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
@@ -72,11 +72,13 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    /** Like `refresh`, but a hub read in the last few minutes is kept. */
+    readonly automaticRefresh: Effect.Effect<void>;
     readonly consumeResetCredit: (
       input: UsageLimitSourceConsumeResetCreditInput,
     ) => Effect.Effect<ProviderConsumeResetCreditResult, UsageLimitSourceError>;
   }
->()("t3/usage/UsageLimitSources") {}
+>()("meshrouter/usage/UsageLimitSources") {}
 
 function sourceLabel(id: string, config: UsageLimitSourceConfig): string {
   if (config.label) return config.label;
@@ -172,8 +174,9 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
     : "Could not read the management key from its secret provider.";
 }
 
-// Each hub read makes management calls for every account, so minute-long health checks read it less often.
-const HUB_AUTOMATIC_READ_INTERVAL_MS = 5 * 60_000;
+// Each hub read makes management calls for every account, so minute-long health checks read it less
+// often. Under the clients' five-minute timers, or a tick a moment early would get the old numbers.
+const HUB_AUTOMATIC_READ_INTERVAL_MS = 4 * 60_000;
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -314,7 +317,7 @@ export const make = Effect.gen(function* () {
     input: UsageLimitSourceConsumeResetCreditInput,
   ) {
     const settings = yield* settingsService.getSettings.pipe(
-      // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; clients show only this detail
+      // oxlint-disable-next-line meshrouter/require-error-cause -- RPC wire error with no cause field; clients show only this detail
       Effect.mapError(() => new UsageLimitSourceError({ detail: "Could not read hub settings." })),
     );
     const config = settings.usageLimitSources[input.sourceId];
@@ -407,6 +410,7 @@ export const make = Effect.gen(function* () {
     current: Ref.get(stateRef),
     consumeResetCredit,
     refresh,
+    automaticRefresh,
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {
@@ -456,7 +460,7 @@ export class UsageLimitResetFallback extends Context.Reference<{
     endpoint: string,
     model: string | null,
   ) => Effect.Effect<string | null>;
-}>("t3/usage/UsageLimitResetFallback", {
+}>("meshrouter/usage/UsageLimitResetFallback", {
   defaultValue: () => ({ resetAt: () => Effect.succeed(null) }),
 }) {}
 

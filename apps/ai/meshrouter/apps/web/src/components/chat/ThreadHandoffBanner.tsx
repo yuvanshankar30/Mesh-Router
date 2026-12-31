@@ -1,15 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { environmentTurnedOff } from "@t3tools/client-runtime/state/connections";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { environmentTurnedOff } from "@meshrouter/client-runtime/state/connections";
 import {
   threadAwaitsAdoption,
   threadHandoffClosesComposer,
-} from "@t3tools/client-runtime/state/peerLinks";
+} from "@meshrouter/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { mSource, msg, useGT } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
@@ -105,8 +105,8 @@ export function useThreadHandoffBannerItem(
       id: `thread-handoff:${shell.id}:adopt`,
       variant: "info",
       icon: <MonitorUpIcon />,
-      title: gt`This thread was moved here over a limited link`,
-      description: gt`Its agent can change only what ${{ origin }} started here and cannot use this machine's links, until you make it a normal thread.`,
+      title: gt`This chat was moved here over a limited link`,
+      description: gt`Its agent can change only what ${{ origin }} started here and cannot use this computer's links, until you make it a normal chat.`,
       ...(canAdopt
         ? {
             actions: (
@@ -126,14 +126,14 @@ export function useThreadHandoffBannerItem(
                     toastManager.add(
                       stackedThreadToast({
                         type: "error",
-                        title: gt`Could not make it a normal thread`,
+                        title: gt`Could not make it a normal chat`,
                         ...(error instanceof Error ? { description: error.message } : {}),
                       }),
                     );
                   });
                 }}
               >
-                {gt`Make it a normal thread`}
+                {gt`Make it a normal chat`}
               </Button>
             ),
           }
@@ -188,7 +188,7 @@ export function useThreadHandoffBannerItem(
         id,
         variant: "info",
         icon,
-        title: gt`This thread continues on ${{ machine }}`,
+        title: gt`This chat continues on ${{ machine }}`,
         description: gt`This copy is read-only.`,
         actions: (
           <Button

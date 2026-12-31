@@ -32,7 +32,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   alternateComposerDispatchAction,
   resolveComposerDispatchMode,
-} from "@t3tools/client-runtime/state/composer-dispatch";
+} from "@meshrouter/client-runtime/state/composer-dispatch";
 
 interface PendingActionState {
   questionIndex: number;
@@ -142,7 +142,7 @@ function useStopPhase(input: {
       setStopPhase(stopClicked ? "landed" : null);
     else if (stopPhase === "landed" && canInterrupt) setStopPhase(null);
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers that re-enable an unsettled Stop and end the landed click guard
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- timers that re-enable an unsettled Stop and end the landed click guard
   useEffect(() => {
     if (stopPhase === "pending") {
       const timeout = setTimeout(() => setStopPhase("timedOut"), STOP_PENDING_MAX_MS);
@@ -468,7 +468,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const compactsBeforeSend = compactTokens !== null && !keepFullHistory;
 
   const submitLabel = showResume
-    ? gt`Resume thread`
+    ? gt`Resume chat`
     : isEditingQueuedMessage
       ? gt`Update queued message`
       : compactsBeforeSend
@@ -479,7 +479,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             ? gt`Steer message`
             : gt`Submit message`;
   const submitStatus = isEnvironmentUnavailable
-    ? gt`Environment disconnected`
+    ? gt`Computer disconnected`
     : isSendHeld
       ? gt`Sending when ready`
       : (sendDisabledReason ??

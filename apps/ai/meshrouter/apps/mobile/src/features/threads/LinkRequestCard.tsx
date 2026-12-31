@@ -16,15 +16,15 @@ import {
   type LinkRequestItem,
   linkRequestTarget,
   rankMachinesByHint,
-} from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
-import { textDirection, withTextDirectionMark } from "@t3tools/shared/textDirection";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { textDirection, withTextDirectionMark } from "@meshrouter/shared/textDirection";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
@@ -48,6 +48,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import { Sheet } from "../../components/ui/Sheet";
 import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 
@@ -60,7 +61,7 @@ export const LINK_ACCESS_CHOICES: ReadonlyArray<{
   {
     access: "read-only",
     label: msg("Read only"),
-    description: msg("Read projects and threads. Cannot start, message or change anything."),
+    description: msg("Read projects and chats. Cannot start, message or change anything."),
   },
   ...RUNTIME_MODE_CHOICES.map((choice) => ({ ...choice, access: choice.mode })),
 ];
@@ -142,13 +143,35 @@ function PendingLinkRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="gap-1">
-        <Text className="font-t3-bold text-base text-foreground">
-          {item.url === undefined
-            ? gt`Link a machine to this environment`
-            : gt`Link ${{ target: linkDestination(item.url) }} to this environment`}
-        </Text>
+    <View className="mb-3">
+      <RequestCard
+        icon="link"
+        title={
+          item.url === undefined
+            ? gt`Link a computer to this computer`
+            : gt`Link ${{ target: linkDestination(item.url) }} to this computer`
+        }
+        actions={
+          canAnswer ? (
+            <View className="gap-1">
+              <Button
+                label={picksMachine(item) ? gt`Choose computer…` : gt`Review link…`}
+                disabled={declining}
+                onPress={() => setOpen(true)}
+                tone="primary"
+                fullWidth
+              />
+              <Button
+                label={gt({ context: "verb, refuses the link request" })`Decline`}
+                disabled={declining}
+                onPress={() => void decline()}
+                tone="text"
+                fullWidth
+              />
+            </View>
+          ) : null
+        }
+      >
         {item.reason.trim() ? (
           <Text
             className="font-sans text-sm leading-5 text-foreground-muted"
@@ -157,52 +180,28 @@ function PendingLinkRequest(props: {
             {withTextDirectionMark(item.reason)}
           </Text>
         ) : null}
-      </View>
-      {error !== null ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          className="font-sans text-sm text-danger-foreground"
-        >
-          {error}
-        </Text>
-      ) : null}
-      {canAnswer ? (
-        <>
-          <Button
-            label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
-            disabled={declining}
-            onPress={() => setOpen(true)}
-            tone="primary"
-            fullWidth
+        {error !== null ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="font-sans text-sm text-danger-foreground"
+          >
+            {error}
+          </Text>
+        ) : null}
+        {canAnswer ? null : (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>Only a session that manages access here can answer this.</T>
+          </Text>
+        )}
+        {open ? (
+          <LinkRequestSheet
+            environmentId={props.environmentId}
+            item={item}
+            onClose={() => setOpen(false)}
           />
-          <View className="flex-row justify-end">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: declining }}
-              disabled={declining}
-              hitSlop={8}
-              className="px-1 py-1 active:opacity-60 disabled:opacity-50"
-              onPress={() => void decline()}
-            >
-              <Text className="font-sans text-xs text-foreground-muted">
-                {gt({ context: "verb, refuses the link request" })`Decline`}
-              </Text>
-            </Pressable>
-          </View>
-        </>
-      ) : (
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only a session that manages access here can answer this.</T>
-        </Text>
-      )}
-      {open ? (
-        <LinkRequestSheet
-          environmentId={props.environmentId}
-          item={item}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
+        ) : null}
+      </RequestCard>
     </View>
   );
 }
@@ -327,7 +326,7 @@ function LinkRequestSheet(props: {
 
   return (
     <Sheet
-      title={pickMachine || targetName === null ? gt`Link a machine` : gt`Link ${{ targetName }}`}
+      title={pickMachine || targetName === null ? gt`Link a computer` : gt`Link ${{ targetName }}`}
       onClose={props.onClose}
       // An answer that lands after a close would still link, and would close a reopened sheet.
       dismissDisabled={busy}
@@ -336,15 +335,15 @@ function LinkRequestSheet(props: {
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
+        contentContainerClassName="gap-6 px-[16px] py-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="gap-1">
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
             <T>
-              Agents here can then launch, message and wait on threads there. It appears under
-              Authorized clients in that machine's Sharing & access, where it can be revoked.
+              Agents here can then launch, message and wait on chats there. It appears under
+              Authorized clients in that computer's Sharing & access, where it can be revoked.
             </T>
           </Text>
           {item.url !== undefined && target.kind === "machine" ? (
@@ -354,16 +353,13 @@ function LinkRequestSheet(props: {
           ) : null}
         </View>
         {needsAddress && !useExisting && address.trim() ? (
-          <View
-            accessibilityRole="alert"
-            className="gap-1 rounded-xl border border-warning-border bg-warning p-3"
-          >
-            <Text className="font-t3-bold text-sm text-warning-foreground">
+          <View accessibilityRole="alert" className="gap-1 rounded-[12px] bg-warning p-3">
+            <Text className="font-mesh-medium text-sm text-warning-foreground">
               <T>Check this address</T>
             </Text>
             <Text className="font-sans text-xs leading-snug text-warning-foreground">
               <T>
-                This app cannot confirm it is one of your machines. The pairing code you paste is
+                This app cannot confirm it is one of your computers. The pairing code you paste is
                 sent there.
               </T>
             </Text>
@@ -373,13 +369,12 @@ function LinkRequestSheet(props: {
           </View>
         ) : null}
         {pickMachine ? (
-          <SettingsSection title={gt`Machine`}>
-            {machines.map((machine, index) => (
+          <SettingsSection title={gt`Computer`}>
+            {machines.map((machine) => (
               <MachineRow
                 key={machine.environmentId}
                 machine={machine}
                 selected={selected === machine.environmentId}
-                separated={index > 0}
                 disabled={busy}
                 onPress={() => {
                   setChoice(machine.environmentId);
@@ -389,9 +384,8 @@ function LinkRequestSheet(props: {
             ))}
             <SettingsChoiceRow
               label={gt`Another address…`}
-              description={gt`Link a machine this app does not know, by its https or Tailscale address.`}
+              description={gt`Link a computer this app does not know, by its https or Tailscale address.`}
               selected={selected === ANOTHER_ADDRESS}
-              separated={machines.length > 0}
               disabled={busy}
               onPress={() => {
                 setChoice(ANOTHER_ADDRESS);
@@ -416,7 +410,7 @@ function LinkRequestSheet(props: {
             {target.kind === "machine" ? (
               <Text className="font-sans text-xs text-foreground-muted">
                 <T>
-                  This app has no address for <Var>{target.label}</Var> that another machine can
+                  This app has no address for <Var>{target.label}</Var> that another computer can
                   reach. Enter its https or Tailscale address.
                 </T>
               </Text>
@@ -426,8 +420,8 @@ function LinkRequestSheet(props: {
         {useExisting ? (
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
             <T>
-              This environment is already linked to <Var>{targetName}</Var>. The agent can use that
-              link as it is; change its access in Settings → Environments.
+              This computer is already linked to <Var>{targetName}</Var>. The agent can use that
+              link as it is; change its access in Settings → Computers.
             </T>
           </Text>
         ) : target.kind === "none" ? null : (
@@ -461,8 +455,8 @@ function LinkRequestSheet(props: {
                 <Text className="font-sans text-xs text-foreground-muted">
                   {targetName === null ? (
                     <T>
-                      Create a link on a machine: Settings → Sharing & access → Authorized clients →
-                      Create link, then paste its code here.
+                      Create a link on a computer: Settings → Sharing & access → Authorized clients
+                      → Create link, then paste its code here.
                     </T>
                   ) : (
                     <T>
@@ -474,13 +468,12 @@ function LinkRequestSheet(props: {
               </View>
             )}
             <SettingsSection title={gt`What agents here may do there`}>
-              {LINK_ACCESS_CHOICES.map((choice, index) => (
+              {LINK_ACCESS_CHOICES.map((choice) => (
                 <SettingsChoiceRow
                   key={choice.access}
                   label={m(choice.label)}
                   description={m(choice.description)}
                   selected={choice.access === access}
-                  separated={index > 0}
                   disabled={busy}
                   onPress={() => setAccess(choice.access)}
                 />
@@ -488,8 +481,8 @@ function LinkRequestSheet(props: {
             </SettingsSection>
             <Text className="font-sans text-xs text-foreground-muted">
               <T>
-                An agent here never gets more there than its own mode here either. Threads it starts
-                there cannot change that environment's own threads, projects or settings.
+                An agent here never gets more there than its own mode here either. Chats it starts
+                there cannot change that computer's own chats, projects or settings.
               </T>
             </Text>
           </>
@@ -550,15 +543,15 @@ function LinkPairingWait(props: {
         accessibilityLiveRegion="polite"
         className={
           props.pairing.kind === "unavailable"
-            ? "gap-1 rounded-xl border border-warning-border bg-warning p-3"
-            : "gap-1 rounded-xl border border-border p-3"
+            ? "gap-1 rounded-[12px] bg-warning p-3"
+            : "gap-1 rounded-[12px] bg-grouped-card p-3"
         }
       >
         <Text
           className={
             props.pairing.kind === "unavailable"
-              ? "font-t3-bold text-sm text-warning-foreground"
-              : "font-t3-bold text-sm text-foreground"
+              ? "font-mesh-medium text-sm text-warning-foreground"
+              : "font-mesh-medium text-sm text-foreground"
           }
         >
           {notice.title}
@@ -601,7 +594,6 @@ function LinkPairingWait(props: {
 function MachineRow(props: {
   readonly machine: LinkableMachine;
   readonly selected: boolean;
-  readonly separated: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
@@ -612,17 +604,13 @@ function MachineRow(props: {
     : machine.connected
       ? null
       : machine.connectOnly
-        ? "T3 Connect"
+        ? "MeshRouter Connect"
         : gt`Not connected`;
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
-      className={
-        props.separated
-          ? "flex-row items-center gap-3 border-t border-border-subtle p-4 active:opacity-70"
-          : "flex-row items-center gap-3 p-4 active:opacity-70"
-      }
+      className="flex-row items-center gap-3 p-[16px] active:opacity-70"
       disabled={props.disabled}
       onPress={props.onPress}
     >
@@ -638,13 +626,7 @@ function MachineRow(props: {
         {status === null ? null : <Text className="text-sm text-foreground-muted">{status}</Text>}
       </View>
       {props.selected ? (
-        <SymbolView
-          name="checkmark"
-          size={18}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="semibold"
-        />
+        <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" type="monochrome" />
       ) : null}
     </Pressable>
   );

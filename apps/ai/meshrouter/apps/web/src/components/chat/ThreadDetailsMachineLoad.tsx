@@ -3,12 +3,12 @@ import {
   type HostStorageSummary,
   percentOf,
   summarizeHostStorage,
-} from "@t3tools/client-runtime/host-storage";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/host-storage";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   HostPressureLevel,
   HostResourcesSnapshot,
-} from "@t3tools/contracts/resourceTelemetry";
+} from "@meshrouter/contracts/resourceTelemetry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, plural, part } from "gt-react";
@@ -55,7 +55,7 @@ function DiskTooltip({
   const diskCount = storage.disks.length;
   const hasWarning = diskPressure === "severe" || diskPressure === "elevated";
   const warningFreeBytes =
-    storage.primarySource === "t3"
+    storage.primarySource === "meshrouter"
       ? pressureFreeBytes != null
         ? Math.min(storage.primary.freeBytes, pressureFreeBytes)
         : storage.primary.freeBytes
@@ -131,7 +131,7 @@ function DiskTooltip({
                 >
                   {disk.displayName}
                 </span>
-                {disk.isT3Storage ? (
+                {disk.isMeshStorage ? (
                   <span className="shrink-0 text-3xs text-muted-foreground">MeshRouter</span>
                 ) : null}
               </span>
@@ -190,7 +190,7 @@ export function ThreadDetailsMachineLoad({
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
-      title={gt`Machine load`}
+      title={gt`Computer load`}
       showHeading={false}
       data-thread-details-compact-rows
     >

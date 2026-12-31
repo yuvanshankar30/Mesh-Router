@@ -1,5 +1,5 @@
-import { getProviderSignInEndWarning } from "@t3tools/client-runtime/provider-status";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { getProviderSignInEndWarning } from "@meshrouter/client-runtime/provider-status";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useState } from "react";
 
 export function useProviderSignInDismissal(provider: ServerProvider | null, environmentId: string) {

@@ -1,12 +1,12 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { ProjectIconOverride } from "@t3tools/contracts/project";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { ProjectIconOverride } from "@meshrouter/contracts/project";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { type M, useMessages, msg } from "gt-react";
@@ -70,7 +70,7 @@ export function useProjectGroupUpdate() {
         reportProjectFailure(
           members.length > 1
             ? member.environmentLabel == null
-              ? m(msg`${{ title: failureTitle }} on the current environment`)
+              ? m(msg`${{ title: failureTitle }} on the current computer`)
               : m(msg`${{ title: failureTitle }} on ${{ environment: member.environmentLabel }}`)
             : failureTitle,
           result,
@@ -134,7 +134,7 @@ export function checkProjectAccess(
     ? failWith(
         failureTitle,
         denied.environmentLabel == null
-          ? m(msg("This connection cannot change projects in this environment."))
+          ? m(msg("This connection cannot change projects on this computer."))
           : m(
               msg`This connection cannot change projects in ${{ environment: denied.environmentLabel }}.`,
             ),
@@ -157,7 +157,7 @@ export function checkProjectConnection(
     ? failWith(
         failureTitle,
         unavailable.environmentLabel == null
-          ? m(msg("Connect the selected environment and try again."))
+          ? m(msg("Connect the selected computer and try again."))
           : m(msg`Connect ${{ environment: unavailable.environmentLabel }} and try again.`),
         m,
       )

@@ -1,6 +1,6 @@
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
+import type { ServerUpdateState } from "@meshrouter/client-runtime/state/server";
 import { useState } from "react";
 
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -86,23 +86,23 @@ export function useAutoBalanceUpdateBanner(
     ? gt`${plural(
         { count },
         {
-          one: part`Updating ${{ count }} machine`,
-          other: part`Updating ${{ count }} machines`,
+          one: part`Updating ${{ count }} computer`,
+          other: part`Updating ${{ count }} computers`,
         },
       )}`
     : failed
       ? gt`${plural(
           { count },
           {
-            one: part`Could not update ${{ count }} machine`,
-            other: part`Could not update ${{ count }} machines`,
+            one: part`Could not update ${{ count }} computer`,
+            other: part`Could not update ${{ count }} computers`,
           },
         )}`
       : gt`${plural(
           { count },
           {
-            one: part`Update available for ${{ count }} machine`,
-            other: part`Update available for ${{ count }} machines`,
+            one: part`Update available for ${{ count }} computer`,
+            other: part`Update available for ${{ count }} computers`,
           },
         )}`;
   return {
@@ -115,7 +115,7 @@ export function useAutoBalanceUpdateBanner(
         <PopoverTrigger
           render={<InlineButton />}
           className="max-w-full"
-          aria-label={gt`${{ title }}. View machines`}
+          aria-label={gt`${{ title }}. View computers`}
         >
           <span className="min-w-0 truncate">{title}</span>
         </PopoverTrigger>
@@ -137,7 +137,7 @@ export function useAutoBalanceUpdateBanner(
                   <div className="text-muted-foreground">
                     {machine.connected
                       ? gt`Ready to update to ${{ version: machine.targetVersion }}`
-                      : gt`Reconnect this machine to update`}
+                      : gt`Reconnect this computer to update`}
                   </div>
                 )}
               </div>
@@ -169,8 +169,8 @@ export function useAutoBalanceUpdateBanner(
                 : gt`${plural(
                     { count: targets.length },
                     {
-                      one: part`Update ${{ count: targets.length }} machine`,
-                      other: part`Update ${{ count: targets.length }} machines`,
+                      one: part`Update ${{ count: targets.length }} computer`,
+                      other: part`Update ${{ count: targets.length }} computers`,
                     },
                   )}`
           }

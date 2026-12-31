@@ -1,16 +1,19 @@
-import { type ChangeRequest, SourceControlProviderError } from "@t3tools/contracts/sourceControl";
+import {
+  type ChangeRequest,
+  SourceControlProviderError,
+} from "@meshrouter/contracts/sourceControl";
 import {
   providerAuth,
   type SourceControlApiDiscoverySpec,
-} from "@t3tools/source-control-core/server/discovery";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
-import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
+} from "@meshrouter/source-control-core/server/discovery";
+import * as SourceControlHost from "@meshrouter/source-control-core/server/SourceControlHost";
+import * as SourceControlProvider from "@meshrouter/source-control-core/server/SourceControlProvider";
 import {
   parseGitRemoteHost,
   unknownRemoteProvider,
-} from "@t3tools/source-control-core/shared/definition";
-import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
-import { sanitizeBranchFragment } from "@t3tools/shared/git";
+} from "@meshrouter/source-control-core/shared/definition";
+import { isSshRemoteUrl } from "@meshrouter/shared/sourceControl";
+import { pullRequestBranchName, sanitizeBranchFragment } from "@meshrouter/shared/git";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -496,11 +499,16 @@ export const make = Effect.gen(function* () {
                 preferredName: head.repository.project.key.toLowerCase(),
                 url: originUrl !== null && isSshRemoteUrl(originUrl) ? urls.sshUrl : urls.url,
               });
+        const localBranches = yield* git.listLocalBranchNames(input.cwd);
         const localBranch = crossRepository
-          ? `t3code/pr-${pullRequest.id}/${sanitizeBranchFragment(head.displayId)}`
+          ? pullRequestBranchName(
+              pullRequest.id,
+              sanitizeBranchFragment(head.displayId),
+              localBranches,
+            )
           : head.displayId;
         const remote = { cwd: input.cwd, remoteName, remoteBranch: head.displayId };
-        const exists = (yield* git.listLocalBranchNames(input.cwd)).includes(localBranch);
+        const exists = localBranches.includes(localBranch);
         yield* input.force === true || !exists
           ? git.fetchRemoteBranch({ ...remote, localBranch })
           : git.fetchRemoteTrackingBranch(remote);

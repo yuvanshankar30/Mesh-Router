@@ -1,20 +1,20 @@
-import type { AssetCreateUrlResult, AssetResource } from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { SnapShotSource } from "@t3tools/contracts/chatAttachment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { AssetCreateUrlResult, AssetResource } from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { SnapShotSource } from "@meshrouter/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 
 import type { ComposerFileAttachment } from "../../composerDraftStore";
 import { type ChatFileAttachment, type ChatImageAttachment, isVideoAttachment } from "../../types";
-import { imageMimeType } from "@t3tools/shared/image";
-import { videoMimeType } from "@t3tools/shared/video";
+import { imageMimeType } from "@meshrouter/shared/image";
+import { videoMimeType } from "@meshrouter/shared/video";
 import { getMessages, msg } from "gt-react";
 
-import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import { resolveMediaSource } from "@meshrouter/client-runtime/media-source";
+import { resolveAssetUrl } from "@meshrouter/client-runtime/state/assets";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import type { MediaActionSource } from "../media/MediaActions";
 import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
@@ -71,7 +71,7 @@ export async function resolveMarkdownMediaPreview(input: {
     src = resolveProtocolRelativeMediaUrl(media.uri);
   } else {
     if (media.access === "unavailable" || !input.threadRef || !input.httpBaseUrl) {
-      throw new Error(m(msg("Reconnect to this environment and open the media again.")));
+      throw new Error(m(msg("Reconnect to this computer and open the media again.")));
     }
     asset = { environmentId: input.threadRef.environmentId, resource: media.resource };
     const result = await input.createAssetUrl({
@@ -81,7 +81,7 @@ export async function resolveMarkdownMediaPreview(input: {
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
     const assetUrl = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
     if (assetUrl === null) {
-      throw new Error(m(msg("The environment returned an invalid media URL.")));
+      throw new Error(m(msg("The computer returned an invalid media URL.")));
     }
     src = assetUrl + media.srcFragment;
   }

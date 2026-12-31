@@ -1,9 +1,9 @@
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { McpStartupFailure } from "@t3tools/contracts/server";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { McpStartupFailure } from "@meshrouter/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
+import { writeAgentMcpServerOff } from "@meshrouter/client-runtime/state/server";
+import { isAgentMcpServerOff, isMeshMcpServer } from "@meshrouter/shared/agentTools";
 import { getMessages, T, useGT } from "gt-react";
 import { type KeyboardEvent } from "react";
 
@@ -19,7 +19,7 @@ const stopRowToggle = (event: KeyboardEvent<HTMLElement>) => event.stopPropagati
 
 /**
  * Signs an MCP server in from the notice that says it needs one. "Turn off" keeps the agent's
- * own server out of T3's sessions on this environment without editing its config; a server T3
+ * own server out of MeshRouter's sessions on this environment without editing its config; a server MeshRouter
  * gives agents offers "Don't ask again", which stops the notice until it is signed in.
  */
 export function McpSignInAction({
@@ -44,9 +44,9 @@ export function McpSignInAction({
   const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
-  // A server T3 gives agents is switched in Settings → Tools; the agent's own one is turned off.
+  // A server MeshRouter gives agents is switched in Settings → Tools; the agent's own one is turned off.
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
-  const ownServer = settings != null && !isT3McpServer(settings, server) && !server.includes(".");
+  const ownServer = settings != null && !isMeshMcpServer(settings, server) && !server.includes(".");
   const turnedOff = settings != null && isAgentMcpServerOff(settings, server);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const switchServer = (off: boolean) => {

@@ -1,7 +1,8 @@
 import * as NodeModule from "node:module";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsPowerShellPath } from "@meshrouter/shared/windowsSystem";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -10,8 +11,8 @@ import type * as ProcessRunner from "../processRunner.ts";
 
 const QUERY_TIMEOUT = Duration.seconds(10);
 const QUERY_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
-const KERNEL32 = "t3-peb-kernel32";
-const NTDLL = "t3-peb-ntdll";
+const KERNEL32 = "mesh-peb-kernel32";
+const NTDLL = "mesh-peb-ntdll";
 const PROCESS_QUERY_INFORMATION_VM_READ = 0x0410;
 const PROCESS_BASIC_INFORMATION_BYTES = 48;
 const PROCESS_PARAMETERS_BYTES = 0x3f8;
@@ -29,7 +30,7 @@ export interface WindowsProcessEnvironment {
 
 /** Lazily loads `ffi-rs` and opens kernel32/ntdll on first use; returns null if unavailable. */
 export const NativeBinding = Context.Reference<typeof import("ffi-rs") | null>(
-  "t3/process/windowsProcessEnvironment/NativeBinding",
+  "meshrouter/process/windowsProcessEnvironment/NativeBinding",
   {
     defaultValue: () => {
       try {
@@ -44,7 +45,7 @@ export const NativeBinding = Context.Reference<typeof import("ffi-rs") | null>(
   },
 );
 
-/** Reads `pids` directly from each 64-bit process PEB via FFI; returns null if FFI cannot run. */
+/** Reads `pids`, under either spelling of `variable`, directly from each 64-bit process PEB via FFI; returns null if FFI cannot run. */
 export const readNativeWindowsProcessEnvironments = (
   loaded: typeof import("ffi-rs"),
   pids: ReadonlyArray<number>,
@@ -57,7 +58,7 @@ export const readNativeWindowsProcessEnvironments = (
     const pebBuf = Buffer.alloc(8);
     const paramsBuf = Buffer.alloc(PROCESS_PARAMETERS_BYTES);
     const readOut = Buffer.alloc(8);
-    const prefix = `${variable.toLowerCase()}=`;
+    const prefixes = envNamesOf(variable).map((name) => `${name.toLowerCase()}=`);
 
     const readInto = (handle: bigint, address: bigint, target: Buffer): boolean => {
       if (address === 0n || target.length === 0) return false;
@@ -122,10 +123,10 @@ export const readNativeWindowsProcessEnvironments = (
         let value: string | null = null;
         for (const entry of envBuf.toString("utf16le").split("\0")) {
           if (entry.length === 0) break;
-          if (
-            entry.length >= prefix.length &&
-            entry.slice(0, prefix.length).toLowerCase() === prefix
-          ) {
+          const prefix = prefixes.find(
+            (name) => entry.slice(0, name.length).toLowerCase() === name,
+          );
+          if (prefix !== undefined) {
             value = entry.slice(prefix.length);
             break;
           }
@@ -156,7 +157,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class T3ProcessEnvironment {
+public static class MeshProcessEnvironment {
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
   [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr handle, IntPtr address, byte[] buffer, IntPtr size, out IntPtr read);
@@ -167,7 +168,7 @@ public static class T3ProcessEnvironment {
     return ReadProcessMemory(handle, address, buffer, new IntPtr(size), out read) && read.ToInt64() == size ? buffer : null;
   }
   static string Field(string text) { return text.Replace('\\t', ' ').Replace('\\r', ' ').Replace('\\n', ' '); }
-  public static string Describe(int pid, string name) {
+  public static string Describe(int pid, string names) {
     if (IntPtr.Size != 8) return null;
     var handle = OpenProcess(0x0410, false, pid);
     if (handle == IntPtr.Zero) return null;
@@ -186,7 +187,10 @@ public static class T3ProcessEnvironment {
       if (environment == null) return null;
       string value = null;
       foreach (var entry in Encoding.Unicode.GetString(environment).Split('\\0')) {
-        if (entry.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) { value = entry.Substring(name.Length + 1); break; }
+        foreach (var name in names.Split(',')) {
+          if (value == null && entry.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) value = entry.Substring(name.Length + 1);
+        }
+        if (value != null) break;
       }
       return pid + "\\t" + info[5].ToInt64() + "\\t" + (value == null ? "0\\t" : "1\\t" + Field(value)) + "\\t" + Field(Encoding.Unicode.GetString(commandLine));
     } finally {
@@ -196,7 +200,7 @@ public static class T3ProcessEnvironment {
 }
 '@
 foreach ($id in ([Console]::In.ReadToEnd() -split ',')) {
-  $row = [T3ProcessEnvironment]::Describe([int]$id, '${variable}')
+  $row = [MeshProcessEnvironment]::Describe([int]$id, '${envNamesOf(variable).join(",")}')
   if ($row) { Write-Output $row }
 }
 `;

@@ -14,30 +14,30 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { useAuth, useUser } from "@clerk/expo";
-import { useNavigationState } from "@react-navigation/native";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
-import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
+import { deriveProjectGroupLabel } from "@meshrouter/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
+import { APPEARANCE_MODES } from "./appearance/sections/ThemeAppearanceSection";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections, type SettingsSearchRow } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { openAccount } from "../layout/account-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
-import { gateSessionAtom, signOutOfGate } from "../../gate/session";
+import { gateSessionAtom, HAS_GATE_ADDRESS, signOutOfGate } from "../../gate/session";
+import { hasDirectComputerAtom, signOutRemovingDirect } from "../../gate/directComputers";
 import { isGateApp } from "../../gate/isGateApp";
 
 export function SettingsRouteScreen() {
@@ -69,10 +69,6 @@ function useSettingsListPlacement() {
       : (state.routes[list + 1]?.name ?? null);
   });
   return { sidebar, selected };
-}
-
-function SettingsListContent() {
-  return hasCloudPublicConfig() ? <ConfiguredSettingsRouteScreen /> : <LocalSettingsRouteScreen />;
 }
 
 export function SettingsListScreen(props: {
@@ -115,46 +111,44 @@ interface SettingsListSection {
   readonly rows: readonly SettingsListRow[];
 }
 
-function ConfiguredSettingsRouteScreen() {
-  const gt = useGT();
-  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  const { user } = useUser();
-  const { savedConnectionsById } = useSavedRemoteConnections();
-  const accountLabel = !isLoaded
-    ? gt`Checking`
-    : !isSignedIn
-      ? gt`Sign in`
-      : (user?.primaryEmailAddress?.emailAddress ?? gt`Signed in`);
-
-  return (
-    <SettingsList
-      connections={[
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          label: gt`T3 Account`,
-          value: accountLabel,
-          disabled: !isLoaded,
-          onPress: openAccount,
-        },
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-        accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
-        notificationsRow(gt`Notifications`),
-      ]}
-    />
-  );
-}
-
-function LocalSettingsRouteScreen() {
+function SettingsListContent() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const session = useAtomValue(gateSessionAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  const navigation = useNavigation();
 
-  function signOut(everywhere: boolean) {
-    signOutOfGate(everywhere).catch((error: unknown) => {
+  function signOut(everywhere: boolean, removeOwnToo = false) {
+    const signingOut = removeOwnToo
+      ? signOutRemovingDirect(everywhere, (error) => {
+          console.warn("[gate] could not remove your own computers", error);
+          Dialog.alert(gt`Couldn't remove a computer`);
+        })
+      : signOutOfGate(everywhere);
+    signingOut.catch((error: unknown) => {
       console.warn("[gate] sign-out failed", error);
       Dialog.alert(gt`Couldn't sign out`, gt`Check your connection and try again.`);
     });
+  }
+
+  function confirmSignOutKeepingOwn(everywhere: boolean) {
+    const stay = gt`Computers you added yourself stay on this iPhone.`;
+    Dialog.alert(
+      everywhere ? gt`Sign out everywhere?` : gt`Sign out?`,
+      everywhere ? `${gt`This ends the session on every device.`} ${stay}` : stay,
+      [
+        {
+          text: everywhere ? gt`Sign out everywhere` : gt`Sign out`,
+          onPress: () => signOut(everywhere),
+        },
+        {
+          text: gt`Sign out and remove them too`,
+          style: "destructive",
+          onPress: () => signOut(everywhere, true),
+        },
+        { text: gt`Cancel`, style: "cancel" },
+      ],
+    );
   }
 
   function confirmSignOutEverywhere() {
@@ -167,26 +161,42 @@ function LocalSettingsRouteScreen() {
     });
   }
 
+  const signedOut = session.state === "signed-out";
+  const accountRow: SettingsListRow = {
+    id: "account",
+    icon: "person.crop.circle",
+    label: signedOut ? gt`Sign in to your website` : gt`Account`,
+    value:
+      session.state === "signed-in" && session.email
+        ? session.email
+        : signedOut
+          ? undefined
+          : gt`Checking`,
+    disabled: session.state === "unknown",
+    onPress: signedOut
+      ? () => navigation.navigate("Welcome")
+      : () =>
+          void Dialog.choose(gt`Account`, [
+            {
+              text: gt`Sign out`,
+              style: "destructive",
+              onPress: () => (hasDirectComputer ? confirmSignOutKeepingOwn(false) : signOut(false)),
+            },
+            {
+              text: gt`Sign out everywhere`,
+              style: "destructive",
+              onPress: () =>
+                hasDirectComputer ? confirmSignOutKeepingOwn(true) : confirmSignOutEverywhere(),
+            },
+          ]),
+  };
+
   return (
     <SettingsList
       connections={[
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          label: gt`Account`,
-          value: session.state === "signed-in" ? session.email : gt`Checking`,
-          disabled: session.state !== "signed-in",
-          onPress: () =>
-            void Dialog.choose(gt`Account`, [
-              { text: gt`Sign out`, style: "destructive", onPress: () => signOut(false) },
-              {
-                text: gt`Sign out everywhere`,
-                style: "destructive",
-                onPress: confirmSignOutEverywhere,
-              },
-            ]),
-        },
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+        // A build with no website address has nothing to sign in to.
+        ...(HAS_GATE_ADDRESS || session.state === "signed-in" ? [accountRow] : []),
+        environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length),
         ...(isGateApp
           ? []
           : [accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length)]),
@@ -253,7 +263,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className={`flex-1 ${listSurface}`}
-        contentContainerClassName="gap-4 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{
           // The workspace's clearance keeps the last row above its search field and keyboard.
           paddingBottom:
@@ -285,6 +295,10 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
+  const m = useMessages();
+  const { themeMode } = useAppearancePreferences();
+  // Says whether the app is light or dark, so the person finds where to change it.
+  const appearance = APPEARANCE_MODES.find((mode) => mode.id === themeMode);
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -315,8 +329,13 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
-        page("SettingsAppearance", "paintbrush", gt`Appearance`),
-        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
+        page(
+          "SettingsAppearance",
+          "paintbrush",
+          gt`Appearance`,
+          appearance ? { value: m(appearance.label) } : undefined,
+        ),
+        page("SettingsThreadRows", "text.alignleft", gt`Chat rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
@@ -327,7 +346,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       title: gt`Agents`,
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        serverPage("SettingsThreads", "text.bubble", gt`New chats`),
         page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
         serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`),
       ],

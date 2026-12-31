@@ -5,18 +5,18 @@ import {
   handoffRequestDisplay,
   type HandoffRequestItem,
   handoffRequestTarget,
-} from "@t3tools/client-runtime/handoff-request";
+} from "@meshrouter/client-runtime/handoff-request";
 import {
   linkRequestFailureMessage,
   type LinkableMachine,
-} from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
 import * as Result from "effect/Result";
 import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -25,6 +25,7 @@ import { View, type ColorValue } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -38,7 +39,7 @@ import { threadHasQueuedMessages, useQueuedThreadKeys } from "../../state/use-th
 import { useHandoffProject } from "./useHandoffProject";
 import { LINK_ACCESS_CHOICES } from "./LinkRequestCard";
 
-const TITLE = msg("Move this thread");
+const TITLE = msg("Move this chat");
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 
 /** An agent's ask to move its thread: the user picks the machine and moves it, or declines. */
@@ -154,7 +155,7 @@ function PendingHandoffRequest(props: {
     });
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
+    setError(failure instanceof Error ? failure.message : gt`The chat could not be moved.`);
   };
 
   /** Links the thread's environment to `machine`; resolves to what went wrong, or null. */
@@ -202,135 +203,144 @@ function PendingHandoffRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="gap-1">
-        <Text className="font-t3-bold text-base text-foreground">
-          <T>Move this thread to another machine?</T>
-        </Text>
+    <View className="mb-3">
+      <RequestCard
+        icon="arrow.left.arrow.right"
+        title={gt`Move this chat to another computer?`}
+        actions={
+          <View className="gap-1">
+            <Button
+              label={
+                project.clone
+                  ? gt`Add project and move`
+                  : toLink === undefined
+                    ? gt`Move`
+                    : gt`Link and move`
+              }
+              tone="primary"
+              fullWidth
+              loading={busy === "move"}
+              disabled={
+                busy !== null ||
+                outboxWaiting ||
+                !canMove ||
+                target === undefined ||
+                (needsProject && !project.projectId && !project.clone)
+              }
+              onPress={() => {
+                if (toLink !== undefined) void linkAndMove(toLink);
+                else if (project.clone) project.clone();
+                else if (chosen !== undefined)
+                  void answer("move", () =>
+                    move(chosen.environmentId, project.projectId ?? suggestedProject),
+                  );
+              }}
+            />
+            <Button
+              label={gt`Not now`}
+              tone="text"
+              fullWidth
+              loading={busy === "decline"}
+              disabled={busy !== null || !canMove}
+              onPress={() =>
+                void answer("decline", () =>
+                  cancel({
+                    environmentId: props.environmentId,
+                    input: { threadId: item.threadId, turnItemId: item.id },
+                  }),
+                )
+              }
+            />
+          </View>
+        }
+      >
         <Text className="font-sans text-xs text-foreground-muted">
           {outboxWaiting
             ? gt`A message is still waiting to send from this device. Send or discard it first.`
             : targets.data === null
-              ? (targets.error ?? gt`Asking linked machines…`)
+              ? (targets.error ?? gt`Asking linked computers…`)
               : options.length === 0 && linkable.length === 0
-                ? gt`This machine has no linked machines.`
-                : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
+                ? gt`This computer has no linked computers.`
+                : gt`It moves with its messages and its code, uncommitted changes included. This copy becomes read-only.`}
         </Text>
-      </View>
-      {error !== null ? (
-        <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
-          {error}
-        </Text>
-      ) : !canMove ? (
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can move it or decline.</T>
-        </Text>
-      ) : null}
-      {options.length > 0 || linkable.length > 0 ? (
-        <SettingsSection title={gt`Machine`}>
-          {options.map((option, index) => (
-            <ListChoiceRow
-              key={option.environmentId}
-              label={option.label}
-              {...(option.reason === null ? {} : { description: option.reason })}
-              selected={chosen?.environmentId === option.environmentId}
-              separated={index > 0}
-              disabled={
-                busy !== null ||
-                (option.reason !== null && !option.projectSelectionRequired) ||
-                !canMove
-              }
-              onPress={() => setPicked(option.environmentId)}
-            />
-          ))}
-          {linkable.map((machine, index) => (
-            <ListChoiceRow
-              key={machine.environmentId}
-              label={machine.label}
-              description={gt`Not linked yet`}
-              selected={pickedLinkable?.environmentId === machine.environmentId}
-              separated={options.length + index > 0}
-              disabled={busy !== null || !canMove}
-              onPress={() => setPicked(machine.environmentId)}
-            />
-          ))}
-        </SettingsSection>
-      ) : null}
-      {pickedLinkable !== undefined && !mayLink ? (
-        <Text className="font-sans text-xs text-foreground-muted">
-          {gt`This device may not create a link on ${{ machine: pickedLinkable.label }}. Link it from Settings on a device that can.`}
-        </Text>
-      ) : null}
-      {toLink !== undefined ? (
-        <>
-          <Text className="font-sans text-xs text-foreground-muted">
-            {gt`This machine is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+        {error !== null ? (
+          <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
+            {error}
           </Text>
-          <SettingsSection title={gt`What agents here may do there`}>
-            {/* A thread cannot be moved over a read-only link. */}
-            {LINK_ACCESS_CHOICES.filter((choice) => choice.access !== "read-only").map(
-              (choice, index) => (
+        ) : !canMove ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>Only someone who can run agents on this computer can move it or decline.</T>
+          </Text>
+        ) : null}
+        {options.length > 0 || linkable.length > 0 ? (
+          <View className="-mx-2">
+            <SettingsSection title={gt`Computer`}>
+              {options.map((option, index) => (
                 <ListChoiceRow
-                  key={choice.access}
-                  label={m(choice.label)}
-                  description={m(choice.description)}
-                  selected={choice.access === access}
+                  key={option.environmentId}
+                  label={option.label}
+                  {...(option.reason === null ? {} : { description: option.reason })}
+                  selected={chosen?.environmentId === option.environmentId}
                   separated={index > 0}
-                  disabled={busy !== null}
-                  onPress={() => setAccess(choice.access)}
+                  disabled={
+                    busy !== null ||
+                    (option.reason !== null && !option.projectSelectionRequired) ||
+                    !canMove
+                  }
+                  onPress={() => setPicked(option.environmentId)}
                 />
-              ),
-            )}
-          </SettingsSection>
-        </>
-      ) : null}
-      {project.picker}
-      {needsProject && project.picker === null && project.clone === undefined ? (
-        <Text className="font-sans text-xs text-foreground-muted">
-          {chosen?.reason ?? gt`No project is available on this machine.`}
-        </Text>
-      ) : null}
-      <Button
-        label={
-          project.clone
-            ? gt`Add project and move`
-            : toLink === undefined
-              ? gt`Move`
-              : gt`Link and move`
-        }
-        tone="primary"
-        fullWidth
-        loading={busy === "move"}
-        disabled={
-          busy !== null ||
-          outboxWaiting ||
-          !canMove ||
-          target === undefined ||
-          (needsProject && !project.projectId && !project.clone)
-        }
-        onPress={() => {
-          if (toLink !== undefined) void linkAndMove(toLink);
-          else if (project.clone) project.clone();
-          else if (chosen !== undefined)
-            void answer("move", () =>
-              move(chosen.environmentId, project.projectId ?? suggestedProject),
-            );
-        }}
-      />
-      <Button
-        label={gt`Not now`}
-        tone="text"
-        loading={busy === "decline"}
-        disabled={busy !== null || !canMove}
-        onPress={() =>
-          void answer("decline", () =>
-            cancel({
-              environmentId: props.environmentId,
-              input: { threadId: item.threadId, turnItemId: item.id },
-            }),
-          )
-        }
-      />
+              ))}
+              {linkable.map((machine, index) => (
+                <ListChoiceRow
+                  key={machine.environmentId}
+                  label={machine.label}
+                  description={gt`Not linked yet`}
+                  selected={pickedLinkable?.environmentId === machine.environmentId}
+                  separated={options.length + index > 0}
+                  disabled={busy !== null || !canMove}
+                  onPress={() => setPicked(machine.environmentId)}
+                />
+              ))}
+            </SettingsSection>
+          </View>
+        ) : null}
+        {pickedLinkable !== undefined && !mayLink ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            {gt`This device may not create a link on ${{ machine: pickedLinkable.label }}. Link it from Settings on a device that can.`}
+          </Text>
+        ) : null}
+        {toLink !== undefined ? (
+          <>
+            <Text className="font-sans text-xs text-foreground-muted">
+              {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the chat links them first, with a code this device creates there. Choose what agents here may do there.`}
+            </Text>
+            <View className="-mx-2">
+              <SettingsSection title={gt`What agents here may do there`}>
+                {/* A thread cannot be moved over a read-only link. */}
+                {LINK_ACCESS_CHOICES.filter((choice) => choice.access !== "read-only").map(
+                  (choice, index) => (
+                    <ListChoiceRow
+                      key={choice.access}
+                      label={m(choice.label)}
+                      description={m(choice.description)}
+                      selected={choice.access === access}
+                      separated={index > 0}
+                      disabled={busy !== null}
+                      onPress={() => setAccess(choice.access)}
+                    />
+                  ),
+                )}
+              </SettingsSection>
+            </View>
+          </>
+        ) : null}
+        {project.picker}
+        {needsProject && project.picker === null && project.clone === undefined ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            {chosen?.reason ?? gt`No project is available on this computer.`}
+          </Text>
+        ) : null}
+      </RequestCard>
     </View>
   );
 }

@@ -1,8 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import { OLD_ENV } from "@meshrouter/contracts/legacyNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -25,13 +26,13 @@ const none = Option.none<boolean>();
 
 it.each([
   {
-    label: "a new machine starts from T3 Connect and asks",
+    label: "a new machine starts from MeshRouter Connect and asks",
     setup: { installed: false, connect: false, lan: false },
     flags: { connect: none, lan: none },
     expected: { routes: { connect: true, lan: false }, ask: ["connect", "lan"] },
   },
   {
-    label: "a build without T3 Connect never offers it",
+    label: "a build without MeshRouter Connect never offers it",
     setup: { installed: false, connect: null, lan: false },
     flags: { connect: none, lan: none },
     expected: { routes: { connect: false, lan: false }, ask: ["lan"] },
@@ -62,8 +63,8 @@ const SERVICE = {
   supported: true,
   installed: true,
   current: true,
-  unitPath: "/home/me/.config/systemd/user/t3code.service",
-  logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+  unitPath: "/home/me/.config/systemd/user/meshrouter.service",
+  logPath: "/home/me/.meshrouter/userdata/logs/boot-service.log",
 } as const;
 
 it.each([
@@ -99,7 +100,7 @@ it.each([
     revoked: true,
     on: false,
   },
-] as const)("T3 Connect is on for $label: $on", ({ label: _, on, ...link }) => {
+] as const)("MeshRouter Connect is on for $label: $on", ({ label: _, on, ...link }) => {
   expect(connectEnabled(link)).toBe(on);
 });
 
@@ -146,7 +147,7 @@ it.layer(
     FetchHttpClient.layer,
     Layer.succeed(ReleasesPublished, true),
   ),
-)("t3 up", (it) => {
+)("meshrouter up", (it) => {
   it.effect.each<{
     readonly label: string;
     readonly installed: boolean;
@@ -170,21 +171,21 @@ it.layer(
     {
       label: "nothing changed",
       installed: true,
-      env: "T3CODE_LAN=false\n",
+      env: "MESHROUTER_LAN=false\n",
       args: ["--no-lan"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=false\n",
+      envAfter: "MESHROUTER_LAN=false\n",
     },
     {
       label: "the local network opens",
-      prints: ["Run `t3 pair --base-dir <baseDir>`."],
+      prints: ["Run `meshrouter pair --base-dir <baseDir>`."],
       installed: true,
-      env: "T3CODE_LAN=false\n",
+      env: "MESHROUTER_LAN=false\n",
       args: ["--lan"],
       installs: 0,
       restarts: 1,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
     {
       label: "a new service starts with its settings",
@@ -193,22 +194,22 @@ it.layer(
       args: ["--lan"],
       installs: 1,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
     {
       label: "preserves multiline values under keys with punctuation",
       installed: false,
-      env: 'build.profile="local\nT3CODE_LAN=false\n"\napp:mode="dev\nT3CODE_LAN=false\n"\n',
+      env: 'build.profile="local\nMESHROUTER_LAN=false\n"\napp:mode="dev\nMESHROUTER_LAN=false\n"\n',
       args: ["--lan"],
       installs: 1,
       restarts: 0,
       envAfter:
-        'build.profile="local\nT3CODE_LAN=false\n"\napp:mode="dev\nT3CODE_LAN=false\n"\nT3CODE_LAN=true\n',
+        'build.profile="local\nMESHROUTER_LAN=false\n"\napp:mode="dev\nMESHROUTER_LAN=false\n"\nMESHROUTER_LAN=true\n',
     },
     {
       label: "a failed update keeps service.env matching the old service",
       // The old service still runs, so no foreground server is offered.
-      prints: ["Fix that, then run `t3 up --base-dir <baseDir>` again."],
+      prints: ["Fix that, then run `meshrouter up --base-dir <baseDir>` again."],
       installed: true,
       status: { current: false },
       installFails: true,
@@ -222,22 +223,22 @@ it.layer(
       label: "a failed restart puts service.env back and restarts on it",
       installed: true,
       restartFails: true,
-      env: "T3CODE_LAN=false\n",
+      env: "MESHROUTER_LAN=false\n",
       args: ["--lan"],
       installs: 0,
       restarts: 2,
-      envAfter: "T3CODE_LAN=false\n",
+      envAfter: "MESHROUTER_LAN=false\n",
     },
     {
       label: "declining an update changes nothing",
       installed: true,
       status: { current: false },
       answer: "n",
-      env: "T3CODE_LAN=false\n",
+      env: "MESHROUTER_LAN=false\n",
       args: ["--lan"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=false\n",
+      envAfter: "MESHROUTER_LAN=false\n",
     },
     {
       label: "no service manager still records the choice",
@@ -247,7 +248,7 @@ it.layer(
       args: ["--lan"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
     {
       label: "the old default is kept",
@@ -256,12 +257,12 @@ it.layer(
       args: ["--yes"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
   ])("keeps service changes and access settings consistent: $label", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-up-test-" });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-up-test-" });
       yield* fs.writeFileString(`${baseDir}/service.env`, input.env);
       let installs = 0;
       let restarts = 0;
@@ -296,7 +297,7 @@ it.layer(
               : Effect.sync(() => {
                   installs++;
                   return {
-                    program: ["t3"],
+                    program: ["meshrouter"],
                     baseDir,
                     unitPath: status.unitPath,
                     logPath: status.logPath,
@@ -324,7 +325,7 @@ it.layer(
           Layer.mergeAll(
             ConfigProvider.layer(
               ConfigProvider.fromEnv({
-                env: { T3CODE_RELEASE_BASE_URL: "https://releases.example.test" },
+                env: { MESHROUTER_RELEASE_BASE_URL: "https://releases.example.test" },
               }),
             ),
             Layer.fresh(TestConsole.layer),
@@ -350,26 +351,74 @@ it.layer(
       expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.envAfter);
     }),
   );
+
+  it.effect("without published releases stops before it saves anything, naming the script", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-up-test-" });
+      const untouched = Effect.die("the service must not be touched");
+      const error = yield* Command.runWith(upCommand, { version: packageJson.version })([
+        "--base-dir",
+        baseDir,
+        "--lan",
+      ]).pipe(
+        Effect.provideService(
+          BootService.BootService,
+          BootService.BootService.of({
+            status: untouched,
+            withStopped: (operation) => operation,
+            restart: untouched,
+            install: () => untouched,
+            uninstall: untouched,
+          }),
+        ),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(ReleasesPublished, false),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+        Effect.flip,
+      );
+      expect(String(error)).toContain(
+        "MeshRouter has no downloads yet. To keep it running in the background, run apps/ai/ops/linux/meshrouter.sh install in your MeshRouter folder.",
+      );
+      expect(yield* fs.readDirectory(baseDir)).toEqual([]);
+    }),
+  );
 });
 
 it("rewrites only the named service.env keys and keeps the user's lines", () => {
-  const before = ["# my settings", "T3CODE_PORT=4000", "export T3CODE_LAN=0", "T3CODE_LAN=1", ""];
-  expect(upsertServiceEnv(before.join("\n"), { T3CODE_LAN: "true", T3CODE_HOST: undefined })).toBe(
-    ["# my settings", "T3CODE_PORT=4000", "T3CODE_LAN=true", ""].join("\n"),
-  );
-  expect(upsertServiceEnv("", { T3CODE_LAN: "false" })).toBe("T3CODE_LAN=false\n");
+  const before = [
+    "# my settings",
+    "MESHROUTER_PORT=4000",
+    "export MESHROUTER_LAN=0",
+    "MESHROUTER_LAN=1",
+    "",
+  ];
   expect(
-    upsertServiceEnv('T3CODE_LAN="a\nb"\nCUSTOM="x\nT3CODE_LAN=y"\nT3CODE_LAN=true\n', {
-      T3CODE_LAN: "false",
-    }),
-  ).toBe('T3CODE_LAN=false\nCUSTOM="x\nT3CODE_LAN=y"\n');
+    upsertServiceEnv(before.join("\n"), { MESHROUTER_LAN: "true", MESHROUTER_HOST: undefined }),
+  ).toBe(["# my settings", "MESHROUTER_PORT=4000", "MESHROUTER_LAN=true", ""].join("\n"));
+  expect(upsertServiceEnv("", { MESHROUTER_LAN: "false" })).toBe("MESHROUTER_LAN=false\n");
+  // A line from before is the same setting. It keeps its name, so an older program still reads it.
   expect(
-    upsertServiceEnv('T3CODE_LAN=\u00a0"unused\nCUSTOM=keep\nEND="\nT3CODE_LAN=true\n', {
-      T3CODE_LAN: "false",
+    upsertServiceEnv(`${OLD_ENV}LAN=true\nMESHROUTER_LAN=true\n`, { MESHROUTER_LAN: "false" }),
+  ).toBe(`${OLD_ENV}LAN=false\n`);
+  expect(
+    upsertServiceEnv('MESHROUTER_LAN="a\nb"\nCUSTOM="x\nMESHROUTER_LAN=y"\nMESHROUTER_LAN=true\n', {
+      MESHROUTER_LAN: "false",
     }),
-  ).toBe('T3CODE_LAN=false\nCUSTOM=keep\nEND="\n');
+  ).toBe('MESHROUTER_LAN=false\nCUSTOM="x\nMESHROUTER_LAN=y"\n');
+  expect(
+    upsertServiceEnv('MESHROUTER_LAN=\u00a0"unused\nCUSTOM=keep\nEND="\nMESHROUTER_LAN=true\n', {
+      MESHROUTER_LAN: "false",
+    }),
+  ).toBe('MESHROUTER_LAN=false\nCUSTOM=keep\nEND="\n');
   const long = `CUSTOM="${"\n".repeat(130_000)}"\n`;
-  expect(upsertServiceEnv(`${long}T3CODE_LAN=true\n`, { T3CODE_LAN: "false" })).toBe(
-    `${long}T3CODE_LAN=false\n`,
+  expect(upsertServiceEnv(`${long}MESHROUTER_LAN=true\n`, { MESHROUTER_LAN: "false" })).toBe(
+    `${long}MESHROUTER_LAN=false\n`,
   );
 });

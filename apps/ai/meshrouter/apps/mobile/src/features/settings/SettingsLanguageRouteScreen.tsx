@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useGT } from "gt-react-native";
 import { useLanguagePreference } from "../../i18n/I18nProvider";
-import { SYSTEM_LANGUAGE, nativeLanguageName } from "@t3tools/client-runtime/locales";
+import { SYSTEM_LANGUAGE, nativeLanguageName } from "@meshrouter/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -50,7 +50,7 @@ export function SettingsLanguageRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection>

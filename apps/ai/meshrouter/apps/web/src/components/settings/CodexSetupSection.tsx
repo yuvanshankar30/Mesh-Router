@@ -1,38 +1,38 @@
-import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { providerSignInEndMessage } from "@meshrouter/client-runtime/provider-status";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ChatGptHandoffInput,
   ChatGptTransferredProfile,
-} from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   isProviderInstallActive,
   managedCodexStatus,
   managedCodexUpdateAvailable,
-} from "@t3tools/client-runtime/provider-install";
+} from "@meshrouter/client-runtime/provider-install";
 import {
   CHATGPT_METHOD,
   chatGptSignInHint,
   chatGptSignOutWarning,
   OTHER_CHATGPT_ACCOUNT_METHOD,
   savedChatGptAccounts,
-} from "@t3tools/client-runtime/chatgpt-accounts";
-import { isProviderSignInActive, providerNames } from "@t3tools/client-runtime/provider-sign-in";
-import { providerVersionState } from "@t3tools/client-runtime/provider-update";
-import { codexAuthHandoffUrl } from "@t3tools/shared/codexAuthHandoff";
-import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
+} from "@meshrouter/client-runtime/chatgpt-accounts";
+import { isProviderSignInActive, providerNames } from "@meshrouter/client-runtime/provider-sign-in";
+import { providerVersionState } from "@meshrouter/client-runtime/provider-update";
+import { codexAuthHandoffUrl } from "@meshrouter/shared/codexAuthHandoff";
+import { providerAuthReturnUrl } from "@meshrouter/shared/providerAuthReturnUrl";
 import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { T, useGT, useLocale, useMessages } from "gt-react";
@@ -242,7 +242,7 @@ function ManagedCodexSetup({
   };
   const abortOperation = () => operation.current?.abort();
   // Once the card unmounts, nothing may start a sign-in or open a page on its behalf.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight setup or sign-in AbortController on unmount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- aborts the in-flight setup or sign-in AbortController on unmount
   useEffect(() => () => operation.current?.abort(), []);
   const [autoStartHandled, setAutoStartHandled] = useState(false);
   const installed = installation?.installedVersion != null;
@@ -264,7 +264,7 @@ function ManagedCodexSetup({
   }
   // The server does not refresh the provider snapshot when a sign-in flow
   // succeeds, and the flow can finish elsewhere (callback, pasted redirect URL).
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server to refresh the provider snapshot once the sign-in flow succeeds
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the server to refresh the provider snapshot once the sign-in flow succeeds
   useEffect(() => {
     if (awaitingProvider && auth?.phase === "succeeded") {
       void refreshProviders({ environmentId, input: { instanceId } });
@@ -355,7 +355,7 @@ function ManagedCodexSetup({
   const transferFinishedProfile = useEffectEvent((profile: ChatGptTransferredProfile) =>
     transferProfile(profile),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- imports the finished handoff profile to the server once per attempt when the handoff query completes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- imports the finished handoff profile to the server once per attempt when the handoff query completes
   useEffect(() => {
     if (!handoff || handoffQuery.data?.phase !== "finished") return;
     const attemptId = handoff.input.attemptId;
@@ -372,7 +372,7 @@ function ManagedCodexSetup({
     setError(
       handoffQuery.data?.phase === "auth"
         ? (handoffQuery.data.state.message ?? gt`ChatGPT sign-in could not finish. Try again.`)
-        : gt`ChatGPT sign-in on the primary environment was interrupted. Try again.`,
+        : gt`ChatGPT sign-in on the primary computer was interrupted. Try again.`,
     );
     setHandoff(null);
   }
@@ -525,13 +525,13 @@ function ManagedCodexSetup({
     onAutoStartConsumed();
     void setup();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- dispatches the automatic setup server command after the auto-start flag commits
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- dispatches the automatic setup server command after the auto-start flag commits
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- Starting setup dispatches a server command, which marks itself pending before it awaits.
     if (autoStartHandled) startAutomatically();
   }, [autoStartHandled]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the desktop bridge provider auth callback when the URL changes or the card unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- cancels the desktop bridge provider auth callback when the URL changes or the card unmounts
   useEffect(() => {
     if (!clientCallback || !url || !window.desktopBridge) return;
     return () => {
@@ -547,7 +547,7 @@ function ManagedCodexSetup({
 
   const signOut = async () => {
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt`Sign out of ${{ provider: name }}? This stops running threads that share this sign-in. Thread history is kept.`,
+      gt`Sign out of ${{ provider: name }}? This stops running chats that share this sign-in. Chat history is kept.`,
     );
     if (confirmed && (await run("signOut", () => logoutAuth(target)))) {
       toastManager.add({ type: "success", title: gt`Signed out of ${{ provider: name }}` });
@@ -921,78 +921,5 @@ function ManagedCodexSetup({
         />
       ) : null}
     </>
-  );
-}
-
-export function CodexManagedRuntimeFields({
-  environmentId,
-  instanceId,
-  provider,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
-  readonly provider: ServerProvider | undefined;
-}) {
-  const gt = useGT();
-  const installation = useEnvironmentQuery(
-    serverEnvironment.providerInstallState({
-      environmentId,
-      input: { instanceId },
-    }),
-    useMessages(),
-  );
-  const paths = provider?.runtimePaths;
-  return (
-    <>
-      <ManagedPathRow
-        title={gt`Command`}
-        description={gt`The copy of Codex that MeshRouter installed.`}
-        path={installation.data?.executablePath}
-        missing={installation.error ? gt`Could not read runtime path` : gt`Not installed`}
-      />
-      <ManagedPathRow
-        title={gt`Config folder`}
-        description={gt`Where Codex keeps its settings and sessions.`}
-        path={paths?.homePath}
-        missing={gt({ context: "path cannot be read" })`Unavailable`}
-      />
-      {paths?.shadowHomePath ? (
-        <ManagedPathRow
-          title={gt`Account folder`}
-          description={gt`Holds this account's sign-in. Everything else is shared with the config folder.`}
-          path={paths.shadowHomePath}
-          missing={null}
-        />
-      ) : null}
-    </>
-  );
-}
-
-/** A path T3 Code picks, shown to be read and copied, not edited. */
-function ManagedPathRow({
-  title,
-  description,
-  path,
-  missing,
-}: {
-  readonly title: string;
-  readonly description: string;
-  readonly path: string | null | undefined;
-  readonly missing: string | null;
-}) {
-  return (
-    <SettingsRow
-      title={title}
-      description={description}
-      control={
-        path ? (
-          <code className="max-w-full text-xs break-all text-muted-foreground select-all sm:max-w-80">
-            {path}
-          </code>
-        ) : (
-          <span className="text-xs text-muted-foreground">{missing}</span>
-        )
-      }
-    />
   );
 }

@@ -1,13 +1,14 @@
 import { copySnapshot } from "./copySnapshot";
-import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { composerRequiresModifier } from "@meshrouter/client-runtime/composer-shortcut-context";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
 import { isGateApp } from "../../env";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
-import type { ComposerAttachmentInsertion } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
+import type { ComposerAttachmentInsertion } from "@meshrouter/client-runtime/composer-editor/attachment-insertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { isPreviewFocused } from "../../lib/previewFocus";
@@ -37,67 +38,76 @@ import {
   trackPendingUserInputRequest,
   useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
-import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import { AuthOrchestrationOperateScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { AssistantCitation } from "@meshrouter/contracts/assistantCitations";
+import {
+  AuthOrchestrationOperateScope,
+  AuthProvidersManageScope,
+} from "@meshrouter/contracts/auth";
 import type {
   EnvironmentId,
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   type ChatAttachment as ContractChatAttachment,
   type ChatFileAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import type {
   ComposerContextId,
   ResponseContextRecord,
   ThreadContextRecord,
   EnvironmentContextRecord,
   ComposerContextRecord,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { EnvironmentRequestInvalidError } from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { EnvironmentRequestInvalidError } from "@meshrouter/contracts/environmentHttp";
 import {
   type PreviewAnnotationPayload,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts/ipc";
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/ipc";
+import type {
+  KeybindingCommand,
+  ResolvedKeybindingsConfig,
+} from "@meshrouter/contracts/keybindings";
+import { clampManagedRuntimeMode } from "@meshrouter/contracts/managedPolicy";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { OrchestrationV2Run } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import type {
   EnvironmentConnectionPresentation,
   IndirectUploadRoute,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
-import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
+import { formatComposerModelMention } from "@meshrouter/client-runtime/composer-model-mentions";
+import { isPasteAsTextShortcut } from "@meshrouter/client-runtime/text-paste";
 import {
   detectPastedSecrets,
   pastedSecretReference,
   pastedSecretReferenceFiles,
   secretRequestFailureMessage,
   type PastedSecretSource,
-} from "@t3tools/client-runtime/secret-request";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+} from "@meshrouter/client-runtime/secret-request";
+import { scopedThreadKey, scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import {
+  isTriggerAtPromptStart,
+  serializeComposerFileLink,
+} from "@meshrouter/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
   type FolderDropTarget,
@@ -106,8 +116,8 @@ import {
 } from "./folderDrop";
 import { wslImagePasteReader } from "./composerFocusRedirect";
 import { splitTransferredFiles } from "./workspaceFileDrop";
-import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { createModelSelection, normalizeModelSlug } from "@meshrouter/shared/model";
+import { USAGE_LIMITS_COMMAND } from "@meshrouter/shared/usageLimits";
 import {
   lazy,
   memo,
@@ -238,7 +248,7 @@ import {
   formatComposerContextReference,
   threadContextRecord,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import {
   shouldUseCompactComposerPrimaryActions,
   shouldUseCompactComposerFooter,
@@ -261,7 +271,7 @@ import {
   insertInlineContextReference,
   inlineContextReferenceReplacement,
   leadingBoundary,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import {
   attachmentContextRecord,
   copyableAttachmentContextRecord,
@@ -280,7 +290,7 @@ import { useThreadContextDrop, threadContextDropTargetProps } from "./threadCont
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
-import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+import { encodeComposerContextFragment } from "@meshrouter/shared/composerContextClipboard";
 import { threadContextAttachment } from "~/lib/threadContextAttachment";
 import {
   type ComposerCommandItem,
@@ -332,7 +342,7 @@ import { toastManager } from "../ui/toast";
 
 import { ArrowRightIcon, BuildingIcon, PlayIcon, PlusIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
+import { assistantCitationLabel } from "@meshrouter/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
@@ -340,7 +350,7 @@ import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { hasProviderSetup } from "./ProviderStatusBanner";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
-import type { UnifiedSettings } from "@t3tools/contracts/settings";
+import type { UnifiedSettings } from "@meshrouter/contracts/settings";
 import { isVideoAttachment, type SessionPhase, type Thread } from "../../types";
 import {
   type ComposerPromptHistory,
@@ -353,15 +363,15 @@ import {
   resolveComposerDispatchMode,
   type ComposerDispatchMode,
   type ForkLatest,
-} from "@t3tools/client-runtime/state/composer-dispatch";
-import type { AttachmentAddition } from "@t3tools/client-runtime/state/attachments";
-import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/state/composer-dispatch";
+import type { AttachmentAddition } from "@meshrouter/client-runtime/state/attachments";
+import { parseCodexFeedbackCommand } from "@meshrouter/client-runtime/state/threads";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@meshrouter/client-runtime/providerSkills";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { fillPendingSecretRequest } from "./SecretRequestCard";
@@ -884,7 +894,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ...incomingPendingUserInputs.map((request) => request.requestId),
   ]);
   // A layout effect so the timeline never paints a held approval as answerable.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes held requests to the timeline without lifting per-keystroke typing state
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes held requests to the timeline without lifting per-keystroke typing state
   useLayoutEffect(() => {
     onHeldRequestIdsChange(heldRequestIds);
   }, [heldRequestIds, onHeldRequestIdsChange]);
@@ -904,7 +914,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerDraft = useComposerThreadDraft(composerDraftTarget);
   const composerDraftTargetKeyRef = useRef("");
   const committedComposerDraftTargetRef = useRef(composerDraftTarget);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed draft target to refs read by async handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes the committed draft target to refs read by async handlers
   useLayoutEffect(() => {
     composerDraftTargetKeyRef.current = composerDraftTargetKey;
     committedComposerDraftTargetRef.current = composerDraftTarget;
@@ -937,13 +947,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
     !activePendingIsResponding;
   const questionRequest = pendingUserInputs[0];
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
   useLayoutEffect(() => {
     if (!activeThreadId || !questionRequest) return;
     trackPendingUserInputRequest(environmentId, activeThreadId, questionRequest.requestId);
   }, [activeThreadId, environmentId, questionRequest]);
   // Publish eligibility before async captures can observe a question the UI has already closed.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
     if (!questionAttachmentTarget || !questionRequest || !questionTakesSnapShots) return;
     return trackOpenQuestionAttachmentDraft(routeThreadRef, {
@@ -968,12 +978,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const attachmentTargetKey = composerTargetKey(attachmentDraftTarget);
   // Reject async imports after a draft switch.
   const attachmentTargetKeyRef = useRef(attachmentTargetKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed attachment target key to a ref so async imports reject after a draft switch
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes the committed attachment target key to a ref so async imports reject after a draft switch
   useLayoutEffect(() => {
     attachmentTargetKeyRef.current = attachmentTargetKey;
   });
   const composerMountedRef = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks unmount so an awaited folder conversion cannot write into ChatView's reused promptRef
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tracks unmount so an awaited folder conversion cannot write into ChatView's reused promptRef
   useLayoutEffect(() => {
     composerMountedRef.current = true;
     return () => {
@@ -1196,7 +1206,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (questionAttachmentTarget &&
     !supportsQuestionAttachments &&
     (composerImages.length > 0 || composerFiles.length > 0)
-      ? gt`Update this server to send files with question answers`
+      ? gt`Update MeshRouter on this computer to send files with question answers`
       : null) ??
     fileCapabilityBlockReason ??
     (supportsAttachmentUploads
@@ -1246,7 +1256,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftReplyTo = useComposerDraftStore((store) => store.setReplyTo);
   const navigate = useNavigate();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores saved voice recordings from IndexedDB and starts or releases server attachment uploads as upload capability, limits and draft attachments change
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- restores saved voice recordings from IndexedDB and starts or releases server attachment uploads as upload capability, limits and draft attachments change
   useEffect(() => {
     let cancelled = false;
     const cancel = () => {
@@ -1305,9 +1315,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsAttachmentUploads,
   ]);
 
+  const threadStarted = threadHasStarted(activeThread);
   const {
     providerInstanceEntries,
     selectedProviderEntry,
+    compatibleEntries,
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
     selectedInstanceId,
@@ -1324,11 +1336,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadModelSelection: activeThreadModelSelection,
     projectModelSelection: activeProjectDefaultModelSelection,
     promptInjectionState: getComposerPromptInjectionState(prompt),
-    threadStarted: threadHasStarted(activeThread),
+    threadStarted,
     candidateInstanceIds: [
       activeThreadModelSelection?.instanceId,
       activeThread?.runtime?.providerInstanceId,
-      activeProjectDefaultModelSelection?.instanceId,
+      threadStarted ? null : activeProjectDefaultModelSelection?.instanceId,
     ],
     lockedProvider,
     manualAccountIds: props.manualAccountIds,
@@ -1342,7 +1354,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     noProviderAvailable &&
     providerInstanceEntries.some(
       (entry) =>
-        props.manualAccountIds?.has(entry.instanceId) && isProviderInstancePickerReady(entry),
+        ((threadStarted && compatibleEntries.includes(entry)) ||
+          props.manualAccountIds?.has(entry.instanceId)) &&
+        isProviderInstancePickerReady(entry),
     );
   const showProviderUnavailable =
     noProviderAvailable && !providerCatalogPending && !waitingForProviderChoice;
@@ -1574,7 +1588,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const mobileComposerExpandInFlightRef = useRef(false);
   const pendingThreadImportsRef = useRef<Map<string, number>>(new Map());
   const isRevertingCheckpointRef = useRef(isRevertingCheckpoint);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed checkpoint revert flag to a ref read by async handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes the committed checkpoint revert flag to a ref read by async handlers
   useLayoutEffect(() => {
     isRevertingCheckpointRef.current = isRevertingCheckpoint;
   });
@@ -1582,7 +1596,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const backgroundThread = use(BackgroundThreadContext);
   // The window that shows this composer: a thread pop-out's keys and focus are its own.
   const view = useOwnerWindow();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to keydown, window blur and the desktop paste-as-text event to arm plain-text paste
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to keydown, window blur and the desktop paste-as-text event to arm plain-text paste
   useEffect(() => {
     // A background composer listens on its own form, so it never hears the main composer's keys.
     const target: EventTarget | null = backgroundThread ? composerFormRef.current : view;
@@ -1694,7 +1708,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- search results from the server decide whether text typed past a space is still a name
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- search results from the server decide whether text typed past a space is still a name
   useLayoutEffect(() => {
     if (settledComposerTrigger !== composerTrigger) {
       settleComposerTrigger(composerTrigger, settledComposerTrigger);
@@ -1713,7 +1727,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activeComposerMenuItem =
     composerMenuItems.find((item) => item.id === activeComposerMenuItemId) ?? null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed composer menu state to refs read by editor key handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes committed composer menu state to refs read by editor key handlers
   useLayoutEffect(() => {
     composerMenuItemsRef.current = composerMenuItems;
     activeComposerMenuItemRef.current = activeComposerMenuItem;
@@ -1790,7 +1804,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const collapsedComposerPrimaryActionLabel = composerSendHeld
     ? gt`Sending when ready`
     : showResumeAction
-      ? gt`Resume thread`
+      ? gt`Resume chat`
       : props.resumeCompactionTokens !== null && !props.keepFullHistory
         ? gt`Open composer to compact and send`
         : gt`Send message`;
@@ -1971,7 +1985,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
 
   const answeringPendingQuestion = activePendingProgress !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared prompt ref in step with the committed draft prompt for imperative handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the shared prompt ref in step with the committed draft prompt for imperative handlers
   useEffect(() => {
     if (isLiteralPendingAnswer) return;
     // A handoff can fill an empty draft after the composer mounted and took focus; its caret
@@ -2018,17 +2032,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setProviderInputSubmissionError(null);
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared images ref in step with committed draft images for async handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the shared images ref in step with committed draft images for async handlers
   useEffect(() => {
     composerImagesRef.current = composerImages;
   }, [composerImages, composerImagesRef]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared files ref in step with committed draft files for async handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the shared files ref in step with committed draft files for async handlers
   useEffect(() => {
     composerFilesRef.current = composerFiles;
   }, [composerFiles, composerFilesRef]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared terminal contexts ref in step with committed draft contexts for async handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the shared terminal contexts ref in step with committed draft contexts for async handlers
   useEffect(() => {
     composerTerminalContextsRef.current = composerTerminalContexts;
   }, [composerTerminalContexts, composerTerminalContextsRef]);
@@ -2051,7 +2065,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     questionId: string | null;
   } | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the prompt ref and caret to the end when the pending question or its answer changes externally
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- moves the prompt ref and caret to the end when the pending question or its answer changes externally
   useEffect(() => {
     const nextCustomAnswer = activePendingProgress?.customAnswer;
     if (typeof nextCustomAnswer !== "string") {
@@ -2114,7 +2128,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setIsDragOverComposer(false);
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes composer form resizes to switch the footer and primary actions between compact layouts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- observes composer form resizes to switch the footer and primary actions between compact layouts
   useLayoutEffect(() => {
     const composerForm = composerFormRef.current;
     if (!composerForm) return;
@@ -2131,7 +2145,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return observeResize(composerForm, measureCompactLayouts);
   }, [composerFooterHasWideActions]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads draft images as data URLs and persists them to the draft store, dropping stale results on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- reads draft images as data URLs and persists them to the draft store, dropping stale results on cleanup
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -2590,7 +2604,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     readonly draftKey: string;
     readonly draft: VoiceInputPersistentDraft;
   } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the active question draft for citation saves that run during thread switches
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes the active question draft for citation saves that run during thread switches
   useLayoutEffect(() => {
     committedQuestionVoiceDraftRef.current =
       questionAttachmentTarget && questionVoicePersistentDraft
@@ -2620,7 +2634,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (activePendingProgress
       ? null
       : projectSelectionRequired
-        ? gt`Choose a project above to start a thread`
+        ? gt`Choose a project above to start a chat`
         : showProviderUnavailable
           ? gt`No provider is enabled`
           : waitingForProviderChoice
@@ -2645,7 +2659,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
   useLayoutEffect(() => {
     setDictationPillHost(
       dictationLevelFloats
@@ -2805,17 +2819,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) {
           setComposerHighlightedItemId(null);
           setIsComposerModelPickerOpen(true);
-        }
-        return;
-      }
-      if (item.command === "wrapped") {
-        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
-          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
-          focusEditorAfterReplace: false,
-        });
-        if (applied) {
-          setComposerHighlightedItemId(null);
-          void navigate({ to: "/wrapped" });
         }
         return;
       }
@@ -3081,7 +3084,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   >(() => {});
   const turnActive = phase === "running" || phase === "connecting";
   const draftHasContent = composerDraftHasUserContent(composerDraft);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server ends the turn, so the draft written during it is marked while both are there
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the server ends the turn, so the draft written during it is marked while both are there
   useLayoutEffect(() => {
     if (turnActive && draftHasContent) markFollowUpDraft(composerDraftTarget);
   }, [turnActive, draftHasContent, composerDraftTarget]);
@@ -3280,7 +3283,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return true;
   };
   const submitComposerStable = useStableCallback(submitComposer);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed submission handler to the asynchronous dictation completion
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes the committed submission handler to the asynchronous dictation completion
   useLayoutEffect(() => {
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
@@ -4164,7 +4167,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (target === "remote") {
       toastManager.add({
         type: "error",
-        title: gt`Folders can only be referenced on a server running on this computer`,
+        title: gt`Folders can only be referenced when MeshRouter runs on this computer`,
       });
       return;
     }
@@ -4519,7 +4522,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setContextInsertionHandler = useComposerDraftStore(
     (store) => store.setContextInsertionHandler,
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this composer's context insertion handler in the draft store for the current target
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers this composer's context insertion handler in the draft store for the current target
   useEffect(() => {
     return setContextInsertionHandler(composerDraftTarget, insertContextReferencesAtCaretStable);
   }, [composerDraftTarget, insertContextReferencesAtCaretStable, setContextInsertionHandler]);
@@ -4558,7 +4561,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       pendingDraftWork.begin(targetKey);
       const loadingToast = toastManager.add({
         type: "loading",
-        title: gt`Loading thread context…`,
+        title: gt`Loading chat context…`,
         timeout: 0,
         data: { threadRef: routeThreadRef, hideCopyButton: true },
       });
@@ -4601,12 +4604,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const error = squashAtomCommandFailure(importResult);
         toastManager.add({
           type: "error",
-          title: gt`Unable to read the dropped thread`,
+          title: gt`Unable to read the dropped chat`,
           description:
             isEnvironmentRequestInvalidError(error) &&
             error.reason === "thread_transcript_too_large"
-              ? gt`This thread exceeds the attachment size limit. Try a shorter thread.`
-              : gt`Check that its environment is connected and up to date, then try again.`,
+              ? gt`This chat exceeds the attachment size limit. Try a shorter chat.`
+              : gt`Check that its computer is connected and up to date, then try again.`,
         });
       }
       toastManager.close(loadingToast);
@@ -4650,7 +4653,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!inserted) {
         toastManager.add({
           type: "error",
-          title: gt`Unable to add thread`,
+          title: gt`Unable to add chat`,
           description: gt`The composer is busy; try again once it is ready.`,
         });
         return;
@@ -4673,7 +4676,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
 
   // Escape can cancel without dragleave; clear highlights on bubbling dragend.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window dragend listener clears the drop highlight when a drag is cancelled without dragleave
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- window dragend listener clears the drop highlight when a drag is cancelled without dragleave
   useEffect(() => {
     if (!isDragOverComposer) return;
     const onWindowDragEnd = () => {
@@ -4718,13 +4721,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   // Question dismissal unmounts focused controls without firing blur.
   const activePendingUserInputRequestId = activePendingUserInput?.requestId ?? null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules the collapse check after a dismissed question unmounts focused controls without a blur
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- schedules the collapse check after a dismissed question unmounts focused controls without a blur
   useEffect(() => {
     if (activePendingUserInputRequestId !== null) return;
     scheduleComposerCollapseCheckStable();
   }, [activePendingUserInputRequestId, scheduleComposerCollapseCheckStable]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels pending blur and mobile expand animation frames when the composer unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- cancels pending blur and mobile expand animation frames when the composer unmounts
   useEffect(() => {
     return () => {
       if (composerBlurFrameRef.current !== null) {
@@ -4786,7 +4789,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           return { maxBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES, indirectRoute: null };
         }
         return fileStagingLimit === null
-          ? { error: gt`This server does not support file attachments.` }
+          ? { error: gt`This computer does not support file attachments.` }
           : { maxBytes: fileStagingLimit, indirectRoute: indirectUploadRoute };
       },
       attachLocalFilePathToThread: (threadRef, path) => {
@@ -5507,7 +5510,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
                       activeThread
-                        ? gt`Message ${{ title: activeThread.title }}`
+                        ? gt`Message ${{ title: shownThreadTitle(activeThread.title, m) }}`
                         : gt({ context: "noun, label of the message input" })`Message`
                     }
                     suggestionListId={composerSuggestionListId}
@@ -5551,7 +5554,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Type your answer`
                               : gt`Type your own answer, or leave this blank to use the selected option`
                           : projectSelectionRequired
-                            ? gt`Choose a project above to start a thread`
+                            ? gt`Choose a project above to start a chat`
                             : showProviderUnavailable
                               ? gt`Enable a provider on this computer to send a message`
                               : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))

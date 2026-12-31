@@ -1,5 +1,5 @@
-import { settleFormSave, startFormSave } from "@t3tools/client-runtime/environment-form";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
+import { settleFormSave, startFormSave } from "@meshrouter/client-runtime/environment-form";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
 import {
   buildTextGeneratorRows,
   hasTextGeneratorInput,
@@ -14,8 +14,8 @@ import {
   type TextGeneratorRow,
   textGeneratorView,
   toggleTextGeneratorEnvironment,
-} from "@t3tools/client-runtime/text-generators";
-import type { TextGeneratorConfig } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/text-generators";
+import type { TextGeneratorConfig } from "@meshrouter/contracts/settings";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -244,7 +244,7 @@ export function TextGeneratorSheet(props: {
           title={keyLabel}
           setting={{
             label: keyLabel,
-            description: keyNote ?? gt`Stored on the environment and never returned to the app.`,
+            description: keyNote ?? gt`Stored on the computer and never returned to the app.`,
             placeholder: undefined,
             secret: true,
             stored: storedKey,

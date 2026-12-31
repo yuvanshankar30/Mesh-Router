@@ -1,12 +1,12 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@t3tools/contracts/auth";
-import type { ProjectScript } from "@t3tools/contracts/project";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@meshrouter/contracts/auth";
+import type { ProjectScript } from "@meshrouter/contracts/project";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
-} from "@t3tools/shared/projectScripts";
+} from "@meshrouter/shared/projectScripts";
 import { useMessages } from "gt-react-native";
 
 import { uuidv4 } from "../../lib/uuid";

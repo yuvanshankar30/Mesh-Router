@@ -1,10 +1,10 @@
 import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
-} from "@t3tools/client-runtime/contract-labels";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/contract-labels";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@meshrouter/contracts/server";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {
@@ -126,7 +126,7 @@ export function runtimeModeDenial(
     return undefined;
   }
   return resolve(
-    msg`${{ organization: managedPolicy!.organization }} limits threads to ${{ mode: resolve(runtimeModeConfig[ceiling].label) }}.`,
+    msg`${{ organization: managedPolicy!.organization }} limits chats to ${{ mode: resolve(runtimeModeConfig[ceiling].label) }}.`,
   );
 }
 

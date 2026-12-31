@@ -6,8 +6,8 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
-import { CodexSettings } from "@t3tools/contracts/settings";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CodexSettings } from "@meshrouter/contracts/settings";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   CodexShadowHomeEntryConflictError,
   CodexShadowHomePathConflictError,
@@ -16,7 +16,7 @@ import {
   resolveCodexHomeLayout,
   withCodexSqliteHome,
 } from "./CodexHomeLayout.ts";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
 
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 
@@ -81,8 +81,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
     it.effect("uses the shared home for continuation and the shadow home for runtime", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-        const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+        const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+        const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
         const shadowHome = path.join(shadowRoot, "shadow");
 
         const layout = yield* resolveCodexHomeLayout(
@@ -109,8 +109,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
 
           yield* fileSystem.makeDirectory(path.join(sharedHome, "sessions"));
@@ -170,8 +170,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
           const sharedLock = path.join(sharedHome, ".sqlite-maintenance.lock");
           const shadowLock = path.join(shadowHome, ".sqlite-maintenance.lock");
@@ -200,8 +200,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
 
           yield* writeTextFile(path.join(sharedHome, "config.toml"), 'model = "gpt-5-codex"\n');
@@ -241,8 +241,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
 
           yield* writeTextFile(path.join(sharedHome, "state_5.sqlite"), "");
@@ -274,11 +274,13 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
               "provider-accounts/codex/3f2504e0-4f89-41d3-9a0c-0305e82c3301",
             ),
           };
-          const env = { T3CODE_CODEX_LAUNCH_ARGS: "--strict-config" };
-          expect(withCodexSqliteHome(added, env).T3CODE_CODEX_LAUNCH_ARGS).toBe(
+          const env = { MESHROUTER_CODEX_LAUNCH_ARGS: "--strict-config" };
+          expect(withCodexSqliteHome(added, env).MESHROUTER_CODEX_LAUNCH_ARGS).toBe(
             `-c "cli_auth_credentials_store=\\"file\\"" --strict-config`,
           );
-          expect(withCodexSqliteHome(layout, env).T3CODE_CODEX_LAUNCH_ARGS).toBe("--strict-config");
+          expect(withCodexSqliteHome(layout, env).MESHROUTER_CODEX_LAUNCH_ARGS).toBe(
+            "--strict-config",
+          );
         }),
     );
 
@@ -288,8 +290,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
 
           yield* fileSystem.makeDirectory(path.join(sharedHome, "log"));
@@ -330,7 +332,7 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
 
     it.effect("rejects shadow homes that point at the shared home", () =>
       Effect.gen(function* () {
-        const sharedHome = yield* makeTempDir("t3code-codex-shared-");
+        const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
         const layout = yield* resolveCodexHomeLayout(
           decodeCodexSettings({
             homePath: sharedHome,
@@ -356,8 +358,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
       () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
-          const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-          const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+          const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+          const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
           const shadowHome = path.join(shadowRoot, "shadow");
           yield* writeTextFile(path.join(sharedHome, "config.toml"), 'model = "gpt-5-codex"\n');
           yield* writeTextFile(path.join(shadowHome, "config.toml"), 'model = "local"\n');
@@ -392,8 +394,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-        const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+        const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+        const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
         const shadowHome = path.join(shadowRoot, "shadow");
         yield* fileSystem.makeDirectory(path.join(sharedHome, "sessions"));
 
@@ -422,8 +424,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const sharedHome = yield* makeTempDir("t3code-codex-shared-");
-        const shadowRoot = yield* makeTempDir("t3code-codex-shadow-root-");
+        const sharedHome = yield* makeTempDir("meshrouter-codex-shared-");
+        const shadowRoot = yield* makeTempDir("meshrouter-codex-shadow-root-");
         const shadowHome = path.join(shadowRoot, "shadow");
         yield* writeTextFile(path.join(sharedHome, "config.toml"), 'model = "gpt-5-codex"\n');
         yield* writeTextFile(path.join(sharedHome, "installation_id"), "shared\n");

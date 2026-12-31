@@ -1,11 +1,11 @@
 import type { ProcessExit } from "@muse-code/sdk";
-import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { ProviderSessionId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { OrchestrationV2ProviderThread } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import * as AdapterHarness from "@meshrouter/provider-testing/adapterHarness";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";

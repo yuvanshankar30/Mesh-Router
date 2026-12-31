@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isWildcardHost } from "@t3tools/shared/hostClassification";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isWildcardHost } from "@meshrouter/shared/hostClassification";
+import { isLoopbackHost } from "@meshrouter/shared/preview";
 import { msg, useMessages } from "gt-react";
 
 import { isElectron } from "~/env";
@@ -67,7 +67,7 @@ export function useOpenInSystemBrowser(
     const unreachable = () =>
       new Error(
         m(
-          msg`localhost:${{ port }} runs on another machine, and port forwarding isn't available for it right now.`,
+          msg`localhost:${{ port }} runs on another computer, and port forwarding isn't available for it right now.`,
         ),
       );
     if (!isElectron) {

@@ -2,12 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { WorkflowDefinitionProblem } from "@t3tools/contracts/workflow";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { OLD_WORKFLOW_GLOBAL } from "@meshrouter/contracts/legacyNames";
+import type { WorkflowDefinitionProblem } from "@meshrouter/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
 import { getMessages, T, useGT, Var } from "gt-react";
 import { FileCode2Icon, PlusIcon } from "lucide-react";
@@ -26,7 +27,7 @@ import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import newWorkflow from "./newWorkflow.js.template?raw";
+import newWorkflowTemplate from "./newWorkflow.js.template?raw";
 import {
   type DiskChange,
   diskChange,
@@ -34,6 +35,9 @@ import {
   staleAfterSave,
 } from "./WorkflowDefinitionEditor.logic";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
+
+// Computers from before know only this name for the object, so a new file starts with it.
+const NEW_WORKFLOW = newWorkflowTemplate.replace("__WORKFLOWS__", OLD_WORKFLOW_GLOBAL);
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
 const createEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
@@ -99,7 +103,7 @@ function Surface({
   draft,
   offline,
   onDelete,
-  onClose,
+  onDeleted,
   actions,
 }: {
   readonly environmentId: EnvironmentId;
@@ -115,8 +119,8 @@ function Surface({
   readonly offline: boolean;
   /** Take the file away, saying whether it went. Absent where that cannot be done. */
   readonly onDelete?: (() => Promise<boolean>) | undefined;
-  /** Leave the file for the list. */
-  readonly onClose: () => void;
+  /** Leave the deleted file for the list. */
+  readonly onDeleted: () => void;
   /** Where in the page's header the file's status and its actions go. */
   readonly actions: HTMLElement | null;
 }) {
@@ -152,7 +156,7 @@ function Surface({
   const released = useRef(false);
   // A delete answered after the user moved on (this editor is keyed by file) must not close what is open now.
   const mounted = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pending delete reply has to know whether this editor is still the one on screen
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a pending delete reply has to know whether this editor is still the one on screen
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -225,7 +229,7 @@ function Surface({
     setDeleting(false);
     if (!gone || !mounted.current) return;
     released.current = true;
-    onClose();
+    onDeleted();
   };
   // Leaving with an unsaved draft, by a link in the app or by closing the tab, asks first.
   useBlocker({
@@ -238,7 +242,7 @@ function Surface({
     enableBeforeUnload: () => dirty && !released.current,
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the editor draws markers itself and takes them only through its own method
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the editor draws markers itself and takes them only through its own method
   useEffect(() => {
     editorRef.current?.setMarkers(markersOf(problems));
   }, [problems]);
@@ -314,7 +318,7 @@ function Surface({
           title={
             written
               ? gt`Saved, but it does not run yet.`
-              : gt`Not saved. Nothing changed on the server.`
+              : gt`Not saved. Nothing changed on the computer.`
           }
           problems={problems}
         />
@@ -364,6 +368,7 @@ export default function WorkflowDefinitionEditor({
   file,
   away,
   onOpen,
+  onDeleted,
   actions,
 }: {
   readonly environmentId: EnvironmentId;
@@ -372,6 +377,8 @@ export default function WorkflowDefinitionEditor({
   /** The environment's name while it is not connected. */
   readonly away: string | null;
   readonly onOpen: (file: string | null) => void;
+  /** The open file is gone: shows the list in its place, so that Back does not open it as a new one. */
+  readonly onDeleted: () => void;
   readonly actions: HTMLElement | null;
 }) {
   const query = useEnvironmentQuery(
@@ -397,7 +404,7 @@ export default function WorkflowDefinitionEditor({
       return (
         <WorkflowsEmpty
           title={gt`${{ name: away }} is not connected`}
-          description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+          description={gt`Its workflows show again when it reconnects. Pick another computer to see its runs.`}
         />
       );
     }
@@ -468,7 +475,7 @@ export default function WorkflowDefinitionEditor({
             refused !== null
               ? refused.deleted
                 ? gt`Deleted, but what runs has not caught up yet.`
-                : gt`Not deleted. Nothing changed on the server.`
+                : gt`Not deleted. Nothing changed on the computer.`
               : gt`These files do not fit together. What ran before keeps running.`
           }
           problems={refused !== null ? refused.problems : problems}
@@ -491,10 +498,10 @@ export default function WorkflowDefinitionEditor({
             source={shown?.source ?? ""}
             revision={revision}
             onDisk={shown?.problems ?? []}
-            {...(shown === null ? { draft: newWorkflow } : {})}
+            {...(shown === null ? { draft: NEW_WORKFLOW } : {})}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
-            onClose={() => onOpen(null)}
+            onDeleted={onDeleted}
             actions={actions}
           />
         </DiffWorkerPoolProvider>

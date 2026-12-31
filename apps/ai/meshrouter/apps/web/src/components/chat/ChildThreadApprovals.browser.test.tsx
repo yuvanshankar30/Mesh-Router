@@ -1,5 +1,5 @@
-import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChildThreadApproval } from "@meshrouter/client-runtime/state/thread-requests";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -21,7 +21,7 @@ vi.mock("../../state/threads", () => ({
 
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 
-function setup() {
+function setup(title = "Compile task") {
   state.respond.mockReset();
   state.respond
     .mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("Child environment offline"))))
@@ -33,7 +33,7 @@ function setup() {
   state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
     {
       thread,
-      title: "Compile task",
+      title,
       approval: {
         requestId: RuntimeRequestId.make("approval"),
         requestKind: "command",
@@ -55,4 +55,15 @@ it("shows a failed decision and clears the error when the user retries", async (
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Child environment offline");
   await screen.getByRole("button", { name: "Approve", exact: true }).click();
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+});
+
+it("names a chat without a title as a new chat", async () => {
+  const thread = setup("New thread");
+  await using screen = await render(
+    <ChildThreadApprovals threadRef={thread} onOpenThread={() => {}} />,
+  );
+  await expect
+    .element(screen.getByRole("region", { name: "Approval from New chat" }))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
 });

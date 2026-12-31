@@ -1,11 +1,11 @@
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { type ProviderInstallState, ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { AntigravitySettings } from "@t3tools/contracts/settings";
-import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import { type ProviderInstallState, ProviderSetupError } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { AntigravitySettings } from "@meshrouter/contracts/settings";
+import { settingsSecretLiteral } from "@meshrouter/contracts/settingsSecretValue";
 import {
   createProviderVersionAdvisory,
   homebrewOwnershipFromCommandPath,
@@ -14,17 +14,17 @@ import {
   makeProviderMaintenanceCapabilities,
   normalizeCommandPath,
   type ProviderMaintenanceCapabilities,
-} from "@t3tools/provider-core/server/maintenanceResolver";
-import type { ProviderMaintenanceManagedAction } from "@t3tools/provider-core/server/maintenance";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/provider-core/server/maintenanceResolver";
+import type { ProviderMaintenanceManagedAction } from "@meshrouter/provider-core/server/maintenance";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   NodeRuntimeUnavailableError,
   nodeRuntimeUnavailableMessage,
   resolveNodeExecutable,
   resolveSelfInvocation,
-} from "@t3tools/shared/nodeRuntime";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+} from "@meshrouter/shared/nodeRuntime";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
 import * as Digest from "effect/crypto/Digest";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -45,14 +45,14 @@ import * as AcpErrors from "effect-acp/errors";
 import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
-} from "@t3tools/provider-core/server/lazyAdapter";
-import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+} from "@meshrouter/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
 import {
   antigravityExpandsSkillsConfigHome,
   antigravityModelOptions,
   AntigravityProviderCapabilities,
-  antigravityServesT3Code,
+  antigravityServesMeshRouter,
   antigravitySessionMode,
   isAntigravityTextGenerationAvailable,
   legacyAntigravityFamily,
@@ -76,14 +76,14 @@ import {
   type AntigravityAuthConfig,
 } from "../antigravityAuthSupport.ts";
 import type { AntigravityAcpRuntimeInput } from "../acp/AntigravityAcpSupport.ts";
-import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
+import type * as AcpSessionRuntime from "@meshrouter/provider-acp/server/AcpSessionRuntime";
+import type { ServerProviderDraft } from "@meshrouter/provider-core/server/snapshotProbe";
 import {
   removeAntigravitySessionFiles,
   retireAntigravityRuntimeTempDirs,
 } from "../acp/AntigravitySessionFiles.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import type { AntigravityAdapterRuntimeInput } from "../../orchestration-v2/Adapters/AntigravityAdapter.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import {
@@ -91,21 +91,22 @@ import {
   makeAntigravityProvider,
 } from "../AntigravityProvider.ts";
 import { makeAntigravityUsageProbe } from "../antigravityUsageLimits.ts";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
+import * as ProviderEventLoggers from "@meshrouter/provider-core/server/ProviderEventLoggers";
+import * as ModelCatalog from "@meshrouter/provider-core/server/ModelCatalog";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
+} from "@meshrouter/provider-core/server/driver";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
-import { DeferringFailedCheck } from "@t3tools/provider-core/server/managedProvider";
-import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
+} from "@meshrouter/provider-core/server/instanceEnvironment";
+import { DeferringFailedCheck } from "@meshrouter/provider-core/server/managedProvider";
+import { withInstanceIdentity } from "@meshrouter/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
+import { OLD_RUNTIME_MODES } from "@meshrouter/contracts/legacyNames";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
 const decodeSettings = Schema.decodeSync(AntigravitySettings);
@@ -312,7 +313,7 @@ function antigravityManagedMaintenanceCapabilities(
   };
 }
 
-// Route advisories by whichever runtime T3 resolves: standalone PATH `agy` updates via
+// Route advisories by whichever runtime MeshRouter resolves: standalone PATH `agy` updates via
 // `agy update`, other PATH installs stay manual-only, and managed installs use the installer.
 function withVersionAdvisory(input: {
   readonly snapshot: ServerProvider;
@@ -452,7 +453,7 @@ export const AntigravityDriver: ProviderDriver<
     );
     const profileDirectory = directories.profile;
     // Only a session reports whether agy offers Auto, so keep the last answer across restarts.
-    const runtimeModesPath = path.join(profileDirectory, "t3-runtime-modes.json");
+    const runtimeModesPath = path.join(profileDirectory, OLD_RUNTIME_MODES);
     const rememberedRuntimeModes = yield* fileSystem.readFileString(runtimeModesPath).pipe(
       Effect.map((contents) =>
         decodeRememberedRuntimeModes(contents).pipe(
@@ -728,7 +729,7 @@ export const AntigravityDriver: ProviderDriver<
         action,
       });
       if (refused) return refused;
-      if (!antigravityServesT3Code(version)) {
+      if (!antigravityServesMeshRouter(version)) {
         return new ProviderSetupError({
           instanceId,
           operation: "runtime",
@@ -829,7 +830,7 @@ export const AntigravityDriver: ProviderDriver<
       input: Pick<AntigravityAcpRuntimeInput, "onAuthorizationUrl">,
     ) {
       const cwd = yield* fileSystem
-        .makeTempDirectoryScoped({ prefix: "t3-antigravity-setup-" })
+        .makeTempDirectoryScoped({ prefix: "mesh-antigravity-setup-" })
         .pipe(
           Effect.mapError(
             (cause) =>
@@ -870,14 +871,14 @@ export const AntigravityDriver: ProviderDriver<
       };
     });
 
-    // The agy CLI ignores T3's browser helper during ACP `authenticate`, so Google sign-in runs its
+    // The agy CLI ignores MeshRouter's browser helper during ACP `authenticate`, so Google sign-in runs its
     // remote-friendly `--login`, which stores the sign-in where the ACP process reads it.
     const codeLogin = Effect.fn("AntigravityDriver.codeLogin")(function* (input: {
       readonly onAuthorizationUrl: (url: string) => Effect.Effect<void, AcpErrors.AcpError>;
     }) {
       if (auth.authMethod !== "oauth-personal") return undefined;
       const cwd = yield* fileSystem
-        .makeTempDirectoryScoped({ prefix: "t3-antigravity-login-" })
+        .makeTempDirectoryScoped({ prefix: "mesh-antigravity-login-" })
         .pipe(
           Effect.mapError(
             (cause) =>
@@ -1222,7 +1223,7 @@ export const AntigravityDriver: ProviderDriver<
       loadModule: () =>
         Promise.all([
           import("../../orchestration-v2/Adapters/AntigravityAdapter.ts"),
-          import("@t3tools/provider-acp/server/nativeLogging"),
+          import("@meshrouter/provider-acp/server/nativeLogging"),
         ]),
       create: Effect.fn("AntigravityDriver.createAdapter")(function* ([
         { makeAntigravityAdapter },

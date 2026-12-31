@@ -1,14 +1,17 @@
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import { useAtomValue } from "@effect/atom-react";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
-import type { AssetResource } from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { downloadWithRetry, readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { filePreviewDelimiter } from "@meshrouter/shared/delimitedPreview";
+import type { AssetResource } from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { formatAttachmentSize } from "@meshrouter/client-runtime/state/attachments";
+import {
+  downloadWithRetry,
+  readFilePreviewResponse,
+} from "@meshrouter/client-runtime/file-preview";
+import { settlePromise } from "@meshrouter/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import {
@@ -17,7 +20,7 @@ import {
   filePreviewKind,
   officePreviewKind,
   FILE_TEXT_PREVIEW_MAX_BYTES,
-} from "@t3tools/shared/filePreview";
+} from "@meshrouter/shared/filePreview";
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -41,7 +44,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { textDirection } from "~/textDirection";
 import ChatMarkdown from "~/components/ChatMarkdown";
-import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
+import { maskMarkdownFrontmatter } from "@meshrouter/shared/markdownFrontmatter";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { toastManager } from "~/components/ui/toast";
@@ -247,7 +250,7 @@ export function AttachmentFilePreview(props: {
   /** A large text's download is tried once more by itself, as `downloadWithRetry` does for others. */
   const retriedDownload = useRef(false);
   const reauthorize = useEffectEvent(() => refresh());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates a URL for the local file and revokes it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- creates a URL for the local file and revokes it on cleanup
   useEffect(() => {
     const file = props.file;
     if (!file) return;
@@ -279,7 +282,7 @@ export function AttachmentFilePreview(props: {
       (props.sizeBytes === 0 && (!resource || resource._tag === "attachment")));
   const needsText =
     kind === "text" || kind === "markdown" || kind === "mermaid" || (kind === "html" && !rendered);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the file's text from its URL or Blob stream and aborts the request on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- fetches the file's text from its URL or Blob stream and aborts the request on cleanup
   useEffect(() => {
     if (!needsText || streamsText || !url) return;
     const controller = new AbortController();
@@ -292,7 +295,7 @@ export function AttachmentFilePreview(props: {
         const target = await reauthorize();
         if (controller.signal.aborted) return;
         if (!target)
-          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
+          throw new Error(readMessages()(msg("Reconnect to the computer and try again.")));
         authorizedAt.current = Date.now();
         if (target !== url) {
           setRemoteUrl(target);
@@ -338,7 +341,7 @@ export function AttachmentFilePreview(props: {
         : loadedViewerUrl.current === url || ["image", "audio", "video"].includes(kind)),
   );
   const request = JSON.stringify([props.asset?.environmentId, resource, revision]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
   useEffect(() => {
     if (props.file) return;
     // Losing or regaining the connection changes `refresh`, not the file: what is open stays, and
@@ -357,7 +360,7 @@ export function AttachmentFilePreview(props: {
         if (cancelled) return;
         if (!next) {
           if (isOpen) return;
-          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
+          throw new Error(readMessages()(msg("Reconnect to the computer and try again.")));
         }
         authorizedAt.current = Date.now();
         openRequest.current = request;
@@ -390,7 +393,7 @@ export function AttachmentFilePreview(props: {
   const readFile = async () => {
     if (props.file) return props.file;
     const target = await prepareDownload();
-    if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
+    if (!target) throw new Error(gt`Reconnect to the computer and try again.`);
     const response = await fetch(target);
     if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
     return response.blob();

@@ -1,8 +1,8 @@
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/runtime";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import { useGT, useMessages } from "gt-react";
 import { ArchiveIcon } from "lucide-react";
 
@@ -68,20 +68,18 @@ export function useCommandPaletteArchivedThreads(input: { readonly open: boolean
         : {
             kind: "submenu",
             value: "action:archived-threads",
-            title: gt`Archived threads`,
+            title: gt`Archived chats`,
             searchTerms: ["archived threads", "archive", "unarchive", "restore"],
             icon: <ArchiveIcon className={ITEM_ICON_CLASS} />,
             addonIcon: <ArchiveIcon className={ADDON_ICON_CLASS} />,
             groups: [{ value: ARCHIVED_THREADS_GROUP, label: "", items: [] }],
           },
     groups:
-      items.length > 0
-        ? [{ value: ARCHIVED_THREADS_GROUP, label: gt`Archived threads`, items }]
-        : [],
+      items.length > 0 ? [{ value: ARCHIVED_THREADS_GROUP, label: gt`Archived chats`, items }] : [],
     emptyStateMessage: isLoading
-      ? gt`Loading archived threads…`
+      ? gt`Loading archived chats…`
       : error
-        ? gt`Couldn't load archived threads.`
-        : gt`No archived threads.`,
+        ? gt`Couldn't load archived chats.`
+        : gt`No archived chats.`,
   };
 }

@@ -1,8 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   readHostCredentialSettings,
   sourceControlClients,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 import { ExternalLinkIcon, InfoIcon } from "lucide-react";
 import { T, Var } from "gt-react";
 

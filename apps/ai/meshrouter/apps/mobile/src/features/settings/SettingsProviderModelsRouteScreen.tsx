@@ -3,12 +3,12 @@ import {
   type CustomModelMode,
   supportsCustomModels,
   withCustomModels,
-} from "@t3tools/client-runtime/custom-model-editor";
+} from "@meshrouter/client-runtime/custom-model-editor";
 import {
   classifyProviderEnvironmentAccess,
   providerEnvironmentUnavailableText,
   resolveRemoteOperateAccess,
-} from "@t3tools/client-runtime/provider-instance-settings";
+} from "@meshrouter/client-runtime/provider-instance-settings";
 import {
   favoriteModelPatch,
   forgetModelPatch,
@@ -19,9 +19,9 @@ import {
   orderModelsPatch,
   providerModelCounts,
   providerModelsNote,
-} from "@t3tools/client-runtime/provider-models";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/client-runtime/provider-models";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type { StaticScreenProps } from "@react-navigation/native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
@@ -81,7 +81,7 @@ export function SettingsProviderModelsRouteScreen({
     environment === undefined || access === null
       ? {
           title: gt`Device unavailable`,
-          description: gt`This environment is no longer saved on this device.`,
+          description: gt`This computer is no longer saved on this device.`,
           error: null,
         }
       : access.kind === "editable" || access.kind === "read-only"

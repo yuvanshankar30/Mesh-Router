@@ -1,14 +1,14 @@
-import { type EnvironmentShellSummary } from "@t3tools/client-runtime/state/shell";
+import { type EnvironmentShellSummary } from "@meshrouter/client-runtime/state/shell";
 import {
   BearerConnectionProfile,
   BearerConnectionTarget,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/connection";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
 import { projectWorkspaceState } from "./workspaceModel";
-import { projectEnvironmentConnectionSummary as projectWorkspaceEnvironment } from "@t3tools/client-runtime/state/presentation";
+import { projectEnvironmentConnectionSummary as projectWorkspaceEnvironment } from "@meshrouter/client-runtime/state/presentation";
 import type { EnvironmentPresentation } from "./environments";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
@@ -19,21 +19,21 @@ function environment(
   const connectionId = `bearer:${ENVIRONMENT_ID}`;
   return {
     environmentId: ENVIRONMENT_ID,
-    label: "Julius's MacBook Pro",
+    label: "Jordan's MacBook Pro",
     displayUrl: "https://environment.example.test",
     relayManaged: false,
     pinned: false,
     entry: {
       target: new BearerConnectionTarget({
         environmentId: ENVIRONMENT_ID,
-        label: "Julius's MacBook Pro",
+        label: "Jordan's MacBook Pro",
         connectionId,
       }),
       profile: Option.some(
         new BearerConnectionProfile({
           connectionId,
           environmentId: ENVIRONMENT_ID,
-          label: "Julius's MacBook Pro",
+          label: "Jordan's MacBook Pro",
           httpBaseUrl: "https://environment.example.test",
           wsBaseUrl: "wss://environment.example.test",
         }),

@@ -1,7 +1,7 @@
-import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { OrchestrationV2ProviderCapabilities } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { ProviderSetupError } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,8 +11,8 @@ import * as Scope from "effect/Scope";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import { brokenRuntimeError } from "../provider/providerCompatibility.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import { ProviderAdapterDriverCreateError } from "@t3tools/provider-core/server/adapterDriver";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { ProviderAdapterDriverCreateError } from "@meshrouter/provider-core/server/adapterDriver";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 
 const isProviderSetupError = Schema.is(ProviderSetupError);
 
@@ -61,7 +61,7 @@ export interface ProviderAdapterRegistryV2Shape {
 export class ProviderAdapterRegistryV2 extends Context.Service<
   ProviderAdapterRegistryV2,
   ProviderAdapterRegistryV2Shape
->()("t3/orchestration-v2/ProviderAdapterRegistry/ProviderAdapterRegistryV2") {}
+>()("meshrouter/orchestration-v2/ProviderAdapterRegistry/ProviderAdapterRegistryV2") {}
 
 export const layerFromProviderInstanceRegistry: Layer.Layer<
   ProviderAdapterRegistryV2,

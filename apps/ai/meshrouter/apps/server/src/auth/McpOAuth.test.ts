@@ -4,9 +4,9 @@ import {
   AuthStandardClientScopes,
   MCP_PEER_LINK_SOFTWARE_ID,
   type AuthCreatePairingCredentialInput,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@meshrouter/contracts/environmentHttp";
 import { expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -38,7 +38,7 @@ class AuthTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.auth)
   .add(EnvironmentHttpApi.groups.mcpOAuth) {}
 
-const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-oauth-test-" });
+const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "mesh-mcp-oauth-test-" });
 const layerEnvironmentAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ManagedPolicy.layerTest()),
   Layer.provide(Sqlite.layerMemory),
@@ -760,7 +760,7 @@ it.effect(
       hosted.searchParams.delete("environment");
       expect(hosted.searchParams.toString()).toBe(onTunnel.query);
 
-      const elsewhere = yield* handoff("other.t3coderelay.com");
+      const elsewhere = yield* handoff("other.meshrouterrelay.com");
       expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);
       const peerLink = yield* handoff("box.example.ts.net", true);
       expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);
@@ -837,7 +837,7 @@ it.effect("one-click approves only access the browser session holds the scopes f
       );
       expect(new URL(readOnly.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
-      // The hosted app approves with the owner's T3 Connect session, which sends no cookie.
+      // The hosted app approves with the owner's MeshRouter Connect session, which sends no cookie.
       const connect = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
       const connectDetails = yield* details(connect);
       expect(connectDetails.oneClickAccess).toContain("full-access");
@@ -909,7 +909,7 @@ it("matches loopback redirects on everything but the port, and https redirects e
 });
 
 it.effect(
-  "gives outside clients thread links that do not need T3 Connect when a policy turns it off",
+  "gives outside clients thread links that do not need MeshRouter Connect when a policy turns it off",
   () => {
     const layerPolicy = ManagedPolicy.layerTest({
       schemaVersion: 1,

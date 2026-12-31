@@ -1,9 +1,9 @@
 import * as ProviderRegistry from "../ProviderRegistry.ts";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@meshrouter/provider-core/server/maintenanceResolver";
 
 const makeProviderRegistryMock = (
   providers: ReadonlyArray<ServerProvider> = [],
@@ -11,6 +11,7 @@ const makeProviderRegistryMock = (
   getProviders: Effect.succeed(providers),
   refresh: () => Effect.succeed(providers),
   refreshInstance: () => Effect.succeed(providers),
+  rescanInstance: () => Effect.void,
   reloadSecretsAndRefresh: () => Effect.succeed(providers),
   rebuildMissingAndRefresh: Effect.succeed(providers),
   applySecretAndRefresh: () => Effect.succeed(providers),

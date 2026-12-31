@@ -25,7 +25,7 @@ export function StatusPill(
     >
       <Text
         className={cn(
-          "font-t3-bold",
+          "font-mesh-medium",
           size === "compact" ? "text-2xs" : "text-xs",
           props.textClassName,
         )}

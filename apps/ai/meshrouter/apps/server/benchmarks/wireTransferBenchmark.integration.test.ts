@@ -4,7 +4,7 @@ import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationReadScope } from "@meshrouter/contracts/auth";
 import {
   AuthSessionId,
   CheckpointId,
@@ -21,12 +21,12 @@ import {
   ThreadId,
   TurnItemId,
   type IsoDateTime,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/environment";
 import {
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
@@ -34,13 +34,13 @@ import {
   type EnvironmentOrchestrationShellSnapshotQuery,
   type EnvironmentOrchestrationThreadBoundedSnapshotQuery,
   type EnvironmentOrchestrationThreadHistoryQuery,
-} from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/environmentHttp";
 import type {
   VcsStatusLocalResult,
   VcsStatusRemoteResult,
   VcsStatusStreamEvent,
-} from "@t3tools/contracts/git";
-import type { ModelCapabilities } from "@t3tools/contracts/model";
+} from "@meshrouter/contracts/git";
+import type { ModelCapabilities } from "@meshrouter/contracts/model";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ShellHttpSnapshot,
@@ -52,32 +52,35 @@ import {
   type OrchestrationV2SubscribeShellInput,
   type OrchestrationV2SubscribeThreadInput,
   type OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProjectEntry } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { PullRequestDiffResult, type PullRequestDiffInput } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProjectEntry } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import {
+  PullRequestDiffResult,
+  type PullRequestDiffInput,
+} from "@meshrouter/contracts/pullRequest";
 import type {
   ResourceMonitorProcessSample,
   ResourceMonitorSnapshotEvent,
-} from "@t3tools/contracts/resourceTelemetry";
-import type { ReviewDiffPreviewResult } from "@t3tools/contracts/review";
-import { WS_METHODS, type WsSubscribeServerConfigRpc } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/resourceTelemetry";
+import type { ReviewDiffPreviewResult } from "@meshrouter/contracts/review";
+import { WS_METHODS, type WsSubscribeServerConfigRpc } from "@meshrouter/contracts/rpc";
 import {
   expandCompactServerConfig,
   serverConfigSnapshotDigest,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent,
   type ServerProvider,
-} from "@t3tools/contracts/server";
-import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@t3tools/contracts/settings";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import type { TerminalAttachStreamEvent } from "@t3tools/contracts/terminal";
+} from "@meshrouter/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@meshrouter/contracts/settings";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import type { TerminalAttachStreamEvent } from "@meshrouter/contracts/terminal";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
-import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+} from "@meshrouter/shared/keybindings";
+import * as PtyAdapter from "@meshrouter/shared/PtyAdapter";
+import { SpawnExecutableResolution } from "@meshrouter/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -247,7 +250,7 @@ const FOLDED_THREAD_ID = ThreadId.make("bench-folded-thread");
 const RUNNING_THREAD_ID = ThreadId.make("bench-running-thread");
 const STREAM_THREAD_ID = ThreadId.make("bench-stream-thread");
 const TERMINAL_THREAD_ID = ThreadId.make("bench-terminal-thread");
-const BENCH_WORKSPACE_ROOT = "/workspace/t3code-bench";
+const BENCH_WORKSPACE_ROOT = "/workspace/meshrouter-bench";
 const FIXED_ISO: IsoDateTime = "2026-06-01T12:00:00.000Z";
 const FIXED_TIME = DateTime.makeUnsafe("2026-06-01T12:00:00.000Z");
 const REFRESHED_ISO_A: IsoDateTime = "2026-06-01T12:01:00.000Z";
@@ -745,7 +748,7 @@ const VCS_REMOTE_STATUS: VcsStatusRemoteResult = {
   pr: {
     number: 48500,
     title: "perf(wire): benchmark bidirectional RX+TX transfer across real handlers",
-    url: "https://github.com/pingdotgg/t3code/pull/48500",
+    url: "https://github.com/acme/meshrouter/pull/48500",
     baseRef: "main",
     headRef: "feat/wire-transfer-benchmarks",
     state: "open",
@@ -905,7 +908,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: `t3-wire-bench-${mode}-` });
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: `mesh-wire-bench-${mode}-` });
       const terminalCwd = path.join(tempDir, "workspace");
       const terminalLogsDir = path.join(tempDir, "terminal-logs");
       yield* fs.makeDirectory(terminalCwd, { recursive: true });
@@ -1059,7 +1062,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         payload: {
           environment: lifecycleEnvironment,
           cwd: BENCH_WORKSPACE_ROOT,
-          projectName: "t3code",
+          projectName: "meshrouter",
           bootstrapStatus: "complete",
           bootstrapProjectId: BENCH_PROJECT_ID,
           bootstrapThreadId: STREAM_THREAD_ID,
@@ -2299,7 +2302,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       // Real PullRequestHttp.layer POST /api/pull-requests/diff.
       const prDiffPayload: PullRequestDiffInput = {
         projectId: BENCH_PROJECT_ID,
-        repository: "pingdotgg/t3code",
+        repository: "acme/meshrouter",
         number: 48500,
       };
       const prDiffHttp = yield* measureHttpPost({
@@ -2402,8 +2405,8 @@ it.live("enforces bidirectional RX+TX wire transfer benchmarks across real serve
 
     const fs = yield* FileSystem.FileSystem;
     const outputPaths = yield* Config.all({
-      report: Config.String("T3CODE_WIRE_BENCHMARK_REPORT_PATH").pipe(Config.withDefault("")),
-      result: Config.String("T3CODE_WIRE_BENCHMARK_RESULT_PATH").pipe(Config.withDefault("")),
+      report: Config.String("MESHROUTER_WIRE_BENCHMARK_REPORT_PATH").pipe(Config.withDefault("")),
+      result: Config.String("MESHROUTER_WIRE_BENCHMARK_RESULT_PATH").pipe(Config.withDefault("")),
     });
     if (outputPaths.report !== "") {
       yield* fs.writeFileString(outputPaths.report, markdown);

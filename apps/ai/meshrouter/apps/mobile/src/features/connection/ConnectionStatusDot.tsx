@@ -1,5 +1,9 @@
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
 import { View } from "react-native";
 
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+
+import { statusDotAccessibilityProps } from "../../lib/accessibility";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { themeColorWithAlpha, type MobileThemeVariables } from "../../lib/mobileTheme";
@@ -9,7 +13,6 @@ export type ConnectionStatusDotState = RemoteClientConnectionState;
 function statusDotTone(
   state: ConnectionStatusDotState,
   theme: MobileThemeVariables,
-  dark: boolean,
 ): {
   readonly dotColor: string;
   readonly haloColor: string;
@@ -23,8 +26,8 @@ function statusDotTone(
       };
     case "connected":
       return {
-        dotColor: dark ? "#34d399" : "#059669",
-        haloColor: themeColorWithAlpha(dark ? "#34d399" : "#059669", 0.48),
+        dotColor: theme["--color-status-online"],
+        haloColor: themeColorWithAlpha(theme["--color-status-online"], 0.48),
       };
     case "connecting":
     case "reconnecting":
@@ -45,15 +48,18 @@ export function ConnectionStatusDot(props: {
   readonly state: ConnectionStatusDotState;
   readonly pulse: boolean;
   readonly size?: number;
+  readonly accessibilityLabel?: string;
 }) {
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
-  const tone = statusDotTone(props.state, themeVariables, themeAppearance === "dark");
+  const { themeVariables } = useAppearancePreferences();
+  const tone = statusDotTone(props.state, themeVariables);
   const dotSize = props.size ?? 10;
   const haloSize = dotSize + 4;
   const containerSize = haloSize + 4;
+  const a11yProps = statusDotAccessibilityProps(props.accessibilityLabel);
 
   return (
     <View
+      {...a11yProps}
       style={{
         width: containerSize,
         height: containerSize,
@@ -82,6 +88,33 @@ export function ConnectionStatusDot(props: {
           backgroundColor: tone.dotColor,
         }}
       />
+    </View>
+  );
+}
+
+/** A computer's own icon with its connection dot on the corner; muted and bare while away. */
+export function EnvironmentConnectionIcon(props: {
+  readonly kind: EnvironmentMachineKind;
+  readonly state: ConnectionStatusDotState;
+}) {
+  const { state } = props;
+  const away = state === "offline" || state === "available" || state === "unsupported";
+  return (
+    <View className="size-[24px] items-center justify-center">
+      <EnvironmentMachineSymbol
+        kind={props.kind}
+        size={24}
+        tintColorClassName={state === "connected" ? "accent-foreground" : "accent-icon-muted"}
+      />
+      {away ? null : (
+        <View className="absolute top-[-0.5px] right-[-2.5px]">
+          <ConnectionStatusDot
+            state={state}
+            pulse={state === "connecting" || state === "reconnecting"}
+            size={6}
+          />
+        </View>
+      )}
     </View>
   );
 }

@@ -6,14 +6,15 @@ struct KeyboardButton: Equatable {
     var action: KeyboardAction
 }
 
-/// What stands in the zone beside or instead of Dictate.
+/// A message with its buttons.
 struct KeyboardNotice: Equatable {
+    /// Only said to VoiceOver: the bar shows it as Insert last.
     static let waiting = "Your last text is waiting."
 
     var text: String
     /// The main one last.
     var buttons: [KeyboardButton]
-    /// A note under Dictate. Otherwise a card in its place: Dictate can't work, or would delete the kept recording.
+    /// A line in the bar. Otherwise a card over the keys.
     var isNote = false
 }
 
@@ -48,6 +49,7 @@ extension KeyboardMessage {
         case .plainWords(.cleanupLimit): "Plain words used: Groq’s limit is reached."
         case .plainWords(.cleanupFailed): "Plain words used: clean-up didn’t work."
         case .plainWords(.cleanupOffline): "Plain words used: no internet."
+        case .nothingToWrite: "Nothing to write."
         case .cutOff(let seconds): "You were cut off at \(Self.clock(seconds))."
         case .microphone(.oldSystem): "This needs iOS 26. Dictate in the MeshRouter app, then tap Insert last."
         case .microphone(.noSound): "The mic didn’t start. Dictate in the MeshRouter app, then tap Insert last."
@@ -130,7 +132,7 @@ extension KeyboardModel {
         case .microphone(.noSound): return last + [again]
         case .microphone(.oldSystem), .microphone(.lockdownMode), .problem(.keyboardTooSmall): return last
         // Only the settings help here, and the next opening looks again.
-        case nil, .needsFullAccess, .problem(.noKey), .problem(.modelMissing),
+        case nil, .nothingToWrite, .needsFullAccess, .problem(.noKey), .problem(.modelMissing),
              .problem(.languageNotOnPhone): return []
         // Without a button the card would be a dead end.
         default: return [again]
@@ -138,22 +140,57 @@ extension KeyboardModel {
     }
 
     var notice: KeyboardNotice? {
-        guard state.phase == .idle else { return nil }
-        guard let messageText else {
-            return state.canInsertLast
-                ? KeyboardNotice(text: KeyboardNotice.waiting, buttons: [Self.insertLast], isNote: true) : nil
-        }
-        if case .plainWords = state.message {
+        guard state.phase == .idle, let messageText else { return nil }
+        switch state.message {
+        case .plainWords, .nothingToWrite:
             return KeyboardNotice(text: messageText, buttons: buttons, isNote: true)
+        default:
+            return KeyboardNotice(text: messageText, buttons: buttons)
         }
-        return KeyboardNotice(text: messageText, buttons: buttons)
     }
 
-    /// A text waits behind a card that doesn't offer it. Writing the kept recording would replace that text,
-    /// so Insert last then stands in the bar.
+    /// A text waits, and no open card offers it.
     var barOffersLast: Bool {
-        guard let notice, state.canInsertLast else { return false }
-        return !notice.buttons.contains(Self.insertLast)
+        state.phase == .idle && state.canInsertLast
+            && !(isVoiceOpen && notice?.buttons.contains(Self.insertLast) == true)
+    }
+}
+
+extension KeyboardState {
+    /// Why `tone` can't be chosen, or nil when it works. Apple Intelligence helps only where speech stays on the
+    /// iPhone, and without a key that is where any tone works.
+    func whyOff(_ tone: Tone) -> String? {
+        if tones.contains(tone) { return nil }
+        guard !tones.isEmpty, [.casual, .short].contains(tone) else { return "Needs a Groq key" }
+        return switch toneObstacle {
+        case .stopped: "Off for a day: iOS stopped it twice"
+        case .language(let name): "Needs a Groq key in \(name)"
+        case .noModel, nil: "Needs a Groq key or Apple Intelligence"
+        }
+    }
+
+    /// Why the saved tone isn't used now.
+    var toneNote: String? {
+        guard let why = whyOff(tone) else { return nil }
+        if tone == .own { return "\(tone.title) need a Groq key" }
+        return "\(tone.title) \(why.hasPrefix("Off") ? "is " : "")\(why.prefix(1).lowercased())\(why.dropFirst())"
+    }
+
+    /// Under the six tones, when some don't work.
+    var tonesNote: String? {
+        if tones.isEmpty { return "Tones need a Groq key." }
+        if tones.contains(.own) { return nil }
+        let needs = if tones.contains(.casual) { "My own instructions need a Groq key." } else {
+            switch toneObstacle {
+            case .stopped:
+                "Casual and Short are off for a day: iOS stopped Apple’s model twice. A Groq key turns on all tones."
+            case .language(let name): "In \(name), Casual and Short need a Groq key. So do My own instructions."
+            case .noModel, nil:
+                "Casual and Short need a Groq key or Apple Intelligence, My own instructions a Groq key."
+            }
+        }
+        if toneInUse == tone { return needs }
+        return "\(needs) Until then, \(tone.title) \(tone == .own ? "write" : "writes") like Clean."
     }
 }
 

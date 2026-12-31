@@ -1,11 +1,11 @@
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { parseNewThreadLink } from "@meshrouter/client-runtime/prompt-links";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
   promptLinkDeepLink,
   promptLinkRepositoryName,
-} from "@t3tools/shared/promptLinks";
-import { parseThreadLinkPrompt } from "@t3tools/shared/promptLinksCopy";
+} from "@meshrouter/shared/promptLinks";
+import { parseThreadLinkPrompt } from "@meshrouter/shared/promptLinksCopy";
 import { useRouter } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -23,15 +23,16 @@ import { useRawLocationHref } from "./useRawLocationSearch";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const OPENER_STORAGE_KEY = "t3code:prompt-link-opener";
+const OPENER_STORAGE_KEY = `${OLD_KEY}:prompt-link-opener` as const;
 const Opener = Schema.NullOr(Schema.Literals(["app", "browser"]));
 type Opener = typeof Opener.Type;
 
 // A reload, a tab the browser discarded, and Back all return to the same history entry, while
 // following the link again creates a new one. Only the new visit should launch the app.
 const launchedStorageKey = (historyEntryKey: string) =>
-  `t3code:prompt-link-launched:${historyEntryKey}`;
+  `${OLD_KEY}:prompt-link-launched:${historyEntryKey}`;
 
 function wasLaunched(historyEntryKey: string | undefined): boolean {
   if (!historyEntryKey) return false;
@@ -74,9 +75,9 @@ function summarize(
       value:
         prompt.value === null
           ? {
-              title: resolve(msg("Open this thread")),
+              title: resolve(msg("Open this chat")),
               description: resolve(
-                msg("It opens in MeshRouter if you're connected to the machine it runs on."),
+                msg("It opens in MeshRouter if you're connected to the computer it runs on."),
               ),
               prompt: null,
               details: [],
@@ -84,7 +85,7 @@ function summarize(
           : {
               ...PROMPT_HEADER,
               prompt: prompt.value,
-              details: [resolve(msg("Opens one of your threads."))],
+              details: [resolve(msg("Opens one of your chats."))],
             },
     };
   }
@@ -178,7 +179,7 @@ function HostedPromptLinkLanding({
   const onPhone = /android|iphone|ipad/i.test(navigator.userAgent);
   const autoOpenedRef = useRef(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- redirects window.location to the app deep link once when the user chose to always open in the app
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- redirects window.location to the app deep link once when the user chose to always open in the app
   useEffect(() => {
     if (!openOnLoad || !summary.ok || autoOpenedRef.current) return;
     autoOpenedRef.current = true;

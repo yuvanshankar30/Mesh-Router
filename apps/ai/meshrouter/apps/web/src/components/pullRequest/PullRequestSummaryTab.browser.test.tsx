@@ -1,7 +1,7 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
-import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDetailView } from "@meshrouter/contracts/pullRequest";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@meshrouter/contracts/settings";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

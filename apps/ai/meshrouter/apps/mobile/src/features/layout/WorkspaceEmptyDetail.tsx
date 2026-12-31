@@ -8,7 +8,6 @@ import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-tabs-state";
-import { isGateApp } from "../../gate/isGateApp";
 
 export function WorkspaceEmptyDetail(props: {
   readonly tab?: WorkspaceTab | "settings";
@@ -30,15 +29,15 @@ export function WorkspaceEmptyDetail(props: {
             : "flex-1 items-center justify-center bg-screen px-10"
         }
       >
-        {props.onAddConnection && !isGateApp ? (
+        {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
-              title={gt`No environments connected`}
-              detail={gt`Add an environment to load projects and start coding sessions.`}
+              title={gt`No computers connected`}
+              detail={gt`Add a computer to load projects and start coding chats.`}
               variant="plain"
               action={
                 <FloatingActionButton
-                  label={gt`Add environment`}
+                  label={gt`Add computer`}
                   icon="plus"
                   variant="extended"
                   tone="primary"
@@ -55,14 +54,14 @@ export function WorkspaceEmptyDetail(props: {
               tintColorClassName="accent-icon-subtle"
               type="hierarchical"
             />
-            <Text className="text-center text-xl font-t3-bold">
+            <Text className="text-center text-xl font-mesh-medium">
               {settings
                 ? gt`Select a setting`
                 : pullRequests
                   ? gt`Select a pull request`
                   : issues
                     ? gt`Select an issue`
-                    : gt`Select a thread`}
+                    : gt`Select a chat`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
@@ -72,8 +71,8 @@ export function WorkspaceEmptyDetail(props: {
                   : issues
                     ? gt`Choose an issue from the sidebar to read it.`
                     : Platform.OS === "android"
-                      ? gt`Choose a thread from the sidebar or start a new thread.`
-                      : gt`Choose a thread from the sidebar or start a new task.`}
+                      ? gt`Choose a chat from the sidebar or start a new chat.`
+                      : gt`Choose a chat from the sidebar or start a new task.`}
             </Text>
             {props.onStartNewTask && !pullRequests && !issues && !settings ? (
               Platform.OS === "android" ? (
@@ -84,8 +83,8 @@ export function WorkspaceEmptyDetail(props: {
                   className="mt-2 flex-row items-center gap-2 rounded-full bg-primary px-5 py-3 active:opacity-70"
                   onPress={props.onStartNewTask}
                 >
-                  <Text className="text-base font-t3-bold text-primary-foreground">
-                    <T>New thread</T>
+                  <Text className="text-base font-mesh-medium text-primary-foreground">
+                    <T>New chat</T>
                   </Text>
                 </Pressable>
               )

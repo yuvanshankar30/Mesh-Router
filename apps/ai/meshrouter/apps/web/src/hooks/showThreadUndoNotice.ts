@@ -1,9 +1,9 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { getMessages, mSource, msg, plural, part, type Msg } from "gt-react";
 import { create } from "zustand";
 
@@ -13,7 +13,7 @@ import { shortcutLabelForCommand } from "../keybindings";
 import { announce, cancelAnnouncement } from "../lib/announce";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import * as ThreadUndo from "@meshrouter/client-runtime/state/thread-undo";
 
 type UndoResult =
   | AtomCommandResult<unknown, unknown>
@@ -40,32 +40,32 @@ const SUMMARY = {
     msg`Settled ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Snoozed: ({ count }: { count: number }) =>
     msg`Snoozed ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Unpinned: ({ count }: { count: number }) =>
     msg`Unpinned ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Archived: ({ count }: { count: number }) =>
     msg`Archived ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Discarded: ({ count }: { count: number }) =>
@@ -83,32 +83,32 @@ const UNDONE = {
     msg`Undid settle of ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Snoozed: ({ count }: { count: number }) =>
     msg`Undid snooze of ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Unpinned: ({ count }: { count: number }) =>
     msg`Undid unpin of ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Archived: ({ count }: { count: number }) =>
     msg`Undid archive of ${plural(
       { count },
       {
-        one: part`${{ count }} thread`,
-        other: part`${{ count }} threads`,
+        one: part`${{ count }} chat`,
+        other: part`${{ count }} chats`,
       },
     )}`,
   Discarded: ({ count }: { count: number }) =>

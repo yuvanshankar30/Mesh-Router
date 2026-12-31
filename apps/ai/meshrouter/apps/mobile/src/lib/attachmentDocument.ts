@@ -5,21 +5,24 @@ import {
   messageFromError,
   translatableMessage,
   translatableError,
-} from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/errors";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { msg, useMessages } from "gt-react-native";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
-import type { AssetResource } from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { downloadWithRetry, readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@meshrouter/shared/delimitedPreview";
+import type { AssetResource } from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import {
+  downloadWithRetry,
+  readFilePreviewResponse,
+} from "@meshrouter/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,
   filePreviewKind,
   FILE_TEXT_PREVIEW_MAX_BYTES,
-} from "@t3tools/shared/filePreview";
+} from "@meshrouter/shared/filePreview";
 import { fetch } from "expo/fetch";
 import { File } from "expo-file-system";
 import * as Effect from "effect/Effect";
@@ -70,7 +73,7 @@ async function readAttachmentText(
       key.environmentId === null
         ? null
         : await refreshAssetUrl(key.environmentId, key.resource, signal).catch(() => null);
-    if (!refreshed) throw translatableError(msg("Reconnect to this environment and try again."));
+    if (!refreshed) throw translatableError(msg("Reconnect to this computer and try again."));
     target = refreshed;
   }
   const response = await fetch(target, {
@@ -138,7 +141,7 @@ export function useAttachmentDocument(input: {
       : filePreviewKind(input, { richDocuments: false });
   const delimiter = filePreviewDelimiter(input);
   const shareController = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight attachment share download when the component unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- aborts the in-flight attachment share download when the component unmounts
   useEffect(() => () => shareController.current?.abort(), []);
   const resource = {
     _tag: "attachment" as const,

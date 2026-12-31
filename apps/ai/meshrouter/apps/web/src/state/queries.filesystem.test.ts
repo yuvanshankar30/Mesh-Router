@@ -1,5 +1,5 @@
-import { AuthFilesystemReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -129,7 +129,7 @@ it("shows content-search denial before typing and never issues an unauthorized r
       canReadFiles: false,
       isCheckingAccess: false,
       matches: [],
-      error: "This connection cannot search host files.",
+      error: "This connection cannot search files on the computer.",
       isPending: false,
     });
   }
@@ -152,7 +152,7 @@ it("keeps confirmed content access during revalidation and drops results when it
   expect(result).toMatchObject({
     canReadFiles: false,
     matches: [],
-    error: "This connection cannot search host files.",
+    error: "This connection cannot search files on the computer.",
     isPending: false,
   });
   expect(state.contentRequests).not.toHaveBeenCalled();

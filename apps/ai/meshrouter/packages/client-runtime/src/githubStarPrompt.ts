@@ -1,17 +1,18 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   MESHROUTER_REPOSITORY,
   MESHROUTER_REPOSITORY_URL,
-} from "@t3tools/contracts/meshrouterLinks";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/meshrouterLinks";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 // The GitHub star prompt's rules, shared by every client: when to ask, what counts as a
 // dismissal, and which servers still need one written.
 
 export const GITHUB_STAR_PROMPT_URL = MESHROUTER_REPOSITORY_URL;
 // Separate keys so a count written by another tab can never undo a dismissal.
-export const GITHUB_STAR_PROMPT_SENT_KEY = "t3code:github-star-prompt:sent";
-export const GITHUB_STAR_PROMPT_DISMISSED_KEY = "t3code:github-star-prompt:dismissed";
+export const GITHUB_STAR_PROMPT_SENT_KEY = `${OLD_KEY}:github-star-prompt:sent` as const;
+export const GITHUB_STAR_PROMPT_DISMISSED_KEY = `${OLD_KEY}:github-star-prompt:dismissed` as const;
 /** How long the focused page must go without input before asking. */
 export const GITHUB_STAR_PROMPT_IDLE_MS = 30_000;
 const PROMPTS_BEFORE_ASKING = 5;

@@ -29,7 +29,7 @@ export function SettingsAppearanceRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
@@ -48,7 +48,7 @@ export function SettingsAppearanceRouteScreen() {
             value={showUsed === true}
             onValueChange={(value) => void savePreferences({ usageLimitsShowUsed: value })}
           />
-          <SettingsRow icon="text.alignleft" label={gt`Thread rows`} target="SettingsThreadRows" />
+          <SettingsRow icon="text.alignleft" label={gt`Chat rows`} target="SettingsThreadRows" />
         </SettingsSection>
       </ScrollView>
     </SettingsScreen>

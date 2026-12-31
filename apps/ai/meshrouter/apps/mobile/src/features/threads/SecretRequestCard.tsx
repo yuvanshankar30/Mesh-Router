@@ -12,23 +12,23 @@ import {
   type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@meshrouter/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
-import type { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@meshrouter/client-runtime/state/server";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
+import type { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   POP_DIRECTIONAL_ISOLATE,
   textDirection,
   textDirectionIsolate,
   withTextDirectionMark,
-} from "@t3tools/shared/textDirection";
+} from "@meshrouter/shared/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -44,6 +44,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import { Chip } from "../../components/ui/Chip";
 
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
@@ -151,7 +152,7 @@ function PendingSecretRequestForm(props: {
     return true;
   });
   const requestKey = `${props.environmentId}\u0000${item.threadId}`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
   useEffect(() => {
     const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
     const take = (value: string) => fill(value);
@@ -200,137 +201,8 @@ function PendingSecretRequestForm(props: {
       : reference.trim().length > 0;
   const link = secretRequestLink(item);
 
-  return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="gap-1">
-        <Text
-          className="font-t3-bold text-base text-foreground"
-          numberOfLines={1}
-          style={{ writingDirection: textDirection(item.label) }}
-        >
-          {withTextDirectionMark(item.label)}
-        </Text>
-        {item.reason.trim() ? (
-          <Text
-            className="font-sans text-sm leading-5 text-foreground-muted"
-            selectable
-            style={{ writingDirection: textDirection(item.reason) }}
-          >
-            {withTextDirectionMark(item.reason)}
-          </Text>
-        ) : null}
-      </View>
-      {link !== null ? (
-        <View className="gap-1.5">
-          <Button
-            label={gt`Open ${{ host: link.host }}`}
-            tone="secondary"
-            fullWidth
-            onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
-          />
-          {/* A link found in the reason is already shown there. */}
-          {item.url !== undefined ? (
-            <Text selectable className="font-mono text-xs text-foreground-muted">
-              {item.url}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-      {sources.length > 0 ? (
-        <View className="flex-row flex-wrap gap-2">
-          <Chip
-            label={gt({ context: "noun, enter the secret value directly" })`Value`}
-            size="small"
-            selected={source === null}
-            disabled={submitting}
-            onPress={() => {
-              setSourceId(null);
-              setError(null);
-            }}
-          />
-          {sources.map((candidate) => (
-            <Chip
-              key={candidate.id}
-              label={candidate.label}
-              size="small"
-              selected={candidate.id === source?.id}
-              disabled={submitting}
-              onPress={() => {
-                setSourceId(candidate.id);
-                setError(null);
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
-      {source === null ? (
-        inputs.map((input, index) => {
-          const last = index === inputs.length - 1;
-          const field = (
-            <SecretTextInput
-              key={input.key}
-              // A single input is labelled by the card title.
-              accessibilityLabel={multiple ? input.label : item.label}
-              secret={input.secret}
-              onMount={(handle) => {
-                inputRefs.current[index] = handle;
-              }}
-              placeholder={input.placeholder}
-              value={secretRequestValue(values, input.key)}
-              onChangeText={(value) => setValues((current) => ({ ...current, [input.key]: value }))}
-              editable={!submitting}
-              returnKeyType={last ? "done" : "next"}
-              onSubmitEditing={(value) =>
-                last
-                  ? save({ ...values, [input.key]: value })
-                  : inputRefs.current[index + 1]?.focus()
-              }
-            />
-          );
-          return multiple ? (
-            <View key={input.key} className="gap-1.5">
-              <Text
-                className="font-t3-medium text-sm text-foreground-muted"
-                style={{ writingDirection: input.labelDirection }}
-              >
-                {withTextDirectionMark(input.label, input.labelDirection)}
-              </Text>
-              {field}
-            </View>
-          ) : (
-            field
-          );
-        })
-      ) : (
-        <TextInput
-          key={source.id}
-          accessibilityLabel={gt`${{ label: item.label }} reference in ${{ source: source.label }}`}
-          placeholder={source.referencePlaceholder}
-          value={reference}
-          onChangeText={(next) => {
-            setReference(next);
-            setError(null);
-          }}
-          editable={!submitting}
-          autoCorrect={false}
-          autoCapitalize="none"
-          autoComplete="off"
-          textContentType="none"
-          importantForAutofill="no"
-          spellCheck={false}
-          returnKeyType="done"
-          onSubmitEditing={() => save(values)}
-        />
-      )}
-      {error !== null ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          className="font-sans text-sm text-danger-foreground"
-        >
-          {error}
-        </Text>
-      ) : null}
+  const actions = (
+    <>
       <Button
         label={gt`Save securely`}
         tone="primary"
@@ -341,7 +213,7 @@ function PendingSecretRequestForm(props: {
       <View className="flex-row items-center justify-between gap-2">
         <Pressable
           accessibilityRole="button"
-          className="min-h-11 flex-1 flex-row items-center gap-1.5"
+          className="min-h-[44px] flex-1 flex-row items-center gap-1.5"
           onPress={() =>
             Dialog.alert(withTextDirectionMark(item.label), secretRequestPrivacyNote(item, m))
           }
@@ -363,6 +235,135 @@ function PendingSecretRequestForm(props: {
           onPress={() => void send({ type: "decline" })}
         />
       </View>
+    </>
+  );
+
+  return (
+    <View className="mb-3">
+      <RequestCard icon="key" title={withTextDirectionMark(item.label)} actions={actions}>
+        {item.reason.trim() ? (
+          <Text
+            className="font-sans text-sm leading-5 text-foreground-muted"
+            selectable
+            style={{ writingDirection: textDirection(item.reason) }}
+          >
+            {withTextDirectionMark(item.reason)}
+          </Text>
+        ) : null}
+        {link !== null ? (
+          <View className="gap-1.5">
+            <Button
+              label={gt`Open ${{ host: link.host }}`}
+              tone="secondary"
+              fullWidth
+              onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
+            />
+            {/* A link found in the reason is already shown there. */}
+            {item.url !== undefined ? (
+              <Text selectable className="font-mono text-xs text-foreground-muted">
+                {item.url}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {sources.length > 0 ? (
+          <View className="flex-row flex-wrap gap-2">
+            <Chip
+              label={gt({ context: "noun, enter the secret value directly" })`Value`}
+              size="small"
+              selected={source === null}
+              disabled={submitting}
+              onPress={() => {
+                setSourceId(null);
+                setError(null);
+              }}
+            />
+            {sources.map((candidate) => (
+              <Chip
+                key={candidate.id}
+                label={candidate.label}
+                size="small"
+                selected={candidate.id === source?.id}
+                disabled={submitting}
+                onPress={() => {
+                  setSourceId(candidate.id);
+                  setError(null);
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+        {source === null ? (
+          inputs.map((input, index) => {
+            const last = index === inputs.length - 1;
+            const field = (
+              <SecretTextInput
+                key={input.key}
+                // A single input is labelled by the card title.
+                accessibilityLabel={multiple ? input.label : item.label}
+                secret={input.secret}
+                onMount={(handle) => {
+                  inputRefs.current[index] = handle;
+                }}
+                placeholder={input.placeholder}
+                value={secretRequestValue(values, input.key)}
+                onChangeText={(value) =>
+                  setValues((current) => ({ ...current, [input.key]: value }))
+                }
+                editable={!submitting}
+                returnKeyType={last ? "done" : "next"}
+                onSubmitEditing={(value) =>
+                  last
+                    ? save({ ...values, [input.key]: value })
+                    : inputRefs.current[index + 1]?.focus()
+                }
+              />
+            );
+            return multiple ? (
+              <View key={input.key} className="gap-1.5">
+                <Text
+                  className="font-mesh-medium text-sm text-foreground-muted"
+                  style={{ writingDirection: input.labelDirection }}
+                >
+                  {withTextDirectionMark(input.label, input.labelDirection)}
+                </Text>
+                {field}
+              </View>
+            ) : (
+              field
+            );
+          })
+        ) : (
+          <TextInput
+            key={source.id}
+            accessibilityLabel={gt`${{ label: item.label }} reference in ${{ source: source.label }}`}
+            placeholder={source.referencePlaceholder}
+            value={reference}
+            onChangeText={(next) => {
+              setReference(next);
+              setError(null);
+            }}
+            editable={!submitting}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            textContentType="none"
+            importantForAutofill="no"
+            spellCheck={false}
+            returnKeyType="done"
+            onSubmitEditing={() => save(values)}
+          />
+        )}
+        {error !== null ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="font-sans text-sm text-danger-foreground"
+          >
+            {error}
+          </Text>
+        ) : null}
+      </RequestCard>
     </View>
   );
 }

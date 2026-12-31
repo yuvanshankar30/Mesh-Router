@@ -1,26 +1,29 @@
 import { useMessages, msg, useGT } from "gt-react";
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { pastedSecretReferenceFiles } from "@meshrouter/client-runtime/secret-request";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironment";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@meshrouter/contracts/composerContext";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import {
+  type ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import { resolveReportedProviderEnabled } from "@meshrouter/contracts/settings";
 import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
+} from "@meshrouter/client-runtime/state/runtime";
+import { isTriagePrompt, replaceTriagePlaybookLink } from "@meshrouter/shared/triagePrompt";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { shallow } from "zustand/shallow";
@@ -28,7 +31,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@meshrouter/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
 import { currentClientMetadata } from "../../connection/platform";
@@ -190,7 +193,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     loadBalancingSettings.loadBalancingWeights,
   );
   const mountedRoutingScope = useRef<object | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates send preparation when the draft or project scope closes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- invalidates send preparation when the draft or project scope closes
   useLayoutEffect(() => {
     mountedRoutingScope.current = { draftId, activeProjectKey };
     return () => {
@@ -214,7 +217,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
               query: branch.slice(0, 256),
               cursor,
               includeMatchingRemoteRefs: true,
-              // Only a refresh confirms a base created outside T3 Code since the last listing.
+              // Only a refresh confirms a base created outside MeshRouter since the last listing.
               refresh: cursor === undefined,
             },
           },
@@ -370,7 +373,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   } | null>(null);
   const isEnvironmentChanging = busyEnvironmentChange?.scope === environmentChangeScope;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the resolved load-balanced environment into the draft store once the async pick settles
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- writes the resolved load-balanced environment into the draft store once the async pick settles
   useEffect(() => {
     if (
       !needsLoadBalancing ||
@@ -446,12 +449,12 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     readonly scope: string;
   } | null>(null);
   const environmentChangeScopeRef = useRef("");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the current change scope into a ref that async environment switches compare against
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- mirrors the current change scope into a ref that async environment switches compare against
   useLayoutEffect(() => {
     environmentChangeScopeRef.current = environmentChangeScope;
   });
   // Leaving the scope, or unmounting, abandons a change still in flight.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- abandons an in-flight environment change when the draft or project scope changes or unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- abandons an in-flight environment change when the draft or project scope changes or unmounts
   useLayoutEffect(
     () => () => {
       if (environmentChangeRef.current?.scope === environmentChangeScope) {
@@ -471,10 +474,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       toastManager.add({
         type: "warning",
         id: "load-balancing-attachments",
-        title: m(msg("Keep attachments on this machine")),
+        title: m(msg("Keep attachments on this computer")),
         description: m(
           msg(
-            "Remove attachments before choosing automatic routing, then attach them on the selected machine.",
+            "Remove attachments before choosing automatic routing, then attach them on the selected computer.",
           ),
         ),
       });
@@ -504,7 +507,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     ? !needsLoadBalancing
       ? gt`Auto balance`
       : loadBalancing.pending
-        ? gt`Checking machines…`
+        ? gt`Checking computers…`
         : loadBalancing.failed
           ? gt`Auto balance unavailable`
           : gt`Auto balance`
@@ -581,7 +584,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not switch machine")),
+            title: m(msg("Could not switch computer")),
             description: m(msg("This project is no longer available.")),
           }),
         );
@@ -657,7 +660,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not switch machine")),
+            title: m(msg("Could not switch computer")),
             description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
           }),
         );
@@ -669,7 +672,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       if (triagePrompt === null) return;
       const project =
         knownProject ??
-        (await openScratchProject(target.environmentId, m(msg("Could not switch machine"))));
+        (await openScratchProject(target.environmentId, m(msg("Could not switch computer"))));
       if (project) await retarget(project, triagePrompt);
     };
     setBusyEnvironmentChange(request);

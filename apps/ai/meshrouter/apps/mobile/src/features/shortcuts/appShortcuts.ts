@@ -1,10 +1,11 @@
 import type { Action } from "expo-quick-actions";
 import { type M, msg } from "gt-react-native";
 import type { NavigationState } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 
 import type { RecentThreadShortcut } from "../../persistence/imperative";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 
 const MAX_RECENT_THREAD_SHORTCUTS = 3;
 
@@ -57,10 +58,10 @@ export function activeThreadRef(state: NavigationState): ScopedThreadRef | null 
 }
 
 function threadShortcutLabel(thread: RecentThreadShortcut, m: M): string {
-  const title = thread.title.trim();
+  const title = shownThreadTitle(thread.title.trim(), m);
   return title.length > 0
     ? title
-    : m(msg({ context: "fallback name for an untitled thread" })`Thread`);
+    : m(msg({ context: "fallback name for an untitled thread" })`Chat`);
 }
 
 /** Launcher shortcuts survive updates; allowlist destinations so malformed or stale paths cannot navigate. */

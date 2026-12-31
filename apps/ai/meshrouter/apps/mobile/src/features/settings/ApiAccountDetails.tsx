@@ -1,28 +1,34 @@
 import {
   API_PROVIDER_GROUPS,
   apiAccountCheckMessage,
+  apiAccountHarnesses,
   apiAccountProblems,
+  apiAccountsRunOnPi,
   apiModelRows,
+  apiProgramName,
+  defaultApiHarness,
   newApiAccountDraft,
   suggestedApiAccountName,
   withFoundModels,
   type ApiAccountCheck,
   type ApiAccountDraft,
-} from "@t3tools/client-runtime/api-accounts";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/api-accounts";
+import { runAtomCommand, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   type ApiHarness,
   ApiProviderCheckError,
   type ApiProviderModel,
   type CheckApiProviderInput,
-} from "@t3tools/contracts/apiProvider";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/apiProvider";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import {
   accountUsesSmallestContextWindow,
   API_PROVIDERS,
   getApiProvider,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
+import { piInstallCommand } from "@meshrouter/shared/vendorCliInstall";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -40,7 +46,6 @@ import { MatrixListRow } from "./components/EnvironmentMatrix";
 const isCheckError = Schema.is(ApiProviderCheckError);
 /** A provider can list thousands of models; search reaches the rest. */
 const SHOWN_MODELS = 50;
-const HARNESS_NAMES: Record<ApiHarness, string> = { claudeAgent: "Claude Code", codex: "Codex" };
 
 /** One key check at a time. An edit drops the answer still on its way. */
 export function useApiKeyCheck() {
@@ -329,11 +334,86 @@ export interface ApiAccountForm {
 export const newApiAccountForm = (
   providerId: string,
   environmentId: EnvironmentId,
+  onPi: boolean,
 ): ApiAccountForm => ({
-  draft: newApiAccountDraft(providerId),
+  draft: newApiAccountDraft(providerId, onPi),
   environmentId,
   error: null,
 });
+
+/** Which program runs an account, on the add form and on the account's own page. */
+export function ApiHarnessSection(props: {
+  readonly providerId: string;
+  readonly harnesses: ReadonlyArray<ApiHarness>;
+  readonly value: ApiHarness;
+  readonly computerName: string;
+  /** False when the computer's server is too old to run an account on Pi. */
+  readonly runsOnPi: boolean;
+  readonly disabled: boolean;
+  /** What is wrong with the choice, such as a program that is not installed. */
+  readonly status?: string | undefined;
+  /** What follows from the choice. */
+  readonly note?: string | undefined;
+  readonly onChange: (harness: ApiHarness) => void;
+}) {
+  const gt = useGT();
+  const provider = getApiProvider(props.providerId);
+  const { harnesses, value, computerName: computer } = props;
+  const notes = [
+    ...(["claudeAgent", "codex"] as const)
+      .filter((program) => provider?.[program] === null)
+      .map((program) => gt`${{ program: apiProgramName(program) }} can't use this provider.`),
+    props.runsOnPi ? null : gt`Update MeshRouter on ${{ computer }} to run this account on Pi.`,
+    value === "pi" ? gt`Pi has no Plan mode, and runs commands without a sandbox.` : null,
+    props.note,
+  ].filter(Boolean);
+  return (
+    <ListSection
+      separated
+      title={gt`Run it with`}
+      status={props.status}
+      footer={notes.length === 0 ? undefined : notes.join("\n")}
+    >
+      {harnesses.map((harness) => (
+        <MatrixListRow
+          key={harness}
+          leading={
+            <SymbolView
+              name={value === harness ? "checkmark.circle.fill" : "circle"}
+              size={20}
+              tintColorClassName="accent-icon-muted"
+              type="monochrome"
+            />
+          }
+          title={apiProgramName(harness)}
+          {...(harness === "pi" && provider?.suggestedHarness === "pi"
+            ? { value: gt`Suggested` }
+            : {})}
+          accessibilityLabel={
+            value === harness
+              ? gt`${{ program: apiProgramName(harness) }}, selected`
+              : apiProgramName(harness)
+          }
+          disabled={props.disabled}
+          {...(harnesses.length > 1
+            ? {
+                onPress: () => {
+                  if (harness !== value) props.onChange(harness);
+                },
+              }
+            : {})}
+        />
+      ))}
+    </ListSection>
+  );
+}
+
+/** What a phone can say about installing Pi: the command, which is run on the computer. */
+export function usePiInstallText() {
+  const gt = useGT();
+  return (computer: string, config: Pick<ServerConfig, "environment"> | null | undefined) =>
+    `${gt`Pi isn't installed on ${{ computer }}. Run this in a terminal there:`}\n${piInstallCommand(config?.environment.platform.os ?? "unknown")}`;
+}
 
 /** Everything about one new API account: where, address, key, program, models and name. */
 export function ApiAccountDetails(props: {
@@ -343,6 +423,7 @@ export function ApiAccountDetails(props: {
   readonly environments: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly label: string;
+    readonly config: Pick<ServerConfig, "environment"> | null;
   }>;
   /** That the chosen program is not on the chosen computer. */
   readonly programNote: string | null;
@@ -359,8 +440,10 @@ export function ApiAccountDetails(props: {
   const provider = getApiProvider(draft.providerId);
   const problems = apiAccountProblems(draft, check, false, m);
   const canAddAnyway = !problems.canSave && apiAccountProblems(draft, check, true, m).canSave;
-  const computer =
-    environments.find((entry) => entry.environmentId === environmentId)?.label ?? gt`this computer`;
+  const environment = environments.find((entry) => entry.environmentId === environmentId);
+  const computer = environment?.label ?? gt`this computer`;
+  const onPi = apiAccountsRunOnPi(environment?.config);
+  const piInstallText = usePiInstallText();
   const edit = (patch: Partial<ApiAccountDraft>) =>
     onChange((current) => ({ ...current, error: null, draft: { ...current.draft, ...patch } }));
   // The answer belongs to what was checked, so changing that drops it.
@@ -390,9 +473,7 @@ export function ApiAccountDetails(props: {
     if (answer?.state !== "ok") return;
     onChange((current) => ({ ...current, draft: withFoundModels(current.draft, answer.models) }));
   };
-  const harnesses = (["claudeAgent", "codex"] as const).filter(
-    (harness) => provider?.[harness] != null,
-  );
+  const harnesses = apiAccountHarnesses(draft.providerId, onPi);
   const message =
     apiAccountCheckMessage({ providerId: draft.providerId, hasKey }, check, m) ?? undefined;
   return (
@@ -419,7 +500,16 @@ export function ApiAccountDetails(props: {
               disabled={saving}
               onPress={() => {
                 checker.reset();
-                onChange((current) => ({ ...current, environmentId: entry.environmentId }));
+                // An older server there may not know Pi.
+                const harness =
+                  draft.harness === "pi" && !apiAccountsRunOnPi(entry.config)
+                    ? defaultApiHarness(draft.providerId, false)
+                    : draft.harness;
+                onChange((current) => ({
+                  ...current,
+                  environmentId: entry.environmentId,
+                  draft: { ...current.draft, harness },
+                }));
               }}
             />
           ))}
@@ -440,49 +530,27 @@ export function ApiAccountDetails(props: {
           if (canCheck) void runCheck(draft.harness);
         }}
       />
-      <ListSection
-        separated
-        title={gt`Run it with`}
-        status={props.programNote ?? undefined}
-        footer={
-          harnesses.length > 1
-            ? gt`To use both, add this provider twice.`
-            : harnesses[0] === "codex"
-              ? gt`Claude Code can't use this provider.`
-              : gt`Codex can't use this provider.`
+      <ApiHarnessSection
+        providerId={draft.providerId}
+        harnesses={harnesses}
+        value={draft.harness}
+        computerName={computer}
+        runsOnPi={onPi}
+        disabled={saving}
+        status={
+          props.programNote === null
+            ? undefined
+            : draft.harness === "pi"
+              ? piInstallText(computer, environment?.config)
+              : props.programNote
         }
-      >
-        {harnesses.map((harness) => (
-          <MatrixListRow
-            key={harness}
-            leading={
-              <SymbolView
-                name={draft.harness === harness ? "checkmark.circle.fill" : "circle"}
-                size={20}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-              />
-            }
-            title={HARNESS_NAMES[harness]}
-            accessibilityLabel={
-              draft.harness === harness
-                ? gt`${{ program: HARNESS_NAMES[harness] }}, selected`
-                : HARNESS_NAMES[harness]
-            }
-            disabled={saving}
-            {...(harnesses.length > 1
-              ? {
-                  onPress: () => {
-                    if (harness === draft.harness) return;
-                    retarget({ harness });
-                    // The answer was for the other program, and the key is often pasted first.
-                    if (hasKey || check.state !== "idle") void runCheck(harness);
-                  },
-                }
-              : {})}
-          />
-        ))}
-      </ListSection>
+        note={harnesses.length > 1 ? gt`To use more than one, add this provider again.` : undefined}
+        onChange={(harness) => {
+          retarget({ harness });
+          // The answer was for the other program, and the key is often pasted first.
+          if (hasKey || check.state !== "idle") void runCheck(harness);
+        }}
+      />
       <ListSection
         separated
         problem={check.state === "failed" && check.reason !== "badKey" ? message : undefined}

@@ -1,14 +1,15 @@
 import {
+  isReservedMcpServerName,
   McpServerName,
   type AgentMcpServer,
   type McpServerConfig,
   type McpServerTransport,
   type McpServerVariable,
-} from "@t3tools/contracts/agentTools";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { mcpServerStartsEagerly } from "@t3tools/shared/agentTools";
-import { isWebUrl } from "@t3tools/shared/url";
+} from "@meshrouter/contracts/agentTools";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { mcpServerStartsEagerly } from "@meshrouter/shared/agentTools";
+import { isWebUrl } from "@meshrouter/shared/url";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
@@ -62,7 +63,7 @@ export interface McpServerDraft {
 }
 
 export interface McpOAuthDraft {
-  /** Manual registration: the user's own client. Off, T3 registers one itself. */
+  /** Manual registration: the user's own client. Off, MeshRouter registers one itself. */
   readonly manual: boolean;
   readonly clientId: string;
   /** Typed here; empty keeps a saved one. */
@@ -89,7 +90,7 @@ export const siblingServers = (settings: ServerSettings | null, mode: McpServerF
     ? projectMcpServerConfigs(settings, mode.projectId)
     : (settings?.mcpServers ?? {});
 
-export const EVERY_AGENT_NOTE = msg("Every agent in this environment gets it.");
+export const EVERY_AGENT_NOTE = msg("Every agent on this computer gets it.");
 export const PROJECT_AGENTS_NOTE = msg("Only agents working in this project get it.");
 
 export function initialDraft(
@@ -210,7 +211,7 @@ export function draftProblemCopy(problem: McpServerDraftProblem): string {
     case "clientId":
       return msg("Enter the client ID you registered.");
     case "clientSecret":
-      return msg("Enter the client secret again. It stays on the environment that has it.");
+      return msg("Enter the client secret again. It stays on the computer that has it.");
     case "issuer":
     case "tokenEndpoint":
       return msg("Enter an http:// or https:// URL.");
@@ -266,7 +267,8 @@ export function draftProblem(
   taken: ReadonlySet<string>,
 ): McpServerDraftProblem | undefined {
   const name = draft.name.trim();
-  if (!isServerName(name)) return { field: "name", reason: "invalid" };
+  if (!isServerName(name) || isReservedMcpServerName(name))
+    return { field: "name", reason: "invalid" };
   if (taken.has(name)) return { field: "name", reason: "taken" };
   if (draft.kind === "stdio" && draft.command.trim().length === 0) {
     return { field: "command", reason: "missing" };
@@ -320,7 +322,7 @@ function variableOf(serverName: string, variable: McpVariableDraft): McpServerVa
   };
 }
 
-/** The registered client, or none: T3 then registers one itself when the server allows it. */
+/** The registered client, or none: MeshRouter then registers one itself when the server allows it. */
 function oauthOf(oauth: McpOAuthDraft): Extract<McpServerTransport, { type: "http" }>["oauth"] {
   const clientId = oauth.clientId.trim();
   if (!oauth.manual || clientId.length === 0) return undefined;
@@ -376,7 +378,7 @@ export function draftConfig(
 }
 
 /**
- * Saves a draft that `draftProblem` accepts. T3's sign-in belongs to the server's address: a new one
+ * Saves a draft that `draftProblem` accepts. MeshRouter's sign-in belongs to the server's address: a new one
  * would strand the old grant, out of reach of Sign out and Remove, and moving back would revive it.
  * So it goes first. The result is null, with nothing saved, when the server is removed meanwhile:
  * saving would add it back.

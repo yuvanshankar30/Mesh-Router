@@ -2,8 +2,12 @@ import type {
   ModelCapabilities,
   ProviderOptionChoice,
   ProviderOptionDescriptor,
-} from "@t3tools/contracts/model";
-import { createModelCapabilities } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import {
+  createModelCapabilities,
+  getModelSelectionStringOptionValue,
+} from "@meshrouter/shared/model";
 import * as Predicate from "effect/Predicate";
 import { PI_ANTHROPIC_FAST_MODE_MODELS } from "./mcpExtensionSource.ts";
 
@@ -14,6 +18,12 @@ export type PiThinkingLevel = (typeof PI_THINKING_LEVELS)[number];
 
 export function isPiThinkingLevel(value: string): value is PiThinkingLevel {
   return PI_THINKING_LEVELS.some((level) => level === value);
+}
+
+/** The picked level. An API account's "Default" is Pi's "off", for which nothing is sent. */
+export function piThinkingSelection(selection: ModelSelection): string | undefined {
+  const picked = getModelSelectionStringOptionValue(selection, "thinking");
+  return picked === "default" ? "off" : picked;
 }
 
 const PI_THINKING_LEVEL_LABELS: Record<PiThinkingLevel, string> = {
@@ -66,7 +76,7 @@ function thinkingDescriptor(
 }
 
 // Pi has no service tier concept; provider extensions advertise `serviceTiers` on a model.
-// T3's injected extension sends the chosen id as `service_tier`, or Anthropic's Fast as `speed`.
+// MeshRouter's injected extension sends the chosen id as `service_tier`, or Anthropic's Fast as `speed`.
 function serviceTierDescriptor(model: unknown): ProviderOptionDescriptor | undefined {
   const tiers =
     recordField(model, "serviceTiers") ??

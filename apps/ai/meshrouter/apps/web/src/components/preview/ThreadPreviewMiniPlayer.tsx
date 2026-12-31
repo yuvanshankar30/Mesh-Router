@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { previewPdfAssetUrl } from "@t3tools/shared/preview";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { previewPdfAssetUrl } from "@meshrouter/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
 import {
@@ -375,7 +375,7 @@ function MiniPlayerShell({
   const handleRef = useRef<HTMLDivElement | null>(null);
   // The player's own window: a thread pop-out is another one.
   const view = useOwnerWindow();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- document pointerdown listener closes the open pill on an outside press
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- document pointerdown listener closes the open pill on an outside press
   useEffect(() => {
     if (!pillOpen) return;
     const dismiss = (event: PointerEvent) => {
@@ -430,7 +430,7 @@ function MiniPlayerShell({
   const endInterruptedGesture = useEffectEvent(() => {
     finishGesture();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window blur ends a gesture whose release went to another window, and unmount ends one in progress
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- window blur ends a gesture whose release went to another window, and unmount ends one in progress
   useEffect(() => {
     view.addEventListener("blur", endInterruptedGesture);
     return () => {
@@ -542,16 +542,14 @@ function MiniPlayerShell({
               <span
                 className={cn(
                   "block size-2 rounded-full shadow-sm ring-1 ring-background/70",
-                  recording
-                    ? "bg-destructive motion-safe:animate-status-pulse"
-                    : "bg-foreground/25",
+                  recording ? "bg-destructive" : "bg-foreground/25",
                 )}
               />
             </div>
             <div className="pointer-events-none absolute right-0 top-0 flex h-8 cursor-grab items-center gap-0.5 rounded-lg border border-border/80 bg-popover/92 p-0.5 opacity-0 shadow-lg/20 backdrop-blur-xl transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-data-pill-open:pointer-events-auto group-data-pill-open:opacity-100 active:cursor-grabbing pointer-coarse:right-2.5 pointer-coarse:top-2.5">
               {recording ? (
                 <span aria-hidden className="flex size-6 shrink-0 items-center justify-center">
-                  <span className="size-2 rounded-full bg-destructive motion-safe:animate-status-pulse" />
+                  <span className="size-2 rounded-full bg-destructive" />
                 </span>
               ) : null}
               {onOpenInPanel ? (

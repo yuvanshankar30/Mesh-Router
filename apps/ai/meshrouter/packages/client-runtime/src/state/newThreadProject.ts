@@ -1,8 +1,8 @@
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
-import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
-import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@meshrouter/contracts/managedPolicy";
+import { isProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
+import { resolveReportedProviderEnabled } from "@meshrouter/contracts/settings";
 
 import type { EnvironmentProject } from "./models.ts";
 import {

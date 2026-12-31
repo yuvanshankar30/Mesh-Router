@@ -1,14 +1,15 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { SUPPORTED_LOCALES } from "../i18n/locales";
 import { type MessageResolver } from "../i18n/messages";
-import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
-import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
+import { threadPullRequestLinkMode } from "@meshrouter/client-runtime/thread-pull-request-compatibility";
+import { visibleThreadPullRequests } from "@meshrouter/shared/threadPullRequests";
 
 import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
   getCloneDestinationBrowsePath,
@@ -30,43 +31,44 @@ import {
   sortAddProjectProviderSources,
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
-} from "@t3tools/client-runtime/operations/projects";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { connectionStatusText } from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/operations/projects";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { connectionStatusText } from "@meshrouter/client-runtime/connection";
+import { languageSearchTerms } from "@meshrouter/client-runtime/locales";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
   filterFilesystemBrowseEntries,
   getFilesystemBrowsePath,
   getFilesystemBrowseTabCompletion,
-} from "@t3tools/client-runtime/state/filesystem";
+} from "@meshrouter/client-runtime/state/filesystem";
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
-import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { Project } from "@t3tools/contracts/project";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { FilesystemBrowseResult } from "@meshrouter/contracts/filesystem";
+import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@meshrouter/contracts/ipc";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { Project } from "@meshrouter/contracts/project";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
+  BlocksIcon,
   BotIcon,
   ChartNoAxesColumnIcon,
-  GiftIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -75,6 +77,7 @@ import {
   FolderIcon,
   ArrowLeftRightIcon,
   FoldersIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -89,6 +92,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  SettingsIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -97,6 +101,7 @@ import { previewBridge } from "./preview/previewBridge";
 import {
   useDeferredValue,
   useEffect,
+  useEffectEvent,
   useId,
   useImperativeHandle,
   useReducer,
@@ -116,7 +121,9 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
+import { macFolderPicker } from "../lib/macFolder";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
+import { openFolder } from "../lib/openFolder";
 import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
@@ -168,8 +175,8 @@ import {
   useThreadHasSubagents,
   waitForProject,
 } from "../state/entities";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { visibleLinkedThreads } from "@meshrouter/client-runtime/state/threads";
+import { filterSearchableThreads } from "@meshrouter/client-runtime/state/thread-search";
 import {
   resolveThreadActionProjectRef,
   startNewThreadFromContext,
@@ -188,9 +195,9 @@ import {
   isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
-} from "@t3tools/client-runtime/state/projects";
-import { billsPerUse } from "@t3tools/shared/apiProviders";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/projects";
+import { billsPerUse } from "@meshrouter/shared/apiProviders";
+import { resolvePastedPath } from "@meshrouter/shared/path";
 import {
   getCommandPaletteReturnFocus,
   useCommandPalettePopupMount,
@@ -202,8 +209,11 @@ import {
   selectActiveRightPanel,
   useRightPanelStore,
 } from "../rightPanelStore";
-import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  getLatestThreadForProject,
+  sortThreads,
+} from "@meshrouter/client-runtime/state/thread-sort";
+import { effectiveSnoozed } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   cn,
   getLocalFileManagerName,
@@ -308,15 +318,15 @@ import { Badge } from "./ui/badge";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { useComposerHandleContext } from "../composerHandleContext";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { projectHasReadyProvider } from "@t3tools/client-runtime/state/new-thread-project";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
+import { projectHasReadyProvider } from "@meshrouter/client-runtime/state/new-thread-project";
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
-import { threadRecentUse } from "@t3tools/shared/paletteSearch";
+import { threadRecentUse } from "@meshrouter/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
@@ -680,6 +690,13 @@ function OpenCommandPaletteDialog(props: {
   const [addProjectDraftId] = useState(() =>
     props.openIntent?.kind === "add-project" ? (props.openIntent.draftId ?? null) : null,
   );
+  const [folderRequest] = useState(() =>
+    props.openIntent?.kind === "add-project" ? (props.openIntent.folder ?? null) : null,
+  );
+  // The folder picked on this Mac, until the server has answered.
+  const [openingFolder, setOpeningFolder] = useState(() =>
+    primaryEnvironmentId === null ? null : (folderRequest?.path ?? null),
+  );
   const captureProjectOpen = () => {
     const draftId = addProjectDraftId;
     const request = Symbol();
@@ -994,7 +1011,7 @@ function OpenCommandPaletteDialog(props: {
   const isBrowsePending = hasBrowseTarget && (browseAccess.isPending || browseQuery.isPending);
   const browseAccessError =
     hasBrowseTarget && !browseAccess.isPending && !browseAccess.canReadFiles
-      ? (browseAccess.error ?? gt`This connection cannot browse host folders.`)
+      ? (browseAccess.error ?? gt`This connection cannot browse folders on the computer.`)
       : null;
   const browseEntries = browseResult?.entries ?? EMPTY_BROWSE_ENTRIES;
   const { visibleEntries: visibleBrowseEntries, exactEntry: exactBrowseEntry } =
@@ -1032,7 +1049,7 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator and in-flight clone lookups when the palette session unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- invalidates the browse navigation coordinator and in-flight clone lookups when the palette session unmounts
   useEffect(
     () => () => {
       browseNavigation.invalidate();
@@ -1235,18 +1252,24 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  const openAddProjectBrowse = (environmentId: EnvironmentId): void => {
+    setAddProjectEnvironmentId(environmentId);
+    setAddProjectCloneFlow(null);
+    pushPaletteView({
+      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
+      groups: [],
+      initialQuery: getAddProjectInitialQueryForEnvironment(environmentId),
+    });
+  };
+
   const startAddProjectBrowse = async (
     environmentId: EnvironmentId,
     pendingItemValue: string,
   ): Promise<void> => {
-    const initialQuery = getAddProjectInitialQueryForEnvironment(environmentId);
-    const initialBrowsePath = getBrowseDirectoryPath(initialQuery);
+    const initialBrowsePath = getBrowseDirectoryPath(
+      getAddProjectInitialQueryForEnvironment(environmentId),
+    );
     const browseCwd = getBrowseCwdForEnvironment(environmentId);
-    const view: CommandPaletteView = {
-      addonIcon: <FolderPlusIcon className={ADDON_ICON_CLASS} />,
-      groups: [],
-      initialQuery,
-    };
 
     await runBrowseNavigation(
       pendingItemValue,
@@ -1254,11 +1277,7 @@ function OpenCommandPaletteDialog(props: {
         initialBrowsePath.length > 0
           ? prefetchBrowsePath(initialBrowsePath, environmentId, browseCwd)
           : Promise.resolve(),
-      () => {
-        setAddProjectEnvironmentId(environmentId);
-        setAddProjectCloneFlow(null);
-        pushPaletteView(view);
-      },
+      () => openAddProjectBrowse(environmentId),
     );
   };
 
@@ -1402,10 +1421,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -1436,7 +1455,7 @@ function OpenCommandPaletteDialog(props: {
     description: option.isConnected
       ? option.isPrimary
         ? gt`This device`
-        : option.environmentId
+        : undefined
       : option.status,
     disabled: !option.isConnected,
     icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
@@ -1469,7 +1488,7 @@ function OpenCommandPaletteDialog(props: {
   const addProjectEnvironmentGroups = [
     {
       value: "environments",
-      label: gt`Environments`,
+      label: gt`Computers`,
       items: addProjectEnvironmentItems,
     },
   ];
@@ -1498,6 +1517,27 @@ function OpenCommandPaletteDialog(props: {
   // The view an "Add project" intent opens to follows the environments as they
   // connect, so it resolves here instead of being fixed when the palette opened.
   const addProjectEntryGroups = (): ReadonlyArray<CommandPaletteGroup> => {
+    if (openingFolder !== null) {
+      return [
+        {
+          value: "opening-folder",
+          label: "",
+          items: [
+            {
+              kind: "action",
+              value: "action:open-folder:opening",
+              searchTerms: [],
+              title: gt`Opening…`,
+              description: inferProjectTitleFromPath(openingFolder),
+              icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
+              disabled: true,
+              keepOpen: true,
+              run: async () => {},
+            },
+          ],
+        },
+      ];
+    }
     switch (addProjectEntry.kind) {
       case "connect-environment":
         return [
@@ -1509,7 +1549,7 @@ function OpenCommandPaletteDialog(props: {
                 kind: "action",
                 value: "action:add-project:connect-environment",
                 searchTerms: ["connect", "environment", "connection"],
-                title: gt`No connected environment can add a project`,
+                title: gt`No connected computer can add a project`,
                 icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
                 disabled: true,
                 keepOpen: true,
@@ -1519,7 +1559,20 @@ function OpenCommandPaletteDialog(props: {
           },
         ];
       case "choose-environment":
-        return addProjectEnvironmentGroups;
+        return folderRequest === null
+          ? addProjectEnvironmentGroups
+          : [
+              {
+                value: "environments",
+                label: gt`Computers`,
+                items: orderedAddProjectEnvironmentOptions.map((option) => {
+                  const value = `action:open-folder:environment:${option.environmentId}`;
+                  return buildEnvironmentItem(option, value, (environmentId) => {
+                    void startAddProjectBrowse(environmentId, value);
+                  });
+                }),
+              },
+            ];
       case "choose-source":
         return buildAddProjectSourceGroups(
           addProjectEntry.environmentId,
@@ -1552,16 +1605,16 @@ function OpenCommandPaletteDialog(props: {
       actionItems.push({
         kind: "action",
         value: "action:new-thread",
-        searchTerms: ["new thread", "chat", "create", "draft"],
+        searchTerms: ["new chat", "new thread", "chat", "create", "draft"],
         title: (
           <T>
-            New thread in{" "}
+            New chat in{" "}
             <span className="font-semibold">
               <Var>{activeProjectTitle}</Var>
             </span>
           </T>
         ),
-        searchTitle: gt`New thread in ${{ project: activeProjectTitle }}`,
+        searchTitle: gt`New chat in ${{ project: activeProjectTitle }}`,
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "chat.newLocal",
         run: async () => {
@@ -1578,8 +1631,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "submenu",
       value: "action:new-thread-in",
-      searchTerms: ["new thread", "project", "pick", "choose", "select"],
-      title: gt`New thread in...`,
+      searchTerms: ["new chat", "new thread", "project", "pick", "choose", "select"],
+      title: gt`New chat in...`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
@@ -1590,8 +1643,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:new-thread-without-project",
-      searchTerms: ["new thread", "no project", "without project", "none", "chat"],
-      title: gt`New thread without a project`,
+      searchTerms: ["new chat", "new thread", "no project", "without project", "none", "chat"],
+      title: gt`New chat without a project`,
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
@@ -1640,7 +1693,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "find-current-thread",
-      title: gt`Find in current thread`,
+      title: gt`Find in current chat`,
       searchTerms: ["find", "search", "messages", "plans"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.find",
@@ -1759,7 +1812,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:link-pull-request",
       searchTerms: ["link", "pull request", "pr", "merge request", "mr", "attach", "stack"],
-      title: gt`Link pull request to thread`,
+      title: gt`Link pull request to chat`,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         openLinkPullRequestDialog(threadRef);
@@ -1833,7 +1886,7 @@ function OpenCommandPaletteDialog(props: {
         toastManager.add({
           type: "success",
           title: gt`Agent session will restart`,
-          description: gt`Your next message restarts the agent. This conversation is kept.`,
+          description: gt`Your next message restarts the agent. This chat is kept.`,
         });
         const project = projectByKey.get(`${environmentId}:${thread.projectId}`);
         if (!project) return;
@@ -1923,6 +1976,14 @@ function OpenCommandPaletteDialog(props: {
     },
   };
   actionItems.push(addProjectAction);
+  actionItems.push({
+    kind: "action",
+    value: "action:open-folder",
+    searchTerms: ["open folder", "add project", "directory", "browse", "finder"],
+    title: gt`Open folder`,
+    icon: <FolderOpenIcon className={ITEM_ICON_CLASS} />,
+    run: () => openFolder(addProjectDraftId),
+  });
 
   if (wslAddProjectEnvironmentOption) {
     actionItems.push({
@@ -1965,8 +2026,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:toggle-thread-groups",
-      title: threadGroupsOn ? gt`Turn off thread groups` : gt`Turn on thread groups`,
-      searchTerms: ["toggle thread groups", "chat folders", "organize", gt`Thread groups`],
+      title: threadGroupsOn ? gt`Turn off chat groups` : gt`Turn on chat groups`,
+      searchTerms: ["toggle thread groups", "chat folders", "organize", gt`Chat groups`],
       icon: <FoldersIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await Promise.all(
@@ -2193,6 +2254,38 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:settings",
+    searchTerms: [
+      "settings",
+      "preferences",
+      "providers",
+      "accounts",
+      "rename",
+      "color",
+      "remove",
+      "language",
+      ...languageSearchTerms(SUPPORTED_LOCALES),
+    ],
+    title: gt`Open settings`,
+    icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/settings/$", params: { _splat: "" } });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:plugins",
+    searchTerms: ["plugins", "mcp", "connectors", "skills", "marketplace", "tools"],
+    title: gt`Open plugins`,
+    icon: <BlocksIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/plugins" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:usage",
     searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
     title: gt`Open usage`,
@@ -2200,17 +2293,6 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
-    },
-  });
-
-  actionItems.push({
-    kind: "action",
-    value: "action:wrapped",
-    searchTerms: ["wrapped", "year", "recap", "review", "2026", "stats", "share"],
-    title: gt`Open Wrapped 2026`,
-    icon: <GiftIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/wrapped" });
     },
   });
 
@@ -2446,10 +2528,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -2641,7 +2723,7 @@ function OpenCommandPaletteDialog(props: {
         title:
           workspaceFolder.mode === "project-directory"
             ? gt`Project folder updated`
-            : gt`Thread workspace updated`,
+            : gt`Chat workspace updated`,
       });
       close();
       return;
@@ -2724,10 +2806,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: browseEnvironment
             ? gt`${{ environment: browseEnvironment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -3037,7 +3119,7 @@ function OpenCommandPaletteDialog(props: {
       ? null
       : {
           value: "new-project-machines",
-          label: gt`Environments`,
+          label: gt`Computers`,
           items: newProjectEnvironmentOptions.map((option) => ({
             ...buildEnvironmentItem(
               option,
@@ -3237,7 +3319,7 @@ function OpenCommandPaletteDialog(props: {
         (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)
       : workspaceCanUseFileManager) &&
     typeof window !== "undefined" &&
-    window.desktopBridge !== undefined;
+    (window.desktopBridge !== undefined || macFolderPicker() !== undefined);
   const fileManagerInitialPath = (() => {
     if (!canOpenProjectFromFileManager) {
       return undefined;
@@ -3330,8 +3412,8 @@ function OpenCommandPaletteDialog(props: {
       else
         toastManager.add({
           id: "thread-find-unavailable",
-          title: gt`Thread search is unavailable on this server.`,
-          description: gt`Update the server to enable it.`,
+          title: gt`Chat search is unavailable on this computer.`,
+          description: gt`Update MeshRouter on it to enable it.`,
         });
       return;
     }
@@ -3550,21 +3632,21 @@ function OpenCommandPaletteDialog(props: {
       );
       if (!selection) {
         if (workspaceFolder !== null) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+          setWorkspaceFolderError(gt`Choose a folder on the chat's computer.`);
           return;
         }
         toastManager.add(
           stackedThreadToast({
             type: "error",
             title: gt`Could not add WSL project`,
-            description: gt`Start the matching WSL backend, then choose the folder again.`,
+            description: gt`Start MeshRouter in that WSL system, then choose the folder again.`,
           }),
         );
         return;
       }
       if (workspaceFolder !== null) {
         if (selection.environmentId !== workspaceFolder.thread.environmentId) {
-          setWorkspaceFolderError(gt`Choose a folder on the thread's machine.`);
+          setWorkspaceFolderError(gt`Choose a folder on the chat's computer.`);
         } else {
           await submitBrowseFolder(selection.linuxPath, closeProjectView);
         }
@@ -3576,7 +3658,7 @@ function OpenCommandPaletteDialog(props: {
             stackedThreadToast({
               type: "error",
               title: gt`Clone failed`,
-              description: gt`Choose a folder in the environment the repository is cloned into.`,
+              description: gt`Choose a folder on the computer the repository is cloned into.`,
             }),
           );
           return;
@@ -3615,6 +3697,31 @@ function OpenCommandPaletteDialog(props: {
     await submitBrowseFolder(pickedPath, closeProjectView, "picked");
   };
 
+  const startFolderRequest = useEffectEvent(() => {
+    if (folderRequest === null) return;
+    if (openingFolder !== null && primaryEnvironmentId !== null) {
+      void handleAddProjectForEnvironment({
+        environmentId: primaryEnvironmentId,
+        rawCwd: openingFolder,
+        platform: getEnvironmentBrowsePlatform(
+          environments.find(({ environmentId }) => environmentId === primaryEnvironmentId)
+            ?.serverConfig?.environment.platform.os,
+        ),
+        currentProjectCwd: null,
+        pathSource: "picked",
+      }).finally(() => setOpeningFolder(null));
+    } else if (addProjectEntry.kind === "choose-source") {
+      openAddProjectBrowse(addProjectEntry.environmentId);
+    }
+  });
+  const folderRequestStarted = useRef(false);
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the folder step this palette was opened for, once
+  useEffect(() => {
+    if (folderRequestStarted.current) return;
+    folderRequestStarted.current = true;
+    startFolderRequest();
+  }, []);
+
   const submitButtonId = useId();
   const browseSubmitLabel =
     isCloneDestinationStep && !canCloneProject
@@ -3622,7 +3729,7 @@ function OpenCommandPaletteDialog(props: {
       : canCreateProject
         ? `${submitActionLabel} (${addShortcutLabel})`
         : workspaceFolder !== null
-          ? gt`This connection cannot change threads.`
+          ? gt`This connection cannot change chats.`
           : gt`This connection cannot add projects.`;
   const inputAccessory =
     newProjectFlow !== null ? (
@@ -3846,9 +3953,9 @@ function OpenCommandPaletteDialog(props: {
                         emptyStateMessage: gt`Press Enter to create this folder and add it as a project.`,
                       }
                     : isThreadSearchPending
-                      ? { emptyStateMessage: gt`Searching thread messages…` }
+                      ? { emptyStateMessage: gt`Searching chat messages…` }
                       : isThreadSearchFailed
-                        ? { emptyStateMessage: gt`Couldn't search thread messages.` }
+                        ? { emptyStateMessage: gt`Couldn't search chat messages.` }
                         : {})}
         />
       </CommandPaletteThreadQueryContext>

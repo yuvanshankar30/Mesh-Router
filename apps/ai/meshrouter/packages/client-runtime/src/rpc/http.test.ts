@@ -1,3 +1,4 @@
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
@@ -29,14 +30,14 @@ describe("environment HTTP API clients", () => {
 
       yield* Effect.ignore((yield* metadataClient(first, "https://b.test/")).descriptor());
       yield* Effect.ignore((yield* metadataClient(second, "https://a.test/")).descriptor());
-      expect(toFirst).toEqual(["https://b.test/.well-known/t3/environment"]);
-      expect(toSecond).toEqual(["https://a.test/.well-known/t3/environment"]);
+      expect(toFirst).toEqual([`https://b.test${OLD_WELL_KNOWN}environment`]);
+      expect(toSecond).toEqual([`https://a.test${OLD_WELL_KNOWN}environment`]);
 
       expect(makeEnvironmentHttpApiUrlBuilder("https://a.test/x")).toBe(
         makeEnvironmentHttpApiUrlBuilder("https://a.test/"),
       );
       expect(makeEnvironmentHttpApiUrlBuilder("https://b.test/").metadata.descriptor()).toBe(
-        "https://b.test/.well-known/t3/environment",
+        `https://b.test${OLD_WELL_KNOWN}environment`,
       );
     }),
   );

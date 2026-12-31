@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import {
   buildCommitUrl,
   changeRequestUrlBelow,
@@ -11,7 +11,7 @@ import {
   repositoryUrlFromPagePath,
   projectChangeRequestHost,
   remoteWebOrigin,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/shared/definition";
 import { gitLabMediaUrl, isGitLabProjectRelativePath } from "./gitLabMedia.ts";
 import { icon } from "./icon.ts";
 import { gitLabReferenceAutolinks } from "./referenceAutolinks.ts";

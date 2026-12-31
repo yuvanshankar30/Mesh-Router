@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { DiscoveredLocalServer } from "@t3tools/contracts/preview";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@meshrouter/contracts/preview";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+} from "@meshrouter/client-runtime/state/runtime";
+import { isLoopbackHost } from "@meshrouter/shared/preview";
 import { useMessages, T, useGT, Var } from "gt-react";
 
 import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
@@ -140,7 +140,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
         reportFailure(
           gt`Unable to open in browser`,
           new Error(
-            gt`localhost:${{ port: server.port }} runs on another machine, and port forwarding isn't available for it right now.`,
+            gt`localhost:${{ port: server.port }} runs on another computer, and port forwarding isn't available for it right now.`,
           ),
         );
         return;
@@ -270,7 +270,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                           aria-label={
                             forward
                               ? gt`Stop forwarding localhost:${{ port: server.port }}`
-                              : gt`Forward localhost:${{ port: server.port }} to this machine`
+                              : gt`Forward localhost:${{ port: server.port }} to this computer`
                           }
                           disabled={forwardingPort !== null}
                           onClick={() => void toggleForward(server, forward !== undefined)}
@@ -279,11 +279,11 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       label={
                         forward ? (
                           <T>
-                            Forwarded to localhost:<Var>{forward.localPort}</Var> on this machine.
+                            Forwarded to localhost:<Var>{forward.localPort}</Var> on this computer.
                             Click to stop.
                           </T>
                         ) : (
-                          <T>Forward to this machine, for any app here</T>
+                          <T>Forward to this computer, for any app here</T>
                         )
                       }
                       side="left"

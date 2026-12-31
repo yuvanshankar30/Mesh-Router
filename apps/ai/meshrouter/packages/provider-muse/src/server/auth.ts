@@ -1,5 +1,5 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { makeTerminalSignIn } from "@t3tools/provider-core/server/terminalSignIn";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { makeTerminalSignIn } from "@meshrouter/provider-core/server/terminalSignIn";
 import * as Effect from "effect/Effect";
 
 /** An API key on the instance is used instead of the stored sign-in. */

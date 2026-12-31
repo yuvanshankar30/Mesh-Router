@@ -1,5 +1,5 @@
-import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { parseScopedThreadKey, scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";
@@ -9,6 +9,7 @@ import {
   MAX_TERMINALS_PER_GROUP,
   type ThreadTerminalGroup,
 } from "./types";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 interface ThreadTerminalUiState {
   terminalOpen: boolean;
@@ -19,7 +20,7 @@ interface ThreadTerminalUiState {
   activeTerminalGroupId: string;
 }
 
-const TERMINAL_UI_STATE_STORAGE_KEY = "t3code:terminal-state:v1";
+const TERMINAL_UI_STATE_STORAGE_KEY = `${OLD_KEY}:terminal-state:v1` as const;
 
 interface PersistedTerminalUiStateStoreState {
   terminalUiStateByThreadKey?: Record<string, ThreadTerminalUiState>;

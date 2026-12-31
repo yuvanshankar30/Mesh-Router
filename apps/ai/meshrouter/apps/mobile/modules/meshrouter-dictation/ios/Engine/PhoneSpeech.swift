@@ -12,7 +12,8 @@ public nonisolated protocol PhoneModel: Sendable {
     func unload()
 }
 
-/// Speech to text on this iPhone: when it may run, and one thing at a time. Nothing here uses the network.
+/// Speech to text on this iPhone: when it may run, one thing at a time, and how long the model and the copies iOS
+/// compiles of it are kept. Nothing here uses the network.
 public nonisolated final class PhoneSpeech: Sendable {
     /// iOS ends a keyboard that uses more memory than its limit. The model needs this much of it.
     public static let neededRoom = 131 * 1_048_576
@@ -37,6 +38,13 @@ public nonisolated final class PhoneSpeech: Sendable {
     private let store: DictationStore
     private let model: any PhoneModel
     private let isKeyboard: Bool
+    private let caches: URL
+    /// Differs after an install or an iOS update, when iOS compiles the model again.
+    private let install: String
+    /// How long a loaded model stays after the last words.
+    let idle: Duration
+    /// And after a load that no recording has followed yet. Longer than the longest recording.
+    let unused: Duration
 
     private struct State {
         var loading: Task<Void, any Error>?
@@ -48,13 +56,46 @@ public nonisolated final class PhoneSpeech: Sendable {
         var running: Set<PhoneWork> = []
         /// Between `closed` and the next use, nothing is noted: iOS may end the process then, and that is no fault.
         var isClosed = false
+        /// `prepare` announced a recording that has not come yet.
+        var isExpected = false
+        /// Unloads the model when its time is up.
+        var rest: Task<Void, Never>?
+        /// The last work on the compiled copies, so the next waits for it.
+        var copies: Task<Void, Never>?
+        var whenClosed: (@Sendable () -> Void)?
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
-    public init(store: DictationStore, model: any PhoneModel, isKeyboard: Bool) {
+    public init(
+        store: DictationStore, model: any PhoneModel, isKeyboard: Bool, caches: URL = PhoneSpeech.ownCaches,
+        install: String = PhoneSpeech.thisInstall, idle: Duration? = nil, unused: Duration = .seconds(310)
+    ) {
         self.store = store
         self.model = model
         self.isKeyboard = isKeyboard
+        self.caches = caches
+        self.install = install
+        self.idle = idle ?? .seconds(isKeyboard ? 30 : 120)
+        self.unused = unused
+        tidy()
+    }
+
+    /// The caches folder of this process. A Mac's is shared with other programs, and only tests run this there.
+    public static var ownCaches: URL {
+        #if os(macOS) || targetEnvironment(macCatalyst)
+        URL.temporaryDirectory.appending(path: "meshrouter-caches")
+        #else
+        URL.cachesDirectory
+        #endif
+    }
+
+    /// The iOS build and where this install lies.
+    public static var thisInstall: String {
+        var size = 0
+        sysctlbyname("kern.osversion", nil, &size, nil, 0)
+        var build = [UInt8](repeating: 0, count: size)
+        sysctlbyname("kern.osversion", &build, &size, nil, 0)
+        return String(decoding: build.prefix { $0 != 0 }, as: UTF8.self) + "|" + Bundle.main.bundlePath
     }
 
     /// Why it can't be used now, with the language chosen now, or null.
@@ -75,9 +116,15 @@ public nonisolated final class PhoneSpeech: Sendable {
     /// False while the model is still loading.
     public var isReady: Bool { state.withLock { $0.isLoaded } }
 
-    /// Starts loading, so the words come sooner. Does nothing when it is loaded, loading or not allowed.
+    /// A recording is about to start: loads now, so the words come sooner, and keeps the model while it goes on.
+    /// Loads nothing when it is loaded, loading or not allowed.
     public func prepare() {
         reopened()
+        finish(state.withLock { state in
+            state.isExpected = true
+            state.rest?.cancel()
+            return state.hearing == 0 && state.isLoaded && rest(&state)
+        })
         guard obstacle == nil else { return }
         _ = loading()
     }
@@ -85,26 +132,108 @@ public nonisolated final class PhoneSpeech: Sendable {
     /// The person wants it once more after it was stopped.
     public func tryAgain() { PhoneWork.allCases.forEach(store.end) }
 
+    /// Runs at each `closed`. The engine tells its text model with it.
+    func whenClosed(_ action: (@Sendable () -> Void)?) { state.withLock { $0.whenClosed = action } }
+
     /// The keyboard closed, or the app went behind another. iOS may end the process now without a fault of ours.
+    /// The model goes at once, or when what it is doing ends.
     public func closed() {
-        let running = state.withLock { state -> Set<PhoneWork> in
-            defer { state.isClosed = true }
-            return isKeyboard && !state.isClosed ? state.running : []
+        let (running, unloads) = state.withLock { state -> (Set<PhoneWork>, Bool) in
+            let running = isKeyboard && !state.isClosed ? state.running : []
+            state.isClosed = true
+            state.isExpected = false
+            return (running, Self.letGo(&state))
         }
+        state.withLock { $0.whenClosed }?()
         // Only the notes of this process. Those iOS left by ending an earlier one still count.
         running.forEach(store.takeBack)
+        finish(unloads)
+        tidy()
     }
 
     /// Gives the memory back, unless it is at work.
     public func drop() {
-        let unloads = state.withLock { state -> Bool in
-            guard state.hearing == 0, state.isLoaded else { return false }
-            state.isLoaded = false
-            state.loading = nil
-            return true
-        }
-        if unloads { model.unload() }
+        finish(state.withLock { Self.letGo(&$0) })
     }
+
+    /// Deletes the compiled copies once the model is gone. Never while it is loaded or loading.
+    public func tidy() {
+        state.withLock { state in
+            guard state.loading == nil, !store.hasPhoneModel else { return }
+            _ = Self.next(&state) { [store, caches, isKeyboard] in
+                Self.deleteCopies(in: caches)
+                UserDefaults.standard.removeObject(forKey: DictationNames.compiledForKey)
+                store.noteCompiled(nil, keyboard: isKeyboard)
+            }
+        }
+    }
+
+    /// Marks an idle, loaded model as gone. True: the caller unloads it, with `finish`.
+    private static func letGo(_ state: inout State) -> Bool {
+        guard state.hearing == 0, state.isLoaded else { return false }
+        state.isLoaded = false
+        state.loading = nil
+        state.rest?.cancel()
+        return true
+    }
+
+    private func finish(_ unloads: Bool) {
+        guard unloads else { return }
+        model.unload()
+        tidy()
+    }
+
+    /// The model has nothing to do now. After `closed` it goes at once, and true says so. Else it goes later.
+    private func rest(_ state: inout State) -> Bool {
+        if state.isClosed { return Self.letGo(&state) }
+        state.rest?.cancel()
+        let time = state.isExpected ? unused : idle
+        state.rest = Task { [weak self] in
+            guard (try? await Task.sleep(for: time)) != nil, let self else { return }
+            // Cancelled under the same lock: what came meanwhile keeps the model.
+            finish(self.state.withLock { Task.isCancelled ? false : Self.letGo(&$0) })
+        }
+        return false
+    }
+
+    // MARK: Compiled copies
+
+    /// One thing at a time on the copies, off the caller's thread.
+    private static func next(_ state: inout State, _ work: @escaping @Sendable () -> Void) -> Task<Void, Never> {
+        let before = state.copies
+        let task = Task.detached(priority: .utility) {
+            await before?.value
+            work()
+        }
+        state.copies = task
+        return task
+    }
+
+    /// Where iOS puts what it compiles of a model for this process. What it keeps for the Neural Engine is out of reach.
+    private static func copies(in caches: URL) -> [URL] {
+        let name = "com.apple.e5rt.e5bundlecache"
+        let own = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+        return [caches.appending(path: name), caches.appending(path: own).appending(path: name)]
+    }
+
+    private static func deleteCopies(in caches: URL) {
+        for folder in copies(in: caches) { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// Bytes the copies take on disk.
+    private static func size(in caches: URL) -> Int {
+        let key = URLResourceKey.totalFileAllocatedSizeKey
+        var bytes = 0
+        for folder in copies(in: caches) {
+            let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [key])
+            while let file = files?.nextObject() as? URL {
+                bytes += (try? file.resourceValues(forKeys: [key]))?.totalFileAllocatedSize ?? 0
+            }
+        }
+        return bytes
+    }
+
+    // MARK: Words
 
     public func hear(_ sound: URL, language: String?) async throws -> String {
         reopened()
@@ -112,8 +241,15 @@ public nonisolated final class PhoneSpeech: Sendable {
         let work = state.withLock { state in
             let before = state.last
             state.hearing += 1
+            state.isExpected = false
+            state.rest?.cancel()
             let next = Task { [self] () throws -> String in
-                defer { self.state.withLock { $0.hearing -= 1 } }
+                defer {
+                    finish(self.state.withLock { state in
+                        state.hearing -= 1
+                        return state.hearing == 0 && state.isLoaded && rest(&state)
+                    })
+                }
                 _ = await before?.result
                 try Task.checkCancellation()
                 if let obstacle = obstacle(for: language) { throw obstacle }
@@ -155,10 +291,23 @@ public nonisolated final class PhoneSpeech: Sendable {
         state.withLock { state in
             if let loading = state.loading { return loading }
             let folder = store.phoneModelFolder
+            // iOS compiles again after an install or an update anyway, so only one set of copies is ever kept.
+            let cleared = Self.next(&state) { [caches, install] in
+                guard UserDefaults.standard.string(forKey: DictationNames.compiledForKey) != install else { return }
+                Self.deleteCopies(in: caches)
+                UserDefaults.standard.set(install, forKey: DictationNames.compiledForKey)
+            }
             let loading = Task { [self] in
+                await cleared.value
                 do {
                     try await noted(.loading) { try await model.load(from: folder) }
-                    self.state.withLock { $0.isLoaded = true }
+                    finish(self.state.withLock { state in
+                        state.isLoaded = true
+                        _ = Self.next(&state) { [store, caches, isKeyboard] in
+                            store.noteCompiled(Self.size(in: caches), keyboard: isKeyboard)
+                        }
+                        return state.hearing == 0 && rest(&state)
+                    })
                     DictationLog.room("loaded")
                 } catch {
                     self.state.withLock { $0.loading = nil }
@@ -185,8 +334,9 @@ public nonisolated final class PhoneSpeech: Sendable {
         return try await body()
     }
 
-    /// Notes again what still runs from before the keyboard closed.
-    private func reopened() {
+    /// The keyboard is back: notes again what still runs from before it closed, and keeps the model for it as
+    /// before. Loads nothing.
+    func reopened() {
         let running = state.withLock { state -> Set<PhoneWork> in
             defer { state.isClosed = false }
             return isKeyboard && state.isClosed ? state.running : []

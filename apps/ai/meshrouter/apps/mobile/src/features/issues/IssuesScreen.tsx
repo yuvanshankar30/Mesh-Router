@@ -11,17 +11,17 @@ import {
   createIssuePageRereader,
   type EnvironmentIssueEntry,
   type HeldIssuePage,
-} from "@t3tools/client-runtime/issue-list";
-import { issueTrackerDetailText } from "@t3tools/client-runtime/state/issue-trackers";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/issue-list";
+import { issueTrackerDetailText } from "@meshrouter/client-runtime/state/issue-trackers";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@t3tools/contracts/issue";
+} from "@meshrouter/contracts/issue";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
@@ -52,8 +52,12 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { SharedSlotPageTitle } from "../layout/workspace/SharedSlotTitle";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { useHeldAnswer } from "../../lib/useHeldAnswer";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -64,7 +68,6 @@ import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilt
 import { issueListFiltersAtom, issueProjectFilterAtom, issueSearchQuery } from "./issueListFilters";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
@@ -86,7 +89,7 @@ const SORTS = {
 const FILTER_ROW_STYLE =
   Platform.OS === "android"
     ? { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, gap: 8 }
-    : { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 10, gap: 8 };
+    : { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10, gap: 8 };
 
 function choices<Value extends string>(
   options: Readonly<Record<Value, string | Msg>>,
@@ -143,6 +146,10 @@ export function IssuesScreen(
       animated: false,
     });
   });
+  const titled = workspace.phoneDock !== undefined && tab.searchMode === "resting";
+  const reportTitleScroll = useWorkspaceTitleScroll("issues", titled, () =>
+    workspace.getScrollOffset("issues"),
+  );
   const debouncedQuery = useDebouncedValue(issueSearchQuery(tab.query), 300);
   const query = tab.searchMode === "resting" ? "" : debouncedQuery;
   const [state, setState] = useState<IssueListState>("open");
@@ -150,7 +157,6 @@ export function IssuesScreen(
   const [project, setProject] = useAtom(issueProjectFilterAtom);
   const navigation = useNavigation();
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
-  const { themeAppearance } = useAppearancePreferences();
   const [sort, setSort] = useState<IssueListSort>("updated");
   const listInput: IssueListInput = {
     ...DEFAULT_ISSUE_LIST_INPUT,
@@ -185,9 +191,20 @@ export function IssuesScreen(
   );
   const [pages, setPages] = useAtom(pagesAtom);
   const listKey = JSON.stringify(targets);
-  const held = holdIssuePages(list.answers, pages, listKey);
+  // A new search or filter keeps the rows shown until it has an answer or an error of its own.
+  const shown = useHeldAnswer(
+    JSON.stringify([
+      targets.map((target) => target.environmentId),
+      project?.environmentId,
+      project?.projectId,
+    ]),
+    list.awaitingFirstAnswer && list.answers.length === 0 && list.error === null,
+    listKey,
+    list.answers,
+  );
+  const held = holdIssuePages(shown.value, pages, shown.key);
   const activeListKey = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
   useLayoutEffect(() => {
     activeListKey.current = listKey;
     return () => {
@@ -204,7 +221,7 @@ export function IssuesScreen(
     };
   };
   const [rereadPages] = useState(createIssuePageRereader);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
   useEffect(() => {
     rereadPages(held, readPage, (environmentId, next) =>
       setPages((current) => new Map(current).set(environmentId, next)),
@@ -213,10 +230,12 @@ export function IssuesScreen(
   const [loadingMore, setLoadingMore] = useState(false);
   const loading = useRef(false);
   const continuable = [...held].filter(
-    ([, page]) => page.rereading === null && Object.keys(page.nextCursors).length > 0,
+    ([, page]) =>
+      !shown.held && page.rereading === null && Object.keys(page.nextCursors).length > 0,
   );
   const moreFailure = [...held.values()].find((page) => page.moreFailure)?.moreFailure ?? null;
   const needsRetry = continuable.some(([, page]) => page.moreFailed);
+  const pull = usePulledRefresh(list.isPending, list.refresh);
   const loadMore = async (retry = false) => {
     // With nothing to continue, the spinner and new pages would only re-fire onEndReached forever.
     if (loading.current || continuable.length === 0 || (needsRetry && !retry)) return;
@@ -411,8 +430,8 @@ export function IssuesScreen(
         onEndReachedThreshold={0.5}
         refreshControl={
           <RefreshControl
-            refreshing={list.isPending && (list.answers.length > 0 || !list.awaitingFirstAnswer)}
-            onRefresh={list.refresh}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             // The list already accounts for the navigation header in its content inset.
             progressViewOffset={Platform.OS === "ios" ? 60 : undefined}
           />
@@ -430,10 +449,9 @@ export function IssuesScreen(
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "issues",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
+          const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+          workspace.recordScrollOffset("issues", offset);
+          reportTitleScroll(offset);
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -449,13 +467,14 @@ export function IssuesScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            {titled ? <SharedSlotPageTitle tab="issues" /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               style={{ overflow: "visible" }}
               contentContainerStyle={
-                sidebar && Platform.OS === "android"
-                  ? { ...FILTER_ROW_STYLE, paddingHorizontal: 20 }
+                sidebar
+                  ? { ...FILTER_ROW_STYLE, paddingHorizontal: Platform.OS === "android" ? 20 : 16 }
                   : FILTER_ROW_STYLE
               }
             >
@@ -535,8 +554,6 @@ export function IssuesScreen(
                 }
                 selected={labels.length > 0}
                 trailingIcon="chevron.down"
-                glass
-                colorScheme={themeAppearance}
                 accessibilityLabel={gt`Filter by label`}
                 onPress={() =>
                   navigation.navigate("IssueFilterSearch", { kind: "labels", scopes: filterScopes })
@@ -546,8 +563,6 @@ export function IssuesScreen(
                 label={assignee === null ? gt`Assignee` : (assignee.name ?? assignee.login)}
                 selected={assignee !== null}
                 trailingIcon="chevron.down"
-                glass
-                colorScheme={themeAppearance}
                 accessibilityLabel={gt`Filter by assignee`}
                 onPress={() =>
                   navigation.navigate("IssueFilterSearch", {
@@ -568,7 +583,11 @@ export function IssuesScreen(
               />
             </ScrollView>
             {notices.map((notice) => (
-              <Text key={notice} selectable className="px-4 py-1.5 text-sm text-foreground-muted">
+              <Text
+                key={notice}
+                selectable
+                className="px-[24px] py-1.5 text-sm text-foreground-muted"
+              >
                 {notice}
               </Text>
             ))}
@@ -620,30 +639,30 @@ export function IssuesScreen(
                         ? gt`No results`
                         : gt`No matching issues`
                       : scopedCapable.length > 0
-                        ? gt`Environment offline`
+                        ? gt`Computer offline`
                         : project !== null && connected.length > 0
                           ? gt`No matching issues`
                           : capable.length > 0
-                            ? gt`Environment offline`
+                            ? gt`Computer offline`
                             : environments.length > 0
                               ? gt`Issues unavailable`
-                              : gt`Connect an environment`
+                              : gt`Connect a computer`
                 }
                 detail={
                   list.error ??
                   (scopedConnected.length > 0
-                    ? gt`Issues from your environments' projects appear here.`
+                    ? gt`Issues from your computers' projects appear here.`
                     : scopedCapable.length > 0
                       ? gt`Reconnect to load issues.`
                       : project !== null && connected.length > 0
-                        ? gt`Issues from your environments' projects appear here.`
+                        ? gt`Issues from your computers' projects appear here.`
                         : capable.length > 0
                           ? gt`Reconnect to load issues.`
                           : environments.length > 0
-                            ? gt`Update the environment's MeshRouter server to browse issues.`
+                            ? gt`Update MeshRouter on the computer to browse issues.`
                             : isGateApp
                               ? noComputers
-                              : gt`Add an environment in Settings to browse its issues.`)
+                              : gt`Add a computer in Settings to browse its issues.`)
                 }
                 variant="plain"
               />

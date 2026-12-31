@@ -2,7 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { checkSettings } from "./hosting-settings-schema.ts";
+import { checkSettings } from "./hosting-people.ts";
 
 export interface HostingSettings {
   /** Where this copy is hosted, such as `https://ai.example.org`. */

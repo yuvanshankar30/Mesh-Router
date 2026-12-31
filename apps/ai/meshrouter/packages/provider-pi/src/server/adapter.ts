@@ -1,20 +1,21 @@
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { imageMimeTypeFromBytes } from "@meshrouter/shared/image";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import {
   trackAgentProcess,
   AgentScope,
   createScopeStopper,
   exitSignalFromCause,
-} from "@t3tools/shared/AgentScope";
-import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
-import { commandDescription, commandFolder } from "@t3tools/shared/toolActivity";
-import { readToolOutputImage } from "@t3tools/shared/toolOutput";
-import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
+} from "@meshrouter/shared/AgentScope";
+import { getModelSelectionStringOptionValue } from "@meshrouter/shared/model";
+import { commandDescription, commandFolder } from "@meshrouter/shared/toolActivity";
+import { readToolOutputImage } from "@meshrouter/shared/toolOutput";
+import { viewedImagePreviewPath } from "@meshrouter/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
-import type { MessageId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { MessageId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2ExecutionNode,
   OrchestrationV2ProviderFailure,
@@ -28,10 +29,13 @@ import type {
   OrchestrationV2TurnItem,
   OrchestrationV2UserInputQuestion,
   OrchestrationV2ProviderTurnTokenUsage,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
-import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
+} from "@meshrouter/contracts/orchestrationV2";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@meshrouter/contracts/providerPolicy";
+import type { TurnTokenUsage } from "@meshrouter/contracts/providerRuntime";
 import type { PiSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -50,39 +54,41 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
 import {
   canSuggestPrompt,
   makeLatestPromptSampler,
   offerablePromptSuggestion,
   promptSuggestionSource,
   PROMPT_SUGGESTION_INSTRUCTION,
-} from "@t3tools/provider-core/server/promptSuggestion";
-import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
+} from "@meshrouter/provider-core/server/promptSuggestion";
+import { providerMessageTextWithAttachmentPaths } from "@meshrouter/provider-core/server/attachmentPrompt";
 import {
   extractStreamedToolField,
   mcpToolPresentation,
   STREAMED_TOOL_JSON_SCAN_LIMIT,
-} from "@t3tools/provider-core/server/mcpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@meshrouter/provider-core/server/mcpToolPresentation";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
 import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import { isCommandMissingCause } from "@meshrouter/provider-core/server/snapshotProbe";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
   type ProviderAdapterDriverCreateInput,
-} from "@t3tools/provider-core/server/adapterDriver";
+} from "@meshrouter/provider-core/server/adapterDriver";
 import {
   makeProviderFailure,
   makeProviderRetryTurnItem,
-} from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import { sessionTypeSections } from "@t3tools/provider-core/server/sessionTypes";
+} from "@meshrouter/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
+import { sessionTypeSections } from "@meshrouter/provider-core/server/sessionTypes";
 import {
   findReportedPiModel,
+  piModelSlug,
   makePiRpcConnection,
   resolvePiModelSlug,
   piRecordField as recordField,
@@ -94,21 +100,21 @@ import {
 } from "./rpc.ts";
 import {
   buildPiRpcLaunch,
-  materializePiT3McpExtension,
+  materializePiMeshMcpExtension,
   resolvePiLaunchArgs,
 } from "./mcpInjection.ts";
 import {
   PI_FILE_CHANGE_TOOLS,
-  PI_T3_COMPACTION_EXTENSION_SOURCE,
-  PI_T3_SUGGESTION_GUARD_EXTENSION_SOURCE,
-  T3_PI_CACHE_SESSION_ID_ENV,
-  PI_T3_COMPACTION_POINT_COMMAND,
-  PI_T3_COMPACTION_POINT_STATUS,
-  PI_T3_PREPARED_COMPACTION_COMMAND,
-  PI_T3_SERVICE_TIER_COMMAND,
-  PI_T3_SESSION_TYPE_COMMAND,
+  PI_MESH_COMPACTION_EXTENSION_SOURCE,
+  PI_MESH_SUGGESTION_GUARD_EXTENSION_SOURCE,
+  MESH_PI_CACHE_SESSION_ID_ENV,
+  PI_MESH_COMPACTION_POINT_COMMAND,
+  PI_MESH_COMPACTION_POINT_STATUS,
+  PI_MESH_PREPARED_COMPACTION_COMMAND,
+  PI_MESH_SERVICE_TIER_COMMAND,
+  PI_MESH_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
-import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { PI_STANDARD_SERVICE_TIER, piThinkingSelection } from "./modelCapabilities.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
 const PI_DRIVER_KIND = PI_PROVIDER;
@@ -481,7 +487,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         );
       // Always inject the permission hook even without MCP credentials; otherwise Supervised becomes unrestricted.
       const extensionPath = yield* provideCacheFs(
-        materializePiT3McpExtension(host.paths.providerStatusCacheDir),
+        materializePiMeshMcpExtension(host.paths.providerStatusCacheDir),
       );
       const resolvedLaunchArgs = resolvePiLaunchArgs(options.settings.launchArgs);
       if (!resolvedLaunchArgs.ok) {
@@ -522,7 +528,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             environment: {
               ...options.environment,
               ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
-              T3CODE_THREAD_ID: input.threadId,
+              ...withBothEnvNames({ MESHROUTER_THREAD_ID: input.threadId }),
             },
             mcpSession,
             extensionPath,
@@ -552,7 +558,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           });
           // Finalizers run in reverse order: this precedes the connection's own kill.
           yield* Effect.addFinalizer(() => Effect.sync(stopper.beginTeardown));
-          // Its tools carry T3CODE_THREAD_ID, so port discovery must scan while Pi runs.
+          // Its tools carry MESHROUTER_THREAD_ID, so port discovery must scan while Pi runs.
           const trackAgent = host.trackAgent;
           if (trackAgent !== undefined) {
             yield* Effect.acquireRelease(Effect.sync(trackAgent), (release) =>
@@ -590,6 +596,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             new ProviderAdapter.ProviderAdapterOpenSessionError({
               driver: PI_PROVIDER,
               providerSessionId: input.providerSessionId,
+              ...("cause" in cause && isCommandMissingCause(cause.cause)
+                ? { detail: "Pi isn't installed on this computer." }
+                : {}),
               cause,
             }),
         ),
@@ -604,6 +613,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         driver: PI_PROVIDER,
         providerInstanceId: options.instanceId,
         status: "ready",
+        // Pi is still loading until it first answers, which is what clients show while they wait.
+        startupPhase: "starting",
         cwd,
         model: input.modelSelection.model,
         capabilities: PiProviderCapabilities,
@@ -735,7 +746,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       // Pi rejects every prompt while it compacts, including compaction an
       // extension starts after the turn settled. Hold prompts until it ends.
       let nativeCompacting = false;
-      // Whether T3's extension may hold a prepared summary. Extension commands run even
+      // Whether MeshRouter's extension may hold a prepared summary. Extension commands run even
       // mid-compaction, so clears wait for compaction_end, which clears any summary: the
       // scheduler forgets its copy on every compaction, and a failed one leaves it installed.
       let preparedMayBeInstalled = false;
@@ -753,7 +764,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           heldPrompts.push(prompt);
           return;
         }
-        const id = `t3-prompt-${nextPromptId++}`;
+        const id = `mesh-prompt-${nextPromptId++}`;
         yield* connection.send({ ...prompt.record, id });
         pendingPromptResponsesDrained ??= yield* Deferred.make<
           void,
@@ -1041,7 +1052,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const id = recordString(model, "id");
         const capacity = nonNegativeInteger(model, "contextWindow");
         if (provider !== undefined && id !== undefined && capacity !== undefined && capacity > 0) {
-          modelContextWindows.set(`${provider}/${id}`, capacity);
+          modelContextWindows.set(piModelSlug(provider, id), capacity);
           return capacity;
         }
         return null;
@@ -1060,7 +1071,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return yield* Effect.gen(function* () {
             // RPC responses bypass the pump. Reset after all earlier native notifications.
             if (
-              !(yield* Queue.offer(connection.events, { type: "t3.extension_status_reset", reset }))
+              !(yield* Queue.offer(connection.events, {
+                type: "meshrouter.extension_status_reset",
+                reset,
+              }))
             )
               return yield* protocolError("Pi transport closed during status reset");
             yield* Deferred.await(reset.ready);
@@ -2169,7 +2183,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ).pipe(
             Effect.andThen(
               Queue.offer(connection.events, {
-                type: "t3.ui_request_expired",
+                type: "meshrouter.ui_request_expired",
                 requestId: String(requestId),
                 pending,
               }),
@@ -2454,7 +2468,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           Effect.matchEffect({
             onSuccess: (data) =>
               Queue.offer(connection.events, {
-                type: "t3.settle_probe",
+                type: "meshrouter.settle_probe",
                 providerTurnId,
                 settleAfterAgentActivity,
                 settleProbeGeneration,
@@ -2464,7 +2478,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             // Failed probes must reach the pump; command-only turns emit no agent events to settle them.
             onFailure: () =>
               Queue.offer(connection.events, {
-                type: "t3.settle_probe",
+                type: "meshrouter.settle_probe",
                 providerTurnId,
                 settleAfterAgentActivity,
                 settleProbeGeneration,
@@ -2486,7 +2500,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       });
 
       const handleSessionEvent = Effect.fnUntraced(function* (event: PiRpcRecord) {
-        if (event["type"] === "t3.extension_status_reset") {
+        if (event["type"] === "meshrouter.extension_status_reset") {
           const reset = extensionStatusReset;
           if (reset !== null && event["reset"] === reset) {
             // Extensions restart with the session; their startup notices belong to no turn.
@@ -2500,7 +2514,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         }
         // A native wake may wait for a turn owner; status belongs to the live session immediately.
         if (event["type"] === "extension_ui_request" && event["method"] === "setStatus") {
-          if (recordString(event, "statusKey") === PI_T3_COMPACTION_POINT_STATUS) {
+          if (recordString(event, "statusKey") === PI_MESH_COMPACTION_POINT_STATUS) {
             const point = Option.getOrUndefined(
               decodePiJson(recordString(event, "statusText") ?? ""),
             );
@@ -2533,7 +2547,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           pendingWake !== null &&
           openToolTurn === undefined &&
           !interactiveUiRequest &&
-          !String(event["type"]).startsWith("t3.") &&
+          !String(event["type"]).startsWith("meshrouter.") &&
           event["type"] !== "response"
         ) {
           pendingWake.events.push(event);
@@ -2709,7 +2723,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const reportedProvider = recordString(message, "provider");
             const reportedModelId = recordString(message, "model");
             if (reportedProvider && reportedModelId) {
-              turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
+              turn.reportedModel = piModelSlug(reportedProvider, reportedModelId);
             }
             const stopReason = recordString(message, "stopReason");
             if (stopReason !== undefined && stopReason !== "toolUse") {
@@ -3076,7 +3090,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             }
             return;
           }
-          case "t3.ui_request_expired": {
+          case "meshrouter.ui_request_expired": {
             const requestId = recordString(event, "requestId");
             if (requestId === undefined) return;
             const pending = pendingPrompts.get(requestId);
@@ -3085,18 +3099,18 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             yield* cancelPrompt(pending, yield* DateTime.now);
             return;
           }
-          case "t3.flush_extension_errors": {
+          case "meshrouter.flush_extension_errors": {
             for (const extensionError of outOfTurnExtensionErrors.splice(0)) {
               yield* emitExtensionError(extensionError);
             }
             return;
           }
-          case "t3.rollback_barrier": {
+          case "meshrouter.rollback_barrier": {
             if (rollbackBarrier !== null && event["barrier"] === rollbackBarrier)
               yield* Deferred.succeed(rollbackBarrier, undefined);
             return;
           }
-          case "t3.settle_probe": {
+          case "meshrouter.settle_probe": {
             const data = event["data"];
             const probeFailed = event["probeFailed"] === true;
             const settleAfterAgentActivity = event["settleAfterAgentActivity"] === true;
@@ -3371,7 +3385,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             // Extension commands run at once, even while a turn streams.
             const result = yield* request({
               type: "prompt",
-              message: `/${PI_T3_PREPARED_COMPACTION_COMMAND} ${encoded}`.trimEnd(),
+              message: `/${PI_MESH_PREPARED_COMPACTION_COMMAND} ${encoded}`.trimEnd(),
             });
             const disposition = recordString(result, "disposition");
             if (disposition !== undefined && disposition !== "handled") {
@@ -3435,7 +3449,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 environment: {
                   ...options.environment,
                   ...copyInput.environment,
-                  T3CODE_THREAD_ID: input.threadId,
+                  ...withBothEnvNames({ MESHROUTER_THREAD_ID: input.threadId }),
                 },
                 mcpSession,
                 extensionPath,
@@ -3560,11 +3574,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           const model = liveModelOf(live);
           if (stateSessionFile(live) !== sessionFile || model === undefined) return;
           const liveSessionId = recordString(live, "sessionId");
-          const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-pi-suggestion-" });
+          const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-pi-suggestion-" });
           const copied = yield* snapshotSessionFile(sessionFile, dir);
           if (copied === null) return;
           const guard = path.join(dir, "suggestion-guard.ts");
-          yield* fileSystem.writeFileString(guard, PI_T3_SUGGESTION_GUARD_EXTENSION_SOURCE);
+          yield* fileSystem.writeFileString(guard, PI_MESH_SUGGESTION_GUARD_EXTENSION_SOURCE);
           const { copy, reply } = yield* openSessionCopy({
             dir,
             snapshot: copied.snapshot,
@@ -3573,7 +3587,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             liveLike: true,
             ...(liveSessionId === undefined
               ? {}
-              : { environment: { [T3_PI_CACHE_SESSION_ID_ENV]: liveSessionId } }),
+              : { environment: { [MESH_PI_CACHE_SESSION_ID_ENV]: liveSessionId } }),
           });
           yield* copy.request({ type: "prompt", message: PROMPT_SUGGESTION_INSTRUCTION });
           const replyText = (yield* Deferred.await(reply)) ?? "";
@@ -3598,7 +3612,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         "orchestration-v2.pi-prompt-suggestion-failed",
       );
 
-      // Pi's own compaction on a copy of the session, handed to T3's extension in the live Pi,
+      // Pi's own compaction on a copy of the session, handed to MeshRouter's extension in the live Pi,
       // which uses it the next time Pi compacts. The live session keeps working meanwhile.
       const prepareCompaction = Effect.fn("PiAdapter.prepareCompaction")(
         function* (prepareInput: {
@@ -3635,7 +3649,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           let handed = false;
           const compactionsAtCopy = nativeCompactions;
           const helper = Effect.gen(function* () {
-            const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-pi-compaction-" });
+            const dir = yield* fileSystem.makeTempDirectoryScoped({
+              prefix: "mesh-pi-compaction-",
+            });
             const copied = yield* snapshotSessionFile(sessionFile, dir);
             if (copied === null) return null;
             const { bytes, end } = copied;
@@ -3649,7 +3665,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               return null;
             }
             const hook = path.join(dir, "compaction.ts");
-            yield* fileSystem.writeFileString(hook, PI_T3_COMPACTION_EXTENSION_SOURCE);
+            yield* fileSystem.writeFileString(hook, PI_MESH_COMPACTION_EXTENSION_SOURCE);
             const { copy } = yield* openSessionCopy({
               dir,
               snapshot: copied.snapshot,
@@ -4088,25 +4104,33 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             () =>
               Effect.sync(() => {
                 registrationInProgress = false;
-              }),
+              }).pipe(Effect.andThen(reportStartupPhase(undefined))),
           ),
       );
 
+      // An API account's own model can be named "default", and is then one like any other.
+      const inheritsModel = (model: string) =>
+        model === PI_INHERIT_MODEL_SLUG &&
+        findReportedPiModel(model, discoveredModels) === undefined;
+
       const applySelection = Effect.fnUntraced(function* (modelSelection: ModelSelection) {
-        const thinking = getModelSelectionStringOptionValue(modelSelection, "thinking");
+        const inherits = inheritsModel(modelSelection.model);
+        const thinking = piThinkingSelection(modelSelection);
         // pi.setModel and /preset can change the model without an RPC event.
         // Confirm cached selections against Pi before skipping them.
-        const modelCached =
-          modelSelection.model !== PI_INHERIT_MODEL_SLUG && modelSelection.model === appliedModel;
+        const modelCached = !inherits && modelSelection.model === appliedModel;
         let modelDrifted = false;
         if (modelCached || (thinking !== undefined && thinking === appliedThinking)) {
           const state = yield* request({ type: "get_state" });
           const stateModel = recordField(state, "model");
-          const piModel = `${recordString(stateModel, "provider")}/${recordString(stateModel, "id")}`;
+          const piModel = piModelSlug(
+            recordString(stateModel, "provider") ?? "",
+            recordString(stateModel, "id") ?? "",
+          );
           modelDrifted = modelCached && piModel !== appliedModel;
           appliedThinking = recordString(state, "thinkingLevel") ?? null;
         }
-        if (modelSelection.model === PI_INHERIT_MODEL_SLUG) {
+        if (inherits) {
           if (appliedModel !== null && baselineModel !== null) {
             // set_model awaits extension model_select hooks, which can be as slow as session hooks.
             const restoredModel = yield* request(
@@ -4137,7 +4161,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           if (findReportedPiModel(modelSelection.model, discoveredModels) === undefined) {
             yield* discoverModels();
           }
-          const parsed = resolvePiModelSlug(modelSelection.model, discoveredModels);
+          const parsed = resolvePiModelSlug(
+            modelSelection.model,
+            discoveredModels,
+            options.environment,
+          );
           if (parsed === null) {
             return yield* protocolError(
               `Pi model '${modelSelection.model}' must use provider/model format`,
@@ -4176,7 +4204,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           serviceTierMayBeSet = true;
           const result = yield* request({
             type: "prompt",
-            message: `/${PI_T3_SERVICE_TIER_COMMAND} ${serviceTier ?? ""}`.trimEnd(),
+            message: `/${PI_MESH_SERVICE_TIER_COMMAND} ${serviceTier ?? ""}`.trimEnd(),
           });
           // Pi before 0.99 acknowledges a handled extension command without a disposition.
           const disposition = recordString(result, "disposition");
@@ -4199,7 +4227,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const result = yield* request({
           type: "prompt",
           message:
-            `/${PI_T3_SESSION_TYPE_COMMAND} ${Buffer.from(text, "utf8").toString("base64")}`.trimEnd(),
+            `/${PI_MESH_SESSION_TYPE_COMMAND} ${Buffer.from(text, "utf8").toString("base64")}`.trimEnd(),
         });
         const disposition = recordString(result, "disposition");
         if (disposition !== undefined && disposition !== "handled") {
@@ -4212,16 +4240,19 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (yield* backgroundCompactionEnabled) {
           if (continuation) return;
           // Each turn, so a setting turned on mid-session or a reloaded extension reports too.
-          yield* request({ type: "prompt", message: `/${PI_T3_COMPACTION_POINT_COMMAND}` }).pipe(
+          yield* request({ type: "prompt", message: `/${PI_MESH_COMPACTION_POINT_COMMAND}` }).pipe(
             Effect.tap(() => Effect.sync(() => (compactionPointReporting = true))),
             Effect.ignore,
           );
           return;
         }
-        // Turned off since: nothing T3 handed over may outlive the setting.
+        // Turned off since: nothing MeshRouter handed over may outlive the setting.
         yield* clearPreparedCompaction;
         if (!compactionPointReporting) return;
-        yield* request({ type: "prompt", message: `/${PI_T3_COMPACTION_POINT_COMMAND} off` }).pipe(
+        yield* request({
+          type: "prompt",
+          message: `/${PI_MESH_COMPACTION_POINT_COMMAND} off`,
+        }).pipe(
           Effect.tap(() => Effect.sync(() => (compactionPointReporting = false))),
           Effect.ignore,
         );
@@ -4285,12 +4316,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ),
         getModelContextWindow: (selection) => {
           if (selection.instanceId !== options.instanceId) return undefined;
-          const slug =
-            selection.model === PI_INHERIT_MODEL_SLUG
-              ? baselineModel === null
-                ? undefined
-                : `${baselineModel.provider}/${baselineModel.modelId}`
-              : selection.model;
+          const slug = inheritsModel(selection.model)
+            ? baselineModel === null
+              ? undefined
+              : piModelSlug(baselineModel.provider, baselineModel.modelId)
+            : selection.model;
           return slug === undefined ? undefined : modelContextWindows.get(slug);
         },
         ensureThread: (threadInput) =>
@@ -4526,7 +4556,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                   yield* finalizeTurn(state);
                 }
                 if (outOfTurnExtensionErrors.length > 0) {
-                  yield* Queue.offer(connection.events, { type: "t3.flush_extension_errors" });
+                  yield* Queue.offer(connection.events, {
+                    type: "meshrouter.flush_extension_errors",
+                  });
                 }
                 return null;
               }).pipe(
@@ -5167,7 +5199,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                   }
                   // RPC responses bypass the pump; drain prior native events before replacing their binding.
                   const queued = yield* Queue.offer(connection.events, {
-                    type: "t3.rollback_barrier",
+                    type: "meshrouter.rollback_barrier",
                     barrier,
                   });
                   if (!queued) return yield* protocolError("Pi transport closed during rollback");
@@ -5549,7 +5581,7 @@ function piForkEntry<E>(
 }
 
 /**
- * Pi shares the server clock. An adopted wake can precede its T3 turn, so search from the target
+ * Pi shares the server clock. An adopted wake can precede its MeshRouter turn, so search from the target
  * turn's end through the boundary turn's end. A boundary turn still running has no end yet, so
  * the window stays open through the tree read. At thread start, use the earlier of thread
  * creation and turn start to include adopted wakes while preserving inherited session history.
@@ -5683,7 +5715,7 @@ const rpivField = (input: unknown, key: string) =>
   recordString(input, key)?.replace(/\r\n/g, "\n").replace(/\r/g, "");
 
 const rpivOptionLine = (option: unknown, index: number) =>
-  // oxlint-disable-next-line t3code/no-em-dash-copy -- Matches the extension's option line format.
+  // oxlint-disable-next-line meshrouter/no-em-dash-copy -- Matches the extension's option line format.
   `${index + 1}. ${rpivField(option, "label")} — ${rpivField(option, "description")}`;
 
 /** The extension folds option previews into the select title, the only place clients show them. */

@@ -1,7 +1,7 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import type { AssistantCitation } from "@meshrouter/contracts/assistantCitations";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { isMacPlatform } from "@meshrouter/shared/keybindings";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
@@ -284,7 +284,7 @@ export async function openThreadPopout(
   cancelPendingOpens.add(cancel);
   try {
     openedPopouts += 1;
-    const name = `t3-thread-popout:${openedPopouts}`;
+    const name = `mesh-thread-popout:${openedPopouts}`;
     await window.desktopBridge?.allowThreadPopout(name);
     if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");

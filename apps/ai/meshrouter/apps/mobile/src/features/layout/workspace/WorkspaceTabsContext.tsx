@@ -10,6 +10,7 @@ import {
   effectiveHiddenNavigationTabs,
   resolveSelectedNavigationTab,
 } from "./navigation-tab-order";
+import type { PhoneDockMetrics } from "./phone-dock-metrics";
 import {
   initialWorkspaceTabsState,
   resolveWorkspaceTabOrder,
@@ -27,6 +28,8 @@ export const WorkspaceTabsContext = createContext<{
   readonly dispatch: Dispatch<WorkspaceTabsAction>;
   readonly isTabActive: (tab: WorkspaceTab) => boolean;
   readonly bottomClearance: number;
+  /** Where the phone's own tab row and start field sit; missing in every other layout. */
+  readonly phoneDock?: PhoneDockMetrics;
   readonly settingsOpen: boolean;
   readonly getScrollOffset: (tab: WorkspaceSearchTab) => number;
   readonly recordScrollOffset: (tab: WorkspaceSearchTab, offset: number) => void;

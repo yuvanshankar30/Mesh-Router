@@ -6,10 +6,13 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 
-import { settleAsyncResult, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
+import {
+  settleAsyncResult,
+  squashAtomCommandFailure,
+} from "@meshrouter/client-runtime/state/runtime";
+import { safeErrorLogAttributes } from "@meshrouter/client-runtime/errors";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary";
-import { releaseChannelOf, releaseResourceAttributes } from "@t3tools/shared/releaseResource";
+import { releaseChannelOf, releaseResourceAttributes } from "@meshrouter/shared/releaseResource";
 import { browserTraceUploadAtom } from "../state/browserTraceUpload";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { makeBrowserTraceExporter } from "./browserTraceExporter";
@@ -17,6 +20,7 @@ import * as ClientTracer from "./clientTracer";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 import { isElectron } from "../env";
 import { APP_VERSION } from "~/branding";
+import { OLD_KEY, OLD_WEB_CLIENT } from "@meshrouter/contracts/legacyNames";
 
 const DEFAULT_EXPORT_INTERVAL_MS = 1_000;
 interface NavigatorUserAgentData {
@@ -53,13 +57,13 @@ const RELEASE_CHANNEL =
       ? "preview"
       : releaseChannelOf(APP_VERSION);
 const CLIENT_TRACING_RESOURCE = {
-  serviceName: "t3code-web",
+  serviceName: "meshrouter-web",
   attributes: {
-    "service.namespace": "t3code",
+    "service.namespace": "meshrouter",
     "service.instance.id": ClientTracer.serviceInstanceId,
     ...releaseResourceAttributes(RELEASE_CHANNEL),
-    "service.runtime": "t3-web",
-    "t3code.client.surface": isElectron ? "desktop" : "web",
+    "service.runtime": OLD_WEB_CLIENT,
+    [`${OLD_KEY}.client.surface` as const]: isElectron ? "desktop" : "web",
     "service.version": APP_VERSION,
     ...browserResourceAttributes(),
   },

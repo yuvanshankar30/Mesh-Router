@@ -106,7 +106,11 @@ export function RenderFailureView(
         props.bottomInset ? { paddingBottom: 32 + props.bottomInset } : undefined
       }
     >
-      <Text accessibilityRole="header" className="text-center text-xl font-t3-bold">
+      <Text
+        textRole="pageTitle"
+        accessibilityRole="header"
+        className="text-center font-mesh-semibold"
+      >
         {title}
       </Text>
       <Text className="text-center text-sm text-foreground-muted">

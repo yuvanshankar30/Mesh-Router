@@ -7,10 +7,10 @@ import {
   issueWriteAfterPicks,
   matchingIssueLabels,
   noIssuePicks,
-} from "@t3tools/client-runtime/issue-selection";
-import { isSelected, toggleSelection } from "@t3tools/client-runtime/pull-request-selection";
-import type { IssueLabelCandidate } from "@t3tools/contracts/issue";
-import { withTextDirectionMark } from "@t3tools/shared/textDirection";
+} from "@meshrouter/client-runtime/issue-selection";
+import { isSelected, toggleSelection } from "@meshrouter/client-runtime/pull-request-selection";
+import type { IssueLabelCandidate } from "@meshrouter/contracts/issue";
+import { withTextDirectionMark } from "@meshrouter/shared/textDirection";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useEffectEvent, useEffect, useState } from "react";
 
@@ -51,7 +51,7 @@ export function IssueLabelsScreen({ route }: StaticScreenProps<IssueParams>) {
   const applied = new Set(detail?.labels.map((label) => label.name));
   // Host order, not applied-first: re-sorting on toggle would move the row out from under a tap.
   const candidates = matchingIssueLabels(result.data?.labels ?? [], query);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- picks are sent when the sheet leaves the navigation stack, however it is dismissed
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- picks are sent when the sheet leaves the navigation stack, however it is dismissed
   useEffect(
     () =>
       navigation.addListener("beforeRemove", () => {

@@ -1,9 +1,9 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts/environment";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/environment";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -168,6 +168,7 @@ describe("updateOutdatedHost", () => {
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const resolver = ConnectionResolver.ConnectionResolver.of({
         prepare: () => Effect.die(new Error("The update must bypass the protocol gate.")),
+        prepareKnown: () => Effect.succeedNone,
         prepareForUpdate: () =>
           Effect.sync(() => served).pipe(
             Effect.map((current) => ({
@@ -278,6 +279,7 @@ describe("updateOutdatedHost", () => {
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const resolver = ConnectionResolver.ConnectionResolver.of({
         prepare: () => Effect.die(new Error("The update must bypass the protocol gate.")),
+        prepareKnown: () => Effect.succeedNone,
         prepareForUpdate: () =>
           Effect.sync(() => served).pipe(
             Effect.map((current) => ({

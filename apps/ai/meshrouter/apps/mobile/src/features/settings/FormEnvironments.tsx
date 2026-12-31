@@ -3,9 +3,9 @@ import {
   environmentFormFixedNote,
   environmentFormProblem,
   type FormEnvironment,
-} from "@t3tools/client-runtime/environment-form";
-import type { MatrixEnvironment } from "@t3tools/client-runtime/environment-matrix";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/environment-form";
+import type { MatrixEnvironment } from "@meshrouter/client-runtime/environment-matrix";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { type Msg, useGT, useMessages } from "gt-react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -27,7 +27,7 @@ export function FormEnvironments<Environment extends MatrixEnvironment>(props: {
   return (
     <ListSection
       separated
-      title={gt`Environments`}
+      title={gt`Computers`}
       problem={environmentFormProblem(targets, props.attempted && !saving, m)}
       footer={fixedNote === null ? undefined : m(fixedNote)}
     >

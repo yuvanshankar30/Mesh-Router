@@ -1,8 +1,36 @@
-export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
+import { OLD_THEME_DEFAULT, OLD_THEME_ROSE, OLD_THEME } from "@meshrouter/contracts/legacyNames";
 
-export const MOBILE_DEFAULT_THEME_ID = "t3-code";
+export const BUILT_IN_THEME_IDS = [OLD_THEME_ROSE, "grove", "ocean", "ember", "iris"] as const;
+
+export const MOBILE_DEFAULT_THEME_ID = OLD_THEME_DEFAULT;
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
+
+const SHOWN_THEME_IDS = { [OLD_THEME_ROSE]: "rose", [OLD_THEME_DEFAULT]: "meshrouter" } as const;
+type ShownThemeIds = typeof SHOWN_THEME_IDS;
+export type ShownThemeId<Id extends string> = Id extends keyof ShownThemeIds
+  ? ShownThemeIds[Id]
+  : Id;
+
+/** What people, agents and CSS see. Two themes are saved and sent under the id they had before. */
+export function shownThemeId<Id extends string>(themeId: Id): ShownThemeId<Id> {
+  return (
+    Object.hasOwn(SHOWN_THEME_IDS, themeId)
+      ? SHOWN_THEME_IDS[themeId as unknown as keyof ShownThemeIds]
+      : themeId
+  ) as ShownThemeId<Id>;
+}
+
+/** The id to save for one a person or an agent gave. A theme of their own with that id wins. */
+export function savedThemeId(themeId: string, own: ReadonlyArray<string>): string {
+  if (own.includes(themeId)) return themeId;
+  return Object.entries(SHOWN_THEME_IDS).find(([, shown]) => shown === themeId)?.[0] ?? themeId;
+}
+
+/** The page's `data-theme-id`. A theme of a person's own must not get the built-in Rose's styles. */
+export function themeAttribute(themeId: string): string {
+  return themeId === SHOWN_THEME_IDS[OLD_THEME_ROSE] ? `own-${themeId}` : shownThemeId(themeId);
+}
 
 /** Reserve appearance keywords, built-ins, and legacy aliases so custom themes cannot capture stored preferences. */
 export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([
@@ -10,11 +38,11 @@ export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([
   "light",
   "dark",
   ...BUILT_IN_THEME_IDS,
-  "t3-chat-dark",
-  "t3-grove",
-  "t3-ocean",
-  "t3-ember",
-  "t3-iris",
+  `${OLD_THEME}chat-dark`,
+  `${OLD_THEME}grove`,
+  `${OLD_THEME}ocean`,
+  `${OLD_THEME}ember`,
+  `${OLD_THEME}iris`,
 ]);
 
 /** The mobile default id is valid in saved themes but cannot be published because web/desktop cannot resolve it. */
@@ -115,7 +143,7 @@ export type ThemeDefinition = Readonly<{
   css?: string;
 }>;
 
-export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
+export const DEFAULT_LIGHT_THEME_COLORS: ThemeColors = {
   searchMatchBackground: "#ffde8b",
   searchMatchForeground: "#21180a",
   searchMatchActiveBackground: "#eea52b",
@@ -135,8 +163,8 @@ export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
   textMuted: "#71717b",
   border: "#e4e4e7",
   input: "#d4d4d8",
-  focus: "#1b4ed8",
-  accent: "#1b4ed8",
+  focus: "#71717a",
+  accent: "#18181b",
   accentForeground: "#ffffff",
   secondary: "#fafafa",
   secondaryForeground: "#27272a",
@@ -151,16 +179,16 @@ export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
   warning: "#fe9a00",
   warningForeground: "#bb4d00",
   warningSurface: "#fcf4e8",
-  update: "#1b4ed8",
-  updateForeground: "#1b4ed8",
-  updateSurface: "#e0e6f7",
+  update: "#18181b",
+  updateForeground: "#18181b",
+  updateSurface: "#e4e4e7",
   accentSurface: "#f4f4f5",
   accentSurfaceForeground: "#18181b",
   messageSurface: "#f4f4f5",
   messageForeground: "#27272a",
-  messageAction: "#1b4ed8",
+  messageAction: "#18181b",
   messageActionForeground: "#ffffff",
-  messageActionHover: "#3160db",
+  messageActionHover: "#2f2f31",
   codeBackground: "#ffffff",
   codeForeground: "#27272a",
   sidebar: "#fafafa",
@@ -173,13 +201,13 @@ export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
   sidebarBorder: "#e4e4e7",
   terminalBackground: "#fcfcfc",
   terminalForeground: "#27272a",
-  terminalCursor: "#26384e",
-  terminalSelection: "#d0d6dd",
+  terminalCursor: "#27272a",
+  terminalSelection: "#d6d6d7",
   terminalScrollbar: "#d6d6d6",
   terminalScrollbarHover: "#bdbdbd",
 };
 
-export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
+export const DEFAULT_DARK_THEME_COLORS: ThemeColors = {
   searchMatchBackground: "#8c6c1f",
   searchMatchForeground: "#f5f5f5",
   searchMatchActiveBackground: "#eea52b",
@@ -199,9 +227,9 @@ export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
   textMuted: "#818181",
   border: "#191919",
   input: "#1e1e1e",
-  focus: "#346bf1",
-  accent: "#346bf1",
-  accentForeground: "#ffffff",
+  focus: "#8a8a8a",
+  accent: "#f1f1f1",
+  accentForeground: "#0a0a0a",
   secondary: "#111111",
   secondaryForeground: "#f5f5f5",
   muted: "#111111",
@@ -215,16 +243,16 @@ export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
   warning: "#fe9a00",
   warningForeground: "#ffb900",
   warningSurface: "#312108",
-  update: "#346bf1",
-  updateForeground: "#51a2ff",
-  updateSurface: "#121b34",
+  update: "#f1f1f1",
+  updateForeground: "#f1f1f1",
+  updateSurface: "#1f1f1f",
   accentSurface: "#141414",
   accentSurfaceForeground: "#f5f5f5",
   messageSurface: "#141414",
   messageForeground: "#f5f5f5",
-  messageAction: "#346bf1",
-  messageActionForeground: "#ffffff",
-  messageActionHover: "#3061d9",
+  messageAction: "#f1f1f1",
+  messageActionForeground: "#0a0a0a",
+  messageActionHover: "#dadada",
   codeBackground: "#111111",
   codeForeground: "#f5f5f5",
   sidebar: "#000000",
@@ -237,8 +265,8 @@ export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
   sidebarBorder: "#141414",
   terminalBackground: "#0a0a0a",
   terminalForeground: "#f5f5f5",
-  terminalCursor: "#b4cbff",
-  terminalSelection: "#343a47",
+  terminalCursor: "#f5f5f5",
+  terminalSelection: "#454545",
   terminalScrollbar: "#222222",
   terminalScrollbarHover: "#363636",
 };
@@ -307,8 +335,8 @@ const fillPalette = (
   palette: Omit<ThemeColors, keyof ReturnType<typeof followingRoles>> & Partial<ThemeColors>,
 ): ThemeColors => ({ ...followingRoles(palette), ...palette });
 
-export const T3_CHAT_THEME: ThemeDefinition = {
-  id: "t3-chat",
+export const ROSE_THEME: ThemeDefinition = {
+  id: OLD_THEME_ROSE,
   label: "Rose",
   appearance: "light",
   colors: fillPalette({
@@ -737,7 +765,7 @@ export const IRIS_THEME: ThemeDefinition = {
 };
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
-  T3_CHAT_THEME,
+  ROSE_THEME,
   GROVE_THEME,
   OCEAN_THEME,
   EMBER_THEME,

@@ -5,7 +5,7 @@ import {
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
-} from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/preview";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -623,7 +623,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  // Run in the MeshRouter folder. `npx t3` would run upstream T3 Code as root.
+  // Run in the MeshRouter folder. `npx` would run someone else's code as root.
   return { need: "sandbox", command: "sudo node apps/server/dist/bin.mjs browser setup" };
 };
 
@@ -634,11 +634,11 @@ export const previewStreamHostSetupMessage = (
   setup.need === "sandbox"
     ? resolve(
         msg(
-          "This server's host blocks the sandbox its browser runs in. Run this once on the host, then try again:",
+          "This computer blocks the sandbox its browser runs in. Run this once on that computer, then try again:",
         ),
       )
     : resolve(
         msg(
-          "This server's host is missing libraries its browser needs. Run this once on the host, then try again:",
+          "This computer is missing libraries its browser needs. Run this once on that computer, then try again:",
         ),
       );

@@ -2,7 +2,7 @@ import {
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   PEER_LINK_THREAD_HISTORY_ROUTE,
   PEER_LINK_THREAD_ITEM_ROUTE,
@@ -13,7 +13,7 @@ import {
   type PeerLinkThreadHistoryInput,
   type PeerLinkThreadInput,
   type PeerLinkThreadItemInput,
-} from "@t3tools/contracts/peerLink";
+} from "@meshrouter/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -60,7 +60,7 @@ export class PeerThreadRelay extends Context.Service<
       input: PeerLinkThreadItemInput,
     ) => Effect.Effect<OrchestrationV2GetTurnItemResult, PeerLinkThreadReadError>;
   }
->()("t3/peer/PeerThreadRelay") {}
+>()("meshrouter/peer/PeerThreadRelay") {}
 
 const decodeStreamItem = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadStreamItem)),

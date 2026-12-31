@@ -5,19 +5,25 @@ import {
   replaceDescriptorCurrentValue,
   selectableProviderOptionChoices,
   isReasoningSelect,
-} from "@t3tools/client-runtime/model-traits";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/model-traits";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
   resolveSelectableModel,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
 import { GaugeIcon } from "lucide-react";

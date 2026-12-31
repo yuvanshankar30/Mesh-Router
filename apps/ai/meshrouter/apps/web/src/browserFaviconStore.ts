@@ -3,9 +3,9 @@ import {
   scopedProjectKey,
   scopedThreadKey,
   scopeProjectRef,
-} from "@t3tools/client-runtime/environment";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { DesktopPreviewFavicon } from "@t3tools/contracts/ipc";
+} from "@meshrouter/client-runtime/environment";
+import type { ScopedProjectRef, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { DesktopPreviewFavicon } from "@meshrouter/contracts/ipc";
 import * as Option from "effect/Option";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -28,8 +28,9 @@ import {
 } from "./browserFaviconLogic";
 import { useComposerDraftStore } from "./composerDraftStore";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const BROWSER_FAVICON_STORAGE_KEY = "t3code:browser-favicons:v1";
+const BROWSER_FAVICON_STORAGE_KEY = `${OLD_KEY}:browser-favicons:v1` as const;
 const MAX_PENDING_ORIGINS_PER_THREAD = 10;
 const MAX_PENDING_THREADS = 20;
 

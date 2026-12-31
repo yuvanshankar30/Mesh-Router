@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["MeshComposerEditorModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.meshcomposereditor.MeshComposerEditorModule"]
+  }
+}

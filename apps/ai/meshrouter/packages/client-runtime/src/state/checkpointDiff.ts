@@ -1,8 +1,8 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetTurnDiffResult,
-} from "@t3tools/contracts/checkpointDiff";
+} from "@meshrouter/contracts/checkpointDiff";
 
 export type CheckpointDiffResult =
   | OrchestrationGetTurnDiffResult

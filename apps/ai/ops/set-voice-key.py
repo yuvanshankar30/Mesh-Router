@@ -20,6 +20,13 @@ import urllib.request
 GATE = pathlib.Path(__file__).resolve().parent.parent / "gate"
 
 
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    """The key is only for the models endpoint."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def check(key):
     """The speech models this key can use, or a reason it cannot be used."""
     request = urllib.request.Request(
@@ -27,9 +34,10 @@ def check(key):
         headers={"authorization": f"Bearer {key}", "user-agent": "meshrouter"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.build_opener(NoRedirects()).open(request, timeout=20) as response:
             body = response.read().decode()
     except urllib.error.HTTPError as error:
+        error.close()
         if error.code in (401, 403):
             return None, "Groq refused this key."
         return None, f"Groq answered with error {error.code}. Try again in a minute."

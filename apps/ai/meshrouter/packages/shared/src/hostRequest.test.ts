@@ -27,6 +27,6 @@ describe("hostRequest", () => {
   });
 
   it("masks addresses", () => {
-    expect(maskHostRequestAddress("theo@example.com")).toBe("t***@example.com");
+    expect(maskHostRequestAddress("tara@example.com")).toBe("t***@example.com");
   });
 });

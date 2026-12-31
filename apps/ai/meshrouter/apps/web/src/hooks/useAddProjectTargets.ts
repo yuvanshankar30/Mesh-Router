@@ -1,7 +1,7 @@
-import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { canCreateProjectInEnvironment } from "@meshrouter/client-runtime/operations/projects";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import { AuthSourceControlWriteScope } from "@meshrouter/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";

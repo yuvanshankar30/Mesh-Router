@@ -1,5 +1,5 @@
-import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-request-checks";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { resolvePullRequestDetailChecks } from "@meshrouter/client-runtime/pull-request-checks";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -7,10 +7,10 @@ import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChange
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { selectEnvironmentQueryData } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
   CopyIcon,
@@ -47,7 +47,7 @@ import {
   resolvePullRequestMergeMethod,
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
-import { allowedPullRequestMergeMethods } from "@t3tools/client-runtime/pull-request-actions";
+import { allowedPullRequestMergeMethods } from "@meshrouter/client-runtime/pull-request-actions";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
   pullRequestChecksState,
@@ -452,8 +452,8 @@ export function ThreadDetailsPrRow({
           suffix: newThreadSuffix,
           tooltip:
             composerTarget === undefined
-              ? gt`Check the branch out and resolve the conflicts in a new thread`
-              : gt`Resolve the conflicts in this thread`,
+              ? gt`Check the branch out and resolve the conflicts in a new chat`
+              : gt`Resolve the conflicts in this chat`,
           onClick: startResolveConflicts,
         }
       : rowAction === "ready"
@@ -487,8 +487,8 @@ export function ThreadDetailsPrRow({
                 ),
               tooltip:
                 composerTarget === undefined
-                  ? gt`Fix the failing checks in a new thread`
-                  : gt`Fix the failing checks in this thread`,
+                  ? gt`Fix the failing checks in a new chat`
+                  : gt`Fix the failing checks in this chat`,
               onClick: startFixChecks,
             }
           : rowAction === "merge"

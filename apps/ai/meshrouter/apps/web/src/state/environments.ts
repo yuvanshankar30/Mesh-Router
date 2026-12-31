@@ -3,10 +3,10 @@ import {
   connectionCatalogDisplayUrl,
   hasRelayRoute,
   type EnvironmentPresentation as BaseEnvironmentPresentation,
-} from "@t3tools/client-runtime/connection";
-import { Discovery } from "@t3tools/client-runtime/relay";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/connection";
+import { Discovery } from "@meshrouter/client-runtime/relay";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
@@ -177,7 +177,7 @@ export function useRelayEnvironmentDiscovery(): Discovery.RelayEnvironmentDiscov
 }
 
 /**
- * The account's T3 Connect machines for a view that keeps one in front of the user. A refresh
+ * The account's MeshRouter Connect machines for a view that keeps one in front of the user. A refresh
  * empties the list until it answers; the machines last seen stay meanwhile.
  */
 export function useRetainedRelayEnvironments() {

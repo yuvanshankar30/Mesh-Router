@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
@@ -28,7 +28,7 @@ export function WorkspaceFilePreviewError(props: {
         <EnvironmentConnectionNotice
           environmentLabel={
             environment.presentation?.entry.target.label ??
-            gt({ context: "fallback environment name" })`Environment`
+            gt({ context: "fallback environment name" })`Computer`
           }
           connection={
             environment.presentation?.connection ?? {
@@ -48,7 +48,7 @@ export function WorkspaceFilePreviewError(props: {
     <View className="flex-1 items-center justify-center bg-sheet px-6">
       <EmptyState
         title={gt`Preview unavailable`}
-        detail={gt`This file may be missing, unsupported, or unavailable on this environment.`}
+        detail={gt`This file may be missing, unsupported, or unavailable on this computer.`}
         actionLabel={gt`Try again`}
         onAction={props.onRetry}
       />

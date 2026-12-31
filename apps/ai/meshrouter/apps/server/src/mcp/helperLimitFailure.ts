@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 

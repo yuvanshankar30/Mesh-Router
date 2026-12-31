@@ -4,7 +4,12 @@ import {
   type MobileFontId,
   type MobileMonoFontId,
 } from "./fontFamilies";
-import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@t3tools/shared/themePalettes";
+import {
+  BUILT_IN_THEME_IDS,
+  shownThemeId,
+  type BuiltInThemeId,
+  type ShownThemeId,
+} from "@meshrouter/shared/themePalettes";
 import {
   DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,
@@ -14,7 +19,7 @@ import {
 
 export type MobileUniwindThemeName =
   | MobileThemeAppearance
-  | `${BuiltInThemeId}-${MobileThemeAppearance}`;
+  | `${ShownThemeId<BuiltInThemeId>}-${MobileThemeAppearance}`;
 
 export interface MobileThemeRuntimeState {
   readonly baseFontSize: number;
@@ -40,8 +45,8 @@ const UNIWIND_THEME_NAMES: ReadonlyArray<"light" | "dark" | MobileUniwindThemeNa
   "light",
   "dark",
   ...BUILT_IN_THEME_IDS.flatMap((themeId) => [
-    `${themeId}-light` as const,
-    `${themeId}-dark` as const,
+    `${shownThemeId(themeId)}-light` as const,
+    `${shownThemeId(themeId)}-dark` as const,
   ]),
 ];
 
@@ -51,7 +56,7 @@ export function getMobileUniwindThemeName(
 ): MobileUniwindThemeName {
   return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you"
     ? appearance
-    : `${themeId}-${appearance}`;
+    : `${shownThemeId(themeId)}-${appearance}`;
 }
 
 export function createMobileThemeRuntimeOperations(

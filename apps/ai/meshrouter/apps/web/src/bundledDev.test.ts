@@ -13,7 +13,7 @@ import { expect, it } from "vite-plus/test";
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 
 it("initializes React refresh before a shared UI chunk runs in bundled dev", async () => {
-  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-bootstrap-"));
+  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-bootstrap-"));
   const output = NodePath.join(root, "output");
   let resolveBundle!: (files: Map<string, string>) => void;
   let rejectBundle!: (error: unknown) => void;
@@ -25,6 +25,11 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
 
   try {
     await NodeFSP.mkdir(NodePath.join(root, "src/lib"), { recursive: true });
+    await NodeFSP.mkdir(NodePath.join(root, "src/gate"));
+    await NodeFSP.writeFile(
+      NodePath.join(root, "src/gate/installGuards.ts"),
+      "export const gateReady = Promise.resolve(true);",
+    );
     await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{"type":"module"}');
     for (const file of [
       "index.html",
@@ -50,7 +55,12 @@ export const startup = Promise.resolve().then(() => globalThis.onStarted(Shared(
       publicDir: NodeURL.fileURLToPath(new URL("../public", import.meta.url)),
       logLevel: "silent",
       resolve: {
-        alias: { react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))) },
+        alias: {
+          react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))),
+          "@meshrouter/contracts/legacyNames": NodeURL.fileURLToPath(
+            import.meta.resolve("@meshrouter/contracts/legacyNames"),
+          ),
+        },
       },
       experimental: { bundledDev: true },
       plugins: [

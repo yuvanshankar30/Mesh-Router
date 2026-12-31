@@ -12,18 +12,20 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";
+import { OLD_SIGNED, OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 
-export const RELAY_LINK_PROOF_TYP = "t3-env-link+jwt";
-export const RELAY_MINT_REQUEST_TYP = "t3-cloud-mint+jwt";
-export const RELAY_HEALTH_REQUEST_TYP = "t3-cloud-health+jwt";
-export const RELAY_MINT_RESPONSE_TYP = "t3-env-mint+jwt";
-export const RELAY_HEALTH_RESPONSE_TYP = "t3-env-health+jwt";
-export const RELAY_ACTIVITY_PUBLISH_TYP = "t3-env-activity+jwt";
-export const RELAY_MANAGED_TUNNEL_RECOVERY_TYP = "t3-env-managed-tunnel-recovery+jwt";
-export const RELAY_HOOK_DELIVERY_TYP = "t3-relay-hook-delivery+jwt";
-export const RELAY_HOST_REQUEST_TYP = "t3-env-host-request+jwt";
-export const RELAY_HOOK_DELIVERY_HEADER = "x-t3-relay-delivery";
-const RELAY_KEY_MANIFEST_TYP = "t3-relay-key-manifest+jwt";
+export const RELAY_LINK_PROOF_TYP = `${OLD_SIGNED}env-link+jwt` as const;
+export const RELAY_MINT_REQUEST_TYP = `${OLD_SIGNED}cloud-mint+jwt` as const;
+export const RELAY_HEALTH_REQUEST_TYP = `${OLD_SIGNED}cloud-health+jwt` as const;
+export const RELAY_MINT_RESPONSE_TYP = `${OLD_SIGNED}env-mint+jwt` as const;
+export const RELAY_HEALTH_RESPONSE_TYP = `${OLD_SIGNED}env-health+jwt` as const;
+export const RELAY_ACTIVITY_PUBLISH_TYP = `${OLD_SIGNED}env-activity+jwt` as const;
+export const RELAY_MANAGED_TUNNEL_RECOVERY_TYP =
+  `${OLD_SIGNED}env-managed-tunnel-recovery+jwt` as const;
+export const RELAY_HOOK_DELIVERY_TYP = `${OLD_SIGNED}relay-hook-delivery+jwt` as const;
+export const RELAY_HOST_REQUEST_TYP = `${OLD_SIGNED}env-host-request+jwt` as const;
+export const RELAY_HOOK_DELIVERY_HEADER = `${OLD_X_HEADER}relay-delivery` as const;
+const RELAY_KEY_MANIFEST_TYP = `${OLD_SIGNED}relay-key-manifest+jwt` as const;
 
 export class RelayJwtError extends Schema.TaggedError<RelayJwtError>()("RelayJwtError", {
   operation: Schema.Literals(["sign", "verify", "decode"]),

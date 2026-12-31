@@ -1,7 +1,8 @@
-import { threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadReference } from "@t3tools/contracts/orchestrationV2";
-import { useGT } from "gt-react";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { threadReferenceRef } from "@meshrouter/client-runtime/thread-origin";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadReference } from "@meshrouter/contracts/orchestrationV2";
+import { useGT, useMessages } from "gt-react";
 import { use, type KeyboardEvent } from "react";
 
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
@@ -20,19 +21,21 @@ export function ThreadNameLink(props: {
   readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const canOpen = use(SideThreadsOpenContext);
   const ref = threadReferenceRef(props.reference, props.environmentId);
   const known =
-    useThreadTitle(canOpen ? ref : null, props.environmentId) ?? props.reference.title?.trim();
+    useThreadTitle(canOpen ? ref : null, props.environmentId) ??
+    shownThreadTitle(props.reference.title?.trim() ?? "", m);
   if (!canOpen) return null;
-  const title = known || gt`Open thread`;
+  const title = known || gt`Open chat`;
   return (
     <SharedTooltipTrigger
       render={
         <InlineButton
           tone="muted"
           className="max-w-full min-w-0 shrink"
-          aria-label={known ? gt`Open thread ${{ title: known }}` : undefined}
+          aria-label={known ? gt`Open chat ${{ title: known }}` : undefined}
           // A row this sits in must not toggle too.
           onClick={(event) => {
             event.stopPropagation();
@@ -41,7 +44,7 @@ export function ThreadNameLink(props: {
           onKeyDown={(event: KeyboardEvent) => event.stopPropagation()}
         />
       }
-      label={known ? gt`Open thread ${{ title: known }}` : gt`Open thread`}
+      label={known ? gt`Open chat ${{ title: known }}` : gt`Open chat`}
     >
       <span className="truncate" dir={textDirection(title)}>
         {title}

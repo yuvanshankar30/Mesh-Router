@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { VoiceTranscriber } from "@meshrouter/client-runtime/voice-input";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Atom from "effect/reactivity/Atom";
 import * as Effect from "effect/Effect";
@@ -6,7 +7,15 @@ import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { it } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
-import { gateFetchWith, gateSessionAtom, gateSignOutsAtom } from "../../gate/session";
+import {
+  checkGateSession,
+  gateFetchWith,
+  gateSessionAtom,
+  gateSignOutsAtom,
+  setOwnerChangedHook,
+  signOutOfGate,
+  writeKnownComputers,
+} from "../../gate/session";
 import { gateRegistrations, installGatePolling, unseenComputersAtom } from "../../gate/computers";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -16,6 +25,7 @@ import {
   voicePrewarmConnectionAtom,
   voiceRouteAtom,
 } from "./voiceDestination";
+import { micWriterAtom } from "./dictationState";
 import { readVoiceGrant } from "./voiceGrantStorage";
 
 const mocks = vi.hoisted(() => ({
@@ -26,10 +36,12 @@ const mocks = vi.hoisted(() => ({
   probe: vi.fn(),
   fetch: vi.fn<typeof fetch>(),
   gate: false,
+  onAppState: vi.fn((_event: string, _change: (state: string) => void) => ({ remove: () => {} })),
   gateFetch: vi.fn<typeof fetch>(),
   bytes: vi.fn<() => Promise<Uint8Array>>(),
   savedComputers: vi.fn<(key: string) => string | null>(() => null),
   forgetComputers: vi.fn(async (_key: string) => {}),
+  apple: vi.fn<() => Promise<VoiceTranscriber | null>>(async () => null),
   dictation: {
     getState: vi.fn(async () => ({ key: "none", settings: { tone: "formal" } })),
     warm: vi.fn(),
@@ -37,7 +49,7 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(),
   },
 }));
-// Off for T3 Code's own destinations; MeshRouter's default turns it on.
+// Off for the original destinations; MeshRouter's default turns it on.
 vi.mock("../../gate/isGateApp", () => ({
   get isGateApp() {
     return mocks.gate;
@@ -51,9 +63,8 @@ vi.mock("expo-constants", () => ({
   default: { expoConfig: { extra: { gateUrl: "https://gate.test" } } },
 }));
 vi.mock("expo-crypto", () => ({}));
-vi.mock("expo-web-browser", () => ({}));
 vi.mock("react-native", () => ({
-  AppState: { currentState: "active", addEventListener: () => ({ remove: () => {} }) },
+  AppState: { currentState: "active", addEventListener: mocks.onAppState },
 }));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: (name: string) =>
@@ -61,6 +72,7 @@ vi.mock("expo", () => ({
       ? mocks.dictation
       : { decodeRecording: async () => new Uint8Array([0, 0]) },
 }));
+vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: mocks.apple }));
 vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
 vi.mock("expo-file-system", () => ({
   Paths: { document: "file:///app/" },
@@ -162,6 +174,148 @@ it.effect("forgets the computers only when the gate itself says the phone was re
       }),
     ),
   );
+});
+
+it.effect.each([
+  { change: "explicit", keeps: false },
+  { change: "expired", keeps: false },
+  { change: "changed email", keeps: false },
+  // The same person again, after their sign-in ran out: their unsent drafts are still theirs.
+  { change: "same person", keeps: true },
+  // An older app saved computers without saying whose they were.
+  { change: "app update", keeps: true },
+])(
+  "clears phone titles and drafts before another person's sign-in ($change)",
+  ({ change, keeps }) =>
+    Effect.gen(function* () {
+      const saved = new Map<string, string>();
+      mocks.savedComputers.mockImplementation((key) => saved.get(key) ?? null);
+      mocks.write.mockImplementation((key: string, value: string) => saved.set(key, value));
+      mocks.forgetComputers.mockImplementation(async (key) => {
+        saved.delete(key);
+      });
+      let email = "a@example.com";
+      let createdAt = "first";
+      let expired = false;
+      // Always set in the app. Without it another person is kept out.
+      setOwnerChangedHook(async () => {});
+      vi.stubGlobal("fetch", async () =>
+        expired
+          ? Response.json({ error: "signed_out" }, { status: 401 })
+          : Response.json({ email, createdAt }),
+      );
+      yield* Effect.promise(checkGateSession);
+      writeKnownComputers(JSON.stringify([{ id: "a-mac", label: "Office", environmentId: "a" }]));
+      appAtomRegistry.set(unseenComputersAtom, "Office");
+      const listed = Promise.withResolvers<void>();
+      const content = new Map([["a", { title: "Old title", draft: "Old draft" }]]);
+      // The registry clears the environment's shell and drafts when it processes a removal.
+      yield* gateRegistrations.pipe(
+        Stream.runForEach((entries) =>
+          Effect.promise(async () => {
+            if (entries.length > 0) listed.resolve();
+            else content.clear();
+          }),
+        ),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.forkScoped,
+      );
+      yield* Effect.promise(() => listed.promise);
+      const visible: unknown[] = [];
+      const unsubscribe = appAtomRegistry.subscribe(gateSessionAtom, (session) => {
+        if (session.state === "signed-in") visible.push(...content.values());
+      });
+      try {
+        if (change === "explicit") yield* Effect.promise(() => signOutOfGate(false));
+        if (change === "app update") {
+          saved.delete("meshrouter.session-owner");
+          appAtomRegistry.set(gateSessionAtom, { state: "unknown" });
+        }
+        if (change === "expired" || change === "same person") {
+          expired = true;
+          yield* Effect.promise(checkGateSession);
+          expired = false;
+        }
+        if (!keeps) email = "b@example.com";
+        if (change !== "changed email") createdAt = "next";
+        yield* Effect.promise(checkGateSession);
+        expect(appAtomRegistry.get(gateSessionAtom)).toEqual({ state: "signed-in", email });
+        expect(visible).toHaveLength(keeps ? 1 : 0);
+        expect(saved.has("meshrouter.computers")).toBe(keeps);
+        if (!keeps) expect(appAtomRegistry.get(unseenComputersAtom)).toBeNull();
+      } finally {
+        unsubscribe();
+      }
+    }).pipe(
+      Effect.scoped,
+      Effect.ensuring(
+        Effect.sync(() => {
+          mocks.savedComputers.mockReset();
+          mocks.write.mockReset();
+          mocks.forgetComputers.mockReset();
+          appAtomRegistry.reset();
+          vi.unstubAllGlobals();
+        }),
+      ),
+    ),
+);
+
+it("opens with its chats when the gate gives no answer, unless that sign-in had ended", async () => {
+  vi.useFakeTimers();
+  const saved = new Map<string, string>();
+  mocks.savedComputers.mockImplementation((key) => saved.get(key) ?? null);
+  mocks.write.mockImplementation((key: string, value: string) => saved.set(key, value));
+  const answers = {
+    signedIn: async () => Response.json({ email: "a@example.com", createdAt: "first" }),
+    offline: () => Promise.reject(new TypeError("offline")),
+    unwell: async () => Response.json({ error: "unavailable" }, { status: 503 }),
+    silent: () => new Promise<Response>(() => {}),
+    ended: async () => Response.json({ error: "signed_out" }, { status: 401 }),
+  };
+  /** The app starts again, and the gate answers like this. */
+  const launch = async (answer: keyof typeof answers) => {
+    appAtomRegistry.reset();
+    vi.stubGlobal("fetch", answers[answer]);
+    void checkGateSession();
+    await vi.advanceTimersByTimeAsync(5_000);
+    return appAtomRegistry.get(gateSessionAtom);
+  };
+  const signedIn = { state: "signed-in", email: "a@example.com" };
+  try {
+    expect(await launch("signedIn")).toEqual(signedIn);
+    writeKnownComputers(JSON.stringify([{ id: "a-mac", label: "Office", environmentId: "a" }]));
+    expect(await launch("offline")).toEqual(signedIn);
+    expect(await launch("unwell")).toEqual(signedIn);
+    expect(await launch("silent")).toEqual(signedIn);
+    expect(await launch("ended")).toEqual({ state: "signed-out" });
+    expect(await launch("offline")).toEqual({ state: "signed-out" });
+    expect(await launch("silent")).toEqual({ state: "unknown" });
+
+    // The first start after an update from an app that kept no record of the sign-in.
+    const computers = saved.get("meshrouter.computers");
+    const older = { state: "signed-in", email: "" };
+    saved.delete("meshrouter.session-owner");
+    expect(await launch("offline")).toEqual(older);
+    expect(await launch("silent")).toEqual(older);
+    // Signed out there, it stays signed out, and the same computers come back with the sign-in.
+    expect(await launch("ended")).toEqual({ state: "signed-out" });
+    expect(await launch("offline")).toEqual({ state: "signed-out" });
+    expect(await launch("signedIn")).toEqual(signedIn);
+    expect(saved.get("meshrouter.computers")).toBe(computers);
+    // The gate's answer can also come after the chats opened.
+    saved.delete("meshrouter.session-owner");
+    expect(await launch("offline")).toEqual(older);
+    vi.stubGlobal("fetch", answers.signedIn);
+    await checkGateSession();
+    expect(appAtomRegistry.get(gateSessionAtom)).toEqual(signedIn);
+    expect(saved.get("meshrouter.computers")).toBe(computers);
+  } finally {
+    mocks.savedComputers.mockReset();
+    mocks.write.mockReset();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    appAtomRegistry.reset();
+  }
 });
 
 it.each(["secure store", "marker"])(
@@ -328,18 +482,22 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
     const route = appAtomRegistry.get(voiceRouteAtom);
     expect(route?.transcriber).toBeTruthy();
 
-    // A grant left over from T3 Code, or a computer that is offline, changes nothing.
+    // A grant left over from MeshRouter, or a computer that is offline, changes nothing.
     chooseVoiceDestination(EnvironmentId.make("offline"), "openai");
     expect(appAtomRegistry.get(voiceRouteAtom)).toBe(route);
     expect(appAtomRegistry.get(voicePrewarmConnectionAtom)).toBeNull();
 
     const m4a = new Uint8Array([0, 0, 0, 24, 102]);
     mocks.bytes.mockResolvedValue(m4a);
-    mocks.gateFetch.mockResolvedValue(Response.json({ text: "hello" }));
+    mocks.gateFetch.mockImplementation(async (url) =>
+      Response.json(String(url).endsWith("/gate/voice") ? { available: true } : { text: "hello" }),
+    );
     const options = { signal: new AbortController().signal };
+    await route!.transcriber!.check!(options);
     const recording = await route!.transcriber!.prepare(options);
+    expect(appAtomRegistry.get(micWriterAtom)).toBe("website");
     await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("hello");
-    const [url, init] = mocks.gateFetch.mock.calls[0]!;
+    const [url, init] = mocks.gateFetch.mock.calls[1]!;
     expect(url).toBe("https://gate.test/gate/transcribe");
     expect(init?.headers).toEqual({ "content-type": "audio/mp4" });
     expect(init?.body).toBe(m4a);
@@ -348,10 +506,38 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
     await expect(recording.transcribe("file:///voice.m4a", options)).rejects.toMatchObject({
       code: "transcription-failed",
     });
-    expect(mocks.gateFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.gateFetch).toHaveBeenCalledTimes(2);
   } finally {
     mocks.gate = false;
     unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it.each([
+  { website: "signed out", asked: 0 },
+  { website: "without a Groq key", asked: 1 },
+])("uses Apple's dictation with no key and a website $website", async ({ asked }) => {
+  mocks.gate = true;
+  mocks.gateFetch.mockReset();
+  mocks.gateFetch.mockImplementation(async () => Response.json({ available: false }));
+  const transcribe = vi.fn(async () => "Hello from Apple.");
+  mocks.apple.mockResolvedValueOnce({ prepare: async () => ({ locale: "en-US", transcribe }) });
+  if (asked === 0) appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+  try {
+    // The mic shows wherever the route has a transcriber.
+    const mic = appAtomRegistry.get(voiceRouteAtom)!.transcriber!;
+    const options = { signal: new AbortController().signal };
+    await mic.check!(options);
+    const recording = await mic.prepare(options);
+    expect(appAtomRegistry.get(micWriterAtom)).toBe("apple");
+    await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe(
+      "Hello from Apple.",
+    );
+    expect(mocks.gateFetch).toHaveBeenCalledTimes(asked);
+    expect(mocks.dictation.warm).not.toHaveBeenCalled();
+  } finally {
+    mocks.gate = false;
     appAtomRegistry.reset();
   }
 });
@@ -428,11 +614,28 @@ it("asks the gate who is signed in again after a failed first check", async () =
     const asked = mocks.fetch.mock.calls.length;
     await vi.advanceTimersByTimeAsync(15_000);
     expect(mocks.fetch).toHaveBeenCalledTimes(asked);
-    expect(tick).toHaveBeenCalledTimes(5);
+    // Computer polls start only once the gate has confirmed the session.
+    expect(tick).toHaveBeenCalledTimes(2);
   } finally {
     stop();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    appAtomRegistry.reset();
+  }
+});
+
+it("asks the gate once when Control Center was opened and closed", () => {
+  const tick = vi.fn();
+  appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email: "owner@kite.example" });
+  mocks.onAppState.mockClear();
+  const stop = installGatePolling(tick);
+  try {
+    tick.mockClear();
+    const change = mocks.onAppState.mock.lastCall![1];
+    for (const state of ["inactive", "active"]) change(state);
+    expect(tick).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
     appAtomRegistry.reset();
   }
 });

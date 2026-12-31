@@ -1,12 +1,12 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { EnvironmentAuthorizationError } from "@meshrouter/contracts/auth";
 import type {
   RunId,
   EnvironmentId as EnvironmentIdType,
   ThreadId as ThreadIdType,
-} from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   isOrchestrationV2WorkActive,
   ORCHESTRATION_V2_WS_METHODS,
@@ -17,9 +17,9 @@ import {
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ThreadTextDelta,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
-import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/contracts/orchestrationV2";
+import { boundedSnapshotProjection } from "@meshrouter/shared/orchestrationV2BoundedSnapshot";
+import { pendingBackgroundTurnItems } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1412,7 +1412,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
       while (true) {
         const preparedOption = yield* SubscriptionRef.get(supervisor.prepared);
         if (Option.isNone(preparedOption) || Option.isNone(httpClient))
-          return yield* failLoad("Environment is not connected.");
+          return yield* failLoad("Computer is not connected.");
         const deferTurns = !(yield* Ref.get(deferTurnsDisabled));
         const pageResult = yield* fetchEnvironmentThreadHistoryPage({
           prepared: preparedOption.value,
@@ -2008,7 +2008,7 @@ export class EnvironmentThreads extends Context.Service<
      */
     readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/environmentThreads") {}
+>()("@meshrouter/client-runtime/state/environmentThreads") {}
 
 const make = Effect.gen(function* () {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;

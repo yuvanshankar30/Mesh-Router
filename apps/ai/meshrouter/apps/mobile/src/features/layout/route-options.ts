@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 
 import { GLASS_HEADER_OPTIONS, type AppScreenOptions } from "../../native/glass-header-options";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { formSheetDetents } from "../../native/sheet-surface";
 
 /**
@@ -19,7 +20,7 @@ const SOLID_HEADER_OPTIONS: AppScreenOptions = {
   headerLargeTitle: false,
   headerShadowVisible: false,
   headerShown: true,
-  headerTitleStyle: { fontSize: 18, fontWeight: "800" },
+  headerTitleStyle: { fontSize: 17, fontWeight: "600" },
   headerTransparent: false,
 };
 
@@ -57,6 +58,7 @@ export interface PageRouteOptions {
 export function pageRoute(options: PageRouteOptions = {}): AppScreenOptions {
   return {
     ...headerOptions(options.header ?? "glass", options.itemStyle ?? "editor"),
+    headerOnPage: (options.header ?? "glass") === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED,
     ...(options.title === undefined ? undefined : { title: options.title }),
     ...(options.duoMinimize
       ? { unstable_headerMinimizationBehavior: options.duoMinimize }

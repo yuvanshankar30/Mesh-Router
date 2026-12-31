@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
+import type { PreviewViewportSetting } from "@meshrouter/contracts/preview";
 import {
   DESKTOP_VIEWPORTS,
   DEVICE_VIEWPORTS,
@@ -7,7 +7,7 @@ import {
   viewportRow,
   viewportSizeKey,
   viewportSizeLabel,
-} from "@t3tools/client-runtime/preview/viewport-rows";
+} from "@meshrouter/client-runtime/preview/viewport-rows";
 import { T, useGT, useMessages } from "gt-react";
 
 import {

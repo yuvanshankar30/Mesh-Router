@@ -9,10 +9,10 @@ import {
   type AuthSessionState,
   AuthTerminalOperateScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { AUTH_SCOPE_OPTIONS } from "@meshrouter/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -147,7 +147,7 @@ export interface AccessPlace {
   readonly environment: AccessEnvironment;
   /** The one connected last comes first. */
   readonly sessions: ReadonlyArray<AccessClientSession>;
-  /** The T3 Connect approval, which lets a device in even while it has no session. */
+  /** The MeshRouter Connect approval, which lets a device in even while it has no session. */
   readonly approved: AuthConnectDevice | null;
 }
 
@@ -232,7 +232,7 @@ function accessPlaceName(
   return session === undefined ? deviceName(approved, resolve) : clientSessionName(session);
 }
 
-/** What a T3 Connect device calls itself. */
+/** What a MeshRouter Connect device calls itself. */
 const deviceName = (
   device: { readonly client?: AuthClientMetadata | undefined } | null | undefined,
   resolve: M,
@@ -507,7 +507,7 @@ export function buildAccessClientRows(
       places.every(({ sessions }) => !sessions.some(canOperate));
     const marks = [
       ...(linked !== null
-        ? [resolve(msg("Linked machine"))]
+        ? [resolve(msg("Linked computer"))]
         : kind === "sessions" && places.length > 1
           ? [sessionCount(places.length, resolve)]
           : []),
@@ -676,12 +676,12 @@ export function waitingDevicesNote(access: {
   // Turning approval off leaves old requests listed, but no longer holds the device back.
   if (access.approvalRequired !== true) {
     return msg(
-      "This environment no longer asks for approval, so a waiting device gets in the next time it connects.",
+      "This computer no longer asks for approval, so a waiting device gets in the next time it connects.",
     );
   }
   return access.canWrite
     ? null
-    : msg("Only a device that can manage access to this environment can approve it.");
+    : msg("Only a device that can manage access to this computer can approve it.");
 }
 
 /** Why some environments are missing from the clients list, or null when none are. */
@@ -715,7 +715,7 @@ export function emptyAccessNote(
 ): string | Msg | null {
   const columns = accessColumns(environments);
   if (columns.some(({ read }) => read === "pending")) return msg("Checking…");
-  if (!environments.some(({ online }) => online)) return msg("No connected environments.");
+  if (!environments.some(({ online }) => online)) return msg("No connected computers.");
   const hidden = hiddenAccessNote(environments);
   if (hidden !== null) return hidden;
   return columns.every(({ read }) => read === "ready") ? msg("No authorized clients.") : null;
@@ -842,7 +842,7 @@ export function deviceRevocationCopy(
   return {
     title: single
       ? resolve(msg`Revoke ${{ name }} on ${{ environment: targets[0]!.label }}?`)
-      : resolve(msg`Revoke ${{ name }} on ${{ count: targets.length }} environments?`),
+      : resolve(msg`Revoke ${{ name }} on ${{ count: targets.length }} computers?`),
     message: [
       resolve(msg`This signs this client out of ${{ environments: labels(targets) }}.`),
       ...(lookAlike
@@ -1037,7 +1037,7 @@ export const otherClientsTargets = (
 export const otherClientsScope = (environments: ReadonlyArray<AccessEnvironment>): string | Msg =>
   environments.length === 1
     ? msg`On ${{ environment: environments[0]!.label }}`
-    : msg`On ${{ count: environments.length }} environments`;
+    : msg`On ${{ count: environments.length }} computers`;
 
 /** Shown before every other client is revoked, which also cancels unused pairing links. */
 export function otherClientsRevocationCopy(
@@ -1057,9 +1057,7 @@ export function otherClientsRevocationCopy(
     title:
       environments.length === 1 && first !== undefined
         ? resolve(msg`Sign out all other clients on ${{ environment: first.label }}?`)
-        : resolve(
-            msg`Sign out all other clients on ${{ count: environments.length }} environments?`,
-          ),
+        : resolve(msg`Sign out all other clients on ${{ count: environments.length }} computers?`),
     message: [
       resolve(
         msg`This signs every other client out of ${{ environments: labels(environments) }} and ends unused pairing links.`,
@@ -1068,7 +1066,7 @@ export function otherClientsRevocationCopy(
         ? []
         : [
             resolve(
-              msg`Links from other machines stop working: ${{ machines: [...machines].join(", ") }}.`,
+              msg`Links from other computers stop working: ${{ machines: [...machines].join(", ") }}.`,
             ),
           ]),
       ...(returns.length === 0

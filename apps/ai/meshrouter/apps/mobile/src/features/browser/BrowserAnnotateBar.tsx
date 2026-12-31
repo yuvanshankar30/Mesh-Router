@@ -1,4 +1,4 @@
-import { MARK_COLORS } from "@t3tools/client-runtime/preview/annotation-marks";
+import { MARK_COLORS } from "@meshrouter/client-runtime/preview/annotation-marks";
 import * as Clipboard from "expo-clipboard";
 import { useGT } from "gt-react-native";
 import { type ReactNode } from "react";
@@ -63,7 +63,7 @@ export function BrowserAnnotateBar({
     <View
       accessibilityRole="toolbar"
       accessibilityLabel={gt`Annotation tools`}
-      className="border-t border-border bg-sheet pt-2"
+      className="bg-grouped-card pt-2"
       style={{ paddingBottom: Math.max(8, insets.bottom) }}
     >
       <View className={cn("flex-row items-center gap-1 px-3", stacked ? "flex-wrap" : "h-11")}>

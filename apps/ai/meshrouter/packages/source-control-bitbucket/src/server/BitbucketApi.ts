@@ -14,25 +14,25 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
   trimAsciiWhitespace,
-} from "@t3tools/contracts/baseSchemas";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   requireSettingsSecretLiteral,
   SettingsSecretUnresolvedError,
-} from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/settingsSecretValue";
 import {
   SourceControlProviderKind,
   type SourceControlProviderAuth,
   type SourceControlProviderInfo,
   type SourceControlRepositoryCloneUrls,
   type SourceControlRepositoryVisibility,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { sanitizeBranchFragment } from "@t3tools/shared/git";
-import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
-import { recognizeRemoteWith } from "@t3tools/source-control-core/shared/definition";
+import { pullRequestBranchName, sanitizeBranchFragment } from "@meshrouter/shared/git";
+import { isSshRemoteUrl } from "@meshrouter/shared/sourceControl";
+import { recognizeRemoteWith } from "@meshrouter/source-control-core/shared/definition";
 import { definition } from "../shared/definition.ts";
 
 import {
@@ -41,13 +41,13 @@ import {
   normalizeBitbucketPullRequestRecord,
   type NormalizedBitbucketPullRequestRecord,
 } from "./bitbucketPullRequests.ts";
-import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
-import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
-import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
+import { collectUint8StreamText } from "@meshrouter/provider-core/server/collectStreamText";
+import * as SourceControlProvider from "@meshrouter/source-control-core/server/SourceControlProvider";
+import * as SourceControlHost from "@meshrouter/source-control-core/server/SourceControlHost";
+import { readSourceControlHostSettings } from "@meshrouter/source-control-core/shared/definition";
 
 import * as BitbucketClient from "../shared/definition.ts";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as SourceControlRateLimit from "@meshrouter/source-control-core/server/SourceControlRateLimit";
 
 const DEFAULT_API_BASE_URL = "https://api.bitbucket.org/2.0";
 const DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
@@ -57,16 +57,16 @@ const BITBUCKET_API_REQUEST_TIMEOUT = "30 seconds";
 const CONCURRENCY = 4;
 
 const BitbucketApiEnvConfig = Config.all({
-  baseUrl: Config.String("T3CODE_BITBUCKET_API_BASE_URL").pipe(
+  baseUrl: Config.String("MESHROUTER_BITBUCKET_API_BASE_URL").pipe(
     Config.withDefault(DEFAULT_API_BASE_URL),
   ),
-  accessToken: Config.Redacted("T3CODE_BITBUCKET_ACCESS_TOKEN").pipe(Config.option),
-  email: Config.String("T3CODE_BITBUCKET_EMAIL").pipe(Config.option),
-  apiToken: Config.Redacted("T3CODE_BITBUCKET_API_TOKEN").pipe(Config.option),
+  accessToken: Config.Redacted("MESHROUTER_BITBUCKET_ACCESS_TOKEN").pipe(Config.option),
+  email: Config.String("MESHROUTER_BITBUCKET_EMAIL").pipe(Config.option),
+  apiToken: Config.Redacted("MESHROUTER_BITBUCKET_API_TOKEN").pipe(Config.option),
 });
 
 // Server and Data Center use a different API; a custom Cloud endpoint must be explicit.
-export const BitbucketServesHost = Config.String("T3CODE_BITBUCKET_API_BASE_URL").pipe(
+export const BitbucketServesHost = Config.String("MESHROUTER_BITBUCKET_API_BASE_URL").pipe(
   Config.option,
   Config.map(
     (baseUrl) => (host: string) =>
@@ -436,7 +436,7 @@ export class BitbucketApi extends Context.Service<
       readonly force?: boolean;
     }) => Effect.Effect<void, BitbucketApiError>;
   }
->()("@t3tools/source-control-bitbucket/server/BitbucketApi") {}
+>()("@meshrouter/source-control-bitbucket/server/BitbucketApi") {}
 
 function nonEmpty(value: string | undefined): Option.Option<string> {
   const trimmed = value?.trim();
@@ -568,12 +568,17 @@ function checkoutBranchName(input: {
   readonly pullRequestId: number;
   readonly headBranch: string;
   readonly isCrossRepository: boolean;
+  readonly localBranchNames: ReadonlyArray<string>;
 }): string {
   if (!input.isCrossRepository) {
     return input.headBranch;
   }
 
-  return `t3code/pr-${input.pullRequestId}/${sanitizeBranchFragment(input.headBranch)}`;
+  return pullRequestBranchName(
+    input.pullRequestId,
+    sanitizeBranchFragment(input.headBranch),
+    input.localBranchNames,
+  );
 }
 
 function repositoryNameWithOwner(
@@ -651,7 +656,7 @@ function authFromCredential(credential: BitbucketCredential | null): SourceContr
     account: Option.none(),
     host: Option.some("bitbucket.org"),
     detail: Option.some(
-      "Add a Bitbucket token in the MeshRouter phone app under Settings → Source control & issues, or set the T3CODE_BITBUCKET_* environment variables on the server.",
+      "Add a Bitbucket token in the MeshRouter phone app under Settings → Source control & issues, or set the MESHROUTER_BITBUCKET_* environment variables on the server.",
     ),
   };
 }
@@ -1289,12 +1294,13 @@ export const make = Effect.gen(function* () {
           ...(input.context ? { context: input.context } : {}),
         });
         const remoteBranch = pullRequest.source.branch.name;
+        const localBranchNames = yield* git.listLocalBranchNames(input.cwd);
         const localBranch = checkoutBranchName({
           pullRequestId: pullRequest.id,
           headBranch: remoteBranch,
           isCrossRepository,
+          localBranchNames,
         });
-        const localBranchNames = yield* git.listLocalBranchNames(input.cwd);
         const localBranchExists = localBranchNames.includes(localBranch);
 
         if (input.force === true || !localBranchExists) {

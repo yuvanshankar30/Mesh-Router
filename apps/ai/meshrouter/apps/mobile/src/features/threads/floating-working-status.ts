@@ -1,4 +1,4 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -69,7 +69,7 @@ export function connectionFloatingStatus(
   },
   resolve: MessageResolver = mSource,
 ): FloatingWorkingStatus | null {
-  const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
+  const environmentLabel = input.environmentLabel ?? resolve(msg("Computer"));
   const unavailable = (label: string): FloatingWorkingStatus => ({
     kind: "connection",
     label,

@@ -6,6 +6,7 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { OLD_OWN_COST_KEY } from "./legacyNames.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
@@ -65,8 +66,8 @@ export const UsageBucket = Schema.Struct({
   sourcePath: Schema.optional(NonBlankString),
   totals: UsageTokenTotals,
   costUsd: Schema.Number,
-  /** The part of `costUsd` from sessions T3 Code is known to have run. Absent when there is none. */
-  t3CostUsd: Schema.optional(Schema.Number),
+  /** The part of `costUsd` from sessions MeshRouter is known to have run. Absent when there is none. */
+  meshCostUsd: Schema.optional(Schema.Number),
   cacheSavingsUsd: Schema.Number,
   /** Cached input with a known rate, even when the provider supplies the total. Absent on older servers. */
   pricedCachedInputTokens: Schema.optional(NonNegativeInt),
@@ -82,7 +83,7 @@ export const UsageBucket = Schema.Struct({
   sessions: NonNegativeInt,
   /** Worked out from a provider's own totals, not counted from records. */
   estimated: Schema.optional(Schema.Boolean),
-});
+}).pipe(Schema.encodeKeys({ meshCostUsd: OLD_OWN_COST_KEY }));
 export type UsageBucket = typeof UsageBucket.Type;
 
 export const UsageSourceFingerprint = Schema.Struct({
@@ -166,12 +167,12 @@ export const UsageSummaryInput = Schema.Struct({
 });
 export type UsageSummaryInput = typeof UsageSummaryInput.Type;
 
-/** An enabled provider whose usage files T3 has not been allowed to read yet. Nothing was read. */
+/** An enabled provider whose usage files MeshRouter has not been allowed to read yet. Nothing was read. */
 export const UsageAccessRequest = Schema.Struct({
   instanceId: ProviderInstanceId,
   driver: ProviderDriverKind,
   provider: UsageProviderKind,
-  /** Folders a grant would let T3 read; empty when finding them would itself read the provider. */
+  /** Folders a grant would let MeshRouter read; empty when finding them would itself read the provider. */
   paths: Schema.Array(TrimmedNonEmptyString),
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;

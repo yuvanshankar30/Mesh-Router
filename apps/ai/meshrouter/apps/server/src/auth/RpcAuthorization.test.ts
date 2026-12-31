@@ -11,7 +11,7 @@ import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   mcpClientScopes,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   EnvironmentId,
   ProjectId,
@@ -20,13 +20,13 @@ import {
   CommandId,
   MessageId,
   RunId,
-} from "@t3tools/contracts/baseSchemas";
-import { IssueTrackerKind } from "@t3tools/contracts/issue";
-import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/baseSchemas";
+import { IssueTrackerKind } from "@meshrouter/contracts/issue";
+import { ORCHESTRATION_V2_WS_METHODS } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { WS_METHODS, WsRpcGroup } from "@meshrouter/contracts/rpc";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -118,6 +118,65 @@ describe("RPC authorization scopes", () => {
     }
   });
 });
+
+it.effect("shows a reader the plugin library, but not what this computer has", () =>
+  Effect.gen(function* () {
+    for (const method of [
+      WS_METHODS.pluginsOverview,
+      WS_METHODS.pluginsSearch,
+      WS_METHODS.pluginsRegistrySearch,
+      WS_METHODS.pluginsDetail,
+      WS_METHODS.pluginsIcons,
+      WS_METHODS.pluginsRefresh,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
+      WS_METHODS.pluginsInstalled,
+      WS_METHODS.pluginsInspect,
+      WS_METHODS.pluginsOptions,
+      WS_METHODS.pluginsSkillCheck,
+      WS_METHODS.pluginsChange,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
+    }
+
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof WS_METHODS.pluginsInstalled> =>
+          tag !== WS_METHODS.pluginsInstalled,
+      ),
+    );
+    let asked = 0;
+    const reader = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          group.toLayerHandler(WS_METHODS.pluginsInstalled, () =>
+            Effect.sync(() => {
+              asked++;
+              return {
+                targets: [],
+                plugins: [],
+                marketplaces: [],
+                skillPlaces: [],
+                skills: [],
+                running: [],
+              };
+            }),
+          ),
+          RpcAuthorization.layer([AuthOrchestrationReadScope]),
+        ),
+      ),
+    );
+    expect(yield* reader[WS_METHODS.pluginsInstalled]({}).pipe(Effect.flip)).toMatchObject({
+      _tag: "EnvironmentAuthorizationError",
+      requiredPermission: AuthProvidersManageScope,
+    });
+    expect(asked).toBe(0);
+  }).pipe(Effect.scoped),
+);
 
 it("requires operate permission for host retry while preserving read-only listing", () => {
   expect(requiredScopeForDeviceList({})).toBe(AuthOrchestrationReadScope);
@@ -509,7 +568,7 @@ describe("settings mutation authorization", () => {
   );
 
   it.effect(
-    "does not let a settings grant manage providers or turn off T3 Connect device approval",
+    "does not let a settings grant manage providers or turn off MeshRouter Connect device approval",
     () =>
       Effect.gen(function* () {
         let handled = false;

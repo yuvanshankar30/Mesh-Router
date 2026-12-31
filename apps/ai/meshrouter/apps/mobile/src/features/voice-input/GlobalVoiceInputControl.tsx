@@ -52,6 +52,7 @@ function EdgeDictationPill() {
   );
   const phase = voice.state.phase;
   const isError = phase === "error";
+  const nothingToWrite = voice.state.errorCode === "nothing-to-write";
   const openSettings = isError && voice.state.errorAction === "settings";
   const label = voice.label ?? gt({ context: "noun, the draft being dictated into" })`Draft`;
 
@@ -62,7 +63,11 @@ function EdgeDictationPill() {
 
   if (isError && voice.state.errorCode === "no-speech") {
     return (
-      <View pointerEvents="none" className="absolute inset-x-4 items-center" style={{ bottom }}>
+      <View
+        pointerEvents="none"
+        className="absolute inset-x-[16px] items-center"
+        style={{ bottom }}
+      >
         <ComposerDictationError
           floating
           error={voice.state.error}
@@ -77,7 +82,7 @@ function EdgeDictationPill() {
     <View pointerEvents="box-none" className="absolute inset-0">
       <Animated.View
         entering={ENTERING}
-        className="absolute flex-row items-center gap-1 overflow-hidden rounded-l-full border border-r-0 border-border bg-card pl-1 pr-1.5 shadow-md shadow-black/10"
+        className="absolute flex-row items-center gap-1 overflow-hidden rounded-l-full bg-secondary pl-1 pr-1.5"
         style={{
           bottom,
           right: insets.right,
@@ -110,7 +115,11 @@ function EdgeDictationPill() {
               onPress={() => voice.session.openDraft()}
             >
               <Text
-                className="text-xs text-danger-foreground"
+                className={
+                  nothingToWrite
+                    ? "text-xs text-foreground-muted"
+                    : "text-xs text-danger-foreground"
+                }
                 // The pill keeps its height, so large text shrinks to fit instead of cutting off.
                 adjustsFontSizeToFit
                 numberOfLines={2}
@@ -123,9 +132,11 @@ function EdgeDictationPill() {
                 accessibilityLabel={
                   openSettings
                     ? gt`Open microphone settings`
-                    : voice.rawAudio
-                      ? gt`Retry`
-                      : gt`Retry dictation`
+                    : nothingToWrite
+                      ? gt`Use plain words`
+                      : voice.rawAudio
+                        ? gt`Retry`
+                        : gt`Retry dictation`
                 }
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
@@ -139,7 +150,11 @@ function EdgeDictationPill() {
                   void Linking.openSettings();
                 }}
               >
-                <SymbolView name="mic" size={16} tintColorClassName="accent-icon" />
+                <SymbolView
+                  name={nothingToWrite ? "text.alignleft" : "mic"}
+                  size={16}
+                  tintColorClassName="accent-icon"
+                />
               </Pressable>
             ) : null}
           </>

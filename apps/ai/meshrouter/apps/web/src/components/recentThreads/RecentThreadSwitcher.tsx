@@ -1,20 +1,21 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { threadSearchRecency } from "@t3tools/client-runtime/state/thread-search";
-import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { threadRecentUse } from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/client-runtime/environment";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { threadSearchRecency } from "@meshrouter/client-runtime/state/thread-search";
+import { threadWokeAt } from "@meshrouter/client-runtime/state/thread-settled";
+import { resolveThreadActivityTimestamp } from "@meshrouter/client-runtime/state/thread-sort";
+import { movedThreadCopyKeys } from "@meshrouter/client-runtime/state/threads";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { isMacPlatform } from "@meshrouter/shared/keybindings";
+import { threadRecentUse } from "@meshrouter/shared/paletteSearch";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { use, useId, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -298,7 +299,7 @@ function RecentThreadList(props: {
       >
         <div className="flex min-h-0 flex-col p-2">
           <CommandListHeading id={headingId}>
-            <T>Recent threads</T>
+            <T>Recent chats</T>
           </CommandListHeading>
           <div
             role="listbox"
@@ -359,8 +360,10 @@ function RecentThreadRow(props: {
   const { threadKey, index, view, dispatch } = props;
   const thread = useQuietThreadShell(parseScopedThreadKey(threadKey));
   const gt = useGT();
+  const m = useMessages();
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   if (thread === null || thread.archivedAt !== null) return null;
+  const title = shownThreadTitle(thread.title, m);
   const current = index === 0 && !view.open.covered;
   const selected = index === view.open.highlight;
   const projectKey = `${thread.environmentId}:${thread.projectId}`;
@@ -373,7 +376,7 @@ function RecentThreadRow(props: {
     gt,
   );
   const spoken = [
-    thread.title,
+    title,
     project?.title,
     environmentLabel,
     topStatus?.label,
@@ -407,8 +410,8 @@ function RecentThreadRow(props: {
       ) : null}
       <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
         <span className="flex h-5 min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate font-medium" dir={textDirection(thread.title)}>
-            {thread.title}
+          <span className="min-w-0 flex-1 truncate font-medium" dir={textDirection(title)}>
+            {title}
           </span>
           <span className="flex shrink-0 items-center text-muted-foreground text-xs tabular-nums">
             {topStatus ? (

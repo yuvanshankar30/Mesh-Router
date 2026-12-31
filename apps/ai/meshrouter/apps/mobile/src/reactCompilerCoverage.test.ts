@@ -23,8 +23,8 @@ const KNOWN_BAILOUTS: Record<string, string> = {
   "src/features/home/thread-swipe-actions.tsx": "ref read during render",
   "src/features/threads/ThreadArrangementSheet.tsx": "ref read during render",
   "src/features/voice-input/useVoiceInputController.ts": "ref read during render",
-  "src/native/T3ComposerEditor.ios.tsx": "ref read during render",
-  "src/native/T3ComposerEditor.native.tsx": "ref read during render",
+  "src/native/MeshComposerEditor.ios.tsx": "ref read during render",
+  "src/native/MeshComposerEditor.native.tsx": "ref read during render",
 };
 
 const sourceFiles = NodeFS.readdirSync(NodePath.join(mobileRoot, "src"), { recursive: true })
@@ -99,26 +99,31 @@ function walkAst(
   for (const child of Object.values(value)) walkAst(child, visit, childAncestors);
 }
 
-// For each call to `callee`, whether it runs only on the cache-miss branch of
-// an `if ($[n] !== dep)` block rather than on every render.
-function compilerCachedCalls(file: string, callee: string): boolean[] {
+/** For each call to `callee`: what must change for it to run again, or null if every render runs it. */
+function compilerCacheInputs(file: string, callee: string): (string[] | null)[] {
   const result = compileLikeMetro(file, { ast: true });
-  const cached: boolean[] = [];
-  if (typeof result !== "object" || result === null || !("ast" in result)) return cached;
+  const inputs: (string[] | null)[] = [];
+  if (typeof result !== "object" || result === null || !("ast" in result)) return inputs;
   walkAst(result.ast, (node, ancestors) => {
     if (node.type !== "CallExpression" || !isAstNode(node.callee)) return;
     if (node.callee.type !== "Identifier" || node.callee.name !== callee) return;
-    cached.push(
-      ancestors.some(
-        (ancestor, index) =>
-          ancestor.type === "IfStatement" &&
-          ancestors[index + 1] === ancestor.consequent &&
-          JSON.stringify(ancestor.test).includes('"name":"$"'),
-      ),
+    // The cache-miss branch of an `if ($[n] !== dep)` block.
+    const names = ancestors.flatMap((ancestor, index) =>
+      ancestor.type === "IfStatement" && ancestors[index + 1] === ancestor.consequent
+        ? [
+            [...JSON.stringify(ancestor.test).matchAll(/"name":"([^"]+)"/g)].map(
+              ([, name]) => name!,
+            ),
+          ]
+        : [],
     );
+    inputs.push(names.findLast((found) => found.includes("$")) ?? null);
   });
-  return cached;
+  return inputs;
 }
+
+const compilerCachedCalls = (file: string, callee: string): boolean[] =>
+  compilerCacheInputs(file, callee).map((inputs) => inputs !== null);
 
 describe("React Compiler coverage", () => {
   it("Metro's transformer applies the compiler", async () => {
@@ -200,6 +205,23 @@ describe("React Compiler coverage", () => {
         "registerWorkspaceInspector",
       ),
     ).toEqual([true]);
+  });
+
+  // A new map on every render once drew every chat row again, on each clock minute too.
+  it("caches the chat list's project map", () => {
+    expect(compilerCachedCalls("src/features/home/HomeScreen.tsx", "projectsByScopedKey")).toEqual([
+      true,
+    ]);
+  });
+
+  // Built from the list of chats, it gave the header a new menu each time any chat changed.
+  it("builds the chat list's header menu from the number of chats that need the person", () => {
+    const [inputs] = compilerCacheInputs("src/features/home/HomeScreen.tsx", "buildHomeMoreMenu");
+    expect(inputs).toContain("needsYouCount");
+    expect(inputs).not.toContain("needsYouThreads");
+    expect(
+      compilerCacheInputs("src/features/home/HomeRouteScreen.tsx", "parseProjectOptions"),
+    ).toEqual([["$", "projectFilterOptionsJson"]]);
   });
 
   it("lists only files that exist", () => {

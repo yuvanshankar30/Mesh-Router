@@ -1,15 +1,18 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { diffWordsWithSpace } from "diff";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDiffResult } from "@t3tools/contracts/pullRequest";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDiffResult } from "@meshrouter/contracts/pullRequest";
 
+import { MOBILE_THEME_IDS, getMobileThemeVariables } from "../../lib/mobileTheme";
+import { themeColorContrastRatio } from "@meshrouter/shared/mobileTheme";
 import { combinePullRequestDiffPages } from "../pull-requests/pullRequestDiffPages";
 import { createPullRequestDiffHighlightFiles } from "../pull-requests/pullRequestDiffHighlightFiles";
 import {
   buildNativeReviewDiffData,
   buildReviewCommentPatch,
+  createNativeReviewDiffTheme,
   getCachedNativeReviewDiffData,
 } from "./nativeReviewDiffAdapter";
 import {
@@ -379,5 +382,41 @@ describe("buildNativeReviewDiffData rewritten line pairs", () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe("diff colours", () => {
+  const themes = MOBILE_THEME_IDS.filter((id) => id !== "material-you").flatMap((id) =>
+    (["light", "dark"] as const).map((scheme) => ({ id, scheme })),
+  );
+
+  it("takes bars and counts from the added and removed tokens", () => {
+    for (const { id, scheme } of themes) {
+      const variables = getMobileThemeVariables(id, scheme);
+      const theme = createNativeReviewDiffTheme(scheme, id, variables);
+      const dark = scheme === "dark";
+      expect(theme).toMatchObject({
+        addBackground: dark ? "#0f1f12" : "#e8f3e9",
+        deleteBackground: dark ? "#2a1519" : "#f9eaec",
+      });
+      expect([theme.addBar, theme.addText]).toEqual(
+        Array(2).fill(variables["--color-diff-added"].toLowerCase()),
+      );
+      expect([theme.deleteBar, theme.deleteText]).toEqual(
+        Array(2).fill(variables["--color-diff-removed"].toLowerCase()),
+      );
+    }
+  });
+
+  it("keeps code readable on the changed line backgrounds in every theme", () => {
+    for (const { id, scheme } of themes) {
+      const theme = createNativeReviewDiffTheme(scheme, id, getMobileThemeVariables(id, scheme));
+      for (const background of [theme.addBackground, theme.deleteBackground]) {
+        expect(
+          themeColorContrastRatio(theme.text, background),
+          `${id} ${scheme} ${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

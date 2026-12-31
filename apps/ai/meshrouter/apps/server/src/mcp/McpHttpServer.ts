@@ -1,4 +1,5 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { otherToolName } from "@meshrouter/contracts/mcpNames";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -13,7 +14,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as FeatureFlags from "@meshrouter/shared/FeatureFlags";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
@@ -31,16 +32,16 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { AuthSessionId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
-import { DeviceToolError } from "@t3tools/contracts/device";
-import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import { AuthSessionId, ThreadId, type RunId } from "@meshrouter/contracts/baseSchemas";
+import { DeviceToolError } from "@meshrouter/contracts/device";
+import { managedCapabilityDenial } from "@meshrouter/contracts/managedPolicy";
 import {
   OrchestrationV2HelperJob,
   OrchestrationV2LinkedSender,
-} from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { PreviewAutomationError } from "@t3tools/contracts/previewAutomation";
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
+import { PreviewAutomationError } from "@meshrouter/contracts/previewAutomation";
+import { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
@@ -72,20 +73,23 @@ import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as ToolFailures from "./ToolFailures.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
-import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import { HTML_RENDER_TOOL_NAME } from "@meshrouter/shared/htmlRender";
 import {
-  compactT3McpToolOutput,
+  compactMeshMcpToolOutput,
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   MAX_TOOL_OUTPUT_IMAGES,
-} from "@t3tools/shared/toolOutput";
-import { resolveT3McpToolId, type T3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@meshrouter/shared/toolOutput";
 import {
-  CODEX_DIRECT_ONLY_T3_TOOL_SET,
+  resolveMeshMcpToolId,
+  type MeshMcpToolId,
+} from "@meshrouter/shared/meshMcpToolPresentation";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import {
+  CODEX_DIRECT_ONLY_MESH_TOOL_SET,
   MCP_DIRECT_TOOLS_HEADER,
   MCP_TOOL_EXPOSURE_HEADER,
   parseMcpToolExposureMode,
-} from "@t3tools/provider-core/server/mcpSession";
+} from "@meshrouter/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
@@ -138,7 +142,8 @@ import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
-import { routineSpan } from "@t3tools/shared/observability";
+import { routineSpan } from "@meshrouter/shared/observability";
+import { OLD_APP_NAME } from "@meshrouter/contracts/legacyNames";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -185,7 +190,7 @@ export class McpClientAuthenticator extends Context.Service<
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<McpInvocationContext.McpInvocationScope | undefined>;
   }
->()("t3/mcp/McpHttpServer/McpClientAuthenticator") {}
+>()("meshrouter/mcp/McpHttpServer/McpClientAuthenticator") {}
 
 type AuthenticatedHttpEffect = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -261,7 +266,7 @@ const parseModeLimit = (value: string) => {
 const invalidModeLimit = HttpServerResponse.jsonUnsafe(
   {
     error: "invalid_mode_limit",
-    message: "T3-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
+    message: "MeshRouter-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
   },
   { status: 400, headers: { "cache-control": "no-store" } },
 );
@@ -1194,22 +1199,22 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
 const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "delegate_task",
   "create_threads",
-  "t3_thread_launch",
-  "t3_thread_send",
-  "t3_thread_send_attachments",
+  "mesh_thread_launch",
+  "mesh_thread_send",
+  "mesh_thread_send_attachments",
   "schedule_task",
   "run_scheduled_task_now",
 ]);
 
 /** Tool actions that hand work over with only a `{ sequence }` result; the input names the thread. */
 const INPUT_TARGET_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  t3_queue: new Set(["edit", "promote_to_steer"]),
-  t3_pending_request: new Set(["respond"]),
+  mesh_queue: new Set(["edit", "promote_to_steer"]),
+  mesh_pending_request: new Set(["respond"]),
 };
 
 /** Tool actions that hand work over and name the receiving thread in their result. */
 const RESULT_TARGET_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  t3_thread_transfer: new Set(["fork", "merge_back"]),
+  mesh_thread_transfer: new Set(["fork", "merge_back"]),
 };
 
 const hasAction = (
@@ -1492,13 +1497,13 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
                 }
                 const screenshot =
                   exit._tag === "Success" &&
-                  SCREENSHOT_TOOLS.has(resolveT3McpToolId(toolName) ?? toolName) &&
+                  SCREENSHOT_TOOLS.has(resolveMeshMcpToolId(toolName) ?? toolName) &&
                   (yield* mcpSessions.value.areToolResultImagesRecovered(thread.providerInstanceId))
                     ? screenshotToolOutput(exit.value)
                     : undefined;
                 const output =
                   exit._tag === "Success"
-                    ? (screenshot ?? compactT3McpToolOutput(toolName, exit.value))
+                    ? (screenshot ?? compactMeshMcpToolOutput(toolName, exit.value))
                     : { isError: true };
                 if (output === undefined) return;
                 yield* mcpSessions.value.recordToolResult(
@@ -1650,12 +1655,12 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
   );
 
-/** A served tool without work-log copy in `T3_MCP_TOOLS` fails to compile here. */
-type RequirePresentation<Tools> = [Exclude<keyof Tools & string, T3McpToolId>] extends [never]
+/** A served tool without work-log copy in `MESH_MCP_TOOLS` fails to compile here. */
+type RequirePresentation<Tools> = [Exclude<keyof Tools & string, MeshMcpToolId>] extends [never]
   ? unknown
-  : { readonly missingT3McpToolPresentation: Exclude<keyof Tools & string, T3McpToolId> };
+  : { readonly missingMeshMcpToolPresentation: Exclude<keyof Tools & string, MeshMcpToolId> };
 
-/** Registers one of T3's own toolkits. */
+/** Registers one of MeshRouter's own toolkits. */
 const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
@@ -1794,7 +1799,8 @@ export const layerInProcessMcpServer = McpServer.middleware<{
 
 export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
-    name: "T3 Code",
+    // The tool-name parsers and the tools already approved go by this name, so it stays.
+    name: OLD_APP_NAME,
     version: packageJson.version,
     path: MCP_HTTP_PATH,
     protocols: mcpProtocols,
@@ -1802,7 +1808,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     registrations,
   }).pipe(Layer.provide(layerMcpAuthMiddleware));
 
-/** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
+/** Every tool the MeshRouter MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
   layerOrchestratorToolkit,
@@ -1826,7 +1832,7 @@ export const layerTools = Layer.mergeAll(
 const enabledWhenFallbackClient = {
   protocolVersion: "2025-06-18",
   capabilities: {},
-  clientInfo: { name: "t3-code", version: packageJson.version },
+  clientInfo: { name: "meshrouter", version: packageJson.version },
 } as const;
 
 const isToolRegistrationEnabled = (
@@ -1879,8 +1885,60 @@ const withoutUndeclaredToolSummary = (
   return rest;
 };
 
+/** The client a call came from, for a tool that calls another one. */
+const callerOf = (context: Context.Context<never>) => {
+  const requestContext = Context.getOrUndefined(context, McpSchema.McpRequestContext);
+  return (
+    Context.getOrUndefined(context, McpSchema.McpServerClient) ??
+    McpSchema.McpServerClient.of({
+      clientId: 0,
+      clientCapabilities: requestContext?.clientCapabilities ?? {},
+      clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
+      protocolVersion: enabledWhenFallbackClient.protocolVersion,
+      initializePayload: {
+        protocolVersion: enabledWhenFallbackClient.protocolVersion,
+        capabilities: requestContext?.clientCapabilities ?? {},
+        clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
+      },
+      getClient: Effect.die("Stateless MCP requests do not expose a client RPC handle."),
+    })
+  );
+};
+
 /**
- * Runs a deferred T3 MCP tool by name for ACP harnesses that freeze their tool list
+ * Answers a call that uses a tool's other spelling: an older linked computer and an agent that was started before the
+ * rename know the one from before. It is never listed. Computers read each other's errors, so an error names the tool as
+ * the caller did.
+ */
+export const layerOtherToolNames = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const served = (name: string) => server.tools.some(({ tool }) => tool.name === name);
+    yield* server.addToolSource({
+      owns: (name) => {
+        const other = otherToolName(name);
+        return other !== undefined && !served(name) && served(other);
+      },
+      list: Effect.succeed([]),
+      call: (asked, args) =>
+        Effect.withFiber((fiber) => {
+          const name = otherToolName(asked) ?? asked;
+          return server.callTool({ name, arguments: args }).pipe(
+            Effect.provideService(McpSchema.McpServerClient, callerOf(fiber.context)),
+            Effect.mapError((error) => {
+              const message = error.message.replaceAll(`'${name}'`, `'${asked}'`);
+              return isMcpInvalidParams(error)
+                ? new McpSchema.InvalidParams({ message })
+                : new McpSchema.InternalError({ message });
+            }),
+          );
+        }),
+    });
+  }),
+);
+
+/**
+ * Runs a deferred MeshRouter MCP tool by name for ACP harnesses that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
  */
 const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* () {
@@ -1955,21 +2013,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
             new McpSchema.InvalidParams({ message: "arguments must be a JSON object." }),
           );
         }
-        const requestContext = Context.getOrUndefined(fiber.context, McpSchema.McpRequestContext);
-        const client =
-          Context.getOrUndefined(fiber.context, McpSchema.McpServerClient) ??
-          McpSchema.McpServerClient.of({
-            clientId: 0,
-            clientCapabilities: requestContext?.clientCapabilities ?? {},
-            clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
-            protocolVersion: enabledWhenFallbackClient.protocolVersion,
-            initializePayload: {
-              protocolVersion: enabledWhenFallbackClient.protocolVersion,
-              capabilities: requestContext?.clientCapabilities ?? {},
-              clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
-            },
-            getClient: Effect.die("Stateless MCP requests do not expose a client RPC handle."),
-          });
+        const client = callerOf(fiber.context);
         return server
           .callTool({
             name,
@@ -2037,7 +2081,7 @@ const layerDeferredListing = McpServer.visibility(
       if (
         providerSessionId !== undefined &&
         headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
-        !CODEX_DIRECT_ONLY_T3_TOOL_SET.has(target)
+        !CODEX_DIRECT_ONLY_MESH_TOOL_SET.has(target)
       ) {
         return false;
       }
@@ -2120,7 +2164,7 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
+  Layer.mergeAll(layerTools, layerToolSearch, layerOtherToolNames, layerMilestoneEvents).pipe(
     Layer.provide(ToolFailures.layer),
   ),
 );

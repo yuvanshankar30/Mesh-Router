@@ -1,4 +1,4 @@
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { resolveRemotePairingTarget } from "@meshrouter/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
@@ -14,6 +14,20 @@ describe("buildPairingUrl", () => {
     expect(buildPairingUrl("remote.example.com", "pairing-token")).toBe(
       "https://remote.example.com/#token=pairing-token",
     );
+    expect(buildPairingUrl("box.local.example.com", "pairing-token")).toBe(
+      "https://box.local.example.com/#token=pairing-token",
+    );
+  });
+
+  it.each([
+    ["myserver:47821", "http://myserver:47821/"],
+    ["localhost:47821", "http://localhost:47821/"],
+    ["Studio.local:47821", "http://studio.local:47821/"],
+    ["studio.lan", "http://studio.lan/"],
+    ["studio.home.arpa", "http://studio.home.arpa/"],
+    ["[fd7a:115c::1]:47821", "http://[fd7a:115c::1]:47821/"],
+  ])("uses HTTP for %s, which only a local network answers", (host, url) => {
+    expect(buildPairingUrl(host, "pairing-token")).toBe(`${url}#token=pairing-token`);
   });
 
   it("pairs with the address's own origin when the address carries a query", () => {
@@ -32,7 +46,7 @@ describe("buildPairingUrl", () => {
 });
 
 describe("extractPairingUrlFromQrPayload", () => {
-  it.each(["t3code", "t3code-dev", "t3code-preview", "t3nitro", "t3nitro-dev"])(
+  it.each(["meshrouter", "meshrouter-dev", "meshrouter-preview", "meshnitro", "meshnitro-dev"])(
     "unwraps %s:// deep links that carry an encoded pairing url",
     (scheme) => {
       expect(
@@ -48,7 +62,7 @@ describe("parsePairingUrl", () => {
   it("reads hosted pairing links into backend host fields", () => {
     expect(
       parsePairingUrl(
-        "https://app.t3.codes/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%2F#token=pairing-token",
+        "https://app.example.com/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%2F#token=pairing-token",
       ),
     ).toEqual({
       host: "https://desktop.tailnet.ts.net",

@@ -1,5 +1,5 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   ClientSettingsSchema,
   globalIdleCompaction,
@@ -11,18 +11,18 @@ import {
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
   type ServerSettingsPatch,
-} from "@t3tools/contracts/settings";
-import type { T3ProjectFile } from "@t3tools/contracts/t3ProjectFile";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { isSettingsConfigPending } from "@t3tools/client-runtime/state/shared-settings";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+} from "@meshrouter/contracts/settings";
+import type { MeshProjectFile } from "@meshrouter/contracts/meshProjectFile";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
+import { isSettingsConfigPending } from "@meshrouter/client-runtime/state/shared-settings";
+import { resolveServerBackgroundActivitySettings } from "@meshrouter/shared/backgroundActivitySettings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,
   resolveWorktreeCleanup,
   type ProjectSettingSource,
-} from "@t3tools/shared/projectSettings";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+} from "@meshrouter/shared/projectSettings";
+import { applyServerSettingsPatch } from "@meshrouter/shared/serverSettings";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
 import * as Atom from "effect/reactivity/Atom";
@@ -165,7 +165,7 @@ export function resolveScopedSettingsTargets(
   scope: ResolvedSettingsScope,
   connectedEnvironments: readonly ScopedSettingsEnvironment[],
   // A member absent here has no file tier yet; null is a missing or invalid file.
-  projectFiles?: ReadonlyMap<string, T3ProjectFile | null>,
+  projectFiles?: ReadonlyMap<string, MeshProjectFile | null>,
 ): readonly ScopedSettingsTarget[] {
   const byId = new Map(
     connectedEnvironments.map((environment) => [environment.environmentId, environment]),
@@ -257,8 +257,8 @@ export function scopedSettingsSource(
     ? "mixed"
     : sources.has("project")
       ? "project"
-      : sources.has("t3.json")
-        ? "t3.json"
+      : sources.has("meshrouter.json")
+        ? "meshrouter.json"
         : "environment";
 }
 
@@ -436,16 +436,16 @@ export function planScopedSettingsPatch(
       : scope.kind === "unavailable"
         ? scope.message
         : unscopableKeys.length > 0
-          ? m(msg("This setting is environment-wide and cannot be overridden by a project."))
+          ? m(msg("This setting is computer-wide and cannot be overridden by a project."))
           : isProjectScope
             ? m(
                 msg(
-                  "Connect the selected checkouts, or update their environments, to save a project override.",
+                  "Connect the selected checkouts, or update their computers, to save a project override.",
                 ),
               )
             : scope.kind === "environment"
               ? m(msg`Connect ${{ environment: scope.label }} to save this setting.`)
-              : m(msg("Connect an environment to save this setting."));
+              : m(msg("Connect a computer to save this setting."));
   return { clientPatch, hasClientWrite, serverWrites, unavailableReason };
 }
 
@@ -517,7 +517,7 @@ export function planScopedSettingsClear(
         ? null
         : m(
             msg(
-              "Connect the selected checkouts, or update their environments, to reset this override.",
+              "Connect the selected checkouts, or update their computers, to reset this override.",
             ),
           ),
   };
@@ -592,7 +592,7 @@ export function planProjectOverridesClear(
     hasClientWrite: false,
     serverWrites,
     unavailableReason:
-      serverWrites.length > 0 ? null : m(msg("Connect the environments to reset these overrides.")),
+      serverWrites.length > 0 ? null : m(msg("Connect the computers to reset these overrides.")),
   };
 }
 
@@ -799,10 +799,10 @@ async function persistScopedSettingsPlan(
             resolveVersionMismatch(environment.serverVersion) === null
               ? m(
                   msg(
-                    "This setting no longer exists in the MeshRouter version this environment runs.",
+                    "This setting no longer exists in the MeshRouter version this computer runs.",
                   ),
                 )
-              : m(msg("This environment does not support this setting. Update MeshRouter on it.")),
+              : m(msg("This computer does not support this setting. Update MeshRouter on it.")),
         },
       ];
     }

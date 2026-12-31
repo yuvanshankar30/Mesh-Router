@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PullRequestRef, PullRequestSummary } from "@t3tools/contracts/pullRequest";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { PullRequestRef, PullRequestSummary } from "@meshrouter/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   sourceControlClients,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 import {
   LINKED_PULL_REQUEST_SORTS,
   type LinkedPullRequestSort,
@@ -17,8 +17,8 @@ import {
   resolveThreadPullRequestChains,
   sortPullRequestListLines,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import { canStartThreadPullRequestWatch } from "@t3tools/client-runtime/thread-pull-request-compatibility";
+} from "@meshrouter/client-runtime/thread-pull-requests";
+import { canStartThreadPullRequestWatch } from "@meshrouter/client-runtime/thread-pull-request-compatibility";
 import * as Schema from "effect/Schema";
 import {
   ArrowDownUpIcon,
@@ -89,16 +89,17 @@ import {
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 const SOURCE_LABELS: Record<ThreadPullRequestLink["source"], string | Msg> = {
   manual: msg("Linked by you"),
-  created: msg("Created from this thread"),
+  created: msg("Created from this chat"),
   agent: msg("Linked by the agent"),
   stack: msg("Found in the stack"),
   "stack-dismissed": msg({ context: "pull request link source" })`Dismissed`,
 };
 
-const SORT_STORAGE_KEY = "t3code.linkedPullRequestsSort";
+const SORT_STORAGE_KEY = `${OLD_KEY}.linkedPullRequestsSort` as const;
 const SortSchema = Schema.Literals(LINKED_PULL_REQUEST_SORTS);
 const [readySort, blockedSort, updatedSort] = SORT_OPTIONS;
 const LINKED_SORT_OPTIONS = [
@@ -468,7 +469,7 @@ function LinkRowImpl({
             ) : null}
             <MenuItem onClick={() => onUnlink(link)}>
               <PullRequestGlyph.unlink className="size-3.5" />
-              {link.source === "stack" ? gt`Dismiss from thread` : gt`Unlink from thread`}
+              {link.source === "stack" ? gt`Dismiss from chat` : gt`Unlink from chat`}
             </MenuItem>
           </MenuPopup>
         </Menu>
@@ -499,7 +500,7 @@ export function ThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
     return (
       <PullRequestsUnavailableState
         title={gt`Linked items unavailable`}
-        error={gt`The thread's environment is not available.`}
+        error={gt`The chat's computer is not available.`}
       />
     );
   }
@@ -709,8 +710,8 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
         </p>
         <p className="max-w-60 text-xs text-muted-foreground">
           <T>
-            Pull requests the agent opens from this thread land here. Link one yourself from a URL
-            or a number.
+            Pull requests the agent opens from this chat land here. Link one yourself from a URL or
+            a number.
           </T>
         </p>
         <Button size="sm" variant="outline" onClick={openLinkDialog}>

@@ -8,8 +8,8 @@ import {
   nextShownOrder,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
-} from "@t3tools/client-runtime/state/thread-search";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
+} from "@meshrouter/client-runtime/state/thread-search";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@meshrouter/contracts/keybindings";
 import {
   foldSearchQuery,
   isMessageWordMatch,
@@ -19,9 +19,9 @@ import {
   splitSearchText,
   pickedQuery,
   threadRecentUse,
-} from "@t3tools/shared/paletteSearch";
-import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
-import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
+} from "@meshrouter/shared/paletteSearch";
+import { searchMatchHintLabel } from "@meshrouter/shared/paletteSearchCopy";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@meshrouter/shared/textDirection";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -47,7 +47,7 @@ import { cn } from "../../lib/cn";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
-import { T3KeyboardCommands } from "../../native/T3KeyboardCommands";
+import { MeshKeyboardCommands } from "../../native/MeshKeyboardCommands";
 import {
   readThreadShell,
   usePaletteThreadShells,
@@ -58,16 +58,16 @@ import { readNewThreadProject } from "../../state/new-thread-project";
 import { environmentPresentations } from "../../state/presentation";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useThreadSearch } from "../../state/queries";
-import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
+import { requestThreadMessageJump } from "@meshrouter/client-runtime/thread-message-jump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
 import {
   threadCanChangeProject,
   threadCanStartHandoff,
-} from "@t3tools/client-runtime/state/peerLinks";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
+} from "@meshrouter/client-runtime/state/peerLinks";
+import { threadRuntimeCanArchive } from "@meshrouter/client-runtime/state/models";
+import { pickTriageEnvironment } from "@meshrouter/client-runtime/state/triage-target";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
@@ -88,6 +88,9 @@ import { threadJumpIndex } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { hasMeshRouterDictation } from "../../native/meshrouterDictation";
 import { openSettings } from "../settings/settings-navigation";
+import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
+import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
@@ -108,7 +111,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   addProject: "folder.badge.plus",
   settings: "gearshape",
   appearance: "paintbrush",
-  toggleBoringSidebar: "folder",
+  toggleGroupByProject: "folder",
   environments: "desktopcomputer",
   usage: "chart.bar.xaxis",
   wrapped: "star",
@@ -152,7 +155,7 @@ function PaletteRow(props: {
       {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
       {textDirectionIsolate(props.item.matchHint.text)}
       {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
-        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-t3-bold")}>
+        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-mesh-medium")}>
           {part.text}
         </Text>
       ))}
@@ -204,7 +207,7 @@ function PaletteRow(props: {
                 ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
                     <Text
                       key={part.start}
-                      className={cn("text-base", part.highlighted && "font-t3-bold")}
+                      className={cn("text-base", part.highlighted && "font-mesh-medium")}
                     >
                       {part.text}
                     </Text>
@@ -252,6 +255,7 @@ export function CommandPalette(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const m = useMessages();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
@@ -263,8 +267,11 @@ export function CommandPalette(props: {
   const activeThread = useQuietThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const boringSidebarEnabled = useAtomValue(mobilePreferencesAtom, (prefs) =>
-    AsyncResult.isSuccess(prefs) ? prefs.value.boringSidebarEnabled !== false : null,
+  const isPhoneList = usePhoneChatList();
+  const groupByProject = useAtomValue(mobilePreferencesAtom, (prefs) =>
+    AsyncResult.isSuccess(prefs)
+      ? resolveGroupByProject(prefs.value.boringSidebarEnabled, isPhoneList)
+      : null,
   );
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -340,7 +347,7 @@ export function CommandPalette(props: {
       {
         key: "newTask",
         kind: "action",
-        title: gt`New thread in…`,
+        title: gt`New chat in…`,
         searchTerms: ["new task", "chat", "create", "project"],
         run: () => runCommand("newTask"),
       },
@@ -368,7 +375,7 @@ export function CommandPalette(props: {
       {
         key: "threadRows",
         kind: "action",
-        title: gt`Thread rows`,
+        title: gt`Chat rows`,
         searchTerms: [
           "customize",
           "layout",
@@ -384,7 +391,7 @@ export function CommandPalette(props: {
       {
         key: "environments",
         kind: "action",
-        title: gt`Manage environments`,
+        title: gt`Manage computers`,
         searchTerms: ["connections", "server", "remote"],
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
@@ -430,23 +437,18 @@ export function CommandPalette(props: {
       {
         key: "archive",
         kind: "action",
-        title: gt`Archived threads`,
+        title: gt`Archived chats`,
         searchTerms: ["restore", "history"],
         run: () => openSettings(navigation, "SettingsArchive"),
       },
     ];
-    if (boringSidebarEnabled !== null) {
+    if (groupByProject !== null) {
       actions.push({
-        key: "toggleBoringSidebar",
+        key: "toggleGroupByProject",
         kind: "action",
-        title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
-        searchTerms: [
-          "toggle boring sidebar",
-          "group by project",
-          "project folders",
-          gt`Boring sidebar (group by project)`,
-        ],
-        run: () => void savePreferences({ boringSidebarEnabled: !boringSidebarEnabled }),
+        title: groupByProject ? gt`Stop grouping by project` : gt`Group by project`,
+        searchTerms: ["toggle boring sidebar", "project folders", gt`Group by project`],
+        run: () => void savePreferences({ boringSidebarEnabled: !groupByProject }),
       });
     }
     if (canTriage) {
@@ -459,7 +461,7 @@ export function CommandPalette(props: {
         detail:
           triageEnvironmentLabel !== undefined
             ? gt`On ${{ environment: triageEnvironmentLabel }}`
-            : gt`On this machine`,
+            : gt`On this computer`,
         searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
         run: () => void startTriage(triageEnvironmentId),
       });
@@ -474,7 +476,7 @@ export function CommandPalette(props: {
       actions.unshift({
         key: "newThread",
         kind: "action",
-        title: gt`New thread in ${{ project: activeProject.title }}`,
+        title: gt`New chat in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
         run: () => {
           const project = readNewThreadProject(activeProject);
@@ -498,7 +500,7 @@ export function CommandPalette(props: {
         ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ["terminal", gt`Open terminal`, ["shell", "console"]],
         ["review", gt`Review changes`, ["diff", "git", "pull request", "merge request"]],
-        ["copyThreadReference", gt`Copy PR link or thread`, ["mr", "reference", "clipboard"]],
+        ["copyThreadReference", gt`Copy PR link or chat`, ["mr", "reference", "clipboard"]],
       ] as const;
       actions.push(
         ...threadActions.map(([command, title, searchTerms]) => ({
@@ -542,7 +544,7 @@ export function CommandPalette(props: {
         actions.push({
           key: "continueElsewhere",
           kind: "action",
-          title: gt`Continue on another machine`,
+          title: gt`Continue on another computer`,
           searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
           run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
         });
@@ -557,7 +559,7 @@ export function CommandPalette(props: {
           kind: "project",
           project,
           title: project.title,
-          detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
+          detail: gt`New chat · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
           searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "project"],
           run: () =>
             selectDetail({
@@ -580,7 +582,7 @@ export function CommandPalette(props: {
       return {
         key: scopedThreadKey(thread.environmentId, thread.id),
         kind: "thread",
-        title: thread.title || gt`Untitled thread`,
+        title: shownThreadTitle(thread.title, m) || gt`Untitled chat`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
         detail: [project?.title, environment]
           .filter(Boolean)
@@ -591,6 +593,7 @@ export function CommandPalette(props: {
           thread,
           project?.isScratch ? null : project?.title,
           environments.length > 1 ? environment : null,
+          m,
         ),
         // Last among threads: picking the thread already open does nothing.
         ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
@@ -611,10 +614,11 @@ export function CommandPalette(props: {
     );
     return [...actions, ...projectItems, ...threadItems];
   }, [
+    m,
     selectTab,
     activeThread,
     activeThreadRef,
-    boringSidebarEnabled,
+    groupByProject,
     savePreferences,
     environments.length,
     canTriage,
@@ -719,7 +723,7 @@ export function CommandPalette(props: {
   // The native list follows the highlighted row. Key presses move it, but so do
   // live thread updates and late message matches that reorder or drop the
   // selected row under a kept selection, so no single handler owns the scroll.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the highlighted row, which key presses and live result updates both move
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- scrolls the native list to the highlighted row, which key presses and live result updates both move
   useEffect(() => {
     if (selectedIndex === 0) {
       // Centering before the list measures its height scrolls half the first row out of view.
@@ -740,7 +744,7 @@ export function CommandPalette(props: {
     props.onClose();
     pendingAction.current?.();
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the dismiss fallback timer on unmount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- clears the dismiss fallback timer on unmount
   useEffect(
     () => () => {
       if (dismissFallback.current !== null) clearTimeout(dismissFallback.current);
@@ -781,7 +785,7 @@ export function CommandPalette(props: {
       onDismiss={handleDismissed}
     >
       <GestureHandlerRootView className="flex-1">
-        <T3KeyboardCommands enabledCommands={PALETTE_COMMANDS} onCommand={onCommand}>
+        <MeshKeyboardCommands enabledCommands={PALETTE_COMMANDS} onCommand={onCommand}>
           <KeyboardAvoidingView
             behavior="padding"
             className="flex-1 items-center justify-center py-4"
@@ -818,8 +822,8 @@ export function CommandPalette(props: {
                   />
                   <TextInput
                     ref={inputRef}
-                    accessibilityLabel={gt`Search commands, projects, and threads`}
-                    placeholder={gt`Search commands, projects, and threads…`}
+                    accessibilityLabel={gt`Search commands, projects, and chats`}
+                    placeholder={gt`Search commands, projects, and chats…`}
                     placeholderTextColorClassName="accent-placeholder"
                     autoCorrect={false}
                     autoCapitalize="none"
@@ -842,7 +846,7 @@ export function CommandPalette(props: {
                   />
                 </View>
               </View>
-              {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The palette is a modal with no navigation header to register with. */}
+              {/* oxlint-disable-next-line meshrouter/require-registered-list-scroll -- The palette is a modal with no navigation header to register with. */}
               <LegendList
                 ref={listRef}
                 data={results}
@@ -896,7 +900,7 @@ export function CommandPalette(props: {
               />
             </GlassSurface>
           </KeyboardAvoidingView>
-        </T3KeyboardCommands>
+        </MeshKeyboardCommands>
       </GestureHandlerRootView>
     </Modal>
   );

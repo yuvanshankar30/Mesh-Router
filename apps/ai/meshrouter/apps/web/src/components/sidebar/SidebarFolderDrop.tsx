@@ -1,7 +1,7 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
-} from "@t3tools/contracts/desktopAppActivation";
+} from "@meshrouter/contracts/desktopAppActivation";
 import * as Schema from "effect/Schema";
 import { FolderPlusIcon } from "lucide-react";
 import { useGT } from "gt-react";
@@ -26,7 +26,7 @@ function isFileDrag(event: DragEvent) {
 }
 
 /**
- * Folders dropped from the OS file manager open as projects, like `t3 <dir>`.
+ * Folders dropped from the OS file manager open as projects, like `meshrouter <dir>`.
  * Thread rows take file drops for themselves by calling preventDefault first;
  * this zone then stays hidden and only picks up folders from the drop.
  * Browsers expose no absolute paths, so only the desktop app can add them.
@@ -54,7 +54,7 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`This computer's server is not connected yet`,
+          title: gt`This computer is not connected yet`,
           description: gt`Try again when it connects.`,
         }),
       );
@@ -117,7 +117,7 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
             stackedThreadToast({
               type: "info",
               title: gt`Only folders can be added as projects`,
-              description: gt`Drop files on a thread to attach them.`,
+              description: gt`Drop files on a chat to attach them.`,
             }),
           );
         }

@@ -1,15 +1,15 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
 import type {
   PeerLinkRequestAnswerInput,
   PeerLinkName,
   PeerLinkSummary,
-} from "@t3tools/contracts/peerLink";
-import { resolveEnvironmentMachineKind, type ServerConfig } from "@t3tools/contracts/server";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+} from "@meshrouter/contracts/peerLink";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@meshrouter/contracts/server";
+import { isLocalLoopbackHost } from "@meshrouter/shared/hostClassification";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -97,7 +97,7 @@ export const linkDestination = (address: string): string => originOf(address) ??
 export const linkRequestTargetName = (
   item: Pick<LinkRequestItem, "url">,
   resolve: M = mSource,
-): string => (item.url === undefined ? resolve(msg("a machine")) : linkDestination(item.url));
+): string => (item.url === undefined ? resolve(msg("a computer")) : linkDestination(item.url));
 
 /** A machine the user could link a thread's environment to. */
 export interface LinkableMachine {
@@ -105,18 +105,18 @@ export interface LinkableMachine {
   readonly label: string;
   readonly machine: EnvironmentMachineKind;
   readonly connected: boolean;
-  /** Found on the user's T3 Connect account rather than saved in this client. */
+  /** Found on the user's MeshRouter Connect account rather than saved in this client. */
   readonly connectOnly: boolean;
   /** Whether the thread's environment already has a link to it. */
   readonly linked: boolean;
-  /** This client's saved connection to it; null when it has none (T3 Connect only, link-through). */
+  /** This client's saved connection to it; null when it has none (MeshRouter Connect only, link-through). */
   readonly saved: {
     readonly enabled: boolean;
     readonly connection: EnvironmentConnectionPresentation;
   } | null;
   /**
    * Where the client knows it answers, most preferred first: the addresses it
-   * reports, then its saved routes, then its T3 Connect address. The server
+   * reports, then its saved routes, then its MeshRouter Connect address. The server
    * keeps only those that answer as this machine. Empty for a machine reached
    * only over SSH or loopback, which name this client's device.
    */
@@ -130,7 +130,7 @@ const isLoopbackUrl = (url: string) => {
 };
 
 /**
- * The catalog's machines other than the thread's own, in catalog order, then those only T3
+ * The catalog's machines other than the thread's own, in catalog order, then those only MeshRouter
  * Connect knows. `links` are the thread environment's; an expired one no longer counts as
  * linked. `connect` is what relay discovery found, and a server reaches a machine there as a
  * browser does, so its Connect address is usable.
@@ -467,7 +467,7 @@ export function linkRequestDisplay(
         ? { kind: "pending" }
         : {
             kind: "pending-elsewhere",
-            label: resolve(msg("Waiting for an answer in the original thread")),
+            label: resolve(msg("Waiting for an answer in the original chat")),
           };
     case "linked": {
       const target =
@@ -479,10 +479,10 @@ export function linkRequestDisplay(
         label:
           access === undefined
             ? target === undefined
-              ? resolve(msg("Linked a machine"))
+              ? resolve(msg("Linked a computer"))
               : resolve(msg`Linked ${{ target }}`)
             : target === undefined
-              ? resolve(msg`Linked a machine · ${{ access }}`)
+              ? resolve(msg`Linked a computer · ${{ access }}`)
               : resolve(msg`Linked ${{ target }} · ${{ access }}`),
       };
     }
@@ -494,7 +494,7 @@ export function linkRequestDisplay(
         outcome: "failed",
         label:
           item.failure === undefined
-            ? resolve(msg("Could not link: the other environment refused"))
+            ? resolve(msg("Could not link: the other computer refused"))
             : resolve(msg`Could not link: ${{ failure: item.failure }}`),
       };
     case "cancelled":

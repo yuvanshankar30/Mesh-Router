@@ -1,27 +1,27 @@
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
-import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
+import { usesChatGptSharing } from "@meshrouter/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import * as Atom from "effect/reactivity/Atom";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
   type UsageProviderKind,
   type UsageSummaryInput,
-} from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/usage";
 import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise } from "@meshrouter/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { environmentIdsKey, refreshUsageLimits } from "@meshrouter/client-runtime/state/usage";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
   usageLoadingState,
-} from "@t3tools/client-runtime/state/usage-progress";
+} from "@meshrouter/client-runtime/state/usage-progress";
 
 import {
   groupUsageAccounts,
@@ -32,7 +32,7 @@ import {
   type DailyTotals,
   type HourlyTotals,
   type MergedUsage,
-} from "@t3tools/shared/usageMerge";
+} from "@meshrouter/shared/usageMerge";
 
 import { cn } from "../../lib/utils";
 import {
@@ -49,7 +49,7 @@ import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/ser
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { shortcutLabelForCommand } from "../../keybindings";
-import type { EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import type { EnvironmentUsageStatus } from "@meshrouter/client-runtime/state/usage-selection";
 import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -63,13 +63,14 @@ import {
   formatUsageModelName,
   formatUsd,
   makeWindow,
-} from "@t3tools/shared/usageFormat";
+} from "@meshrouter/shared/usageFormat";
 import {
   formatUsageContractMismatch,
   formatCacheSavings,
   usageSourceMessages,
-} from "@t3tools/shared/usageFormatCopy";
+} from "@meshrouter/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
+import { ConnectComputerButton } from "../connect/ConnectComputerButton";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -93,7 +94,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
-import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
+import type { UsageAccessPrompt } from "@meshrouter/client-runtime/state/usage-access";
 import { UsageAccessQuestion } from "./UsageAccessDialog";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
@@ -169,7 +170,7 @@ function UsageModelDialogHost({
   readonly onSetPrice: (model: string) => void;
 }) {
   const selectedKey = useAtomValue(selectedUsageModelKeyAtom);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the shared selected-model atom on unmount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- clears the shared selected-model atom on unmount
   useEffect(() => () => selectUsageModel(null), []);
   const model =
     selectedKey === null
@@ -215,7 +216,6 @@ export function UsagePage() {
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
@@ -273,11 +273,10 @@ export function UsagePage() {
     });
   };
   const selectMetric = (nextMetric: UsageMetric) => {
-    if (nextMetric === "limits") setLimitsNow(Date.now());
     updatePreferences({ metric: nextMetric });
   };
   const refreshLimits = (automatic = false) =>
-    // Settled so the timestamp still advances when a refresh throws.
+    // Settled so one computer's failure does not hide that the others answered.
     settlePromise(() =>
       Promise.all(
         Array.from(presentations, ([environmentId, presentation]) => {
@@ -296,7 +295,6 @@ export function UsagePage() {
         }),
       ),
     ).then((result) => {
-      setLimitsNow(Date.now());
       if (!AsyncResult.isSuccess(result)) throw Cause.squash(result.cause);
     });
   const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -326,7 +324,7 @@ export function UsagePage() {
     if (periodOption && !showingLimits) selectWindow(periodOption.days);
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window capture keydown listener for usage metric, period, and close shortcuts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- window capture keydown listener for usage metric, period, and close shortcuts
   useEffect(() => {
     globalThis.window.addEventListener("keydown", onUsageKeyDown, true);
     return () => globalThis.window.removeEventListener("keydown", onUsageKeyDown, true);
@@ -373,7 +371,7 @@ export function UsagePage() {
   const autoRefreshLimits = useEffectEvent(() => {
     void refreshLimits(true);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes provider limits from the server when the connected environment set changes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- refreshes provider limits from the server when the connected environment set changes
   useEffect(() => {
     if (showingLimits && connectedLimitsEnvironments) autoRefreshLimits();
   }, [showingLimits, connectedLimitsEnvironments]);
@@ -549,23 +547,26 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
-            {accessPrompts.length > 0 ? (
+            {accessPrompts.length > 0 && !showingLimits ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {environments.length === 0
-                  ? showingLimits
-                    ? gt`Connect an environment to see limits.`
-                    : gt`Connect an environment to see usage.`
-                  : showingLimits
-                    ? gt`Select an environment to see limits.`
-                    : gt`Select an environment to see usage.`}
-              </p>
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {environments.length === 0
+                    ? showingLimits
+                      ? gt`Connect a computer to see limits.`
+                      : gt`Connect a computer to see usage.`
+                    : showingLimits
+                      ? gt`Select a computer to see limits.`
+                      : gt`Select a computer to see usage.`}
+                </p>
+                {environments.length === 0 ? <ConnectComputerButton /> : null}
+              </div>
             ) : showingLimits ? (
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
-                now={limitsNow}
+                accessPrompts={accessPrompts}
               />
             ) : shown === null ? (
               <UsageSkeleton />
@@ -1380,10 +1381,20 @@ function UsageCoverageNotice({
       ))}
       {duplicateSources.length > 0 ? (
         <span>
-          {gt`Counted once across environments sharing a transcript directory: ${{ sources: duplicateSources.join(", ") }}`}
+          {gt`Counted once across computers sharing a transcript directory: ${{ sources: duplicateSources.join(", ") }}`}
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** "All computers" does not fit beside the other filters on a phone, "Computers" does. */
+function AllLabel({ long, short }: { readonly long: string; readonly short: string }) {
+  return (
+    <>
+      <span className="@max-md/usage-header:hidden">{long}</span>
+      <span className="hidden @max-md/usage-header:inline">{short}</span>
+    </>
   );
 }
 
@@ -1423,14 +1434,14 @@ function UsageEnvironmentFilter({
   );
   const allSelected = selectedEnvironmentIds === null;
   const label = allSelected
-    ? gt`All environments`
+    ? gt`All computers`
     : selectedEnvironments.length === 1
       ? selectedEnvironments[0]!.label
       : gt`${plural(
           { count: selectedEnvironments.length },
           {
-            one: part`${{ count: selectedEnvironments.length }} environments`,
-            other: part`${{ count: selectedEnvironments.length }} environments`,
+            one: part`${{ count: selectedEnvironments.length }} computers`,
+            other: part`${{ count: selectedEnvironments.length }} computers`,
           },
         )}`;
   const hasIssue =
@@ -1440,12 +1451,14 @@ function UsageEnvironmentFilter({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger render={<InlineButton />} className="group/usage-environment min-w-0 max-w-full">
-        <WorkspaceBreadcrumbText>{label}</WorkspaceBreadcrumbText>
+        <WorkspaceBreadcrumbText>
+          {allSelected ? <AllLabel long={label} short={gt`Computers`} /> : label}
+        </WorkspaceBreadcrumbText>
         <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
           {showUsageStatus && hasIssue ? (
             <CircleAlertIcon
               className="size-3.5 text-warning-foreground"
-              aria-label={gt`Some environments could not report usage`}
+              aria-label={gt`Some computers could not report usage`}
             />
           ) : (
             <ChevronDownIcon
@@ -1472,7 +1485,7 @@ function UsageEnvironmentFilter({
           closeOnClick={false}
           onCheckedChange={(checked) => onSelectionChange(checked ? null : new Set())}
         >
-          <T>All environments</T>
+          <T>All computers</T>
         </MenuCheckboxItem>
         <MenuSeparator />
         {orderedEnvironments.map((environment, index) => {
@@ -1546,12 +1559,12 @@ function UsageEnvironmentFilter({
         })}
         {environments.length === 0 ? (
           <p className="px-2 py-2 text-xs text-muted-foreground">
-            <T>No environments connected.</T>
+            <T>No computers connected.</T>
           </p>
         ) : null}
         {showUsageStatus && isPartial ? (
           <p className="px-2 py-2 text-xs text-muted-foreground">
-            <T>Totals are partial while selected environments scan.</T>
+            <T>Totals are partial while selected computers scan.</T>
           </p>
         ) : null}
         {showUsageStatus ? (
@@ -1598,7 +1611,13 @@ function UsageProviderFilter({
   return (
     <Menu>
       <MenuTrigger render={<InlineButton />} className="group/usage-provider min-w-0 max-w-full">
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 truncate">
+          {visible.length === PROVIDER_ORDER.length ? (
+            <AllLabel long={label} short={gt`Providers`} />
+          ) : (
+            label
+          )}
+        </span>
         <ChevronDownIcon
           className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-opacity group-hover/usage-provider:opacity-100 group-focus-visible/usage-provider:opacity-100 group-data-popup-open/usage-provider:opacity-100"
           aria-hidden

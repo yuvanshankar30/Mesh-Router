@@ -2,7 +2,7 @@ import {
   AssetSourceControlMediaUrlValidationError,
   AssetWorkspaceAssetNotFoundError,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts/assets";
+} from "@meshrouter/contracts/assets";
 import * as Schema from "effect/Schema";
 import { type M, getMessages, useMessages, msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
@@ -17,7 +17,7 @@ import {
 } from "../../lib/attachmentDownload";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { usePreviewPresentation } from "../../lib/previewPresentation";
-import { translatableError } from "@t3tools/client-runtime/errors";
+import { translatableError } from "@meshrouter/client-runtime/errors";
 import { refreshAssetUrl } from "../../state/assets";
 import {
   filePreviewGallery,
@@ -56,7 +56,7 @@ const isUnproxiedMediaError = Schema.is(AssetSourceControlMediaUrlValidationErro
 function remotePreviewFailureMessage(error: unknown, m: M): string {
   if (!isAssetNotFoundError(error)) {
     return m(
-      msg("Reconnect to this environment and try again. The file may have been moved or deleted."),
+      msg("Reconnect to this computer and try again. The file may have been moved or deleted."),
     );
   }
   const path = error.checkedPath ?? ("path" in error.resource ? error.resource.path : undefined);
@@ -85,7 +85,7 @@ async function resolvePreviewUri(
   // Refresh expired URLs before handing them to Quick Look or ACTION_VIEW, which retain them.
   const url = await refreshAssetUrl(item.environmentId, item.resource, signal)
     .then((value) => {
-      if (!value) throw translatableError(msg("Reconnect to this environment and try again."));
+      if (!value) throw translatableError(msg("Reconnect to this computer and try again."));
       return value;
     })
     .catch((error: unknown) => {
@@ -141,7 +141,7 @@ function ResolvedFilePreview(
     props.onRequestClose();
   });
   // Resolves once per presentation and holds local file leases until it closes.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resolves preview files and holds their local file leases until the preview closes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- resolves preview files and holds their local file leases until the preview closes
   useEffect(() => {
     const controller = new AbortController();
     const leases: (() => void)[] = [];

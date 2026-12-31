@@ -1,5 +1,5 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -60,8 +60,8 @@ vi.mock("./chat/rightPanelSurfacePreload", async (original) => ({
 vi.mock("../state/server", async (original) => {
   const actual = await original<typeof import("../state/server")>();
   const { Atom } = await import("effect/reactivity");
-  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
-  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@t3tools/contracts/keybindings");
+  const { compileResolvedKeybindingsConfig } = await import("@meshrouter/shared/keybindings");
+  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@meshrouter/contracts/keybindings");
   // The default jump bindings are desktop-only; these hold in the browser too.
   const jumpBindings = compileResolvedKeybindingsConfig(
     THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
@@ -93,7 +93,7 @@ vi.mock("../state/entities", async (original) => ({
 
 function setup(state: Partial<typeof entities> = {}) {
   // Earlier browser test files share this origin's localStorage; a remembered project
-  // that is not listed here hides the default "New thread in <project>" row.
+  // that is not listed here hides the default "New chat in <project>" row.
   removeLocalStorageItem(LAST_USED_PROJECT_STORAGE_KEY);
   useCommandPaletteStore.setState(useCommandPaletteStore.getInitialState(), true);
   entities.projects = state.projects ?? [];
@@ -240,7 +240,7 @@ describe("CommandPalette open intents", () => {
     setup({ environments: [machine("pc", true), machine("mac", true), machine("old", false)] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     openCommandPalette({ query: ">thread groups" });
-    await userEvent.click(page.getByRole("option", { name: "Turn on thread groups" }));
+    await userEvent.click(page.getByRole("option", { name: "Turn on chat groups" }));
     const input = { patch: { threadGroupsEnabled: true } };
     await vi.waitFor(() =>
       expect(entities.updateSettings.mock.calls).toEqual([
@@ -250,6 +250,25 @@ describe("CommandPalette open intents", () => {
     );
   });
 
+  it("lists the computers to add a project on by name, never by id", async () => {
+    const machine = (id: string, label: string) => ({
+      environmentId: EnvironmentId.make(id),
+      label,
+      connection: { phase: "connected" },
+      entry: { enabled: true, target: { _tag: "BearerConnectionTarget", connectionId: id } },
+      serverConfig: {
+        environment: { capabilities: {}, platform: { os: "linux", arch: "x64" } },
+        settings: { ...DEFAULT_SERVER_SETTINGS },
+      },
+    });
+    setup({ environments: [machine("id-one", "Desk"), machine("id-two", "Studio")] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ open: "add-project" });
+    await expect.element(page.getByRole("option", { name: /Desk/ })).toBeVisible();
+    await expect.element(page.getByText("Computers", { exact: true })).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/id-one|id-two|Environments/);
+  });
+
   it("does not offer other apps a connection the gate refuses", async () => {
     setup();
     const option = page.getByRole("option", { name: /Use MeshRouter in another app/ });
@@ -257,13 +276,20 @@ describe("CommandPalette open intents", () => {
     openCommandPalette({ query: ">another app" });
     await expect.element(option).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    vi.stubEnv("VITE_T3_GATE", "1");
+    vi.stubEnv("VITE_MESH_GATE", "1");
     using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
     openCommandPalette({ query: ">another app" });
     await expect.element(page.getByText("No matching actions.")).toBeVisible();
   });
 
-  it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {
+  it("offers no Wrapped action", async () => {
+    setup();
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ query: ">wrapped" });
+    await expect.element(page.getByText("No matching actions.")).toBeVisible();
+  });
+
+  it("numbers filtered New chat in... rows from 1 and jumps to them", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     setup({ projects: [makeProject("server"), makeProject("lima")] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);

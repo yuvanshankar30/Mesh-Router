@@ -1,9 +1,9 @@
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+import { managedRuntimeModeDenial } from "@meshrouter/client-runtime/contract-labels";
 import {
   clampManagedRuntimeMode,
   type ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/managedPolicy";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
@@ -41,7 +41,7 @@ export function ManagedRuntimeModeNotice(props: {
   return (
     <View className="gap-2 px-4 pb-3">
       <AppText textRole="footnote" className="text-foreground-muted">
-        {gt`${{ denial }} Switch this thread's mode to continue.`}
+        {gt`${{ denial }} Switch this chat's mode to continue.`}
       </AppText>
       {target === undefined || targetLabel === undefined ? null : (
         <Button

@@ -1,10 +1,10 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
-} from "@t3tools/client-runtime/state/thread-list";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+} from "@meshrouter/client-runtime/state/thread-list";
+import type { SnoozePreset } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -18,9 +18,9 @@ import {
   toggleThreadSelection,
   type BulkThreadActionsPlan,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/state/thread-selection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { SnoozePresetSetting } from "@meshrouter/contracts/settings";
 import * as Haptics from "expo-haptics";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
@@ -122,7 +122,7 @@ export function useThreadListSelection(input: {
     : EMPTY_THREADS;
   const allVisibleSelected = areAllVisibleThreadsSelected(effectiveSelection, visibleKeys);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists selection pruning to parent-owned state when threads leave the visible list (e.g. shelf collapse)
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- persists selection pruning to parent-owned state when threads leave the visible list (e.g. shelf collapse)
   useEffect(() => {
     if (!active || effectiveSelection === selection) return;
     onSelectionChange((current) => pruneThreadSelection(current, visibleKeySet));
@@ -358,7 +358,7 @@ function ThreadListSelectionBar(props: {
       props.onSnooze(selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {
       Dialog.alert(
-        gt`Could not snooze thread`,
+        gt`Could not snooze chat`,
         gt`That snooze time has passed. Choose another time.`,
       );
     }
@@ -485,7 +485,7 @@ function ThreadListSelectionBar(props: {
 
   const countLabel =
     selectedCount === 0
-      ? gt`Select threads`
+      ? gt`Select chats`
       : gt`${plural(
           { count: selectedCount },
           {
@@ -498,7 +498,7 @@ function ThreadListSelectionBar(props: {
     <View
       className={cn(
         "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-3.5",
-        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        enabled ? "bg-secondary" : "bg-subtle-strong",
       )}
     >
       <SymbolView
@@ -512,7 +512,7 @@ function ThreadListSelectionBar(props: {
         textRole="footnote"
         numberOfLines={1}
         className={cn(
-          "min-w-0 shrink font-t3-medium",
+          "min-w-0 shrink font-mesh-medium",
           enabled ? "text-secondary-foreground" : "text-foreground-muted",
         )}
       >
@@ -525,7 +525,7 @@ function ThreadListSelectionBar(props: {
     <View
       className={cn(
         "h-[44px] w-[44px] items-center justify-center rounded-full",
-        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        enabled ? "bg-secondary" : "bg-subtle-strong",
       )}
     >
       <SymbolView
@@ -569,7 +569,7 @@ function ThreadListSelectionBar(props: {
             <AppText
               textRole="footnote"
               numberOfLines={1}
-              className="font-t3-semibold text-foreground"
+              className="font-mesh-medium text-foreground"
             >
               {countLabel}
             </AppText>
@@ -587,14 +587,13 @@ function ThreadListSelectionBar(props: {
             <AppText
               textRole="footnote"
               numberOfLines={1}
-              className="font-t3-medium text-primary-text"
+              className="font-mesh-medium text-primary-text"
             >
               {props.allVisibleSelected ? gt`Deselect all` : gt`Select all`}
             </AppText>
           </Pressable>
         </View>
-        <View className="mb-2.5 mt-1 h-px bg-border-subtle" />
-        <View className="flex-row items-center gap-2">
+        <View className="mt-2.5 flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={primaryMeta.label}
@@ -619,7 +618,7 @@ function ThreadListSelectionBar(props: {
               textRole="footnote"
               numberOfLines={1}
               className={cn(
-                "min-w-0 shrink font-t3-medium",
+                "min-w-0 shrink font-mesh-medium",
                 primaryMeta.disabled ? "text-foreground-muted" : "text-primary-foreground",
               )}
             >

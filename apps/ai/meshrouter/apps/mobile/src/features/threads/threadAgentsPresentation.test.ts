@@ -2,11 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2SubagentWorkflow } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type {
+  OrchestrationV2SubagentWorkflow,
+  OrchestrationV2ThreadShell,
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react-native";
 
-import { resolveSubagentRowPresentation, workflowRail } from "./threadAgentsPresentation";
+import {
+  agentRowDisplaySubagent,
+  resolveSubagentRowPresentation,
+  workflowRail,
+} from "./threadAgentsPresentation";
 
 const base = {
   title: null,
@@ -90,5 +100,51 @@ describe("workflowRail", () => {
       ["Report", "queued", 0],
       ["Other", "queued", 1],
     ]);
+  });
+});
+
+describe("agentRowDisplaySubagent", () => {
+  const parentThreadId = ThreadId.make("lead");
+  const childThreadId = ThreadId.make("helper");
+  const shellBase = {
+    id: childThreadId,
+    title: "Helper task",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    modelSelection: {
+      driver: ProviderDriverKind.make("codex"),
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.4",
+    },
+  } as unknown as OrchestrationV2ThreadShell;
+
+  it("omits unverified copied model for provider-created helper threads", () => {
+    const providerRow = agentRowDisplaySubagent(
+      {
+        subagent: null,
+        parentThreadId,
+        childThreadId,
+        status: "running",
+        childShell: { ...shellBase, creationSource: "provider" },
+      },
+      mSource,
+    );
+    expect(providerRow?.model).toBeNull();
+    expect(providerRow?.modelSelection).toBeUndefined();
+    expect(providerRow?.title).toBe("Helper task");
+
+    const appRow = agentRowDisplaySubagent(
+      {
+        subagent: null,
+        parentThreadId,
+        childThreadId,
+        status: "running",
+        childShell: { ...shellBase, title: "New thread", creationSource: "mobile" },
+      },
+      mSource,
+    );
+    // The stored title of a chat without one.
+    expect(appRow?.title).toBe("New chat");
+    expect(appRow?.model).toBe("gpt-5.4");
+    expect(appRow?.modelSelection).toEqual(shellBase.modelSelection);
   });
 });

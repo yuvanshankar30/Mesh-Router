@@ -1,12 +1,12 @@
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   requiredScopesForServerSettingsPatch,
   DEFAULT_SERVER_SETTINGS,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type UnifiedSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { readEnvironmentScope } from "../../state/session";
 import * as Cause from "effect/Cause";
@@ -129,7 +129,7 @@ function useRunScopedPlan() {
         type: "error",
         title:
           savedEnvironmentCount > 0
-            ? m(msg("Setting saved on some environments"))
+            ? m(msg("Setting saved on some computers"))
             : m(msg("Setting not saved")),
         description: [
           ...failedEnvironments.map(({ label, message }) =>

@@ -7,13 +7,14 @@ import {
   pullRequestRoutingConnectionKey,
   pullRequestRoutingPermissionFor,
   type PullRequestRoutingPermission,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { environmentCatalog } from "../../connection/catalog";
+import { lineLimit } from "../../lib/lineLimit";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
@@ -25,18 +26,18 @@ const options: ReadonlyArray<{
   {
     value: "off",
     label: msg({ context: "pull request routing permission" })`Off`,
-    description: msg("Keep source control requests on this environment."),
+    description: msg("Keep source control requests on this computer."),
   },
   {
     value: "read",
     label: msg("Read PRs"),
-    description: msg("Share PR data with other enabled environments."),
+    description: msg("Share PR data with other enabled computers."),
   },
   {
     value: "read-write",
     label: msg("Read and act"),
     description: msg(
-      "Actions may use broader source control permissions than the original environment.",
+      "Actions may use broader source control permissions than the original computer.",
     ),
   },
 ];
@@ -44,6 +45,7 @@ const options: ReadonlyArray<{
 export function PullRequestRoutingSettings() {
   const gt = useGT();
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const permissions = useAtomValue(environmentCatalog.pullRequestRoutingPermissionsValueAtom);
   const update = useAtomCommand(environmentCatalog.setPullRequestRoutingPermission);
@@ -52,7 +54,7 @@ export function PullRequestRoutingSettings() {
   if (catalog.entries.size === 0) return null;
 
   return (
-    <View className="mt-5 gap-3">
+    <View className="mt-[24px] gap-3">
       <SettingsSection title={gt`Pull request routing`}>
         {[...catalog.entries.values()].map((entry) => {
           const environmentId = entry.target.environmentId;
@@ -69,14 +71,18 @@ export function PullRequestRoutingSettings() {
                 onPress={() => setExpanded(expanded === environmentId ? null : environmentId)}
               >
                 <View className="min-w-0 flex-1 gap-0.5">
-                  <Text className="text-base font-t3-bold text-foreground">
+                  <Text textRole="rowTitle" className="text-foreground">
                     {entry.target.label}
                   </Text>
-                  <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-                    {connectionCatalogDisplayUrl(entry) ?? "T3 Connect"}
+                  <Text
+                    textRole="rowDetail"
+                    className="text-foreground-muted"
+                    numberOfLines={lineLimit(1, fontScale)}
+                  >
+                    {connectionCatalogDisplayUrl(entry) ?? "MeshRouter Connect"}
                   </Text>
                 </View>
-                <Text className="text-sm text-foreground-muted">
+                <Text textRole="rowDetail" className="text-foreground-muted">
                   {m(options.find((option) => option.value === selected)?.label ?? "")}
                 </Text>
                 <SymbolView
@@ -111,8 +117,8 @@ export function PullRequestRoutingSettings() {
           );
         })}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
-        {gt`Choose environments you trust to share PR data and use each other's source control access. Enable both environments. This applies only to this client.`}
+      <Text className="px-[8px] text-sm text-foreground-muted">
+        {gt`Choose computers you trust to share PR data and use each other's source control access. Enable both computers. This applies only to this client.`}
       </Text>
     </View>
   );

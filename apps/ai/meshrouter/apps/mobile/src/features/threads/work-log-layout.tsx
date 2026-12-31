@@ -14,9 +14,7 @@ export function WorkLogBlock({
   continues?: boolean | undefined;
 }) {
   return (
-    <View className={continues || layout === "group-header" ? "-mx-1 px-1" : "-mx-1 mb-1 px-1"}>
-      {children}
-    </View>
+    <View className={continues || layout === "group-header" ? undefined : "mb-1"}>{children}</View>
   );
 }
 
@@ -35,7 +33,11 @@ export function WorkLogRows({
 }
 
 export function WorkLogIconSlot({ children }: { children: ReactNode }) {
-  return <View className="relative h-6 w-6 shrink-0 items-center justify-center">{children}</View>;
+  return (
+    <View className="relative -ml-[2.5px] h-6 w-6 shrink-0 items-center justify-center">
+      {children}
+    </View>
+  );
 }
 
 export function WorkLogPressable({
@@ -49,7 +51,7 @@ export function WorkLogPressable({
   trailing?: ReactNode;
 }) {
   const pressable = (
-    <Pressable {...props} hitSlop={4} className="rounded-md px-0.5 py-0 active:bg-subtle">
+    <Pressable {...props} hitSlop={4} className="rounded-md active:bg-subtle">
       <View
         className="flex-row items-center gap-1.5"
         style={{ minHeight: rowSizing?.estimatedRowHeight ?? THREAD_WORK_ROW_MIN_HEIGHT }}
@@ -72,20 +74,24 @@ export function WorkLogLabel({
   children,
   tone = "default",
   wrap = false,
+  ellipsize = "tail",
 }: {
   children: ReactNode;
   tone?: "default" | "danger" | "warning";
   wrap?: boolean;
+  /** "middle" for a label ending in a file name. */
+  ellipsize?: "tail" | "middle";
 }) {
   return (
     <Text
       selectable={false}
       numberOfLines={wrap ? 0 : 1}
-      ellipsizeMode="tail"
+      ellipsizeMode={ellipsize}
+      // No flex-1: the row's chevron follows the words instead of sitting at the far edge.
       className={cn(
-        "min-w-0 flex-1 text-sm text-foreground-muted",
-        tone === "danger" && "font-t3-medium text-adaptive-rose-600-400",
-        tone === "warning" && "font-t3-medium text-warning-foreground",
+        "min-w-0 shrink text-row-detail text-foreground-muted",
+        tone === "danger" && "text-status-failed",
+        tone === "warning" && "text-status-waiting",
       )}
     >
       {children}

@@ -2,17 +2,17 @@ import type {
   AttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
-} from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/chatAttachment";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@meshrouter/shared/image";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -31,6 +31,7 @@ import {
   runAtomCommand,
   type AtomCommand,
 } from "./runtime.ts";
+import { OLD_CONNECT } from "@meshrouter/contracts/legacyNames";
 
 export function createAttachmentEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -66,7 +67,7 @@ export function isAssetAttachmentNotFoundFailure(error: unknown): boolean {
 const notConnected = () =>
   new ConnectionTransientError({
     reason: "transport",
-    ...translatableDetail(msg("The environment is not connected.")),
+    ...translatableDetail(msg("The computer is not connected.")),
   });
 
 const requestError = (cause: Cause.Cause<unknown>): unknown =>
@@ -310,7 +311,7 @@ export function uploadTooLargeMessage(
   const { name } = file;
   const limit = maxUploadBytes / (1024 * 1024);
   const directLimit = PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES / (1024 * 1024 * 1024);
-  return indirectRoute === "t3-connect"
+  return indirectRoute === OLD_CONNECT
     ? resolve(
         msg`'${{ name }}' exceeds the ${{ limit }} MB attachment limit over MeshRouter Connect. Connect over LAN or Tailscale to attach files up to ${{ directLimit }} GB.`,
       )

@@ -3,24 +3,27 @@ import { mSource, useGT, useMessages, select } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { GitRunStackedActionResult, VcsStatusResult } from "@t3tools/contracts/git";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import { AuthSourceControlWriteScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { GitRunStackedActionResult, VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   type GitActionRequestInput,
   requiresDefaultBranchConfirmation,
   resolveQuickAction,
-} from "@t3tools/client-runtime/state/vcs";
+} from "@meshrouter/client-runtime/state/vcs";
 import {
   linkedPullRequestMenuTitle,
   selectInlineLinkedPullRequests,
   threadPullRequestKeyOf,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import { useNavigation } from "@react-navigation/native";
-import { compactBranchLabel, resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  compactBranchLabel,
+  resolveCheckoutBranch,
+} from "@meshrouter/client-runtime/checkout-branch";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -419,7 +422,7 @@ export function useThreadGitMenuDefinition(props: ThreadGitMenuProps): AppBarMen
               id: "git-merge-back",
               title: gt`Merge back to source`,
               icon: PullRequestGlyph.merged,
-              subtitle: gt`Bring this thread's latest turn into its source`,
+              subtitle: gt`Bring this chat's latest turn into its source`,
               onPress: props.onMergeBack,
             },
           ]

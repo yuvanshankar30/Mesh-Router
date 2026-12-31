@@ -2,8 +2,12 @@ import { useGT, useMessages, useLocale } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type { PullRequestReviewGuideExcerpt } from "@t3tools/contracts/pullRequestReviewGuide";
-import { excerptRows, fileDiffRows, rowsToPatch } from "@t3tools/client-runtime/review-guide-tour";
+import type { PullRequestReviewGuideExcerpt } from "@meshrouter/contracts/pullRequestReviewGuide";
+import {
+  excerptRows,
+  fileDiffRows,
+  rowsToPatch,
+} from "@meshrouter/client-runtime/review-guide-tour";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { resolveNativeReviewDiffView } from "../../diffs/nativeReviewDiffSurface";
@@ -64,12 +68,12 @@ export function ReviewGuideExcerpt({
       {excerpt.caption.trim() ? (
         <PullRequestMarkdown lineBreaks={false} markdown={excerpt.caption} />
       ) : null}
-      <View className="overflow-hidden rounded-lg border border-border-subtle">
+      <View className="overflow-hidden rounded-lg bg-grouped-card">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Open ${{ path: excerpt.path }} at line ${{ line: excerpt.start }} in full diff`}
           onPress={onOpen}
-          className="min-h-11 flex-row items-center gap-3 border-b border-border-subtle px-3 py-2 active:opacity-60"
+          className="min-h-11 flex-row items-center gap-3 px-3 py-2 active:opacity-60"
         >
           <Text
             className="min-w-0 flex-1 text-xs text-foreground-muted"

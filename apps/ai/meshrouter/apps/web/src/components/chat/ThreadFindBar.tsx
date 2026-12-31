@@ -44,7 +44,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
   const gt = useGT();
   useImperativeHandle(props.open ? props.stepRef : null, () => props.onStep, [props.onStep]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses and selects the input DOM node when the bar opens or a find shortcut fires
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- focuses and selects the input DOM node when the bar opens or a find shortcut fires
   useEffect(() => {
     if (!props.open) return;
     inputRef.current?.focus();
@@ -94,7 +94,7 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
         size="lg"
         onContextMenu={(event) => event.stopPropagation()}
         role="search"
-        aria-label={gt`Find in thread`}
+        aria-label={gt`Find in chat`}
         aria-busy={props.status === "loading" || props.counting === true}
         className="w-full"
       >
@@ -103,8 +103,8 @@ export function ThreadFindBar(props: ThreadFindBarProps) {
           type="search"
           size="sm"
           value={props.query}
-          aria-label={gt`Find in thread`}
-          placeholder={gt`Find in thread`}
+          aria-label={gt`Find in chat`}
+          placeholder={gt`Find in chat`}
           maxLength={200}
           spellCheck={false}
           autoComplete="off"

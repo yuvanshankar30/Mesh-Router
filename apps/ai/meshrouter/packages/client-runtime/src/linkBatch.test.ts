@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { PeerLinkError } from "@t3tools/contracts/peerLink";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { PeerLinkError } from "@meshrouter/contracts/peerLink";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 

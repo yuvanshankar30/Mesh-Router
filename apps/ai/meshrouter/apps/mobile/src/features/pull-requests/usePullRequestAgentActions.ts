@@ -1,10 +1,10 @@
 import { msg, useMessages } from "gt-react-native";
 import { Platform } from "react-native";
-import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { PullRequestDetail } from "@meshrouter/contracts/pullRequest";
 import {
   pullRequestAgentThread,
   type PullRequestAgentTask,
-} from "@t3tools/client-runtime/pull-request-agent-tasks";
+} from "@meshrouter/client-runtime/pull-request-agent-tasks";
 import { pullRequestAgentActions, pullRequestAgentThreadActions } from "./pullRequestAgentTasks";
 import type { PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestConnected } from "./usePullRequestConnected";
@@ -51,7 +51,7 @@ export function usePullRequestAgentActions(
         : items;
     return {
       id: task,
-      title: action?.title ?? m(msg("Open thread")),
+      title: action?.title ?? m(msg("Open chat")),
       image: action?.icon,
       attributes: { disabled: disabled || !links.canAsk || action?.disabled },
       ...(chooseThread ? { subactions } : {}),

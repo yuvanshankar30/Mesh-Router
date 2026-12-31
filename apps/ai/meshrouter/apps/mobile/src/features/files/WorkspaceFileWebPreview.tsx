@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { decodeUndeclaredUtf8Html } from "@t3tools/client-runtime/file-preview";
+import { decodeUndeclaredUtf8Html } from "@meshrouter/client-runtime/file-preview";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -102,7 +102,7 @@ function DocumentWebPreview(
       {linkedPdf ? (
         <View className="flex-1" style={{ paddingTop: headerInset }}>
           <PdfPreview key={linkedPdf} uri={linkedPdf} />
-          <SafeAreaView edges={["bottom"]} className="border-t border-border px-4 py-2">
+          <SafeAreaView edges={["bottom"]} className="px-4 py-2">
             <ControlPill
               label={gt`Back to document`}
               variant="pill"
@@ -166,8 +166,8 @@ function DocumentWebPreview(
         <View pointerEvents="box-none" className="absolute inset-x-0" style={{ top: headerInset }}>
           {loadProgress > 0 && loadProgress < 1 ? <LoadingStrip progress={loadProgress} /> : null}
           {loadError ? (
-            <View className="border-b border-border bg-card px-4 py-2">
-              <Text className="text-xs font-t3-bold text-foreground">
+            <View className="bg-grouped-card px-4 py-2">
+              <Text className="text-xs font-mesh-medium text-foreground">
                 <T>Preview failed</T>
               </Text>
               <Text className="mt-0.5 text-xs leading-snug text-foreground-muted">{loadError}</Text>

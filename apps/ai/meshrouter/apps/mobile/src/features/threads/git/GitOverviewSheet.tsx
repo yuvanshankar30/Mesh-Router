@@ -5,11 +5,11 @@ import {
   buildMenuItems,
   getGitActionDisabledReason,
   requiresDefaultBranchConfirmation,
-} from "@t3tools/client-runtime/state/vcs";
-import type { ThreadRepositorySection } from "@t3tools/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
+} from "@meshrouter/client-runtime/state/vcs";
+import type { ThreadRepositorySection } from "@meshrouter/client-runtime/state/thread-repositories";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { resolveCheckoutBranch } from "@meshrouter/client-runtime/checkout-branch";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import {
   CommonActions,
@@ -69,7 +69,7 @@ export function GitOverviewSheet(props: GitOverviewSheetProps) {
   const navigation = useNavigation();
   const { environmentId, threadId } = props.route.params;
   const isBlankLink = environmentId.trim().length === 0 || threadId.trim().length === 0;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pops the navigator when the route link names a blank environment or thread
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pops the navigator when the route link names a blank environment or thread
   useEffect(() => {
     if (isBlankLink) navigation.goBack();
   }, [isBlankLink, navigation]);
@@ -424,11 +424,10 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             },
           )}`}
         >
-          {linkedPrLines.map((line, index) => (
+          {linkedPrLines.map((line) => (
             <LinkedPullRequestRow
               key={linkedPullRequestKey(line)}
               line={line}
-              separator={index < linkedPrLines.length - 1}
               surfaceClassName="text-grouped-card"
               openPullRequest={openPullRequest}
               actions={linkedPrActions}
@@ -552,7 +551,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           ) : isPinnedRepository ? (
             <ListRow
               icon="pin.slash"
-              label={gt`Remove from this thread`}
+              label={gt`Remove from this chat`}
               description={gt`The repository stays tracked by the project`}
               disabled={busy}
               onPress={() => {

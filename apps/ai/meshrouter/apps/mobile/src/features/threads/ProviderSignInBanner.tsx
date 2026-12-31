@@ -1,8 +1,8 @@
 import {
   getProviderSignInEndWarning,
   providerSignInEndMessage,
-} from "@t3tools/client-runtime/provider-status";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/provider-status";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useProviderSignInDismissal } from "./useProviderSignInDismissal";
 import { Pressable, View } from "react-native";

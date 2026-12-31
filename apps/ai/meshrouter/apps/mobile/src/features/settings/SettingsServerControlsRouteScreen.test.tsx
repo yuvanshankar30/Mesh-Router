@@ -1,6 +1,7 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "@meshrouter/contracts/legacyNames";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@meshrouter/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -20,6 +21,7 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: Children,
   Alert: { alert: mocks.alert },
   Pressable: ({
@@ -220,7 +222,7 @@ describe("SettingsServerControlsRouteScreen", () => {
     act(() => root.render(<SettingsThreadsRouteScreen />));
 
     const autoSettle = [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
-      (button) => button.textContent === "Auto-settle merged threads",
+      (button) => button.textContent === "Auto-settle merged chats",
     )!;
     expect(autoSettle.disabled).toBe(true);
   });
@@ -230,7 +232,7 @@ describe("SettingsServerControlsRouteScreen", () => {
     const approval = {
       projectId: ProjectId.make("project"),
       instanceId: ProviderInstanceId.make("codex"),
-      server: "t3-code-direct",
+      server: OLD_MCP_SERVER_DIRECT,
       tool: "delegate_task",
     } as const;
     const second = { ...approval, projectId: ProjectId.make("second-checkout") };
@@ -260,10 +262,10 @@ describe("SettingsServerControlsRouteScreen", () => {
     const delegate = {
       projectId: ProjectId.make("project"),
       instanceId: ProviderInstanceId.make("codex"),
-      server: "t3-code-direct",
+      server: OLD_MCP_SERVER_DIRECT,
       tool: "delegate_task",
     } as const;
-    const schedule = { ...delegate, server: "t3-code", tool: "schedule_task" } as const;
+    const schedule = { ...delegate, server: OLD_MCP_SERVER, tool: "schedule_task" } as const;
     local.serverConfig.settings.codexMcpToolApprovals = [
       delegate,
       schedule,

@@ -1,10 +1,11 @@
-import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { orderPinnedEnvironmentsFirst } from "@meshrouter/client-runtime/state/presentation";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useMemo, useState } from "react";
+import { useMessages } from "gt-react-native";
+import { useMemo, useState } from "react";
 
+import { useRefocusEffect } from "../../lib/useRefocusEffect";
 import { useEnvironments } from "../../state/environments";
 import { useArchivedThreadListActions } from "../home/useThreadListActions";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./useArchivedThreadSnapshots";
 
 export function ArchivedThreadsRouteScreen() {
+  const m = useMessages();
   const { environments: allEnvironments } = useEnvironments();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
@@ -69,8 +71,9 @@ export function ArchivedThreadsRouteScreen() {
         environmentId: activeSelectedEnvironmentId,
         searchQuery,
         sortOrder,
+        resolve: m,
       }),
-    [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder],
+    [activeSelectedEnvironmentId, environmentLabels, m, searchQuery, snapshots, sortOrder],
   );
   const refreshChangedEnvironment = (thread: { readonly environmentId: EnvironmentId }) => {
     refreshArchivedThreadsForEnvironment(thread.environmentId);
@@ -78,11 +81,7 @@ export function ArchivedThreadsRouteScreen() {
   const { unarchiveThread, confirmDeleteThread } =
     useArchivedThreadListActions(refreshChangedEnvironment);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefocusEffect(refresh);
 
   return (
     <ArchivedThreadsScreen

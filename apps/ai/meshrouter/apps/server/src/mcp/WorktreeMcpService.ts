@@ -1,6 +1,15 @@
-import { CommandId, MessageId, type ProjectId, type RunId } from "@t3tools/contracts/baseSchemas";
-import type { GitCommandError, VcsListRefsInput, VcsListRefsResult } from "@t3tools/contracts/git";
-import type { TaskFolderError } from "@t3tools/contracts/workspaceFolders";
+import {
+  CommandId,
+  MessageId,
+  type ProjectId,
+  type RunId,
+} from "@meshrouter/contracts/baseSchemas";
+import type {
+  GitCommandError,
+  VcsListRefsInput,
+  VcsListRefsResult,
+} from "@meshrouter/contracts/git";
+import type { TaskFolderError } from "@meshrouter/contracts/workspaceFolders";
 import {
   WorktreeMcpFailure,
   type WorktreeMcpContinuationStatus,
@@ -8,8 +17,8 @@ import {
   type WorktreeMcpHandoffResult,
   type WorktreeMcpSetupScriptStatus,
   type WorktreeMcpStatusResult,
-} from "@t3tools/contracts/worktreeMcp";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@meshrouter/contracts/worktreeMcp";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -48,7 +57,7 @@ export class WorktreeMcpService extends Context.Service<
       },
     ) => Effect.Effect<VcsListRefsResult, GitCommandError | PlatformError.PlatformError>;
   }
->()("t3/mcp/WorktreeMcpService") {}
+>()("meshrouter/mcp/WorktreeMcpService") {}
 
 function failure(code: WorktreeMcpFailure["code"], message: string): WorktreeMcpFailure {
   return new WorktreeMcpFailure({ code, message });

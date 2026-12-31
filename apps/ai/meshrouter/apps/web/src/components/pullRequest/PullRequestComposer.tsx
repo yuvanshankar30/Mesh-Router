@@ -1,6 +1,6 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDetailView, PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@meshrouter/contracts/pullRequest";
 import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";
@@ -132,7 +132,7 @@ export function PullRequestComposer({
         {pendingComments.length > 0 ? (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-background"
           >
             {pendingComments.length}
           </span>

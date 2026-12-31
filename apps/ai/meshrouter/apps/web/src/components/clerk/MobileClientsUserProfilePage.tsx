@@ -1,4 +1,4 @@
-import type { RelayClientDeviceRecord } from "@t3tools/contracts/relay";
+import type { RelayClientDeviceRecord } from "@meshrouter/contracts/relay";
 import { T, useGT, useMessages } from "gt-react";
 import { SmartphoneIcon } from "lucide-react";
 
@@ -131,7 +131,7 @@ export function MobileClientsUserProfilePage() {
   return (
     <ClerkUserProfilePage
       title={gt`Mobile clients`}
-      description={gt`Mobile devices that get notifications from your environments.`}
+      description={gt`Mobile devices that get notifications from your computers.`}
       action={
         <ClerkUserProfileRefreshButton
           isPending={devicesState.isPending}

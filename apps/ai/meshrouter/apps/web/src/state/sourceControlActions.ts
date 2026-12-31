@@ -4,24 +4,24 @@ import type {
   AtomCommandFailure,
   AtomCommandResult,
   AtomCommandSuccess,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   VcsActionUnavailableError,
   type VcsActionOperation,
   type RunVcsStackedActionInput,
-} from "@t3tools/client-runtime/state/vcs";
+} from "@meshrouter/client-runtime/state/vcs";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { GitResolvePullRequestResult } from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { GitResolvePullRequestResult } from "@meshrouter/contracts/git";
 import type {
   SourceControlCloneProtocol,
   SourceControlProviderKind,
   SourceControlRepositoryVisibility,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -313,7 +313,7 @@ export function usePreparePullRequestThreadAction(scope: SourceControlActionScop
         Cause.fail(
           new EnvironmentAuthorizationError({
             requiredScope: AuthOrchestrationOperateScope,
-            message: m(msg("This connection cannot change threads.")),
+            message: m(msg("This connection cannot change chats.")),
           }),
         ),
       );
@@ -330,7 +330,7 @@ export function usePreparePullRequestThreadAction(scope: SourceControlActionScop
   };
   return useAction({
     kind: "preparePullRequestThread",
-    label: msg("Preparing pull request thread"),
+    label: msg("Preparing pull request chat"),
     scope,
     action,
   });

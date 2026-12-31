@@ -1,5 +1,5 @@
-import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
-import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { ORCHESTRATION_V2_WS_METHODS } from "@meshrouter/contracts/orchestrationV2";
+import { WS_METHODS, WsRpcGroup } from "@meshrouter/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -44,6 +44,17 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverRefreshProviders]: "server",
   [WS_METHODS.toolsList]: "server",
   [WS_METHODS.toolsAgentMcpServers]: "server",
+  [WS_METHODS.pluginsOverview]: "server",
+  [WS_METHODS.pluginsSearch]: "server",
+  [WS_METHODS.pluginsRegistrySearch]: "server",
+  [WS_METHODS.pluginsDetail]: "server",
+  [WS_METHODS.pluginsIcons]: "server",
+  [WS_METHODS.pluginsRefresh]: "server",
+  [WS_METHODS.pluginsInstalled]: "server",
+  [WS_METHODS.pluginsInspect]: "server",
+  [WS_METHODS.pluginsOptions]: "server",
+  [WS_METHODS.pluginsSkillCheck]: "server",
+  [WS_METHODS.pluginsChange]: "server",
   [WS_METHODS.serverUpdateProvider]: "server",
   [WS_METHODS.providerAuthStart]: "provider",
   [WS_METHODS.providerConsumeResetCredit]: "provider",
@@ -326,7 +337,7 @@ const RPC_METHODS_WITH_TRACING_DISABLED: ReadonlySet<string> = new Set([
 
 /** Add after RpcScopeAuthorization to wrap authorization and record rejected calls. */
 export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation>()(
-  "t3/server/RpcInstrumentation",
+  "meshrouter/server/RpcInstrumentation",
 ) {}
 
 const MAX_USER_AGENT_LENGTH = 256;
@@ -341,7 +352,7 @@ export const makeRpcInstrumentationLayer = (client: {
     ...(client.userAgent
       ? { "user_agent.original": client.userAgent.slice(0, MAX_USER_AGENT_LENGTH) }
       : {}),
-    ...(client.surface === undefined ? {} : { "t3.client.surface": client.surface }),
+    ...(client.surface === undefined ? {} : { "meshrouter.client.surface": client.surface }),
   };
   return Layer.succeed(RpcInstrumentation)((effect, { rpc, payload }) => {
     const method = rpc._tag;

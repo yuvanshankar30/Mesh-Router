@@ -33,8 +33,8 @@ export function ListToggleRow(
           <Pressable
             accessibilityLabel={
               picked
-                ? gt`Set ${{ label: props.label }} off for selected environments`
-                : gt`Set ${{ label: props.label }} on for selected environments`
+                ? gt`Set ${{ label: props.label }} off for selected computers`
+                : gt`Set ${{ label: props.label }} on for selected computers`
             }
             accessibilityRole="button"
             accessibilityHint={props.description}
@@ -43,7 +43,7 @@ export function ListToggleRow(
             className="rounded-full bg-subtle px-3 py-2 active:opacity-70"
             onPress={() => pick(!picked)}
           >
-            <AppText className="text-sm font-t3-medium text-foreground">
+            <AppText className="text-sm font-mesh-medium text-foreground">
               {picked ? <T>Mixed · Set off</T> : <T>Mixed · Set on</T>}
             </AppText>
           </Pressable>

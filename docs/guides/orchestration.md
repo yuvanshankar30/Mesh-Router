@@ -32,7 +32,7 @@ Each rule below has one of these labels:
 | 5   | Right account         | Enforced: a task that names an account starts there or not at all. A person can let a full one hand over. Only advice: choosing it and saying when it is full                                                                        |
 | 6   | Proof, not "done"     | Only advice. "Completed" means the helper's turn ended. With `checks`, `verification` also says whether they passed                                                                                                                 |
 | 7   | One retry             | Only advice. The server doesn't retry failed work, but it can continue a helper that hit a usage limit                                                                                                                              |
-| 8   | A person approves     | Not true yet for merging, deploying, deleting, spending and messaging. Enforced: a helper can't start with more permission than its lead, and `t3_pending_request` refuses anything the server has recorded as a permission request |
+| 8   | A person approves     | Not true yet for merging, deploying, deleting, spending and messaging. Enforced: a helper can't start with more permission than its lead, and `mesh_pending_request` refuses anything the server has recorded as a permission request |
 | 9   | No secrets in prompts | Only advice. Prompts are not scanned                                                                                                                                                                                                |
 | 10  | Stop cleanly          | Enforced for helpers started with `delegate_task`, when the lead is stopped with **Stop**                                                                                                                                           |
 
@@ -65,10 +65,11 @@ the shared checkout is dirty, the response warns that those changes are excluded
 needed changes first or tell the helper to work from the last commit. If the folder has no Git
 repository available, start a read-only helper or start the writing task in a separate Git checkout.
 
-On a linked computer, request `isolation: "worktree"` explicitly. The peer prepares the worktree
-from that project's default branch and returns the work as a branch, so the project there must have
-the lead's repository. If the lead lacks the commit the helper started from, the task still ends
-with the helper's answer and says how to fetch the work ([`RemoteDelegation.ts`][remote]).
+On a linked computer, request `isolation: "worktree"` explicitly. Fetch the base on both
+computers first. The lead checks the linked project, account, model and tools, then asks for a
+worktree at the exact base commit it checked. Both computers need that commit. The result
+names a branch on the lead computer or explains how to recover the work
+([two-computer guide](../../apps/ai/meshrouter/docs/user/remote-access.md#check-a-delegated-job-on-two-computers)).
 
 ### Bring a helper's edits back
 
@@ -81,7 +82,7 @@ with the helper's answer and says how to fetch the work ([`RemoteDelegation.ts`]
 3. If the preview is clean, verify the lead's HEAD and working tree still match the preview.
    Run `git merge --no-overwrite-ignore --no-edit <helper-commit>` and run the agreed checks.
    Integrate one helper at a time.
-4. Use `t3_thread_transfer` with `action: "merge_back"` if the lead also needs the helper's chat
+4. Use `mesh_thread_transfer` with `action: "merge_back"` if the lead also needs the helper's chat
    context. For a move between linked computers, use the existing HandoffGit flow to carry the
    branch to the destination before previewing a merge.
 
@@ -105,7 +106,7 @@ Start with four helpers or fewer. Do a small job yourself.
 The budget is not a hard spending cap: it only stops new helpers from starting.
 
 To cap new helper starts, set `jobTokenBudget` to a positive whole number in the lead's thread
-launch request, such as `t3_thread_launch` from an external MCP client. Omitting it keeps helper
+launch request, such as `mesh_thread_launch` from an external MCP client. Omitting it keeps helper
 starts subject to the usual limits. MeshRouter adds reported input and output tokens for the lead,
 its helpers, and their descendants. It counts provider-native agent usage once when reported.
 Use **Token budget** in the lead chat's subagents panel to change the limit. Clear the field and save
@@ -132,7 +133,7 @@ Call `orchestrator_capabilities` first, match the account by its display name, a
 - On a linked computer, passing only `environmentId` reuses the lead's account ID there, and that ID may be a different sign-in ([`RemoteDelegation.ts`][remote]). Call `orchestrator_capabilities` with that `environmentId`, then name the account.
 - If you pass only a provider type (`driverKind`), the server picks: the lead's account if it matches, or else the first working one. Don't do that when the person named an account.
 - **Only advice:** the server doesn't refuse a full account that the task names. Once it knows an account has hit its limit, a new helper there waits for the reset ([`DelegateLaunches.ts`][launches]). Tell the person instead of leaving them waiting.
-- **Only advice:** an agent can move a chat to another account with `t3_thread_configure` ([thread `handlers.ts`][thread]). Ask the person first.
+- **Only advice:** an agent can move a chat to another account with `mesh_thread_configure` ([thread `handlers.ts`][thread]). Ask the person first.
 
 #### When a running chat hits its limit
 
@@ -182,7 +183,8 @@ A stronger model must still be on an account the person allowed.
 - **Only advice:** the server tells the lead that the task failed. It doesn't retry the work, with one exception below, and nothing counts the lead's retries.
 - **The exception is a usage limit.** If **Resume after usage limits** is on, or a person chose **Resume at reset** in the helper's chat, the same helper continues after the reset ([`UsageLimitRecoveryWorker.ts`][recovery]). The setting is off by default. Cancel the task with `task_cancel` before you start a replacement, or both may do the same work.
 - The server can repeat its own steps, such as starting a turn ([`EffectWorker.ts`][worker]), and can continue a turn that a restart cut off ([`RestartContinuation.ts`][restart]). Neither is a retry of a failed task.
-- If you don't know whether a `delegate_task` call went through, repeat it with the same `clientRequestId`. You get the same task back, not a second one.
+- If you don't know whether a `delegate_task` call went through, repeat it in the same provider session with the same `clientRequestId`. For a linked task the lead can look up its recorded task while the other computer is offline.
+- A linked helper that loses its server mid-turn does not automatically continue after restart. An offline `task_status` summary alone cannot tell you that the helper stopped. Wait for the final status and inspect partial work before retrying with a new request ID.
 
 ### 8. A person approves
 
@@ -191,8 +193,8 @@ Pass the question up to the person and wait.
 
 - **Not true yet:** new chats default to **Full access**, which runs commands without asking ([permission modes](../../apps/ai/meshrouter/docs/user/permission-modes.md)). The server has no separate approval step for these actions yet. [Issue #26](https://github.com/yuvanshankar30/Mesh-Router/issues/26) tracks this.
 - **Enforced:** a helper can't start in a broader permission mode than its lead (`resolveRuntimeMode` in [`delegatedTaskModes.ts`][modes]).
-- **Enforced:** `t3_pending_request` refuses anything the server has recorded as a permission request (`readQuestion` in [thread `handlers.ts`][thread]).
-- **Only advice:** an agent can answer another chat's ordinary question with `t3_pending_request`. That answer is not a person's approval, so ask for approval in your own chat with the person.
+- **Enforced:** `mesh_pending_request` refuses anything the server has recorded as a permission request (`readQuestion` in [thread `handlers.ts`][thread]).
+- **Only advice:** an agent can answer another chat's ordinary question with `mesh_pending_request`. That answer is not a person's approval, so ask for approval in your own chat with the person.
 - **Only advice:** the server usually adds a line saying that another agent sent a message (`withMessageSenderNote` in [`orchestrationV2.ts`][messages]). The line only informs the reader. It blocks nothing.
 
 ### 9. No secrets in prompts
@@ -209,8 +211,8 @@ Stopping the lead stops its helpers. Finished work is kept.
 - **Enforced:** **Stop** also stops the lead's helpers and their helpers (`stopDelegatedTasks` in [`ThreadManagementService.ts`][threads]). A stopped lead can't start another one from that turn (`dispatchDelegatedTaskRequest` in [`Orchestrator.ts`][orchestrator]).
 - **Enforced:** a finished task keeps its result. Stop doesn't undo edits or delete a worktree a helper has worked in. A worktree still being set up is normally removed ([`ThreadLaunchService.ts`][launch]).
 - Work that isn't committed is easy to lose later, so ask helpers to commit as they go.
-- Helpers keep running when the lead only finishes its turn, when a person's message interrupts that turn, or when an agent uses `t3_thread_interrupt` on the lead without `stop: true` (`keepDelegatedTasks` in [`Orchestrator.ts`][orchestrator]).
-- Stop doesn't reach chats opened with `create_threads` or `t3_thread_launch`. Those are separate chats, not helpers.
+- Helpers keep running when the lead only finishes its turn, when a person's message interrupts that turn, or when an agent uses `mesh_thread_interrupt` on the lead without `stop: true` (`keepDelegatedTasks` in [`Orchestrator.ts`][orchestrator]).
+- Stop doesn't reach chats opened with `create_threads` or `mesh_thread_launch`. Those are separate chats, not helpers.
 - **Stop whole job**, in the list of agents, stops everything that belongs to the lead's job, those chats too, and no new helper can start meanwhile. It names a linked computer it could not reach.
 - A helper on a linked computer stops when that computer can be reached.
 - To stop one helper, use `task_cancel`.

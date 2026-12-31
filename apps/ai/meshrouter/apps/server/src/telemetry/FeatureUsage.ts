@@ -1,6 +1,6 @@
-import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import { BUILT_IN_SESSION_TYPES } from "@t3tools/contracts/sessionType";
+import type { OrchestrationV2Command } from "@meshrouter/contracts/orchestrationV2";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import { BUILT_IN_SESSION_TYPES } from "@meshrouter/contracts/sessionType";
 
 export interface FeatureUsage {
   readonly feature: string;

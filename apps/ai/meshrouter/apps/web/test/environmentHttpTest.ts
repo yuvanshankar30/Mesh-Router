@@ -6,16 +6,17 @@ import type {
   AuthEnvironmentScope,
   AuthPairingCredentialResult,
   AuthSessionState,
-} from "@t3tools/contracts/auth";
-import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/auth";
+import { AuthSessionId } from "@meshrouter/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
 import {
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
   EnvironmentVoiceBodyLimit,
+  EnvironmentWatchKeyRefusal,
   type EnvironmentAuthInvalidError,
-} from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/environmentHttp";
 import * as DateTime from "effect/DateTime";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -76,6 +77,7 @@ export async function installEnvironmentHttpTest(scenario: EnvironmentHttpTestSc
       Effect.provide([
         NodeHttpServer.layerHttpServices,
         Layer.succeed(EnvironmentVoiceBodyLimit, () => unexpectedEndpoint("voice")),
+        Layer.succeed(EnvironmentWatchKeyRefusal, () => unexpectedEndpoint("watch")),
         HttpApiBuilder.group(EnvironmentHttpApi, "metadata", (handlers) =>
           handlers.handle(
             "descriptor",

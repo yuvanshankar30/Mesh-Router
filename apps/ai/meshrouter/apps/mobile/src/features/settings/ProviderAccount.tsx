@@ -1,5 +1,5 @@
-import { canSignOutOfAcpAgent } from "@t3tools/client-runtime/acp-sessions";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { canSignOutOfAcpAgent } from "@meshrouter/client-runtime/acp-sessions";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   CHATGPT_ACCOUNT_HINT,
   CHATGPT_SIGN_OUT_HINT,
@@ -7,7 +7,7 @@ import {
   chatGptSignOutWarning,
   savedChatGptAccounts,
   signInChoices,
-} from "@t3tools/client-runtime/chatgpt-accounts";
+} from "@meshrouter/client-runtime/chatgpt-accounts";
 import {
   isDiscoveringSignInMethods,
   isProviderSignedIn,
@@ -23,21 +23,21 @@ import {
   providerSignOutNote,
   providerUsesCredentials,
   signsInOutsideApp,
-} from "@t3tools/client-runtime/provider-sign-in";
+} from "@meshrouter/client-runtime/provider-sign-in";
 import { useMessages, T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   providerInstallStep,
   providerNeedsInstall,
-} from "@t3tools/client-runtime/provider-install";
-import type { AcpRegistryUrlAuthAction } from "@t3tools/contracts/acpRegistry";
-import type { ProviderAuthResponse } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/provider-install";
+import type { AcpRegistryUrlAuthAction } from "@meshrouter/contracts/acpRegistry";
+import type { ProviderAuthResponse } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -264,7 +264,7 @@ export function ProviderAccount({
       Dialog.alert(gt`Can't sign out`, m(signOutBlocked));
       return;
     }
-    const warning = gt`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`;
+    const warning = gt`Running chats sharing this sign-in on ${{ environment: environment.label }} will stop. Chat history is kept.`;
     const note = providerSignOutNote(provider, environment.label);
     Dialog.alert(gt`Sign out?`, note === null ? warning : `${warning}\n\n${m(note)}`, [
       { text: gt`Cancel`, style: "cancel" },

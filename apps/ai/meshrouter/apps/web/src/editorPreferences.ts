@@ -1,27 +1,28 @@
 import {
   AuthOrchestrationOperateScope,
   EnvironmentAuthorizationError,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { EDITORS, EditorId } from "@t3tools/contracts/editor";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { EDITORS, EditorId } from "@meshrouter/contracts/editor";
 import {
   mapAtomCommandResult,
   type AtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { parseFileUrlHref, splitFilePathPosition } from "@t3tools/shared/fileLinks";
-import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
+} from "@meshrouter/client-runtime/state/runtime";
+import { parseFileUrlHref, splitFilePathPosition } from "@meshrouter/shared/fileLinks";
+import { safeDecodeURIComponent } from "@meshrouter/shared/markdownLinks";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
-import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { markedTextEnglish, type MarkedText } from "@meshrouter/client-runtime/errors";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const LAST_EDITOR_KEY = "t3code:last-editor";
+const LAST_EDITOR_KEY = `${OLD_KEY}:last-editor` as const;
 
 export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<PreferredEditorEnvironmentRequiredError>()(
   "PreferredEditorEnvironmentRequiredError",
@@ -34,9 +35,7 @@ export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<
   }
 
   get i18nMessage(): MarkedText {
-    return [
-      msg`Cannot open ${{ targetPath: this.targetPath }} because no environment is selected.`,
-    ];
+    return [msg`Cannot open ${{ targetPath: this.targetPath }} because no computer is selected.`];
   }
 }
 
@@ -54,7 +53,7 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
 
   get i18nMessage(): MarkedText {
     return [
-      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentId }}.`,
+      msg`No available editor can open ${{ targetPath: this.targetPath }} on computer ${{ environmentId: this.environmentId }}.`,
     ];
   }
 }
@@ -127,7 +126,7 @@ export function useOpenInPreferredEditor(
         Cause.fail(
           new EnvironmentAuthorizationError({
             requiredScope: AuthOrchestrationOperateScope,
-            message: m(msg("This connection cannot open an editor on this environment.")),
+            message: m(msg("This connection cannot open an editor on this computer.")),
           }),
         ),
       );

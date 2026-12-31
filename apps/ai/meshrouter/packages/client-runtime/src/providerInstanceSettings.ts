@@ -2,13 +2,13 @@ import {
   AuthProvidersManageScope,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   isManagedDriverAllowed,
   isManagedSettingPath,
   type ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -16,8 +16,8 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceMutation,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
   disallowedProviderMessage,
@@ -27,12 +27,12 @@ import {
   type ProjectSettingsOverrides,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts/settings";
-import type { ProviderSignInKey } from "@t3tools/provider-core/client";
+} from "@meshrouter/contracts/settings";
+import type { ProviderSignInKey } from "@meshrouter/provider-core/client";
 import {
   isProviderAccountFolder,
   openCodeAccountFolder,
-} from "@t3tools/provider-core/server/accountFolder";
+} from "@meshrouter/provider-core/server/accountFolder";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {
@@ -547,7 +547,7 @@ export function settleProviderInstanceSave(
     ? {
         saved: false,
         error: resolve(
-          msg("This environment does not support this setting. Update MeshRouter on it."),
+          msg("This computer does not support this setting. Update MeshRouter on it."),
         ),
       }
     : { saved: true, instance };
@@ -564,6 +564,84 @@ export function providerInstanceFailureText(
     : resolve(msg("The settings update failed."));
 }
 
+function withSignInStaysNote(instance: ProviderInstanceConfig, text: string, resolve: M): string {
+  // Only a folder the server made holds a sign-in that no other account uses.
+  const signInStays = [
+    readProviderConfigText(instance.config, "homePath"),
+    readProviderConfigText(instance.config, "shadowHomePath"),
+    openCodeAccountFolder(instance.environment),
+    instance.environment?.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value,
+  ].some((folder) => typeof folder === "string" && isProviderAccountFolder(folder));
+  if (!signInStays) return text;
+  // An account that is off offers no sign-out.
+  const note = resolveProviderInstanceEnabled(instance)
+    ? msg(
+        "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
+      )
+    : msg(
+        "Its sign-in stays on the computer. To remove it, turn the account on and sign out before you remove the account.",
+      );
+  return `${text}\n\n${resolve(note)}`;
+}
+
+/**
+ * The write that takes a provider off the list, and what confirming it asks. A built-in provider
+ * that is on by default would come straight back, so it is reset and turned off instead.
+ */
+export function planProviderInstanceRemoval(
+  input: Omit<
+    Parameters<typeof planProviderInstanceUpdate>[0],
+    "instanceId" | "previous" | "next"
+  > & {
+    readonly row: ProviderInstanceRow;
+  },
+  resolve: M = mSource,
+): {
+  readonly patch: ServerSettingsPatch;
+  readonly providerInstanceMutation: ProviderInstanceMutation;
+  readonly question: string;
+  readonly consequence: string;
+} {
+  const { row, ...rest } = input;
+  const { driver, instanceId } = row;
+  const instance = row.explicitInstance ?? { driver };
+  const question = resolve(msg`Remove ${{ provider: providerInstanceName(instance) }}?`);
+  if (row.isDefault && resolveProviderInstanceEnabled({ driver })) {
+    return {
+      ...planProviderInstanceUpdate({
+        ...rest,
+        instanceId,
+        previous: instance,
+        next: { driver, enabled: false },
+      }),
+      question,
+      consequence: withSignInStaysNote(
+        instance,
+        resolve(
+          msg(
+            "Its saved settings are reset and it is turned off. You can turn it on again in Settings. Chats stay, but need another account to continue.",
+          ),
+        ),
+        resolve,
+      ),
+    };
+  }
+  return {
+    patch: {},
+    providerInstanceMutation: { operation: "remove", instanceId },
+    question,
+    consequence: withSignInStaysNote(
+      instance,
+      resolve(
+        msg(
+          "Its saved settings, including any custom command, will be removed. Chats stay, but need another account to continue.",
+        ),
+      ),
+      resolve,
+    ),
+  };
+}
+
 /** What confirming a delete, or a default instance's reset, asks. */
 export function providerInstanceRemovalPrompt(
   { explicitInstance, driver, isDefault }: ProviderInstanceRow,
@@ -572,17 +650,7 @@ export function providerInstanceRemovalPrompt(
   const instance = explicitInstance ?? { driver };
   const provider = providerInstanceName(instance);
   const removed = msg("Its saved settings, including any custom command, will be removed.");
-  // Only a folder the server made holds a sign-in that no other account uses.
-  const signInStays = [
-    readProviderConfigText(instance.config, "homePath"),
-    readProviderConfigText(instance.config, "shadowHomePath"),
-    openCodeAccountFolder(instance.environment),
-    instance.environment?.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value,
-  ].some((folder) => typeof folder === "string" && isProviderAccountFolder(folder));
-  const andSignIn = (text: string) =>
-    signInStays
-      ? `${text}\n\n${resolve(msg("Its sign-in stays on the computer. To remove it, sign out before you remove the account."))}`
-      : text;
+  const andSignIn = (text: string) => withSignInStaysNote(instance, text, resolve);
   if (!isDefault) {
     return {
       question: resolve(msg`Remove the ${{ provider }} provider?`),
@@ -698,7 +766,7 @@ export function describeProviderInstance(
             msg`The selected project has no checkout on ${{ environment: config.environment.label }}.`,
           )
         : enablement.projectDenial === "unsupported"
-          ? resolve(msg("This environment does not support this setting. Update MeshRouter on it."))
+          ? resolve(msg("This computer does not support this setting. Update MeshRouter on it."))
           : enablement.mixed
             ? resolve(msg("On in some of this project's checkouts, off in others."))
             : enablement.overridden
@@ -714,7 +782,7 @@ export function describeProviderInstance(
       isManagedSettingPath(managedPolicy, `providerInstances.${instanceId}`)
         ? resolve(msg`Managed by ${{ organization: managedPolicy.organization }}.`)
         : undefined,
-    /** A managed Codex runtime takes its path and home from T3 Code, so it has no fields. */
+    /** A managed Codex runtime takes its path and home from MeshRouter, so it has no fields. */
     configFields:
       definition === undefined ||
       (driver === "codex" && readCodexSetupMode(instance.config) === "managed")

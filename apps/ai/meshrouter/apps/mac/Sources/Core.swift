@@ -61,18 +61,39 @@ enum Gate {
 /// The MeshRouter server on this Mac: one that can be opened, one too old for that, or none.
 enum LocalState: Equatable, Sendable { case running, tooOld, none }
 
+/// What the window shows.
+enum Shown: Equatable {
+    case nothing, loading, web, connect, offline, notRunning(tooOld: Bool)
+
+    /// Trying again keeps the words of a problem on screen until the answer is there, so the window never goes blank.
+    func changed(to next: Shown) -> Shown {
+        guard next == .loading else { return next }
+        return switch self {
+        case .offline, .notRunning: self
+        case .nothing, .loading, .web, .connect: next
+        }
+    }
+}
+
 enum Launch: Equatable { case site, thisMac, connect, unreachable, notRunning(tooOld: Bool) }
 
 /// What to open, on launch and when the site session ends. `site` is nil without a site address.
-func launch(site: SessionState?, local: LocalState) -> Launch {
-    if site == .signedIn { return .site }
+/// A person who used this Mac's server last gets it again, even when signed in to the site, and has
+/// no use for a code while it is away for a moment.
+func launch(site: SessionState?, local: LocalState, usedThisMac: Bool = false) -> Launch {
+    if site == .signedIn, !(usedThisMac && local == .running) { return .site }
     if local == .running { return .thisMac }
     switch site {
+    case .signedOut where usedThisMac: return .notRunning(tooOld: local == .tooOld)
     case .signedOut: return .connect
     case .unavailable: return .unreachable
     case .signedIn, nil: return .notRunning(tooOld: local == .tooOld)
     }
 }
+
+/// Whether the site's answer can change what `launch` opens. With this Mac chosen last and its
+/// server running it cannot, so the app does not wait for the network first.
+func asksSite(local: LocalState, usedThisMac: Bool) -> Bool { !(usedThisMac && local == .running) }
 
 /// The code of a copied `MR-<code>`, or nil for any other text.
 func connectCode(_ text: String) -> String? {
@@ -103,20 +124,56 @@ func showedSite(lastShown: String?, ranBefore: Bool) -> Bool {
     lastShown.map { $0 == "site" } ?? ranBefore
 }
 
-/// Where "Connect a Device" goes. Only a browser signed in on the website may let a device in, so the
-/// app sends the person there. Without a website there is only the guide that sets one up.
-enum ConnectDevice: Equatable {
-    case website(URL), guide(URL)
+/// What to note after this Mac opened by itself. A website that only did not answer in time stays the
+/// choice of a person who used it last.
+func lastShownAfterThisMac(site: SessionState?, showedSite: Bool) -> String {
+    site == .unavailable && showedSite ? "site" : "mac"
+}
 
-    init(site: Origin?) {
-        self = if let site { .website(site.url("/signin/connect")) } else {
-            .guide(URL(string: "https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/web-app.md")!)
+/// Whether to note the site after it opened by itself. It only stands in for this Mac while that is away.
+func notesSite(lastShown: String?) -> Bool { lastShown != "mac" }
+
+/// When this Mac's server is opened again by itself after its page went away.
+struct Reopening {
+    /// Seconds between looks. A server that runs but does not let the app in is asked less and less often.
+    private var pause = 2
+    /// The server ran when its page failed, so asking again would fail again until it was restarted.
+    private var needsRestart = false
+
+    mutating func nextPause() -> Int {
+        defer { pause = min(pause * 2, 60) }
+        return pause
+    }
+    mutating func pageLoaded() { self = Reopening() }
+    /// A page of the website says nothing about this Mac's server.
+    mutating func pageFailed(serverAnswered: Bool, isSite: Bool) {
+        if !isSite { needsRestart = serverAnswered }
+    }
+    mutating func opens(_ local: LocalState) -> Bool {
+        if local != .running { needsRestart = false }
+        return local == .running && !needsRestart
+    }
+}
+
+/// What "Connect a Phone" does, given what the window shows: `isSite` of its web page, or nil when
+/// it shows none. This Mac's page shows a code to scan itself. On the website, only a browser signed
+/// in there may let a device in, so the app sends the person to it.
+enum ConnectDevice: Equatable {
+    case thisMac, website(URL), startFirst
+
+    init(showing isSite: Bool?, site: Origin?) {
+        self = switch (isSite, site) {
+        case (false?, _): .thisMac
+        case (true?, let site?): .website(site.url("/signin/connect"))
+        default: .startFirst
         }
     }
 
-    static let noSite = "Connecting a device needs a website"
-    static let noSiteAdvice =
-        "The guide shows how to set up your own, then build this app with its address."
+    /// With a website, the window may show its screens while this Mac's server already runs.
+    static func startFirstWords(site: Origin?) -> String {
+        site == nil ? "Start MeshRouter on this Mac, then try again."
+            : "Choose View > Show This Mac Only, then try again."
+    }
 }
 
 enum ConnectText {
@@ -203,11 +260,10 @@ func problem(with response: URLResponse, otherwise: String) -> String? {
     return status == 503 ? "That computer is off." : otherwise
 }
 
-/// The microphone, for the site's own frames: this Mac's page gets none. The camera never.
-func allowsCapture(
-    origin: Origin?, frameOrigin: Origin?, microphoneOnly: Bool, gate: Origin, isSite: Bool = true
-) -> Bool {
-    isSite && microphoneOnly && origin == gate && frameOrigin == gate
+/// The microphone, for the own frames of the page the window shows: the site or this Mac's server.
+/// The camera never.
+func allowsCapture(origin: Origin?, frameOrigin: Origin?, microphoneOnly: Bool, gate: Origin) -> Bool {
+    microphoneOnly && origin == gate && frameOrigin == gate
 }
 
 /// Only the page the window shows speaks as the app: scheme, host and port must all match.

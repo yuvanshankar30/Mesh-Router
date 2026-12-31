@@ -1,19 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import type { PendingThreadRequests } from "@meshrouter/client-runtime/state/thread-requests";
 import type {
   EnvironmentThreadOutline,
   EnvironmentThreadStructure,
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
-} from "@t3tools/client-runtime/state/models";
-import type { EnvironmentThread } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/models";
+import type { EnvironmentThread } from "@meshrouter/client-runtime/state/shell";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
   type ThreadSyncError,
-} from "@t3tools/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/threads";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@meshrouter/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 

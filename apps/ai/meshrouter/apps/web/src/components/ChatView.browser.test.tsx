@@ -2,14 +2,14 @@ import {
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
   BearerConnectionTarget,
-} from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/connection";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 import {
   EnvironmentId,
   EventId,
@@ -19,23 +19,24 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ApiProviderCheckError } from "@t3tools/contracts/apiProvider";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OLD_CONTEXT_LINK } from "@meshrouter/contracts/legacyNames";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { ApiProviderCheckError } from "@meshrouter/contracts/apiProvider";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { NO_PROVIDER_MODEL_SELECTION } from "~/providerInstances";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextClipboard";
+import { formatComposerContextReference } from "@meshrouter/shared/composerContextReferences";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -47,7 +48,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { deriveTimelineWorking, rememberCheckoutIsRepo } from "~/components/ChatView.logic";
 import { environmentCatalog } from "~/connection/catalog";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -368,7 +369,7 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
 
   using _files = answerRpc(WS_METHODS.projectsReadFile, () =>
     Effect.succeed({
-      relativePath: "t3.json",
+      relativePath: "meshrouter.json",
       contents: "",
       byteLength: 0,
       truncated: false,
@@ -738,7 +739,7 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   const thread = { ...history, runs: [interruptedRun] };
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
-  await expect.element(page.getByRole("button", { name: "Resume thread" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Resume chat" })).toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("{Enter}");
@@ -1196,7 +1197,9 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   }
   await vi.waitFor(() =>
     expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+      new RegExp(
+        String.raw`^check this \[note\.txt\]\(${OLD_CONTEXT_LINK}://v1/file/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(/tmp/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$`,
+      ),
     ),
   );
   await act(() => {
@@ -1688,7 +1691,7 @@ async function openBootstrapThread(codex: Record<string, unknown>) {
   return stack.move();
 }
 
-// `t3` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
+// `meshrouter` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
 it("the empty thread the server made on Codex uses the agent that is set up", async () => {
   await using _app = await openBootstrapThread({
     ...CODEX_PROVIDER,
@@ -1768,6 +1771,8 @@ vi.mock(import("~/components/ChatView.logic"), async (original) => {
 });
 
 it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  // Known from an earlier visit, so no wait for Git ends while renders are counted.
+  rememberCheckoutIsRepo(ENVIRONMENT_ID, "/workspace/render", true);
   const history = threadWithHistory("tools", 1);
   const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
   const thread = { ...history, runs: [run] };
@@ -2207,9 +2212,7 @@ it("explains why a started chat cannot use the newly added account", async () =>
   await userEvent.click(apiDialog().getByRole("button", { name: "Add account" }));
 
   await expect
-    .element(
-      page.getByText(/is unavailable in this thread\. Start a new thread to switch providers\./),
-    )
+    .element(page.getByText(/is unavailable in this chat\. Start a new chat to switch providers\./))
     .toBeVisible();
   await expect.element(page.getByRole("button", { name: "Use in this chat" })).toBeDisabled();
   expect(apiPicker().textContent).toContain("Opus 4.6");
@@ -2659,4 +2662,59 @@ it("keeps a draft's type with the draft and launches the thread with it", async 
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launches).toHaveLength(1));
   expect(launches[0]).toMatchObject({ sessionType: "research" });
+});
+
+it("the new chat's composer lands on the outline home drew for it", async () => {
+  await page.viewport(1440, 900);
+  using _styles = await appStyles();
+  const composerBox = (root: ParentNode) =>
+    root.querySelector('[data-slot="composer-host"]')!.getBoundingClientRect();
+  let outline: DOMRect | null = null;
+  const observer = new MutationObserver(() => {
+    const frame = document.querySelector("[data-home-frame]");
+    if (frame) outline = composerBox(frame);
+  });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+
+  using _environment = installFakeEnvironment([]);
+  await using _app = await openApp("/");
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  observer.disconnect();
+  expect(document.querySelector("[data-home-frame]")).toBeNull();
+  expect(outline).not.toBeNull();
+  await vi.waitFor(() => {
+    const real = composerBox(document);
+    for (const side of ["left", "top", "width", "height"] as const) {
+      expect(Math.abs(real[side] - outline![side]), side).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
+it("a switch to a chat still loading keeps the old rows drawn, and never in its list", async () => {
+  await page.viewport(1440, 900);
+  const [from, to] = [threadWithHistory("switch-from", 2), threadWithHistory("switch-to", 2)];
+  using _environment = installFakeEnvironment([from, to]);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${from.id}`);
+  await expect.element(page.getByText(`Answer 1 for ${from.id}.`)).toBeVisible();
+
+  using _silent = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribeThread, () => Stream.never);
+  const seen: Array<{ picture: string; list: string }> = [];
+  const observer = new MutationObserver(() => {
+    const picture = document.querySelector("[data-timeline-holdover] > *");
+    if (!picture) return;
+    const list = document.querySelector("[data-assistant-citation-viewport]");
+    seen.push({ picture: picture.textContent ?? "", list: list?.textContent ?? "" });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  await act(() =>
+    app.router.navigate({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: ENVIRONMENT_ID, threadId: to.id },
+    }),
+  );
+  await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(document.querySelector("[data-timeline-holdover] > *")).toBeNull());
+  observer.disconnect();
+  expect(seen[0]!.picture).toContain(`Answer 1 for ${from.id}.`);
+  for (const { list } of seen) expect(list).not.toContain(from.id);
 });

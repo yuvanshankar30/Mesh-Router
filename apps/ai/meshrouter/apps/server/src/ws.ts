@@ -3,14 +3,14 @@ import {
   type AcpRegistryDisableProviderInput,
   type AcpRegistryListProvidersInput,
   type AcpRegistrySetProviderInput,
-} from "@t3tools/contracts/acpRegistry";
-import { AgentToolsListError } from "@t3tools/contracts/agentTools";
-import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
+} from "@meshrouter/contracts/acpRegistry";
+import { AgentToolsListError } from "@meshrouter/contracts/agentTools";
+import type { ApplicationStoredEvent } from "@meshrouter/contracts/applicationEvent";
 import {
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts/assets";
+} from "@meshrouter/contracts/assets";
 import {
   authScopeResponse,
   AuthAccessStreamError,
@@ -21,7 +21,7 @@ import {
   EnvironmentAuthorizationError,
   type AuthAccessStreamEvent,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   CommandId,
   AuthSessionId,
@@ -33,17 +33,17 @@ import {
   RpcClientId,
   ThreadId,
   type MessageId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
   ChatAttachmentId,
   PersistChatAttachmentsError,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import {
   OrchestrationGetFullThreadDiffError,
   OrchestrationGetTurnDiffError,
-} from "@t3tools/contracts/checkpointDiff";
-import type { EditorId, FileManagerRevealKind } from "@t3tools/contracts/editor";
+} from "@meshrouter/contracts/checkpointDiff";
+import type { EditorId, FileManagerRevealKind } from "@meshrouter/contracts/editor";
 import {
   type ExecutionEnvironmentCapabilities,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
@@ -51,18 +51,21 @@ import {
   HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   ORCHESTRATION_PROTOCOL_VERSION,
-} from "@t3tools/contracts/environment";
-import { type FilesystemBrowseFailure, FilesystemBrowseError } from "@t3tools/contracts/filesystem";
+} from "@meshrouter/contracts/environment";
+import {
+  type FilesystemBrowseFailure,
+  FilesystemBrowseError,
+} from "@meshrouter/contracts/filesystem";
 import {
   GitCommandError,
   type GitActionProgressEvent,
   type GitManagerServiceError,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
-} from "@t3tools/contracts/git";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import { OrchestrationDispatchCommandError } from "@meshrouter/contracts/orchestrationDispatch";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import {
   type OrchestrationV2Command,
   type OrchestrationV2SearchThreadInput,
@@ -77,8 +80,8 @@ import {
   OrchestrationV2GetShellSnapshotError,
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2ThreadLaunchError,
-} from "@t3tools/contracts/orchestrationV2";
-import type { DiscoveredLocalServerList } from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { DiscoveredLocalServerList } from "@meshrouter/contracts/preview";
 import {
   type ProjectEntriesFailure,
   type ProjectFileFailure,
@@ -90,18 +93,18 @@ import {
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
-} from "@t3tools/contracts/project";
-import { ProviderUploadFeedbackError } from "@t3tools/contracts/provider";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/project";
+import { ProviderUploadFeedbackError } from "@meshrouter/contracts/provider";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { ProviderSetupError } from "@meshrouter/contracts/providerSetup";
+import type { UsageLimitSourceSnapshot } from "@meshrouter/contracts/providerUsageLimits";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
 import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
-} from "@t3tools/contracts/relayClient";
-import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
+} from "@meshrouter/contracts/relayClient";
+import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@meshrouter/contracts/rpc";
+import type { ScheduledTaskListResult } from "@meshrouter/contracts/scheduledTask";
 import {
   ServerNpmReleaseError,
   type CompactServerConfig,
@@ -117,32 +120,33 @@ import {
   serverProviderCheckStamps,
   serverProviderDeltas,
   usageLimitSourceCheckStamps,
-} from "@t3tools/contracts/server";
-import { NO_CLI_RELEASES_MESSAGE } from "@t3tools/shared/cliRelease";
+} from "@meshrouter/contracts/server";
+import { NO_CLI_RELEASES_MESSAGE } from "@meshrouter/shared/cliRelease";
 import {
   CLIENT_LABS_SETTING_KEYS,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   diffServerSettingsWire,
   encodeSparseServerSettings,
   type ServerSettings as ContractServerSettings,
-} from "@t3tools/contracts/settings";
-import type { TerminalMetadataStreamEvent } from "@t3tools/contracts/terminal";
-import { OrchestrationSearchThreadsError } from "@t3tools/contracts/threadSearch";
-import { WorkflowRequestError } from "@t3tools/contracts/workflow";
+} from "@meshrouter/contracts/settings";
+import type { TerminalMetadataStreamEvent } from "@meshrouter/contracts/terminal";
+import { OrchestrationSearchThreadsError } from "@meshrouter/contracts/threadSearch";
+import { WorkflowRequestError } from "@meshrouter/contracts/workflow";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+import * as FeatureFlags from "@meshrouter/shared/FeatureFlags";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as HttpObservability from "@meshrouter/shared/httpObservability";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   extractKeybindingOverrides,
-} from "@t3tools/shared/keybindings";
+} from "@meshrouter/shared/keybindings";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
-import { listAgentTools } from "./mcp/resolveAgentTools.ts";
+import * as Plugins from "./plugins/Plugins.ts";
+import { listAgentTools, scanWorkspaceTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import { CanChangeJobTokenBudget } from "./orchestration-v2/JobTokenUsage.ts";
@@ -164,6 +168,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -252,7 +257,7 @@ import {
   projectThreadProjectionForWire,
   threadStreamEventItem,
 } from "./orchestration-v2/WireProjection.ts";
-import { dedupeSnapshotBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
+import { dedupeSnapshotBodies } from "@meshrouter/shared/orchestrationV2DedupedBodies";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
@@ -262,11 +267,12 @@ import {
   userFacingDispatchErrorMessage,
 } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import * as ProviderUpkeep from "./provider/ProviderUpkeep.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistrySupport from "@meshrouter/provider-acp-registry/server/AcpRegistrySupport";
+import * as AcpRegistryRuntimeCoordinator from "@meshrouter/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
@@ -274,8 +280,8 @@ import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
@@ -368,25 +374,28 @@ import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
 import { isDirectRouteRequest, isTailscalePeerRequest } from "./auth/utils.ts";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import { isNetworkPath } from "@t3tools/shared/path";
-import * as RelayClient from "@t3tools/shared/relayClient";
+import * as SourceControlRateLimit from "@meshrouter/source-control-core/server/SourceControlRateLimit";
+import { isNetworkPath } from "@meshrouter/shared/path";
+import * as RelayClient from "@meshrouter/shared/relayClient";
 import {
   parseSocketAckWindow,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
   SOCKET_FRAME_PARTS_QUERY_PARAM,
   splitLargeSocketFrames,
-} from "@t3tools/shared/socketFrameParts";
-import { isTelemetryIdHash } from "@t3tools/shared/telemetryId";
+} from "@meshrouter/shared/socketFrameParts";
+import { isTelemetryIdHash } from "@meshrouter/shared/telemetryId";
 import {
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
+// Effect gives up its turn every 2,048 steps by default, and on a busy server every turn waits
+// behind other work: a chat list took 35. Work for a connected client gets more done per turn.
+const CONNECTION_OPS_PER_TURN = 16_384;
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
@@ -497,15 +506,13 @@ const withLateConfigDiscovery = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
-  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
-  const lateScratchRoot =
-    config.scratchWorkspaceRoot === undefined
-      ? Stream.fromEffect(scratchRoot).pipe(
-          Stream.catchCause(() => Stream.empty),
-          Stream.filter(Option.isSome),
-          Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
-        )
-      : Stream.empty;
+  // The snapshot does not wait for the disk or Git, so its scratch folder can be missing or old.
+  const lateScratchRoot = Stream.fromEffect(scratchRoot).pipe(
+    Stream.catchCause(() => Stream.empty),
+    Stream.filter(Option.isSome),
+    Stream.filter((root) => root.value !== config.scratchWorkspaceRoot),
+    Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
+  );
 
   return Stream.merge(
     labelledUpdates,
@@ -1503,7 +1510,7 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
 }
 
 /**
- * Owners a connecting client reports: its hashed T3 Connect account and its
+ * Owners a connecting client reports: its hashed MeshRouter Connect account and its
  * hashed device id. Only hashes are accepted, so a raw id never reaches analytics.
  */
 function readClientOwners(
@@ -2368,7 +2375,7 @@ export const layerServerConfigWsRpc = (options: {
             currentSettings: serverSettings.getSettings,
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
-            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            scratchWorkspaceRoot: managedFolders.quickScratchRoot,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
           },
           { concurrency: "unbounded" },
@@ -2542,9 +2549,15 @@ export const layerServerConfigWsRpc = (options: {
             if (input.limitsOnly === true) {
               yield* Effect.all(
                 [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
+                  input.instanceId !== undefined
+                    ? Effect.void
+                    : input.fresh === true
+                      ? usageLimitSources.refresh
+                      : usageLimitSources.automaticRefresh,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
+                    // Absent for a timer, such as the widget's.
+                    viewed: input.fresh === false,
                   }),
                 ],
                 { concurrency: "unbounded", discard: true },
@@ -2585,6 +2598,8 @@ export const layerServerConfigWsRpc = (options: {
                   cwd: input.cwd,
                   scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
                   fresh: input.fresh === true,
+                  // A composer gets the last scan at once; a change reaches it after the rescan.
+                  allowStale: input.workspaceSnapshotsOnDemand === true,
                 })
               : input.reloadSecrets === true
                 ? providerRegistry.reloadSecretsAndRefresh(input.instanceId)
@@ -3477,6 +3492,7 @@ const layerWsRpc = (
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
         const mcpSignIn = yield* McpSignIn.McpSignIn;
         const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+        const plugins = yield* Plugins.Plugins;
         const analytics = yield* AnalyticsService.AnalyticsService;
         const originProps = clientAnalyticsProps;
         const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
@@ -4411,6 +4427,17 @@ const layerWsRpc = (
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
           [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+          [WS_METHODS.pluginsOverview]: plugins.overview,
+          [WS_METHODS.pluginsSearch]: plugins.search,
+          [WS_METHODS.pluginsRegistrySearch]: plugins.registrySearch,
+          [WS_METHODS.pluginsDetail]: plugins.detail,
+          [WS_METHODS.pluginsIcons]: plugins.icons,
+          [WS_METHODS.pluginsRefresh]: () => plugins.refresh,
+          [WS_METHODS.pluginsInstalled]: () => plugins.installed,
+          [WS_METHODS.pluginsInspect]: plugins.inspect,
+          [WS_METHODS.pluginsOptions]: plugins.options,
+          [WS_METHODS.pluginsSkillCheck]: plugins.skillCheck,
+          [WS_METHODS.pluginsChange]: plugins.change,
           [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
             const thread =
               input.threadId === undefined
@@ -4440,16 +4467,7 @@ const layerWsRpc = (
                   ));
             if (cwd !== undefined) {
               const scanCwd = yield* projectService.workspaceScanDirectory(cwd);
-              yield* Effect.forEach(
-                (yield* providerRegistry.getProviders).filter((provider) => provider.enabled),
-                (provider) =>
-                  providerRegistry.refreshWorkspaceSnapshot({
-                    instanceId: provider.instanceId,
-                    cwd,
-                    scanCwd,
-                  }),
-                { concurrency: "unbounded", discard: true },
-              );
+              yield* scanWorkspaceTools(providerRegistry, { cwd, scanCwd });
             }
             return listAgentTools({
               settings: yield* serverSettings.getSettings,
@@ -5229,6 +5247,9 @@ export const makeWsRoute = <E, R>(
           failEnvironmentInternal("internal_error", error),
         ),
       );
+      // Whoever just connected goes first: upkeep waits.
+      const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
+      if (Option.isSome(upkeep)) yield* upkeep.value.clientConnected;
       // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
       if (session.subject === "desktop-bootstrap") {
         delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
@@ -5275,6 +5296,7 @@ export const makeWsRoute = <E, R>(
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
           Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, CONNECTION_OPS_PER_TURN),
           Effect.forkScoped,
         );
         return httpEffect;

@@ -3,16 +3,16 @@ import {
   type RunId,
   type RuntimeRequestId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   latestProviderTurnForAttempt,
   withMessageSenderNote,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@meshrouter/contracts/orchestrationV2";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import type { ProviderAdapterSessionRuntime } from "@meshrouter/provider-core/server/ProviderAdapter";
 
 export function delegatedCompletionText(taskIds: ReadonlyArray<string>): string {
   return taskIds.length === 1
@@ -33,7 +33,7 @@ function threadMessageReference(message: PromptMessage): string {
         : IdAllocator.derive.userTurnItem({ messageId: message.id }),
     maxCharsPerItem: 20_000,
   };
-  return `Read the message with t3_thread_read ${JSON.stringify(read)}`;
+  return `Read the message with mesh_thread_read ${JSON.stringify(read)}`;
 }
 
 /**
@@ -43,7 +43,7 @@ function threadMessageReference(message: PromptMessage): string {
 function isThreadMessage(message: PromptMessage, opensThread: boolean) {
   return (
     !opensThread &&
-    // t3_thread_read returns the stored text without attached composer records.
+    // mesh_thread_read returns the stored text without attached composer records.
     !message.context?.records.length &&
     message.createdBy === "agent" &&
     (message.senderThreadId !== undefined || message.linkedSender !== undefined) &&

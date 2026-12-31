@@ -7,10 +7,12 @@ import {
   KEYBOARD_CLASS,
   KEYBOARD_TARGET,
 } from "./src/native/meshrouterDictationNames.ts";
+import { fillNewEnv } from "../../packages/contracts/src/envNames.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
 const repoEnv = loadRepoEnv();
+fillNewEnv(repoEnv);
 Object.assign(process.env, repoEnv);
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
@@ -24,17 +26,17 @@ if (hosting) {
   repoEnv.MESHROUTER_GATE_URL = hosting.origin;
   if (hosting.appBundleId) {
     repoEnv.MESHROUTER_APP_ID = hosting.appBundleId;
-    repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID = hosting.appBundleId;
+    repoEnv.MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID = hosting.appBundleId;
   }
 }
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
-const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
+const isIosPersonalTeamBuild = repoEnv.MESHROUTER_IOS_PERSONAL_TEAM === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
 
-const personalTeamBundleIdentifier = repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
+const personalTeamBundleIdentifier = repoEnv.MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 // Compiled into the native project. Observe's native side could dispatch to Expo's own ingest
@@ -47,7 +49,7 @@ if (
     !IOS_BUNDLE_IDENTIFIER_PATTERN.test(personalTeamBundleIdentifier))
 ) {
   throw new Error(
-    "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.t3code when T3CODE_IOS_PERSONAL_TEAM=1.",
+    "MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.meshrouter when MESHROUTER_IOS_PERSONAL_TEAM=1.",
   );
 }
 
@@ -139,12 +141,12 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected MeshRouter environments.",
+        description: "Subscription quotas from your connected MeshRouter computers.",
         ios: {
           configuration: {
             title: "Subscription usage",
             description:
-              "Both shows Session and Weekly when available. The Lock Screen shows the tightest selected limit.",
+              "Both shows 5-hour and Weekly when available. The Lock Screen shows the tightest selected limit.",
             parameters: {
               codexPeriod: {
                 title: "Codex limits",
@@ -152,7 +154,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
                 default: "auto",
                 values: [
                   { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
+                  { name: "5-hour", value: "session" },
                   { name: "Weekly", value: "weekly" },
                 ],
               },
@@ -162,7 +164,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
                 default: "auto",
                 values: [
                   { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
+                  { name: "5-hour", value: "session" },
                   { name: "Weekly", value: "weekly" },
                 ],
               },
@@ -238,7 +240,7 @@ const config: ExpoConfig = {
   slug: "meshrouter",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: "0.1.0",
+  version: "1.0.0",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -246,14 +248,14 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: ASSETS.appIcon,
   userInterfaceStyle: "automatic",
-  // This fork must never download T3's over-the-air updates.
+  // This fork must never download MeshRouter's over-the-air updates.
   updates: {
     enabled: false,
   },
   ios: {
     icon: ASSETS.appIcon,
     supportsTablet: true,
-    requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
+    requireFullScreen: process.env.MESH_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     buildNumber: iosBuildNumber,
     // The app target's own required-reason APIs. CocoaPods adds what the libraries declare, and
@@ -286,16 +288,20 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow MeshRouter to connect to MeshRouter servers on your local network or tailnet.",
+        "Allow MeshRouter to connect to your MeshRouter computers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
+      // Apple's dictation runs on the iPhone and asks for nothing. iOS closes an app without this
+      // text if it ever does ask.
+      NSSpeechRecognitionUsageDescription:
+        "Lets MeshRouter turn what you say into text on this iPhone.",
       NSPhotoLibraryAddUsageDescription:
         "Allow MeshRouter to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
       // Capture builds disable multitasking because iPadOS otherwise ignores orientation requests.
-      ...(process.env.T3_SHOWCASE_CAPTURE_BUILD === "1"
+      ...(process.env.MESH_SHOWCASE_CAPTURE_BUILD === "1"
         ? {
             "UISupportedInterfaceOrientations~ipad": [
               "UIInterfaceOrientationPortrait",
@@ -310,8 +316,8 @@ const config: ExpoConfig = {
   android: {
     icon: ASSETS.appIcon,
     package: variant.androidPackage,
-    ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
-      ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
+    ...(repoEnv.MESHROUTER_ANDROID_GOOGLE_SERVICES_FILE
+      ? { googleServicesFile: repoEnv.MESHROUTER_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),
     adaptiveIcon: {
       backgroundColor: ASSETS.androidAdaptiveBackgroundColor,
@@ -400,8 +406,6 @@ const config: ExpoConfig = {
         mode: APP_VARIANT === "development" ? "development" : "production",
       },
     ],
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: false }],
-    "expo-web-browser",
     [
       "expo-quick-actions",
       {
@@ -426,7 +430,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow MeshRouter to use your camera to scan the code from your website, and to capture photos and videos to attach.",
+          "Allow MeshRouter to use your camera to scan a connect code, and to capture photos and videos to attach.",
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,
@@ -447,7 +451,8 @@ const config: ExpoConfig = {
       {
         backgroundColor: "#ffffff",
         dark: {
-          backgroundColor: "#0a0a0a",
+          // The dark theme's page color, so a dark start never shows black first.
+          backgroundColor: "#191919",
         },
         // The welcome animation starts from this exact frame (WelcomeIntro). The legacy
         // full-screen mode is the only way to fit it to the screen width.
@@ -457,7 +462,7 @@ const config: ExpoConfig = {
           enableFullScreenImage_legacy: true,
           dark: {
             image: "./assets/splash/welcome-dark.png",
-            backgroundColor: "#000000",
+            backgroundColor: "#191919",
           },
         },
       },
@@ -475,11 +480,6 @@ const config: ExpoConfig = {
         },
         ios: {
           deploymentTarget: "18.0",
-          // AppCheckCore 11.3+ includes Swift and needs module maps for these Objective-C dependencies.
-          extraPods: [
-            { name: "GoogleUtilities", modular_headers: true },
-            { name: "RecaptchaInterop", modular_headers: true },
-          ],
         },
       },
     ],
@@ -504,13 +504,9 @@ const config: ExpoConfig = {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
-    // T3 Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
+    // MeshRouter Connect and telemetry are off: no relay or traces endpoint, whatever the env says.
     relay: {
       url: null,
-    },
-    clerk: {
-      publishableKey: null,
-      jwtTemplate: null,
     },
     observability: {
       tracesUrl: null,

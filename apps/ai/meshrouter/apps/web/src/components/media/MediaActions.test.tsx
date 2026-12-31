@@ -1,5 +1,5 @@
-import type { AuthSessionState } from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AuthSessionState } from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -177,8 +177,12 @@ it.each(["workspace-file"] as const)(
       { x: 1, y: 1 },
       "mouse",
     );
-    await expect(useMediaActions(source).save()).rejects.toThrow("cannot read host files");
-    await expect(useMediaActions(source).copyImage()).rejects.toThrow("cannot read host files");
+    await expect(useMediaActions(source).save()).rejects.toThrow(
+      "cannot read files on the computer",
+    );
+    await expect(useMediaActions(source).copyImage()).rejects.toThrow(
+      "cannot read files on the computer",
+    );
     expect(state.mint).not.toHaveBeenCalled();
     expect(state.download).not.toHaveBeenCalled();
     expect(state.clipboard).not.toHaveBeenCalled();

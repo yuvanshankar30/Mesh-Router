@@ -1,24 +1,24 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { planProjectRemoval } from "@meshrouter/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   deriveProjectGroupLabel,
   type ProjectGroup,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@meshrouter/client-runtime/state/project-grouping";
 import {
   type EnvironmentProject,
   shellSnapshotSequence,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -99,7 +99,7 @@ export function SettingsProjectOverviewRouteScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
@@ -109,7 +109,7 @@ export function SettingsProjectOverviewRouteScreen() {
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
             <T>
-              This project has no checkout on the selected connected environments. Change the filter
+              This project has no checkout on the selected connected computers. Change the filter
               above.
             </T>
           </Text>
@@ -232,7 +232,7 @@ function ProjectOverviewContent(props: {
       gt`Failed to remove project`,
       environment
         ? gt`This connection cannot change projects in ${{ environment: environment.label }}.`
-        : gt`This connection cannot change projects in this environment.`,
+        : gt`This connection cannot change projects on this computer.`,
     );
     return false;
   };
@@ -362,7 +362,7 @@ function ProjectOverviewContent(props: {
           size={48}
         />
         <View className="min-w-0 flex-1">
-          <Text className="text-xl font-t3-semibold text-foreground" numberOfLines={2}>
+          <Text className="text-xl font-mesh-semibold text-foreground" numberOfLines={2}>
             {displayName}
           </Text>
           <Text className="text-sm text-foreground-muted">
@@ -379,7 +379,7 @@ function ProjectOverviewContent(props: {
 
       <SettingsSection title={gt`Project`}>
         <View className="gap-3 p-4">
-          <Text className="text-sm font-t3-medium text-foreground-muted">
+          <Text className="text-sm font-mesh-medium text-foreground-muted">
             <T>Name</T>
           </Text>
           <View className="flex-row items-center gap-3">
@@ -411,7 +411,7 @@ function ProjectOverviewContent(props: {
             label={gt({ context: "verb, keep the project at the top" })`Pin`}
             subtitle={
               offline
-                ? gt`Connect every machine with this project to change this.`
+                ? gt`Connect every computer with this project to change this.`
                 : gt`Pinned projects come first in project pickers.`
             }
             value={props.group.pinned}
@@ -423,8 +423,8 @@ function ProjectOverviewContent(props: {
             label={props.group.archived ? gt`Unarchive project` : gt`Archive project`}
             description={
               props.group.archived
-                ? gt`Hidden from project pickers. Threads and files are kept.`
-                : gt`Hides the project from project pickers. Threads and files are kept.`
+                ? gt`Hidden from project pickers. Chats and files are kept.`
+                : gt`Hides the project from project pickers. Chats and files are kept.`
             }
             disabled={isOrganizing || offline}
             onPress={() => void organize({ archived: !props.group.archived })}
@@ -432,16 +432,13 @@ function ProjectOverviewContent(props: {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title={gt`Checkouts`}>
-        {props.members.map((member, index) => {
+      <SettingsSection title={gt`Checkouts`} separated>
+        {props.members.map((member) => {
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
           return (
-            <View
-              key={`${member.environmentId}:${member.id}`}
-              className={index === 0 ? "gap-1 p-4" : "gap-1 border-t border-border-subtle p-4"}
-            >
+            <View key={`${member.environmentId}:${member.id}`} className="gap-1 p-4">
               <Text
                 className={
                   Platform.OS === "android"
@@ -449,7 +446,7 @@ function ProjectOverviewContent(props: {
                     : "text-lg text-foreground"
                 }
               >
-                {environment?.label ?? gt`Environment`}
+                {environment?.label ?? gt`Computer`}
               </Text>
               {environment?.displayUrl ? (
                 <Text className="text-sm leading-normal text-foreground-muted">
@@ -481,7 +478,7 @@ function ProjectOverviewContent(props: {
             title={
               props.members.length === 1
                 ? gt`Repositories`
-                : gt`Repositories · ${{ environment: environment ?? gt`Environment` }}`
+                : gt`Repositories · ${{ environment: environment ?? gt`Computer` }}`
             }
           />
         );
@@ -498,15 +495,15 @@ function ProjectOverviewContent(props: {
           }
           description={
             props.hasOtherMembers
-              ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
+              ? gt`Deletes the selected computer's checkout entries and their chats. Other computers and files on disk are not touched.`
               : props.members.length > 1
                 ? gt`${plural(
                     { count: props.members.length },
                     {
-                      other: part`Deletes all ${{ count: props.members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                      other: part`Deletes all ${{ count: props.members.length }} checkout entries and their chats on every computer. Files on disk are not touched.`,
                     },
                   )}`
-                : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+                : gt`Deletes the project entry and its chats. Files on disk are not touched.`
           }
           tone="danger"
           disabled={!canRemoveGroup || isRemoving}
@@ -531,9 +528,9 @@ function RemoveCheckoutAction(props: {
       accessibilityLabel={gt`Remove checkout ${{ path: props.member.workspaceRoot }}`}
       disabled={props.disabled || !canRemove}
       onPress={props.onPress}
-      className="self-start rounded-full border border-border bg-card px-3 py-1.5 disabled:opacity-40"
+      className="self-start rounded-full bg-secondary px-3 py-1.5 disabled:opacity-40"
     >
-      <Text className="font-t3-medium text-xs text-danger-foreground">
+      <Text className="font-mesh-medium text-xs text-danger-foreground">
         <T>Remove checkout</T>
       </Text>
     </Pressable>

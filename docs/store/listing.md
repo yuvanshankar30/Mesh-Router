@@ -32,7 +32,7 @@ Start a task by voice or text, watch it work, and check in from your iPhone or A
 coding,agent,ai,developer,terminal,remote,code,voice,programming,git,assistant,watch,dictation
 ```
 
-## Description (1082 of 4000)
+## Description (1320 of 4000)
 
 ```text
 MeshRouter lets you direct AI coding agents that run on your own computers.
@@ -51,13 +51,14 @@ WHAT YOU CAN DO
 WHAT YOU NEED
 This app does not work on its own. You need:
 • A computer that stays on, running the MeshRouter server
-• Your own website (the gate), which gives the code that connects the app
 • At least one AI coding tool installed on that computer, with your own account or API key
+
+Connect the app to your computer on your own network or over Tailscale. Your own website is optional: it reaches your computers from anywhere.
 
 Setting these up takes technical knowledge. AI accounts are sold separately by their providers.
 
 VOICE TYPING
-Recordings are sent through your gate to a speech-to-text service to be turned into text.
+Speak in the app, or in other apps with the MeshRouter keyboard. Newer iPhones can turn speech into text on the iPhone itself. With your own key for a speech-to-text service, or your own website, recordings are sent to that service.
 
 MeshRouter is open source and is not made or endorsed by any AI provider.
 ```
@@ -76,9 +77,9 @@ MeshRouter is open source and is not made or endorsed by any AI provider.
 
 Fix or answer these before you submit. Source: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 
-1. **Reviewers cannot connect (2.1).** The app opens only with a one-time code from your website, which lasts
-   5 minutes, and only the addresses in the [hosting settings](../../apps/ai/gate/README.md#hosting-settings) can make one. Apple
-   needs a website account that can make codes and a computer that is on, or a demo mode approved in advance.
+1. **Reviewers cannot connect (2.1).** The app shows nothing until it is connected to a computer that runs MeshRouter,
+   with a one-time code from that computer or from your website. A code lasts 5 minutes. Apple needs a computer that
+   is on and that it can reach, with a way to make codes, or a demo mode approved in advance.
 2. **Sign-in is on your website, not in the app (4.8).** The app has no Google or other third-party sign-in: it
    connects with a code. The website does use Google. Whether Apple still asks for a privacy-focused
    choice such as Sign in with Apple was not checked.
@@ -87,7 +88,7 @@ Fix or answer these before you submit. Source: [App Review Guidelines](https://d
    ([legal-document-url.ts](../../apps/ai/meshrouter/apps/mobile/src/features/settings/lib/legal-document-url.ts)).
    The row opens `/legal` there, so publish that page with a link to `/privacy-policy`.
 4. **No clear permission before data goes to an AI service (5.1.2(i)).** Voice settings only say
-   "Voice typing uses Groq". Add a screen that names Groq and the AI providers and asks first.
+   which speech-to-text the microphone uses. Add a screen that names Groq and the AI providers and asks first.
 5. **The address is fixed at build time.** A public store app can reach only one gate, so a stranger who
    downloads it cannot use their own. Consider TestFlight or your own builds
    ([who can use it](../decisions/who-can-use-it.md)).

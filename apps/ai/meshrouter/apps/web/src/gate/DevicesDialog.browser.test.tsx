@@ -178,7 +178,7 @@ it.each([
   ["1", 1],
   ["", 0],
 ])("offers Devices and Sign out only behind the gate (%j)", async (gate, count) => {
-  vi.stubEnv("VITE_T3_GATE", gate);
+  vi.stubEnv("VITE_MESH_GATE", gate);
   using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
   await page.viewport(1280, 800);
   using _fetch = stubGlobal(
@@ -193,7 +193,7 @@ it.each([
     </SidebarProvider>,
   );
   await userEvent.click(page.getByRole("button", { name: "Account" }));
-  await expect.element(page.getByRole("menuitem", { name: "Wrapped 2026" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   for (const name of ["Devices", "Sign out", "Sign out everywhere"]) {
     await expect.element(page.getByRole("menuitem", { name, exact: true })).toHaveLength(count);
   }

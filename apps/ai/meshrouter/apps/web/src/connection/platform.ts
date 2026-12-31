@@ -3,7 +3,7 @@ import {
   ClientCapabilities,
   PlatformConnectionSource,
   Persistence,
-} from "@t3tools/client-runtime/platform";
+} from "@meshrouter/client-runtime/platform";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
@@ -19,20 +19,23 @@ import {
   PrimaryConnectionTarget,
   sshTargetKey,
   Wakeups,
-} from "@t3tools/client-runtime/connection";
-import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
-import { fetchRemoteEnvironmentDescriptor } from "@t3tools/client-runtime/environment";
-import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
-import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
-import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/connection";
+import { bootstrapRemoteBearerSession } from "@meshrouter/client-runtime/authorization";
+import { fetchRemoteEnvironmentDescriptor } from "@meshrouter/client-runtime/environment";
+import {
+  managedRelayAccountChanges,
+  managedRelaySessionAtom,
+} from "@meshrouter/client-runtime/relay";
+import { clearIssueCommentDraftsEnvironment } from "@meshrouter/client-runtime/state/issues";
+import { AuthStandardClientScopes } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -70,7 +73,8 @@ import {
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
-import { translatableDetail } from "@t3tools/client-runtime/errors";
+import { translatableDetail } from "@meshrouter/client-runtime/errors";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 function currentNetworkStatus(): "unknown" | "offline" | "online" {
   if (typeof navigator === "undefined") {
@@ -129,6 +133,22 @@ const networkPathChanges = Stream.callback<"network-changed">((queue) =>
   ).pipe(Effect.asVoid),
 );
 
+const BRIEFLY_HIDDEN_MS = 30_000;
+
+/**
+ * After a short time away the probe is enough: a socket that answers it has delivered every earlier
+ * update, and one that does not is replaced, which subscribes again. Not the phone's
+ * "application-active-probe", which gives a busy computer only seconds before it reconnects.
+ */
+export function tabActiveWakeup(
+  hiddenAt: number | null,
+  now: number,
+): "application-active" | "application-active-brief" {
+  return hiddenAt !== null && now - hiddenAt < BRIEFLY_HIDDEN_MS
+    ? "application-active-brief"
+    : "application-active";
+}
+
 const layerWakeups = Layer.effect(
   Wakeups.ConnectionWakeups,
   Stream.mergeAll(
@@ -144,13 +164,17 @@ const layerWakeups = Layer.effect(
           (unsubscribe) => Effect.sync(() => unsubscribe?.()),
         ).pipe(Effect.asVoid),
       ),
-      Stream.callback<"application-active">((queue) =>
+      Stream.callback<"application-active" | "application-active-brief">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
+            let hiddenAt: number | null = null;
             const listener = () => {
-              if (document.visibilityState === "visible") {
-                Queue.offerUnsafe(queue, "application-active");
+              if (document.visibilityState !== "visible") {
+                hiddenAt ??= Date.now();
+                return;
               }
+              Queue.offerUnsafe(queue, tabActiveWakeup(hiddenAt, Date.now()));
+              hiddenAt = null;
             };
             document.addEventListener("visibilitychange", listener);
             return listener;
@@ -224,7 +248,7 @@ function sshPreparationError(cause: unknown) {
   }
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    ...translatableDetail(msg`Could not prepare the SSH environment: ${{ message }}`),
+    ...translatableDetail(msg`Could not prepare the SSH computer: ${{ message }}`),
   });
 }
 
@@ -322,7 +346,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
   if (pairingToken === null) {
     return yield* new ConnectionBlockedError({
       reason: "authentication",
-      detail: m(msg("The SSH environment did not issue a pairing credential.")),
+      detail: m(msg("The SSH computer did not issue a pairing credential.")),
     });
   }
   const descriptor = yield* Effect.tryPromise({
@@ -333,7 +357,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
     return yield* new ConnectionBlockedError({
       reason: "configuration",
       detail: m(
-        msg`That host reaches ${{ label: descriptor.label }}, a different machine. Add it as its own environment instead.`,
+        msg`That address reaches ${{ label: descriptor.label }}, a different computer. Add it as its own computer instead.`,
       ),
     });
   }
@@ -353,7 +377,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
       return new ConnectionBlockedError({
         reason: "configuration",
         detail: m(
-          msg`${{ label: descriptor.label }} runs MeshRouter ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that server could not accept its pairing. Restart the MeshRouter server on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
+          msg`${{ label: descriptor.label }} runs MeshRouter ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that computer could not accept its pairing. Restart MeshRouter on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
         ),
       });
     },
@@ -392,7 +416,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
         return yield* new ConnectionBlockedError({
           reason: "configuration",
           detail: m(
-            msg`That host reaches ${{ label: descriptor.label }}, a different machine. Add it as its own environment instead.`,
+            msg`That address reaches ${{ label: descriptor.label }}, a different computer. Add it as its own computer instead.`,
           ),
         });
       }
@@ -418,7 +442,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
   },
 );
 
-const ANALYTICS_DEVICE_ID_KEY = "t3code:analytics-device-id";
+const ANALYTICS_DEVICE_ID_KEY = `${OLD_KEY}:analytics-device-id` as const;
 
 // Lives as long as this browser profile's site data. Storage can be blocked, which only drops the id.
 const analyticsDevice = {
@@ -481,7 +505,7 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to MeshRouter Connect to connect this environment.")),
+            detail: m(msg("Sign in to MeshRouter Connect to connect this computer.")),
           });
         }
         const token = yield* session.readClerkToken().pipe(
@@ -516,7 +540,7 @@ const layerCapabilities = Layer.effectContext(
           if (bridge === undefined) {
             return yield* new ConnectionBlockedError({
               reason: "unsupported",
-              detail: m(msg("SSH environments are only available in the desktop app.")),
+              detail: m(msg("SSH computers are only available in the desktop app.")),
             });
           }
           return yield* provisionDesktopSshEnvironment(bridge, target, expectedEnvironmentId, true);
@@ -528,7 +552,7 @@ const layerCapabilities = Layer.effectContext(
         if (bridge === undefined) {
           return yield* new ConnectionBlockedError({
             reason: "unsupported",
-            detail: m(msg("SSH environments are only available in the desktop app.")),
+            detail: m(msg("SSH computers are only available in the desktop app.")),
           });
         }
         return yield* prepareDesktopSshEnvironment(bridge, input);
@@ -546,7 +570,7 @@ const layerCapabilities = Layer.effectContext(
           catch: (cause) =>
             new ConnectionTransientError({
               reason: "remote-unavailable",
-              detail: m(msg`Could not disconnect the SSH environment: ${{ cause: String(cause) }}`),
+              detail: m(msg`Could not disconnect the SSH computer: ${{ cause: String(cause) }}`),
             }),
         });
       }),
@@ -592,7 +616,7 @@ const loadSecondaryConnectionRegistration = Effect.fn(
   ) {
     return yield* new ConnectionTransientError({
       reason: "endpoint-unavailable",
-      detail: m(msg`Desktop-local backend ${{ id: entry.id }} is not ready yet.`),
+      detail: m(msg`The computer ${{ id: entry.id }} is not ready yet.`),
     });
   }
   const httpBaseUrl = entry.httpBaseUrl;

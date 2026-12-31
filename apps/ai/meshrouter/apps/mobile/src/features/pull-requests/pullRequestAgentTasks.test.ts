@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestAgentThreadActions } from "./pullRequestAgentTasks";
-import { IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { IsoDateTime, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 
 describe("PR agent tasks", () => {
   it("lists a new thread, active threads, then settled ones in their own submenu", () => {
@@ -18,15 +18,15 @@ describe("PR agent tasks", () => {
     const settled = { ...thread, settled: true };
     const actions = pullRequestAgentThreadActions([settled, archived], "ask", true);
     expect(actions.map((action) => action.title)).toEqual([
-      "Start a new thread",
+      "Start a new chat",
       "Existing work",
-      "Settled threads",
+      "Settled chats",
     ]);
     expect(actions[2]?.subactions).toMatchObject([
-      { id: `ask:${settled.id}`, subtitle: "Settled thread" },
+      { id: `ask:${settled.id}`, subtitle: "Settled chat" },
     ]);
     expect(pullRequestAgentThreadActions([thread], "ask", false)).toMatchObject([
-      { id: `ask:${thread.id}`, subtitle: "Continue thread" },
+      { id: `ask:${thread.id}`, subtitle: "Continue chat" },
     ]);
     expect(
       pullRequestAgentThreadActions([settled], "feedback", false)[0]?.subactions,
@@ -34,5 +34,15 @@ describe("PR agent tasks", () => {
     expect(pullRequestAgentThreadActions([archived], "feedback", true)[1]).toMatchObject({
       attributes: { disabled: true },
     });
+  });
+
+  it("calls a chat without a title a new chat", () => {
+    const untitled = {
+      id: ThreadId.make("thread-one"),
+      projectId: ProjectId.make("project-one"),
+      title: "New thread",
+      archivedAt: null,
+    };
+    expect(pullRequestAgentThreadActions([untitled], "ask", false)[0]?.title).toBe("New chat");
   });
 });

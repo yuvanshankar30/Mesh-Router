@@ -1,6 +1,10 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+// These register something the whole app relies on, so they run at launch and not when first used
+// (`inlineRequires` in metro.config.js). Import no name from them here: Metro then drops these.
+import "./state/use-selected-thread-requests";
+import "@meshrouter/client-runtime/highlighting-extensions";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -20,17 +24,16 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import * as Function from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL } from "@meshrouter/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@meshrouter/client-runtime/state/peerLinks";
 import { environmentCatalog } from "./connection/catalog";
-import { AccountSheetHost } from "./features/layout/account-presentation";
-import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
+import { setAgentAwarenessRelayTokenProvider } from "./features/agent-awareness/remoteRegistration";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -78,14 +81,18 @@ import {
   takeCachedAndroidNotificationPath,
 } from "./lib/appLinking";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
-import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import {
   gateSessionAtom,
+  removalAtom,
   installGateSession,
+  LAUNCH_WAIT_MS,
+  hasWebsiteComputers,
   readKnownComputers,
   reportGateActivity,
 } from "./gate/session";
-import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
+import { hasDirectComputerAtom, installDirectComputerHooks } from "./gate/directComputers";
+import { installWatchComputers } from "./gate/watchComputers";
+import { SignOutCover } from "./features/connection/SignOutCover";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -157,6 +164,10 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
 
 void hydrateWorkspaceSelections();
 
+// No MeshRouter Connect account can sign in here, so drop what an earlier build with one left
+// registered.
+setAgentAwarenessRelayTokenProvider(null);
+
 const linkingConfig = {
   initialRouteName: "Home",
   screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
@@ -184,7 +195,7 @@ const appLinking = {
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },
-  filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
+  filter: shouldHandleAppLink,
   ...(Platform.OS === "android" && {
     subscribe(listener: (url: string) => void) {
       const subscription = Linking.addEventListener("url", ({ url }) => {
@@ -199,7 +210,6 @@ const appLinking = {
       getInitialURL: () => Linking.getInitialURL(),
       clearInitialURL: () => Linking.clearInitialURL(),
       consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
-      cloudConfigured: hasCloudPublicConfig(),
       isAndroid: Platform.OS === "android",
     })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
@@ -272,8 +282,11 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+// First: the next line asks who is signed in, and another person waits for these.
+installDirectComputerHooks();
 const appServiceDisposers = [
   installGateSession(),
+  installWatchComputers(),
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
@@ -318,15 +331,20 @@ const WELCOME_PRELOAD_MS = 1_500;
 function GateLaunch() {
   const session = useAtomValue(gateSessionAtom, (value) => value.state);
   const [hasComputers] = useState(() => readKnownComputers() !== null);
-  const pending = session === "unknown" && !hasComputers;
+  const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom, (value) => value.isReady);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  // Signed out, Welcome waits to hear whether there is a computer to open without it.
+  const pending =
+    (session === "unknown" && !hasComputers && !hasDirectComputer) ||
+    (session === "signed-out" && !catalogReady);
   const decided = useRef(false);
   const { colorScheme } = useControlTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Choose the first route once, even when the gate's answer outlasts the native splash.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Choose the first route once, even when the gate's answer outlasts the native splash.
   useLayoutEffect(() => {
     if (decided.current || pending) return;
     decided.current = true;
-    if (session !== "signed-out") return;
+    if (session !== "signed-out" || hasDirectComputer) return;
     whenRootNavigationReady(() => {
       // A notification or link already chose its own destination.
       const routes = rootNavigationRef.getRootState()?.routes;
@@ -343,7 +361,7 @@ function GateLaunch() {
         }
       });
     });
-  }, [colorScheme, pending, session]);
+  }, [colorScheme, hasDirectComputer, pending, session]);
 
   return <SplashScreenCoordinator welcomePending={pending} />;
 }
@@ -360,13 +378,13 @@ function SplashScreenCoordinator({
   const welcomeHeld = useLaunchSplashWelcomeHeld();
   const hidden = useRef(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
   useEffect(() => {
     const timer = setTimeout(() => setWaitEnded(true), SPLASH_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
   useEffect(() => {
     const canHide = splashCanHide({
       preferencesReady: isReady,
@@ -393,7 +411,7 @@ function SplashScreenCoordinator({
 function QuickActionsLanguage() {
   const locale = useLocale();
   const publishedLocale = useRef<string | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
   useEffect(() => {
     if (Platform.OS !== "android" || publishedLocale.current === locale) return;
     publishedLocale.current = locale;
@@ -405,26 +423,53 @@ function QuickActionsLanguage() {
 export default function App() {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
-      <CloudAuthProvider>
-        <AppearancePreferencesProvider>
-          <I18nProvider>
-            <AppContent />
-          </I18nProvider>
-        </AppearancePreferencesProvider>
-      </CloudAuthProvider>
+      <AppearancePreferencesProvider>
+        <I18nProvider>
+          <GateContent />
+        </I18nProvider>
+      </AppearancePreferencesProvider>
     </RegistryContext.Provider>
   );
 }
 
-function AppContent() {
+function GateContent() {
+  const session = useAtomValue(gateSessionAtom);
+  const removal = useAtomValue(removalAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  const [waited, setWaited] = useState(false);
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      {removal || (session.state === "unknown" && !waited) ? null : (
+        // Unmount the old navigation stack, sheets and composer state at a session boundary.
+        <AppContent
+          key={session.state === "signed-in" ? session.email : "signed-out"}
+          // A website's chats show only to its person; your own computers need no sign-in.
+          hidePrevious={
+            hasWebsiteComputers()
+              ? session.state !== "signed-in"
+              : session.state === "unknown" && !hasDirectComputer
+          }
+        />
+      )}
+      <SignOutCover />
+    </>
+  );
+}
+
+function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
   useEffect(() => {
     if (Platform.OS !== "android") return;
     void requireNativeModule<{ setNavigationBarStyle(light: boolean): Promise<void> }>(
-      "T3NativeControls",
+      "MeshNativeControls",
     ).setNavigationBarStyle(themeAppearance === "light");
   }, [themeAppearance]);
 
@@ -451,6 +496,7 @@ function AppContent() {
               <NativeLayoutMetricsProvider>
                 <Navigation
                   ref={attachRootNavigation}
+                  initialState={hidePrevious ? { routes: [{ name: "Welcome" }] } : undefined}
                   linking={appLinking}
                   onReady={handleNavigationReady}
                   theme={navigationTheme}
@@ -458,12 +504,10 @@ function AppContent() {
                 />
                 <Dialog.Host />
                 <ThreadArrangementHost />
-                <AccountSheetHost />
                 <ProjectChipIconRasterizer />
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            <WelcomeAfterSignOut />
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

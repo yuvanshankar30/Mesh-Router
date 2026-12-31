@@ -1,9 +1,9 @@
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/models";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
 import {
   isThreadWorking as isSidebarThreadWorking,
   sortInboxThreadsByReturn,
-} from "@t3tools/client-runtime/state/thread-inbox";
+} from "@meshrouter/client-runtime/state/thread-inbox";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -11,7 +11,7 @@ import {
   hasUnseenCompletion,
   resolveThreadListStatus,
   shouldRecedeThreadListRow,
-} from "@t3tools/client-runtime/state/thread-status";
+} from "@meshrouter/client-runtime/state/thread-status";
 import {
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
@@ -19,8 +19,10 @@ import {
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
+  resolveNextThreadNeedingYou,
   resolveThreadStatusPill,
   resolveSidebarDropTarget,
+  selectThreadsNeedingYou,
   sidebarMarkerId,
   planSidebarGroupMove,
   planSidebarThreadDrop,
@@ -35,18 +37,18 @@ import {
   groupSidebarThreadsByProject,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
-import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@meshrouter/client-runtime/environment";
 import {
   activeThreadSortKey,
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
-} from "@t3tools/client-runtime/state/thread-sort";
+} from "@meshrouter/client-runtime/state/thread-sort";
 import {
   adjacentGroupMembers,
   placePinnedGroups,
-} from "@t3tools/client-runtime/state/thread-groups";
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/client-runtime/state/thread-groups";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
@@ -105,7 +107,7 @@ function makeLatestRun(overrides?: {
 }
 
 describe("withoutRemovedCheckout", () => {
-  const worktree = { branch: "t3/task", worktreePath: "/worktrees/task" };
+  const worktree = { branch: "meshrouter/task", worktreePath: "/worktrees/task" };
   const removed = { branch: null, worktreePath: null };
 
   it.each([
@@ -144,13 +146,40 @@ describe("resolveThreadStatusPill", () => {
     (connectionPhase, status, label) => {
       const thread = { ...baseThread, connectionPhase };
       expect(resolveThreadListStatus(thread)).toBe(status);
-      expect(resolveThreadStatusPill({ thread })).toMatchObject({
-        label,
-        pulse: status === "working",
-      });
+      expect(resolveThreadStatusPill({ thread })).toMatchObject({ label, pulse: false });
       expect(thread.runtime.status).toBe("running");
     },
   );
+
+  it("shows work in the foreground colour, without pulsing", () => {
+    const working = { dotClass: "bg-foreground", colorClass: "text-foreground", pulse: false };
+    expect(resolveThreadStatusPill({ thread: baseThread })).toMatchObject(working);
+    const starting = { ...baseThread.runtime, status: "starting" as const };
+    expect(resolveThreadStatusPill({ thread: { ...baseThread, runtime: starting } })).toMatchObject(
+      { label: "Connecting", ...working },
+    );
+  });
+
+  it("shows everything that waits for a person in one amber", () => {
+    const approval = resolveThreadStatusPill({
+      thread: { ...baseThread, hasPendingApprovals: true },
+    })!;
+    expect(approval.dotClass).toContain("amber");
+    const amber = { dotClass: approval.dotClass, colorClass: approval.colorClass };
+    expect(
+      resolveThreadStatusPill({ thread: { ...baseThread, hasPendingUserInput: true } }),
+    ).toMatchObject({ label: "Awaiting Input", ...amber });
+    expect(
+      resolveThreadStatusPill({
+        thread: {
+          ...baseThread,
+          hasActionableProposedPlan: true,
+          latestRun: makeLatestRun(),
+          runtime: { ...baseThread.runtime, status: "completed", activeRunId: null },
+        },
+      }),
+    ).toMatchObject({ label: "Plan Ready", ...amber });
+  });
 
   it("keeps cached requests and terminal outcomes when the connection is lost", () => {
     const thread = { ...baseThread, connectionPhase: "reconnecting" as const };
@@ -960,8 +989,8 @@ describe("resolveSidebarRouteReveal", () => {
 describe("groupSidebarThreadsByProject", () => {
   it("puts each thread in its project's folder and drops empty projects unless kept", () => {
     const remoteEnvironmentId = EnvironmentId.make("environment-remote");
-    const t3code = ProjectId.make("t3code");
-    const t3codeRemote = ProjectId.make("t3code-remote");
+    const meshrouter = ProjectId.make("meshrouter");
+    const meshrouterRemote = ProjectId.make("meshrouter-remote");
     const fleet = ProjectId.make("fleet");
     const thread = (id: string, environmentId: EnvironmentId, projectId: ProjectId) => ({
       id,
@@ -970,10 +999,10 @@ describe("groupSidebarThreadsByProject", () => {
     });
     const groups = [
       {
-        projectKey: "t3code",
+        projectKey: "meshrouter",
         memberProjectRefs: [
-          { environmentId: localEnvironmentId, projectId: t3code },
-          { environmentId: remoteEnvironmentId, projectId: t3codeRemote },
+          { environmentId: localEnvironmentId, projectId: meshrouter },
+          { environmentId: remoteEnvironmentId, projectId: meshrouterRemote },
         ],
       },
       {
@@ -989,9 +1018,9 @@ describe("groupSidebarThreadsByProject", () => {
     ];
 
     const threads = [
-      thread("a", localEnvironmentId, t3code),
+      thread("a", localEnvironmentId, meshrouter),
       thread("orphan", localEnvironmentId, ProjectId.make("deleted")),
-      thread("b", remoteEnvironmentId, t3codeRemote),
+      thread("b", remoteEnvironmentId, meshrouterRemote),
     ];
     const summarize = (keepEmpty: (group: (typeof groups)[number]) => boolean) =>
       groupSidebarThreadsByProject(groups, threads, keepEmpty).map((folder) => ({
@@ -1000,14 +1029,14 @@ describe("groupSidebarThreadsByProject", () => {
       }));
 
     expect(summarize(() => true)).toEqual([
-      { projectKey: "t3code", threads: ["a", "b"] },
+      { projectKey: "meshrouter", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
       { projectKey: "notes", threads: [] },
     ]);
-    expect(summarize(() => false)).toEqual([{ projectKey: "t3code", threads: ["a", "b"] }]);
+    expect(summarize(() => false)).toEqual([{ projectKey: "meshrouter", threads: ["a", "b"] }]);
     // A pinned project keeps its empty folder while other empty projects drop out.
     expect(summarize((group) => group.projectKey === "fleet")).toEqual([
-      { projectKey: "t3code", threads: ["a", "b"] },
+      { projectKey: "meshrouter", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
   });
@@ -1096,5 +1125,110 @@ describe("applySidebarThreadDrop", () => {
         (thread) => thread.id,
       ),
     ).toEqual(["b1", "a2"]);
+  });
+});
+
+describe("selectThreadsNeedingYou", () => {
+  const ready = makeThread({ id: ThreadId.make("ready") });
+  const approval = makeThread({
+    id: ThreadId.make("approval"),
+    hasPendingApprovals: true,
+  });
+  const input = makeThread({
+    id: ThreadId.make("input"),
+    hasPendingUserInput: true,
+  });
+  const action = makeThread({
+    id: ThreadId.make("action"),
+    hasPendingUserInput: true,
+    pendingBackgroundTasks: [
+      {
+        taskId: "task-1",
+        description: "Watching pull request #7",
+        kind: "monitor",
+        awaited: true,
+        needsUserAction: true,
+      },
+    ],
+  });
+  const request = makeThread({
+    id: ThreadId.make("request"),
+    pendingGuestMessageCount: 1,
+  });
+  const pinnedApproval = makeThread({
+    id: ThreadId.make("pinned-approval"),
+    hasPendingApprovals: true,
+  });
+  const running = makeThread({
+    id: ThreadId.make("running"),
+    runtime: {
+      status: "running",
+      activeRunId: RunId.make("run-1"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: null,
+      lastError: null,
+      updatedAt: "2026-03-09T10:00:00.000Z",
+    },
+  });
+
+  it("keeps pinned then active threads wanting approval, input, action or a guest", () => {
+    expect(
+      selectThreadsNeedingYou({
+        pinnedThreads: [pinnedApproval, ready],
+        activeThreads: [approval, input, action, request, ready, running],
+      }).map((thread) => thread.id),
+    ).toEqual([
+      ThreadId.make("pinned-approval"),
+      ThreadId.make("approval"),
+      ThreadId.make("input"),
+      ThreadId.make("action"),
+      ThreadId.make("request"),
+    ]);
+  });
+
+  it("is empty when no thread needs the user", () => {
+    expect(selectThreadsNeedingYou({ pinnedThreads: [ready], activeThreads: [running] })).toEqual(
+      [],
+    );
+  });
+});
+
+describe("resolveNextThreadNeedingYou", () => {
+  const first = makeThread({
+    environmentId: EnvironmentId.make("env-a"),
+    id: ThreadId.make("first"),
+  });
+  const second = makeThread({
+    environmentId: EnvironmentId.make("env-b"),
+    id: ThreadId.make("second"),
+  });
+  const third = makeThread({ id: ThreadId.make("third") });
+  const threads = [first, second, third];
+
+  it("picks the next thread after the open one and wraps around", () => {
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:first" })?.id).toBe(
+      ThreadId.make("second"),
+    );
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-b:second" })?.id).toBe(
+      ThreadId.make("third"),
+    );
+    expect(
+      resolveNextThreadNeedingYou({ threads, currentThreadKey: "environment-local:third" })?.id,
+    ).toBe(ThreadId.make("first"));
+  });
+
+  it("starts at the first needing thread when the open thread is not among them", () => {
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:other" })?.id).toBe(
+      ThreadId.make("first"),
+    );
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: null })?.id).toBe(
+      ThreadId.make("first"),
+    );
+  });
+
+  it("returns null when no thread needs the user", () => {
+    expect(
+      resolveNextThreadNeedingYou({ threads: [], currentThreadKey: "env-a:first" }),
+    ).toBeNull();
   });
 });

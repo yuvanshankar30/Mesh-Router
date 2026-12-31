@@ -1,14 +1,15 @@
-import type { PullRequestAgentTask } from "@t3tools/client-runtime/pull-request-agent-tasks";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import type { PullRequestAgentTask } from "@meshrouter/client-runtime/pull-request-agent-tasks";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
 import type {
   PullRequestDetail,
   PullRequestLinkedThreadsResult,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 
 export function pullRequestAgentThreadActions(
   threads: PullRequestLinkedThreadsResult["threads"],
@@ -21,12 +22,12 @@ export function pullRequestAgentThreadActions(
   for (const thread of threads) {
     const action = {
       id: `${task}:${thread.id}`,
-      title: thread.title,
+      title: shownThreadTitle(thread.title, resolve),
       subtitle: thread.archivedAt
-        ? resolve(msg("Archived thread"))
+        ? resolve(msg("Archived chat"))
         : thread.settled
-          ? resolve(msg("Settled thread"))
-          : resolve(msg("Continue thread")),
+          ? resolve(msg("Settled chat"))
+          : resolve(msg("Continue chat")),
       image: "bubble.left.and.bubble.right",
       attributes: { disabled: task !== "ask" && Boolean(thread.archivedAt) },
     };
@@ -34,11 +35,11 @@ export function pullRequestAgentThreadActions(
   }
   return [
     ...(canAsk
-      ? [{ id: `${task}:new`, title: resolve(msg("Start a new thread")), image: "plus" }]
+      ? [{ id: `${task}:new`, title: resolve(msg("Start a new chat")), image: "plus" }]
       : []),
     ...active,
     ...(settled.length
-      ? [{ id: `${task}:settled`, title: resolve(msg("Settled threads")), subactions: settled }]
+      ? [{ id: `${task}:settled`, title: resolve(msg("Settled chats")), subactions: settled }]
       : []),
   ];
 }

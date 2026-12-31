@@ -1,19 +1,32 @@
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
 import type {
   ProviderAuthInteraction,
   ProviderAuthState,
   ProviderInstallState,
-} from "@t3tools/contracts/providerSetup";
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/providerSetup";
+import { isProviderAvailable, type ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 
 import {
   readCodexSetupMode,
   withProviderEnabled,
-} from "@t3tools/client-runtime/provider-instance-settings";
+} from "@meshrouter/client-runtime/provider-instance-settings";
+import { isProviderCheckPending } from "@meshrouter/client-runtime/state/provider-instance-display";
 import { isBrokenVersion, welcomeAgentState } from "./welcomePage.logic";
 
 type ComputerSettings = Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
+
+/**
+ * What the Welcome page can do for a provider the server can set up: install a CLI that was never
+ * installed, or sign in a signed-out one. Null for every other state, which keeps its usual banner.
+ */
+export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | null {
+  if (isProviderCheckPending(status)) return null;
+  if (!status.installed) return status.setup?.canInstall === true ? "install" : null;
+  return status.auth.status === "unauthenticated" && status.setup?.canAuthenticate === true
+    ? "signIn"
+    : null;
+}
 
 const INSTALL_RUNNING = new Set<ProviderInstallState["phase"]>([
   "downloading",

@@ -1,8 +1,6 @@
-// Azure Trusted Signing from a non-Windows host, for electron-builder's
-// `win.signtoolOptions.sign` hook and the CLI archive. jsign reads AZURE_TENANT_ID,
+// Azure Trusted Signing from a non-Windows host, for the CLI archive. jsign reads AZURE_TENANT_ID,
 // AZURE_CLIENT_ID and AZURE_CLIENT_SECRET itself when no --storepass is given.
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -19,8 +17,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 const TRANSIENT_JSIGN_ERROR =
   /\bInternalError - |HTTP Error (?:429|5\d\d)\b|java\.net\.(?:SocketTimeoutException|ConnectException)\b|Connection reset\b/;
 const JSIGN_RETRIES = 3;
-// The x64 and arm64 jobs sign at the same time, so Azure sees twice this many.
-const JSIGN_PROCESSES = 4;
 const STDERR_TAIL_CHARS = 64 * 1024;
 
 export class JsignFailedError extends Schema.TaggedError<JsignFailedError>()("JsignFailedError", {
@@ -59,7 +55,7 @@ const runJsign = Effect.fn("runJsign")(function* (jsign: string, args: ReadonlyA
 /** Signs every file with one jsign process, so they share its startup and Azure login. */
 export const signWithJsign = Effect.fn("signWithJsign")(function* (files: ReadonlyArray<string>) {
   const { jsign, endpoint, account, profile } = yield* Config.all({
-    jsign: Config.String("T3CODE_JSIGN").pipe(Config.withDefault("jsign")),
+    jsign: Config.String("MESHROUTER_JSIGN").pipe(Config.withDefault("jsign")),
     endpoint: Config.String("AZURE_TRUSTED_SIGNING_ENDPOINT"),
     account: Config.String("AZURE_TRUSTED_SIGNING_ACCOUNT_NAME"),
     profile: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME"),
@@ -128,32 +124,3 @@ export const signWithJsign = Effect.fn("signWithJsign")(function* (files: Readon
     }),
   );
 });
-
-const run = (effect: ReturnType<typeof signWithJsign>) =>
-  effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
-
-const unsignedAppFiles: Array<string> = [];
-
-/**
- * electron-builder's `sign` hook. It is called for one file at a time, so files of the
- * unpacked app only queue here; `afterSign` signs them together before anything packs the app.
- */
-export async function sign(configuration: { readonly path: string }): Promise<void> {
-  if (/\/win(?:-\w+)?-unpacked\//.test(configuration.path)) {
-    unsignedAppFiles.push(configuration.path);
-    return;
-  }
-  // The installer is signed last, so this catches a build that skipped `afterSign`.
-  if (unsignedAppFiles.length > 0) {
-    throw new Error(`afterSign never signed ${unsignedAppFiles.join(", ")}.`);
-  }
-  await run(signWithJsign([configuration.path]));
-}
-
-export async function afterSign(): Promise<void> {
-  const files = unsignedAppFiles.splice(0);
-  const batches = Array.from({ length: Math.min(JSIGN_PROCESSES, files.length) }, (_, index) =>
-    files.filter((_, position) => position % JSIGN_PROCESSES === index),
-  );
-  await run(Effect.forEach(batches, signWithJsign, { concurrency: "unbounded", discard: true }));
-}

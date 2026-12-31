@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { beforeEach, vi } from "vite-plus/test";
@@ -26,7 +27,7 @@ import "../lib/uuid";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import * as MobileStorage from "./mobile-storage";
 
-const deviceIdKey = "t3code.agent-awareness.device-id";
+const deviceIdKey = `${OLD_KEY}.agent-awareness.device-id` as const;
 const makeStorage = MobileStorage.make().pipe(Effect.provide(MobileSecureStorage.layer));
 
 beforeEach(() => {

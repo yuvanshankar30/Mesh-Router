@@ -133,6 +133,75 @@ nonisolated enum DictationAudio {
         }
     }
 
+    /// The same m4a without the room iOS leaves free in it, over 20 KB, which is most of a short dictation's
+    /// upload. The sound is not touched. Anything it doesn't fully know comes back as it is.
+    static func compact(_ m4a: Data) -> Data {
+        let file = [UInt8](m4a)
+        guard let top = atoms(file, in: 0..<file.count), top.contains(where: { $0.type == "ftyp" }),
+              !top.contains(where: { $0.type == "moof" })
+        else { return m4a }
+        let free = top.filter { $0.type == "free" }.map(\.all)
+        guard !free.isEmpty else { return m4a }
+        // The index names each block of sound by its place in the file, so those after the room move up.
+        var tables = top.filter { $0.type == "moov" }
+        for type in ["trak", "mdia", "minf", "stbl"] {
+            tables = tables.flatMap { atoms(file, in: $0.body) ?? [] }.filter { $0.type == type }
+        }
+        let places = tables.flatMap { atoms(file, in: $0.body) ?? [] }.filter { $0.type == "stco" || $0.type == "co64" }
+        guard !places.isEmpty else { return m4a }
+        var result = file
+        for table in places {
+            let width = table.type == "stco" ? 4 : 8
+            let body = table.body
+            guard body.count >= 8 else { return m4a }
+            let count = number(file, body.lowerBound + 4, 4)
+            guard count == UInt64((body.count - 8) / width) else { return m4a }
+            for start in stride(from: body.lowerBound + 8, to: body.lowerBound + 8 + Int(count) * width, by: width) {
+                let place = number(file, start, width)
+                let gone = free.reduce(UInt64(0)) { UInt64($1.upperBound) <= place ? $0 + UInt64($1.count) : $0 }
+                guard place >= gone else { return m4a }
+                for index in 0..<width {
+                    result[start + index] = UInt8(truncatingIfNeeded: (place - gone) >> (8 * (width - 1 - index)))
+                }
+            }
+        }
+        for range in free.reversed() { result.removeSubrange(range) }
+        return Data(result)
+    }
+
+    /// One box of an m4a file.
+    private struct Atom {
+        var type: String
+        var all: Range<Int>
+        var body: Range<Int>
+    }
+
+    /// Null unless the atoms fill `range` exactly. Sizes are read as 64 bits: a Watch's `Int` is 32.
+    private static func atoms(_ file: [UInt8], in range: Range<Int>) -> [Atom]? {
+        var found: [Atom] = []
+        var start = range.lowerBound
+        while start < range.upperBound {
+            guard range.upperBound - start >= 8 else { return nil }
+            var size = number(file, start, 4)
+            var header = 8
+            if size == 1 {
+                guard range.upperBound - start >= 16 else { return nil }
+                size = number(file, start + 8, 8)
+                header = 16
+            }
+            guard size >= UInt64(header), size <= UInt64(range.upperBound - start) else { return nil }
+            let end = start + Int(size)
+            let type = String(decoding: file[(start + 4)..<(start + 8)], as: UTF8.self)
+            found.append(Atom(type: type, all: start..<end, body: (start + header)..<end))
+            start = end
+        }
+        return found
+    }
+
+    private static func number(_ file: [UInt8], _ start: Int, _ width: Int) -> UInt64 {
+        file[start..<(start + width)].reduce(0) { $0 << 8 | UInt64($1) }
+    }
+
     /// Seconds of an m4a file, guessed from its size at 32 kbps when it can't be opened.
     static func length(of m4a: URL, bytes: Int) -> Double {
         guard let file = try? AVAudioFile(forReading: m4a) else { return Double(bytes) / 4_000 }

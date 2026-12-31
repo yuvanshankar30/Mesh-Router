@@ -4,9 +4,9 @@ import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+} from "@meshrouter/contracts/providerInstance";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

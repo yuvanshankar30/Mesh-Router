@@ -1,14 +1,15 @@
+import { OLD_CONTEXT_LINK, OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
-} from "@t3tools/contracts/composerContext";
-import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+} from "@meshrouter/contracts/composerContext";
+import { encodeComposerContextFragment } from "@meshrouter/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 
 const mocks = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -48,7 +49,7 @@ vi.mock("../state/use-composer-drafts", () => ({
   waitForComposerDraftsLoaded: async () => {},
   findLocalComposerClipboardAttachment: mocks.local,
 }));
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   executeAtomQuery: mocks.execute,
   squashAtomCommandFailure: () => new Error("offline"),
 }));
@@ -92,7 +93,7 @@ const terminal = {
   text: "Build failed",
 };
 const clipboard = {
-  text: "![Checkout](t3-context://v1/image/image-source) [Build](t3-context://v1/terminal/terminal-source)",
+  text: `![Checkout](${OLD_CONTEXT_LINK}://v1/image/image-source) [Build](${OLD_CONTEXT_LINK}://v1/terminal/terminal-source)`,
   fragment: encodeComposerContextFragment({
     version: 1,
     source: { environmentId: EnvironmentId.make("source") },
@@ -255,7 +256,7 @@ describe("mobile context clipboard imports", () => {
   it("pastes a thread link as a chip only where the destination's agent reads its machine", async () => {
     const text = [
       "https://meshrouter.example.com/threads/destination/local-thread",
-      "<t3-thread://v2/source/foreign-thread>",
+      `<${OLD_THREAD_LINK}://v2/source/foreign-thread>`,
     ].join(" ");
     const result = await importComposerContextClipboard(
       { text, fragment: "", html: "" },
@@ -271,7 +272,7 @@ describe("mobile context clipboard imports", () => {
       threadId: "local-thread",
     });
     expect(result!.text).toBe(
-      `[Thread](t3-context://v1/thread/${record!.contextId}) <t3-thread://v2/source/foreign-thread>`,
+      `[Thread](${OLD_CONTEXT_LINK}://v1/thread/${record!.contextId}) <${OLD_THREAD_LINK}://v2/source/foreign-thread>`,
     );
     expect(
       await importComposerContextClipboard(

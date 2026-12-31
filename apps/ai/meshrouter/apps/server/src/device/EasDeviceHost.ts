@@ -12,8 +12,8 @@ import {
   type DeviceHostSummary,
   type DevicePlatform,
   type EasDeviceHostConfig,
-} from "@t3tools/contracts/device";
-import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/device";
+import type { SettingsSecretValue } from "@meshrouter/contracts/settingsSecretValue";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -32,11 +32,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 
 import * as ServerConfig from "../config.ts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
 import * as DeviceHost from "./DeviceHost.ts";
@@ -512,7 +512,7 @@ export const make = Effect.fn("EasDeviceHost.make")(function* (config: EasDevice
             );
           if (!appId) {
             return yield* unavailable(
-              "No Expo project to run the session under. Choose one for this host in Settings, or open the device from a thread whose project names extra.eas.projectId in app.json or its app config.",
+              "No Expo project to run the session under. Set appId for this host under easDeviceHosts in settings.json, or open the device from a thread whose project names extra.eas.projectId in app.json or its app config.",
             );
           }
           const entry = { name, appId, recordedAt: yield* Clock.currentTimeMillis };

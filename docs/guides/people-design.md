@@ -1,21 +1,37 @@
 # Design: more than one person on a hosted copy
 
-**Status: a proposal for [issue #9](https://github.com/yuvanshankar30/Mesh-Router/issues/9). Nothing here is built.**
-The owner first answers [issue #36](https://github.com/yuvanshankar30/Mesh-Router/issues/36), then this page is approved,
-then it is built. It is written for the answers recommended below. [What each answer changes](#what-each-answer-to-36-changes)
-covers the others.
+**Status: built for [issue #9](https://github.com/yuvanshankar30/Mesh-Router/issues/9), with every recommended answer.**
+The gate's part is built, with tests 1 to 8: people and owners, the checks below, and the saved chat list in the gate.
+The apps' part is built too, with test 9. **Left:** test 10 by hand on the test copy. Until test 10 has passed, add
+nobody. [What each answer changes](#what-each-answer-to-36-changes) covers the answers that were not chosen.
+
+This is not the owner's decision for their own site. The four questions in the
+[decision](../decisions/who-can-use-it.md) are still open there, and the recommendation is still one person per
+install. The code supports both that setup and the one described here.
+
+One thing differs from the first proposal: an older settings file with only `allowedEmails` stays valid.
+See [People and computers](#people-and-computers).
 
 Goal: each person has their own account, computers and chats, nobody can reach another person's, and removing
 someone ends their access. "The host" is whoever runs the copy and owns its Cloudflare account.
 
-## Needed from you
+## Still open for the owner's own site
 
-- **The owner:** the four answers in #36. This page recommends: invited people, each with their own computers and their own
-  AI accounts, and the host pays for hosting and voice.
-- **The owner:** approve this page, and say yes or no to three choices:
-  1. [No invite links](#people-and-computers): the host adds each person by hand.
-  2. [The saved chat list moves](#what-is-stored) from Firestore into the gate.
-  3. People are told before they join that the host could use their computer.
+The four questions are:
+
+1. Who may use it?
+2. Own or shared computers?
+3. Own or shared AI accounts?
+4. Who pays?
+
+## What this design is built for
+
+- The four answers in [#36](https://github.com/yuvanshankar30/Mesh-Router/issues/36): invited people, each with their own
+  computers and their own AI accounts, and the host pays for hosting and voice. These are the answers this design
+  supports, not the owner's choice for their own site.
+- [No invite links](#people-and-computers): the host adds each person by hand.
+- [The saved chat list moves](#what-is-stored) from Firestore into the gate.
+- People are told before they join that the host could use their computer.
 
 ## The rule everything rests on
 
@@ -43,9 +59,11 @@ The settings file from issue #10 (`apps/ai/settings.json`, never committed) stay
 ```
 
 The settings check refuses a computer with no owner or an unknown one, and an email listed twice. A refused file
-can't be deployed, and a gate that finds one lets nobody in. An older file must be changed by hand: the check never
-guesses an owner. There is no admin role in the app, so there is no admin page to attack.
-A computer id is never given to another owner: the new owner's computer gets a new id.
+can't be deployed, and a gate that finds one lets nobody in. An older file with only `allowedEmails` means what it
+always did: one person (id `owner`) with all those emails, who owns every computer. Its computers name no owner, and a
+file with both lists is refused. There is no admin role in the app, so there is no admin page to attack.
+A computer id is never given to another owner: the new owner's computer gets a new id. A person's id is never given to
+someone else either. An email may move to another person: the gate notes whose each one was, and ends what it had signed in.
 
 **Inviting.** No invite links. A computer needs a private link that is fixed at deploy, so the host has to act anyway:
 
@@ -77,19 +95,19 @@ and with it the person who was removed.
 |---|---|---|
 | Settings file and Worker | Person ids, emails, computer names | Deleted by the host |
 | Worker secrets | One token per computer, the voice key | Their computers' tokens deleted |
-| Gate storage: sign-ins | Hashed sessions and one-time codes, with email and times | Deleted the first time the gate starts with the new settings |
+| Gate storage: sign-ins | Hashed sessions and one-time codes, with email and times, and whose each email is | Deleted the first time the gate starts with the new settings |
 | Gate storage: request counts | Counts per minute, some under the visitor's IP address | Nothing to do: a count over a minute old is deleted the next time the gate counts a request |
-| Saved chat list (now in Firestore) | Chat id, title, a summary (the title's first line, up to 280 characters), status, AI service, account name, computer, times | Their rows deleted |
+| Gate storage: saved chat list (before, in Firestore) | Chat id, title, a summary (the title's first line, up to 280 characters), status, AI service, account name, computer, times | Their rows deleted |
 | Google sign-in (Firebase) | Their account in the Firebase project | Deleted by the host |
 | Their computer | Chats, files, AI sign-ins | Stays with them, unless the [machine is shared](#sharing-a-machine) |
 | Their browser, phone and watch | Copies of chats and drafts | Cleared at sign-out, and before another person's data is shown |
 
 The gate stores no messages, files or recordings. Voice recordings pass through it to Groq.
 
-**The saved chat list has to move.** The browser keeps it in Firestore directly, guarded by Firestore's own rules, which
-are not in this repo. It was made for one owner: its rows name no person, and it knows only two fixed computer names.
-Proposal: keep it in the gate's storage behind `/gate/saved`, each row with its person and computer, with the same
-check as everything else. The other way is one Firestore folder per account plus new rules. That is a second place to
+**The saved chat list had to move.** The browser kept it in Firestore directly, guarded by Firestore's own rules, which
+are not in this repo. It was made for one owner: its rows name no person, and it knew only two fixed computer names.
+Now it is in the gate's storage behind `/gate/saved`, each row with its person and computer, with the same
+check as everything else. The other way was one Firestore folder per account plus new rules. That is a second place to
 get right, and a person with two emails would get two lists.
 
 ## Where ownership is checked
@@ -119,7 +137,7 @@ contacted. The email comes from the session, never from the request.
 Chats and files need no check of their own: an id or a signed file link only works on the server that made it, and
 the check above decides who reaches that server.
 
-**Doors beside the gate.** T3 Connect, guest links, paired devices and linked computers are set up by an owner on
+**Doors beside the gate.** MeshRouter Connect, guest links, paired devices and linked computers are set up by an owner on
 their own computer. The gate blocks their web addresses, but a signed-in person can still create some of them through
 the app, if the computer's token allows it. Removing someone from the gate doesn't end them.
 Copying AI accounts between computers, jobs across two computers (#27) and phone alerts (#38) must stay between
@@ -146,6 +164,10 @@ out. The table below the list names that rule.
    A's titles, drafts or computers appear.
 10. By hand on the test copy (#12), with two real Google accounts and two test computers: tests 1, 2 and 7. This is
     the only proof that a real deploy closes live connections, and how fast.
+
+`node apps/ai/gate/scripts/two-people.mjs` runs tests 1, 2 and 7 on this computer, with a local gate and two local
+servers. With `--site URL` it runs them on the test copy, for test 10; the top of the script says how. A deploy
+restarts the gate, so it closes every live connection, B's too: B's must open again without a sign-in.
 
 | Test | Fails when this is taken out |
 |---|---|
@@ -178,12 +200,12 @@ out. The table below the list names that rule.
 ### Sharing a machine
 
 This is only for the answer "Share the owner's, an account per person". The machine stays with the owner when someone leaves,
-and their server there starts again by itself. T3 Connect, paired devices, linked computers, guest links and
+and their server there starts again by itself. MeshRouter Connect, paired devices, linked computers, guest links and
 scheduled tasks set up on it would keep working. So after the steps under "Removing", the owner also does this on the machine:
 
 1. Stops that person's server and tunnel, and removes them so that they don't start again.
 2. Closes their account on the machine, so that no password, key or running program of theirs still works.
-3. Unlinks that server from T3 Connect. Its sessions, paired devices, linked computers, guest links and scheduled tasks
+3. Unlinks that server from MeshRouter Connect. Its sessions, paired devices, linked computers, guest links and scheduled tasks
    stop with it, but they are saved in its data. If that data is kept, they must be ended before the server is ever
    started again.
 
@@ -199,9 +221,12 @@ these ways in still work.
 
 ## Order of work, once approved
 
-1. People, owners and the check in the gate, with tests 1 to 8 except the saved list.
-2. The saved chat list moves behind the gate, with its tests. The owner deletes the old Firestore list.
-3. The web, phone, Mac and watch apps: switching person, and "sign out everywhere" says it means you, not both accounts. Test 9.
-4. Steps for adding and removing someone in the gate's README. Test 10.
+1. **Built:** people, owners and the check in the gate, with tests 1 to 8 except the saved list
+   (`apps/ai/gate/test/people.test.ts` and `settings.test.ts`).
+2. **Built:** the saved chat list behind `/gate/saved`, which the web and Mac apps now use. Left: the owner deletes the
+   old Firestore list.
+3. **Built:** the web, phone, Mac and watch apps clear one person's chats and drafts before they show the next
+   person's. Test 9.
+4. **Built:** steps for [adding and removing someone](../../apps/ai/gate/README.md#people) in the gate's README. Left: test 10, by hand.
 
-Nobody new is added before the security review (#15) is done and test 10 has passed.
+Nobody new is added before test 10 has passed. The security review (#15) is [recorded](../security-review.md).

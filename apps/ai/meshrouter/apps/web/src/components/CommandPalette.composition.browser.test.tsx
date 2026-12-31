@@ -1,17 +1,19 @@
+import { OLD_THEME_ROSE } from "@meshrouter/contracts/legacyNames";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@meshrouter/shared/keybindings";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
 import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";
+import { openFolder } from "../lib/openFolder";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
@@ -53,7 +55,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.projects = [];
   scopes.remoteProviders = [];
   scopes.remoteSettings = {};
-  scopes.browse.mockClear();
+  scopes.browse.mockReset().mockResolvedValue({ _tag: "Success", value: { entries: [] } });
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
@@ -81,7 +83,7 @@ vi.mock("./ProjectFavicon", async (original) => ({
 }));
 vi.mock("../hooks/useTheme", () => ({
   useRenderedAppearance: () => "light",
-  useTheme: () => ({ theme: "t3-chat", resolvedTheme: "light", appearanceMode: "light" }),
+  useTheme: () => ({ theme: OLD_THEME_ROSE, resolvedTheme: "light", appearanceMode: "light" }),
 }));
 vi.mock("../hooks/useCustomThemes", () => ({ useCustomThemes: () => [] }));
 vi.mock("../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));
@@ -266,6 +268,61 @@ it("rejects a picked POSIX folder whose name ends in a space instead of adding i
   );
   expect(scopes.addProject).not.toHaveBeenCalled();
   expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
+it("opens the folder picked on this Mac as a project", async () => {
+  setup();
+  const postMessage = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce(null);
+  using _webkit = stubGlobal("webkit", {
+    messageHandlers: { meshrouterPickFolder: { postMessage } },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
+
+  postMessage.mockResolvedValueOnce("/workspace/picked");
+  await act(() => openFolder());
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+  expect(scopes.addProject).toHaveBeenCalledTimes(1);
+  expect(scopes.addProject.mock.calls[0]?.[0]).toMatchObject({
+    environmentId,
+    input: { workspaceRoot: "/workspace/picked" },
+  });
+});
+
+it("shows only that the picked folder is opening until the server has made the project", async () => {
+  setup();
+  const reply = Promise.withResolvers<{ _tag: "Success"; value: { id: ProjectId } }>();
+  scopes.addProject.mockReturnValue(reply.promise);
+  using _webkit = stubGlobal("webkit", {
+    messageHandlers: { meshrouterPickFolder: { postMessage: async () => "/workspace/picked" } },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await vi.waitFor(() => expect(scopes.addProject).toHaveBeenCalledTimes(1));
+  await expect.element(page.getByText("Opening…")).toBeVisible();
+  expect(document.body.textContent).toContain("picked");
+  expect(document.body.textContent).not.toContain("Git URL");
+  await act(async () => reply.resolve({ _tag: "Success", value: { id: ProjectId.make("made") } }));
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+});
+
+it("starts on the folder list where there is one computer and no folder window", async () => {
+  setup();
+  scopes.browse.mockReturnValue(new Promise(() => {}));
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await expect.element(page.getByRole("combobox")).toHaveValue("/workspace/");
+  expect(document.body.textContent).not.toContain("Git URL");
+});
+
+it("asks which computer, then lists its folders, where this device has no folder window", async () => {
+  setup();
+  scopes.hasRemote = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await page.getByText("Build machine", { exact: true }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/remote/");
 });
 
 it.each([

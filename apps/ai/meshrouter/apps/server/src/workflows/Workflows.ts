@@ -7,7 +7,7 @@ import {
   type WorkflowRunsUpdate,
   WorkflowQuestion,
   applyWorkflowRunsUpdate,
-} from "@t3tools/contracts/workflow";
+} from "@meshrouter/contracts/workflow";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -212,7 +212,7 @@ export class Workflows extends Context.Service<
      */
     readonly sweep: Effect.Effect<void>;
   }
->()("t3/workflows/Workflows") {}
+>()("meshrouter/workflows/Workflows") {}
 
 const refuse = Effect.fn("Workflows.disabled")(function* () {
   return yield* new WorkflowInputError({

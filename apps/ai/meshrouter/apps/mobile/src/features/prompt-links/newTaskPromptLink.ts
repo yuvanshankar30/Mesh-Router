@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   StackActions,
@@ -9,27 +9,27 @@ import {
 import {
   availableScratchWorkspaceRoot,
   getCloneDirectoryName,
-} from "@t3tools/client-runtime/operations/projects";
+} from "@meshrouter/client-runtime/operations/projects";
 import {
   findPromptLinkProjects,
   findPromptLinkPullRequestThread,
   parseNewThreadLink,
   resolvePromptLinkModelSelection,
-} from "@t3tools/client-runtime/prompt-links";
+} from "@meshrouter/client-runtime/prompt-links";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   type LinkedPrompt,
   type PromptLinkPullRequest,
   type PromptLinkRepository,
   promptLinkRepositoryName,
-} from "@t3tools/shared/promptLinks";
+} from "@meshrouter/shared/promptLinks";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg, type M } from "gt-react-native";
@@ -315,7 +315,7 @@ async function openScratchDraft(request: LinkedDraftRequest) {
   if (environmentId === null) {
     Dialog.alert(
       m(msg("Could not start without a project")),
-      m(msg("No connected environment offers threads without a project.")),
+      m(msg("No connected computer offers chats without a project.")),
     );
     return;
   }
@@ -332,7 +332,7 @@ async function openScratchDraft(request: LinkedDraftRequest) {
         m(msg("Could not start without a project")),
         error instanceof Error
           ? (errorDisplayMessage(error, m) ?? error.message)
-          : m(msg("The folder for threads without a project could not be created.")),
+          : m(msg("The folder for chats without a project could not be created.")),
       );
     }
     return;
@@ -347,7 +347,7 @@ function cloneRepository(repository: PromptLinkRepository, request: LinkedDraftR
     appAtomRegistry.get(workspaceConnections.environmentsAtom)[0]?.environmentId ??
     null;
   if (environmentId === null) {
-    Dialog.alert(m(msg("Could not clone")), m(msg("Connect an environment first.")));
+    Dialog.alert(m(msg("Could not clone")), m(msg("Connect a computer first.")));
     return;
   }
   const prompt =

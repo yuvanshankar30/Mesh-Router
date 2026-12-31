@@ -1,4 +1,4 @@
-import { makeGateRegistrations } from "@t3tools/client-runtime/connection";
+import { makeGateRegistrations } from "@meshrouter/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -12,6 +12,7 @@ import {
   gateSessionAtom,
   gateSignOutsAtom,
   noteComputersListed,
+  noteComputersRemoved,
   readKnownComputers,
   writeKnownComputers,
 } from "./session";
@@ -35,7 +36,7 @@ export function onComputerCameOnline(listener: () => void): () => void {
 export function installGatePolling(tick: () => void): () => void {
   const poll = () => {
     if (AppState.currentState === "background") return;
-    if (appAtomRegistry.get(gateSessionAtom).state !== "signed-out") tick();
+    if (appAtomRegistry.get(gateSessionAtom).state === "signed-in") tick();
   };
   poll();
   const timer = setInterval(() => {
@@ -43,7 +44,10 @@ export function installGatePolling(tick: () => void): () => void {
     if (appAtomRegistry.get(gateSessionAtom).state === "unknown") void checkGateSession();
     poll();
   }, POLL_MS);
-  const appState = AppState.addEventListener("change", poll);
+  // "inactive" is also reported on the way out, under Control Center and under a system prompt.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") poll();
+  });
   const session = appAtomRegistry.subscribe(gateSessionAtom, ({ state }) => {
     poll();
     // Connections the gate refused while signed out should not sit out their retry backoff.
@@ -65,12 +69,13 @@ const pollTicks = Stream.callback<void>(
   { bufferSize: 1, strategy: "sliding" },
 );
 
-const signOuts = Stream.callback<void>((queue) =>
+const signOuts = Stream.callback<number>((queue) =>
   Effect.acquireRelease(
     Effect.sync(() => {
-      Queue.offerUnsafe(queue, undefined);
-      return appAtomRegistry.subscribe(gateSignOutsAtom, () => {
-        Queue.offerUnsafe(queue, undefined);
+      Queue.offerUnsafe(queue, appAtomRegistry.get(gateSignOutsAtom));
+      return appAtomRegistry.subscribe(gateSignOutsAtom, (generation) => {
+        appAtomRegistry.set(unseenComputersAtom, null);
+        Queue.offerUnsafe(queue, generation);
       });
     }),
     (unsubscribe) => Effect.sync(unsubscribe),
@@ -79,7 +84,7 @@ const signOuts = Stream.callback<void>((queue) =>
 
 /** Each emission is the full set of computers. Starts over, with none, after a sign-out. */
 export const gateRegistrations = signOuts.pipe(
-  Stream.switchMap(() =>
+  Stream.switchMap((generation) =>
     makeGateRegistrations({
       origin: GATE_ORIGIN,
       ticks: pollTicks,
@@ -90,7 +95,20 @@ export const gateRegistrations = signOuts.pipe(
       onCameOnline: () => {
         for (const listener of cameOnlineListeners) listener();
       },
-    }),
+    }).pipe(Stream.map((entries) => ({ entries, generation }))),
   ),
   Stream.tap(() => Effect.sync(noteComputersListed)),
+  // The registry pulls again only after it has reconciled this emission.
+  Stream.flatMap(({ entries, generation }) =>
+    Stream.concat(
+      Stream.succeed(entries),
+      Stream.fromEffect(
+        Effect.sync(() => {
+          if (entries.length === 0 && generation > 0) {
+            noteComputersRemoved(generation);
+          }
+        }),
+      ).pipe(Stream.drain),
+    ),
+  ),
 );

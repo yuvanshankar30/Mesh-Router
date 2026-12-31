@@ -1,3 +1,4 @@
+import { OLD_CONTEXT_LINK } from "@meshrouter/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -10,26 +11,26 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import { ComposerContextId } from "@t3tools/contracts/composerContext";
+} from "@meshrouter/contracts/baseSchemas";
+import { ComposerContextId } from "@meshrouter/contracts/composerContext";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../config.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import { ProjectionStoreThreadNotFoundError } from "./ProjectionStore.ts";
 
 const layerTest = ContextHandoffService.layer.pipe(
   Layer.provide(IdAllocator.layer),
   Layer.provide(NodeCrypto.layerSecureRandom),
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-handoff-" })),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-handoff-" })),
   Layer.provide(NodeServices.layer),
 );
 
@@ -151,7 +152,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
       const reply = importedItem({
         role: "user",
         id: "reply",
-        text: "[Plan](t3-context://v1/response/plan) Use that.",
+        text: `[Plan](${OLD_CONTEXT_LINK}://v1/response/plan) Use that.`,
         ordinal: 3,
       });
       if (reply.type !== "user_message") return assert.fail("Expected a user message");
@@ -209,7 +210,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         "Write a plan",
         replyText,
         reply.text +
-          '\n[Reply plan: t3_thread_read({"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"})]',
+          '\n[Reply plan: mesh_thread_read({"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"})]',
       ];
       assert.deepEqual(
         handoff.history?.messages.map((message) => message.text),
@@ -237,7 +238,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         const followUp = importedItem({
           role: "user",
           id: "attached-thread",
-          text: `Coordinate with [Example attached thread](t3-context://v1/thread/${contextId}).`,
+          text: `Coordinate with [Example attached thread](${OLD_CONTEXT_LINK}://v1/thread/${contextId}).`,
           ordinal: 1,
         });
         if (followUp.type !== "user_message") return assert.fail("Expected a user message");
@@ -289,7 +290,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         });
         const expected = [
           followUp.text +
-            `\n[Thread ${contextId}: t3_thread_read({"threadId":"${attachedThreadId}","environmentId":"env-remote"})]`,
+            `\n[Thread ${contextId}: mesh_thread_read({"threadId":"${attachedThreadId}","environmentId":"env-remote"})]`,
         ];
         assert.deepEqual(
           handoff.history?.messages.map((message) => message.text),
@@ -343,7 +344,7 @@ it.effect("caps the side chat context block without summarizing discarded parent
     assert.isTrue(context.isWellFormed());
     assert.isTrue(
       context.endsWith(
-        `Use t3_thread_read on thread ${parentThreadId} to see the main thread's live state.`,
+        `Use mesh_thread_read on thread ${parentThreadId} to see the main thread's live state.`,
       ),
     );
 

@@ -6,14 +6,14 @@ import {
   isClientFromClerkApi,
   ManagedRelay,
   setManagedRelaySession,
-} from "@t3tools/client-runtime/relay";
+} from "@meshrouter/client-runtime/relay";
 import {
   reportAtomCommandResult,
   runAtomCommand,
   settleAsyncResult,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { useEffect, type ReactNode } from "react";
 
@@ -100,7 +100,7 @@ async function restoreClerkSignIn(clerk: ClerkInstance): Promise<void> {
     }
     if (!clerk.loaded) throw new Error("Clerk has not loaded yet.");
   }
-  // oxlint-disable-next-line t3code/no-rpc-permission-bypass -- Clerk's client, not an environment RPC client
+  // oxlint-disable-next-line meshrouter/no-rpc-permission-bypass -- Clerk's client, not an environment RPC client
   const readClient = () => clerk.client;
   const answeredSignedOut =
     isClientFromClerkApi(readClient()) && readClient().signedInSessions.length === 0;
@@ -156,9 +156,9 @@ export function ManagedRelayAuthProvider({ children }: { readonly children: Reac
   // ClerkProvider creates the Clerk instance and owns its lifetime, so the
   // account service observes it for as long as this provider is mounted.
   const clerk = useClerk();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches the Clerk instance to the managed relay account service for the provider's lifetime
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- attaches the Clerk instance to the managed relay account service for the provider's lifetime
   useEffect(() => managedRelayAccountService.attach(clerk), [clerk]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the browser's online event to finish a sign-in load that failed offline
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- listens for the browser's online event to finish a sign-in load that failed offline
   useEffect(() => restoreSignInWhenOnline(clerk), [clerk]);
   return children;
 }

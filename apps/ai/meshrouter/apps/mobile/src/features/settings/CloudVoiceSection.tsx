@@ -1,22 +1,22 @@
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { cloudSpeechDisclosure } from "@t3tools/shared/speechCopy";
-import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
+import { cloudSpeechDisclosure } from "@meshrouter/shared/speechCopy";
+import { setCloudSpeechKey } from "@meshrouter/client-runtime/voice-input";
 import { OpenRouterSignIn } from "./OpenRouterSignIn";
 import { VoiceStatusRow } from "./VoiceModelSection";
 import { CatalogPicker } from "./CatalogPicker";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+import { hasFeatureFlag } from "@meshrouter/client-runtime/state/server";
 import {
   configuredSecretSources,
   secretRequestReference,
-} from "@t3tools/client-runtime/secret-request";
-import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/secret-request";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { VoiceTranscriptionDestination } from "@meshrouter/contracts/settings";
 import {
   isSecretReference,
   type SettingsSecretValue,
-} from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/settingsSecretValue";
 import {
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
@@ -25,11 +25,11 @@ import {
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   type CloudSpeechModelId,
   type CloudSpeechModel,
-} from "@t3tools/contracts/speech";
+} from "@meshrouter/contracts/speech";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";
 import * as Dialog from "../../components/ui/Dialog";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -144,7 +144,12 @@ function ModelPicker({
 
 /** A hairline above a row that has no `separated` prop of its own. */
 function Separated({ children }: { children: ReactNode }) {
-  return <View className="border-t border-border-subtle">{children}</View>;
+  return (
+    <View>
+      <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      {children}
+    </View>
+  );
 }
 
 /** The provider sheet: pick a provider, add or replace its key, and choose an OpenRouter model. */
@@ -224,7 +229,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
       setSaving(false);
       Dialog.alert(
         gt`Could not update the API key`,
-        gt`Check the environment connection and your settings permissions.`,
+        gt`Check the computer connection and your settings permissions.`,
       );
       return;
     }
@@ -241,7 +246,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
           <ListActionRow
             label={
               !connection
-                ? gt`Environment not connected`
+                ? gt`Computer not connected`
                 : keys._tag === "Failure"
                   ? gt`Could not load keys · Retry`
                   : gt`Checking API keys…`
@@ -275,14 +280,14 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
                   disabled={key === undefined || (!key && !canManage) || saving}
                   description={
                     key === undefined
-                      ? gt`Update the environment to use this provider`
+                      ? gt`Update the computer to use this provider`
                       : isActive && key && canManage
                         ? gt`Tap to manage key`
                         : key
                           ? gt`API key saved`
                           : canManage
                             ? gt`Add an API key to use this provider`
-                            : gt`Ask an environment administrator to add an API key`
+                            : gt`Ask a computer administrator to add an API key`
                   }
                   onPress={() => {
                     if (!key) return edit(provider, true);
@@ -366,7 +371,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
         ? (source?.invalidReferenceMessage ?? gt`Enter a valid API key.`)
         : routed
           ? key && !credential
-            ? gt`Uses the API key saved on this environment. The model choice applies only to this device.`
+            ? gt`Uses the API key saved on this computer. The model choice applies only to this device.`
             : undefined
           : editing.enable
             ? undefined
@@ -471,7 +476,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
               <Separated>
                 <ListActionRow
                   tone="danger"
-                  label={gt`Remove key from environment`}
+                  label={gt`Remove key from computer`}
                   disabled={saving}
                   onPress={() =>
                     Dialog.confirm({
@@ -502,7 +507,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-4 px-5 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[16px] pt-2 pb-8"
       >
         {content}
       </ScrollView>

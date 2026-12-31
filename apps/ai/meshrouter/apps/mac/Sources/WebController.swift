@@ -12,11 +12,9 @@ final class WebController: NSObject {
     /// A page of the gate finished loading, or the gate refused one.
     var onPageLoaded: () -> Void = {}
     /// The page cannot be loaded.
-    var onLoadFailed: () -> Void = {}
+    var onLoadFailed: (_ serverAnswered: Bool) -> Void = { _ in }
     /// The person pressed "Restart now" in the page.
     var onRestart: () -> Void = {}
-    /// The person chose "Connect a device" on this Mac's own page.
-    var onConnectDevice: () -> Void = {}
     /// The site answered with its sign-in page.
     var onSignedOut: () -> Void = {}
     /// This Mac's page has to be opened again, which starts with checking who is listening.
@@ -27,11 +25,14 @@ final class WebController: NSObject {
     var tell: ((String) -> Void)?
     /// Where to save a download of this name. Nil asks with a save panel.
     var chooseDestination: ((String) -> URL?)?
+    /// The folder to open, given where to start. Nil asks with an open panel.
+    var chooseFolder: ((URL?) -> URL?)?
 
     /// Windows a page opened blank and will point somewhere. They are never shown.
     private var popups: [WKWebView] = []
     private var downloads: [ObjectIdentifier: (temporary: URL, destination: URL)] = [:]
     private var crashes: [Date] = []
+    private var isPickingFolder = false
 
     /// The web app asks for a "popup" to move a thread into its own window. There is one window, so
     /// it is told no. WebKit does not pass this word on to the app, so the page has to hear it.
@@ -53,7 +54,9 @@ final class WebController: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         configuration.userContentController.add(self, name: Self.restartMessage)
-        configuration.userContentController.add(self, name: Self.connectDeviceMessage)
+        configuration.userContentController.add(self, name: Self.badgeMessage)
+        configuration.userContentController.addScriptMessageHandler(
+            self, contentWorld: .page, name: Self.pickFolderMessage)
         webView.allowsMagnification = false
         #if DEBUG
         webView.isInspectable = true
@@ -83,8 +86,10 @@ final class WebController: NSObject {
     // MARK: Restarting (apps/web/src/lib/siteUpdate.ts is the page's side)
 
     private static let restartMessage = "meshrouterRestart"
-    /// apps/web/src/gate/devices.ts is the page's side.
-    private static let connectDeviceMessage = "meshrouterConnectDevice"
+    /// apps/web/src/threadNotifications.ts is the page's side.
+    private static let badgeMessage = "meshrouterBadge"
+    /// apps/web/src/lib/macFolder.ts is the page's side.
+    private static let pickFolderMessage = "meshrouterPickFolder"
 
     /// Asks the page to save, and whether a restart would lose or interrupt anything. A page from
     /// before this question cannot tell, so the answer is no.
@@ -106,9 +111,16 @@ final class WebController: NSObject {
         webView.evaluateJavaScript("window.meshrouterMac?.offerRestart(); null") { _, _ in }
     }
 
+    /// "Connect a Phone" from the menu. The page's sidebar listens for it.
+    func connectPhone() {
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('meshrouter:connect-phone')); null") { _, _ in }
+    }
+
     /// Stops the signed-out page and its sockets.
     func unload() {
         popups.removeAll()
+        // The next page counts again.
+        NSApp.dockTile.badgeLabel = nil
         webView.load(URLRequest(url: URL(string: "about:blank")!))
     }
 
@@ -200,7 +212,7 @@ extension WebController: WKNavigationDelegate {
             if http.url?.path().hasPrefix("/env/") == true {
                 say(problem(with: http, otherwise: "That page didn't load.") ?? "")
             } else {
-                onLoadFailed()
+                onLoadFailed(true)
             }
             return .cancel
         }
@@ -221,14 +233,14 @@ extension WebController: WKNavigationDelegate {
         // Cancelled, or turned into a download.
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain", error.code == 102 { return }
-        onLoadFailed()
+        onLoadFailed(false)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard webView === self.webView else { return discard(webView) }
         // A page that keeps dying must not reload forever.
         crashes = crashes.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
-        if crashes.count > 3 { onLoadFailed() } else if isSite { loadApp() } else { onLocalReload() }
+        if crashes.count > 3 { onLoadFailed(true) } else if isSite { loadApp() } else { onLocalReload() }
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -242,14 +254,52 @@ extension WebController: WKNavigationDelegate {
 
 extension WebController: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        let frame = message.frameInfo.securityOrigin
-        guard message.webView === webView, message.frameInfo.isMainFrame,
-              Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate else { return }
+        guard isFromGatePage(message) else { return }
         switch message.name {
         case Self.restartMessage: onRestart()
-        case Self.connectDeviceMessage: onConnectDevice()
+        case Self.badgeMessage:
+            // How many chats need the person.
+            NSApp.dockTile.badgeLabel = (message.body as? Int).flatMap { $0 > 0 ? String($0) : nil }
         default: break
         }
+    }
+
+    /// Whether the window's own page sent it, not a page framed in it or one from elsewhere.
+    private func isFromGatePage(_ message: WKScriptMessage) -> Bool {
+        let frame = message.frameInfo.securityOrigin
+        return message.webView === webView && message.frameInfo.isMainFrame
+            && Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate
+    }
+}
+
+extension WebController: WKScriptMessageHandlerWithReply {
+    /// Answers with the chosen folder's path, or null. Only this Mac's own server gets one: a path
+    /// here means nothing to the website, whose computers are elsewhere.
+    func userContentController(
+        _ controller: WKUserContentController, didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        guard message.name == Self.pickFolderMessage, !isSite, isFromGatePage(message) else {
+            return (nil, "Not available here.")
+        }
+        guard !isPickingFolder else { return (NSNull(), nil) }
+        isPickingFolder = true
+        defer { isPickingFolder = false }
+        let start = (message.body as? String).map {
+            URL(filePath: ($0 as NSString).expandingTildeInPath, directoryHint: .isDirectory)
+        }
+        let folder = if let chooseFolder { chooseFolder(start) } else { await askForFolder(start) }
+        // Without the slash a folder URL ends in, which would hide a space at the end of its name.
+        return (folder?.path ?? NSNull(), nil)
+    }
+
+    private func askForFolder(_ start: URL?) async -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Open"
+        panel.directoryURL = start
+        return await present(panel) == .OK ? panel.url : nil
     }
 }
 
@@ -310,7 +360,7 @@ extension WebController: WKUIDelegate {
             frameOrigin: Origin(
                 scheme: frame.securityOrigin.protocol, host: frame.securityOrigin.host,
                 port: frame.securityOrigin.port),
-            microphoneOnly: type == .microphone, gate: gate, isSite: isSite)
+            microphoneOnly: type == .microphone, gate: gate)
         return allowed ? .grant : .deny
     }
 

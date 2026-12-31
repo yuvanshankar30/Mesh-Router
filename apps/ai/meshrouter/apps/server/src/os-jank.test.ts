@@ -2,12 +2,13 @@ import * as NodeNet from "node:net";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   CommandAvailability,
   PosixProbeTimeoutError,
   WindowsShellEnvironment,
-} from "@t3tools/shared/shell";
+} from "@meshrouter/shared/shell";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -49,6 +50,26 @@ eval "$2"
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "takes feature flags from a profile that exports either name",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped();
+      const shell = `${directory}/login-shell`;
+      for (const name of envNamesOf("MESHROUTER_FEATURE_FLAGS")) {
+        yield* fileSystem.writeFileString(
+          shell,
+          `#!/bin/sh\nexport ${name}=home_widgets\neval "$2"\n`,
+          { mode: 0o755 },
+        );
+        const env: NodeJS.ProcessEnv = { HOME: "/home/user", SHELL: shell, PATH: "/usr/bin" };
+        yield* fixPath().pipe(Effect.provideService(HostProcess.Environment, env));
+        assert.equal(env.MESHROUTER_FEATURE_FLAGS, "home_widgets", name);
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("hydrates PATH when the desktop handoff is absent", () =>
   Effect.gen(function* () {
     let calls = 0;
@@ -60,7 +81,7 @@ it.effect("hydrates PATH when the desktop handoff is absent", () =>
       Effect.provideService(PosixShellProbe, () => {
         calls += 1;
         return Effect.succeed(
-          "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
+          "__MESHROUTER_ENV_PATH_START__\n/opt/tools/bin\n__MESHROUTER_ENV_PATH_END__\n",
         );
       }),
       Effect.provide(NodeServices.layer),
@@ -94,7 +115,7 @@ it.effect("falls back to existing CLI dirs when probes return no PATH", () =>
       {
         localBin: true,
         inherited: () => "/usr/bin",
-        probe: "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
+        probe: "__MESHROUTER_ENV_PATH_START__\n/opt/tools/bin\n__MESHROUTER_ENV_PATH_END__\n",
         expected: () => "/opt/tools/bin:/usr/bin",
       },
     ];
@@ -132,7 +153,9 @@ it.effect("waits longer for a login shell that times out at startup", () =>
         // This profile takes 8 seconds while the machine is under load.
         Duration.toSeconds(timeout) < 8
           ? Effect.fail(new PosixProbeTimeoutError({ file }))
-          : Effect.succeed("__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n"),
+          : Effect.succeed(
+              "__MESHROUTER_ENV_PATH_START__\n/opt/tools/bin\n__MESHROUTER_ENV_PATH_END__\n",
+            ),
       ),
       Effect.provide(NodeServices.layer),
     );
@@ -156,7 +179,7 @@ it.effect("fills a missing SHELL from the account shell but keeps an explicit on
         Effect.provideService(PosixShellProbe, (file) => {
           probedShells.push(file);
           return Effect.succeed(
-            "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
+            "__MESHROUTER_ENV_PATH_START__\n/opt/tools/bin\n__MESHROUTER_ENV_PATH_END__\n",
           );
         }),
         Effect.provide(NodeServices.layer),

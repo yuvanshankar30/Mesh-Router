@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
-} from "@t3tools/client-runtime/state/home-project-scopes";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { FaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+} from "@meshrouter/client-runtime/state/home-project-scopes";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { FaviconColorScheme } from "@meshrouter/shared/projectFaviconColorScheme";
+import { parseThreadLinkHref } from "@meshrouter/shared/threadLinks";
 import * as Equal from "effect/Equal";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -103,30 +103,34 @@ const EMPTY_THREAD_CHIP_ICONS_ATOM = Atom.make(EMPTY_THREAD_CHIP_ICONS).pipe(
   Atom.withLabel("mobile-thread-chip-icons:empty"),
 );
 
-const threadChipIconAtom = Atom.family(
-  (chip: { readonly scheme: FaviconColorScheme; readonly target: ThreadChipTarget }) =>
-    Atom.make((get) => {
-      const { target } = chip;
-      const link = target.link ? parseThreadLinkHref(target.href) : null;
-      const ref =
-        (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
-        scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(ref));
-      return icon && readProjectChipImage(get, icon, chip.scheme);
-    }).pipe(Atom.withLabel("mobile-thread-chip-icon")),
+interface ChipColors {
+  readonly scheme: FaviconColorScheme;
+  readonly themeColors: string;
+}
+
+const threadChipIconAtom = Atom.family((chip: ChipColors & { readonly target: ThreadChipTarget }) =>
+  Atom.make((get) => {
+    const { target } = chip;
+    const link = target.link ? parseThreadLinkHref(target.href) : null;
+    const ref =
+      (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
+      scopeThreadRef(target.environmentId, target.threadId);
+    const icon = get(threadProjectChipIconAtom(ref));
+    return icon && readProjectChipImage(get, icon, chip.scheme, chip.themeColors);
+  }).pipe(Atom.withLabel("mobile-thread-chip-icon")),
 );
 
 const threadChipIconsAtom = Atom.family(
   ({
     scheme,
+    themeColors,
     targets,
-  }: {
-    readonly scheme: FaviconColorScheme;
+  }: ChipColors & {
     readonly targets: ReadonlyArray<ThreadChipTarget>;
   }) => {
     // Every link's answer reruns the read below, so it only collects what each link resolved.
     const chips = targets.map(
-      (target) => [target.href, threadChipIconAtom({ scheme, target })] as const,
+      (target) => [target.href, threadChipIconAtom({ scheme, themeColors, target })] as const,
     );
     return Atom.make((get) => {
       const icons = new Map<string, string>();
@@ -144,11 +148,15 @@ export function useThreadChipIcons(
   markdown: string,
   records?: ReadonlyArray<ComposerContextRecord>,
 ): ReadonlyMap<string, string> {
-  const { themeAppearance } = useAppearancePreferences();
+  const { themeAppearance, themeVariables } = useAppearancePreferences();
+  const themeColors = [
+    themeVariables["--color-foreground-muted"],
+    themeVariables["--color-subtle"],
+  ].join(" ");
   const targets = threadChipTargets(environmentId, markdown, records);
   return useAtomValue(
     targets.length === 0
       ? EMPTY_THREAD_CHIP_ICONS_ATOM
-      : threadChipIconsAtom({ scheme: themeAppearance, targets }),
+      : threadChipIconsAtom({ scheme: themeAppearance, themeColors, targets }),
   );
 }

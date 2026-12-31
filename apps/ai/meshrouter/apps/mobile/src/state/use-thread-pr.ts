@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { knownLineChanges } from "@meshrouter/client-runtime/state/thread-line-changes";
 import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
-} from "@t3tools/client-runtime/state/pull-requests";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/client-runtime/state/pull-requests";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";
@@ -141,14 +142,17 @@ export function useThreadPr(thread: EnvironmentThreadShell | null): ThreadPrPres
   const summaryPresentation =
     summary === undefined
       ? null
-      : presentThreadPr(
-          pullRequestDetailToVcsStatus(summary),
-          {
-            kind: summary.provider,
-            name: summary.provider,
-            baseUrl: "",
-          },
-          resolve,
-        );
+      : {
+          ...presentThreadPr(
+            pullRequestDetailToVcsStatus(summary),
+            {
+              kind: summary.provider,
+              name: summary.provider,
+              baseUrl: "",
+            },
+            resolve,
+          ),
+          changes: knownLineChanges(summary),
+        };
   return linkedPresentation ?? summaryPresentation;
 }

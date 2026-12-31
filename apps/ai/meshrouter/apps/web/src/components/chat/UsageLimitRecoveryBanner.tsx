@@ -1,18 +1,18 @@
 import { mSource, useMessages, T, msg, useGT } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import type { MessageResolver } from "~/i18n/messages";
-import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { RunId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2LimitRecovery,
   OrchestrationV2LimitRecoveryUpdate,
-} from "@t3tools/contracts/orchestrationV2";
-import { type TimestampFormat } from "@t3tools/contracts/settings";
-import { deadlineStore } from "@t3tools/client-runtime/clock";
-import { limitRecoveryOwnsSnooze } from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/contracts/orchestrationV2";
+import { type TimestampFormat } from "@meshrouter/contracts/settings";
+import { deadlineStore } from "@meshrouter/client-runtime/clock";
+import { limitRecoveryOwnsSnooze } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
@@ -175,8 +175,8 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
       toastManager.add({
         type: "error",
-        title: m(msg("Could not snooze thread")),
-        description: m(msg("The reset time has passed. Retry the thread manually.")),
+        title: m(msg("Could not snooze chat")),
+        description: m(msg("The reset time has passed. Retry the chat manually.")),
       });
       // The deadline timer can lag after a throttled tab or sleep; disable now.
       deadlineStore(Date.parse(resetAt)).refresh();
@@ -195,7 +195,7 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
         title:
           action === "resume"
             ? m(msg("Could not change auto-resume"))
-            : m(msg("Could not snooze thread")),
+            : m(msg("Could not snooze chat")),
         description: thrownErrorMessage(cause, m) ?? m(msg("An error occurred.")),
       });
     }

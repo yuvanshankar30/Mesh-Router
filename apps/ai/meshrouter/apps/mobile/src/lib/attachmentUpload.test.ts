@@ -1,5 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { shouldRetryThreadOutboxDelivery } from "@t3tools/client-runtime/state/thread-outbox";
+import { OLD_PHONE_ATTACHMENTS } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { shouldRetryThreadOutboxDelivery } from "@meshrouter/client-runtime/state/thread-outbox";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import { beforeEach, vi } from "vite-plus/test";
@@ -37,7 +38,7 @@ const mocks = vi.hoisted(() => ({
     ),
 }));
 
-vi.mock("@t3tools/client-runtime/state/runtime", async () => {
+vi.mock("@meshrouter/client-runtime/state/runtime", async () => {
   const Effect = await import("effect/Effect");
   return {
     createEnvironmentRpcCommand: () => Symbol("rpc-command"),
@@ -87,7 +88,6 @@ vi.mock("expo-constants", () => ({
   default: { expoConfig: { extra: { gateUrl: "https://gate.test" } } },
 }));
 vi.mock("expo-crypto", () => ({}));
-vi.mock("expo-web-browser", () => ({}));
 vi.mock("react-native", () => ({ AppState: {} }));
 vi.mock("expo-secure-store", () => ({}));
 
@@ -183,8 +183,8 @@ const fileBackedImage = {
   name: "photo.png",
   mimeType: "image/png",
   sizeBytes: 3,
-  fileUri: "file:///documents/t3-composer-attachments/photo.png",
-  previewUri: "file:///documents/t3-composer-attachments/photo.png",
+  fileUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/photo.png`,
+  previewUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/photo.png`,
 } as const satisfies DraftComposerAttachment;
 
 const file = {
@@ -382,11 +382,11 @@ describe("prepareTurnAttachments", () => {
       const fileName = "33333333-3333-4333-8333-333333333333-report%20%23.pdf";
       const restoredFile = {
         ...file,
-        fileUri: `file:///private/var/mobile/Containers/Data/Application/11111111-1111-4111-8111-111111111111/Documents/t3-composer-attachments/${fileName}`,
+        fileUri: `file:///private/var/mobile/Containers/Data/Application/11111111-1111-4111-8111-111111111111/Documents/${OLD_PHONE_ATTACHMENTS}/${fileName}`,
       };
       mocks.documentUri =
         "file:///var/mobile/Containers/Data/Application/22222222-2222-4222-8222-222222222222/Documents";
-      const currentUri = `${mocks.documentUri}/t3-composer-attachments/${fileName}`;
+      const currentUri = `${mocks.documentUri}/${OLD_PHONE_ATTACHMENTS}/${fileName}`;
       mocks.upload.mockImplementation(async (uri: string) => {
         if (uri !== currentUri) {
           throw new Error("File does not exist in the previous application container.");
@@ -478,15 +478,15 @@ describe("prepareTurnAttachments", () => {
         supportsImageUploads: true,
         persistUploadedReferences: persisted,
       });
-      expect(mocks.writeFile).toHaveBeenCalledWith("file:///cache/t3-upload-uuid", "YWJj", {
+      expect(mocks.writeFile).toHaveBeenCalledWith("file:///cache/mesh-upload-uuid", "YWJj", {
         encoding: "base64",
       });
       expect(mocks.upload).toHaveBeenCalledWith(
-        "file:///cache/t3-upload-uuid",
+        "file:///cache/mesh-upload-uuid",
         "https://environment.example/api/attachments/upload/signed",
         expect.objectContaining({ headers: { "Content-Type": "image/png" } }),
       );
-      expect(mocks.deleteFile).toHaveBeenCalledExactlyOnceWith("file:///cache/t3-upload-uuid");
+      expect(mocks.deleteFile).toHaveBeenCalledExactlyOnceWith("file:///cache/mesh-upload-uuid");
       expect(prepared.status).toBe("ready");
       if (prepared.status !== "ready") return;
       expect(prepared.attachments).toEqual([

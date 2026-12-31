@@ -1,35 +1,26 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
-import { environmentIdsKey, resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
+import { environmentIdsKey, resetCreditFailureText } from "@meshrouter/client-runtime/state/usage";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import {
-  type ResetCreditChoice,
-  paceOf,
-  paceRemainingPercent,
-  remainingPercent,
-  usageLimitDisplayPercent,
-  resetCountdown,
-} from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, Var } from "gt-react-native";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ResetCreditChoice } from "@meshrouter/shared/usageLimits";
+import { limitsNotice, resetCreditChoices } from "@meshrouter/shared/usageLimitsCopy";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import * as Atom from "effect/reactivity/Atom";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { type MessageResolver } from "../../i18n/messages";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -42,208 +33,82 @@ import {
   limitsRefreshFailuresAtom,
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh";
-import { usageProviderKind, useProviderColors } from "./usageProviders";
-
-const PACE_LABEL = {
-  ahead: msg("ahead of pace"),
-  on: msg("on pace"),
-  under: msg("under pace"),
-} as const;
+import { UsageLine } from "./UsageBar";
+import { usableWindows, usageLines } from "./usageLimitCards";
 
 type Driver = ServerProvider["driver"];
 
-function useBarColor(driver: Driver): string | null {
-  const colors = useProviderColors();
-  const kind = usageProviderKind(driver);
-  return kind ? colors[kind] : null;
-}
-
-function WindowRow(props: {
-  readonly window: ServerProviderUsageWindow;
-  readonly color: string | null;
-  readonly now: number;
-}) {
-  const { window, now } = props;
-  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
-  const remaining = remainingPercent(window);
-  const displayed = usageLimitDisplayPercent(remaining, showUsed);
-  const timeLeft = paceRemainingPercent(window, now);
-  const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
-  const pace = paceOf(window, now);
-  const m = useMessages();
-  const resetsIn = resetLabels(window, now, m)?.full;
-  const [barWidth, setBarWidth] = useState(0);
-  const tickX =
-    tick === null || barWidth < 6
-      ? null
-      : Math.min(Math.max((barWidth * tick) / 100, 3), barWidth - 3);
-  const bar = (
-    <View
-      className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle"
-      style={barWidth > 0 ? { width: barWidth } : undefined}
-    >
-      <View
-        className={
-          remaining <= 10
-            ? "h-full rounded-full bg-red-500"
-            : remaining <= 30
-              ? "h-full rounded-full bg-amber-500"
-              : "h-full rounded-full bg-foreground"
-        }
-        style={[
-          { flex: displayed },
-          remaining > 30 && props.color ? { backgroundColor: props.color } : null,
-        ]}
-      />
-      <View style={{ flex: 100 - displayed }} />
-    </View>
-  );
-  return (
-    <View className="gap-1">
-      <View className="flex-row items-baseline justify-between gap-3">
-        <Text className="text-sm text-foreground">{window.label}</Text>
-        <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-          {showUsed ? (
-            <T>
-              <Var>{displayed}</Var>% used
-            </T>
-          ) : (
-            <T>
-              <Var>{remaining}</Var>% left
-            </T>
-          )}
-        </Text>
-      </View>
-      <View
-        className="h-3 justify-center"
-        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-      >
-        {tickX === null ? (
-          bar
-        ) : (
-          <View className="h-1.5">
-            {/* Clip the same full-width bar so neither fill proportions nor corner radii change. */}
-            {(
-              [
-                [0, tickX - 3],
-                [tickX + 3, barWidth],
-              ] as const
-            ).map(([start, end]) => (
-              <View
-                key={start}
-                className="absolute top-0 bottom-0 overflow-hidden"
-                style={{ left: start, width: end - start }}
-              >
-                <View style={{ marginLeft: -start }}>{bar}</View>
-              </View>
-            ))}
-          </View>
-        )}
-        {tickX !== null ? (
-          <View
-            className="absolute top-px bottom-px w-0.5 rounded-full bg-foreground"
-            style={{ left: tickX - 1 }}
-          />
-        ) : null}
-      </View>
-      {pace || resetsIn ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="text-xs text-foreground-tertiary">
-            {pace ? m(PACE_LABEL[pace]) : ""}
-          </Text>
-          <Text className="text-xs tabular-nums text-foreground-tertiary">{resetsIn ?? ""}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function AccountInstanceLabel({ value }: { readonly value: string }) {
-  const [revealed, setRevealed] = useState(false);
-  const gt = useGT();
-  if (!value.includes("@")) {
-    return (
-      <Text className="shrink text-xs text-foreground-tertiary" numberOfLines={1}>
-        · {value}
-      </Text>
-    );
-  }
+/** Opens a provider's own usage page. */
+export function ManageUsageLink({ url }: { readonly url: string }) {
   return (
     <Pressable
-      className="shrink active:opacity-60"
-      accessibilityRole="button"
-      accessibilityLabel={revealed ? gt`Hide account label` : gt`Reveal account label`}
-      onPress={() => setRevealed((current) => !current)}
+      accessibilityRole="link"
+      className="min-h-[44px] flex-row items-center gap-1.5 self-start active:opacity-60"
+      onPress={() => void tryOpenExternalUrl(url)}
     >
-      <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
-        · {revealed ? value : "••••••@••••••"}
+      <Text className="text-sm font-mesh-medium text-foreground">
+        <T>Manage usage</T>
       </Text>
+      <SymbolView name="arrow.up.right" size={12} tintColorClassName="accent-icon-muted" />
     </Pressable>
   );
 }
 
+/** One account as `/usage-limits` shows it: its name first, then a line for each window. */
 export function AccountLimits(props: {
   readonly driver: Driver;
-  readonly accentColor?: string | undefined;
-  readonly label: string;
-  readonly instanceLabel: string;
+  readonly name: string;
+  /** Tells accounts with the same name apart. */
+  readonly tag: string | null;
+  readonly provider: string;
   readonly detail: string | undefined;
   readonly limits: ServerProvider["usageLimits"];
   readonly now: number;
-  readonly first: boolean;
-  readonly dense?: boolean;
   readonly trailing?: ReactNode;
   readonly footer?: ReactNode;
 }) {
-  const { limits, now, dense = false } = props;
-  const providerColor = useBarColor(props.driver);
-  const color = normalizeProviderAccentColor(props.accentColor) ?? providerColor;
+  const { limits, now, name, tag } = props;
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const m = useMessages();
   if (!limits) return null;
   const notice = limitsNotice(limits, m);
   const externalUsage = limits.externalUsage;
-  const padding = dense ? "px-4 py-3" : "p-4";
+  const about = [tag, name === props.provider ? null : props.provider, props.detail]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <View
-      className={
-        props.first ? `gap-3 ${padding}` : `gap-3 border-t border-border-subtle ${padding}`
-      }
-    >
+    <View className="gap-3 px-4 py-3">
       <View className="flex-row items-center gap-2">
         <ProviderIcon provider={props.driver} size={16} />
-        <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
-          <Text className="text-base font-t3-medium text-foreground">{props.label}</Text>
-          {props.instanceLabel !== props.label ? (
-            <AccountInstanceLabel key={props.instanceLabel} value={props.instanceLabel} />
-          ) : null}
-          {props.detail ? (
-            <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
-              · {props.detail}
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-2">
+          <Text textRole="rowTitle" className="shrink font-mesh-medium">
+            {name}
+          </Text>
+          {about ? (
+            <Text textRole="rowDetail" className="shrink text-foreground-muted">
+              {about}
             </Text>
           ) : null}
         </View>
         {props.trailing}
       </View>
       {notice ? (
-        <Text className="text-sm text-foreground-muted">{notice}</Text>
+        <Text textRole="rowDetail" className="text-foreground-muted">
+          {notice}
+        </Text>
       ) : (
-        <View className="gap-3">
-          {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
+        <View className="gap-[12px]">
+          {usageLines(
+            usableWindows(props.driver, limits, now).map((window) => ({ window })),
+            { driver: props.driver, who: [name, tag], now, showUsed, resolve: m },
+          ).map((line) => (
+            <View key={line.key} accessible accessibilityLabel={line.spoken}>
+              <UsageLine line={line} />
+            </View>
           ))}
         </View>
       )}
-      {externalUsage ? (
-        <Pressable
-          accessibilityRole="link"
-          className="min-h-11 justify-center"
-          onPress={() => void tryOpenExternalUrl(externalUsage.url)}
-        >
-          <Text className="text-sm font-t3-medium text-primary">
-            <T>Manage usage</T>
-          </Text>
-        </Pressable>
-      ) : null}
+      {externalUsage ? <ManageUsageLink url={externalUsage.url} /> : null}
       {props.footer}
     </View>
   );
@@ -305,6 +170,7 @@ export function ResetCredits(props: {
               accessibilityRole="button"
               accessibilityState={{ disabled: busyKey !== null || !canManageProviders }}
               disabled={busyKey !== null || !canManageProviders}
+              hitSlop={dense ? 10 : undefined}
               onPress={() => confirm(choice)}
               className={
                 dense
@@ -315,8 +181,8 @@ export function ResetCredits(props: {
               <Text
                 className={
                   dense
-                    ? "text-xs font-t3-medium text-foreground"
-                    : "text-sm font-t3-medium text-foreground"
+                    ? "text-xs font-mesh-medium text-foreground"
+                    : "text-sm font-mesh-medium text-foreground"
                 }
               >
                 {busyKey === choice.key
@@ -341,7 +207,8 @@ const IDLE_ATOM = Atom.make(undefined);
 
 export function useRefreshLimits(
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
-  active = false,
+  /** Whether to read them now: for a person who opened the limits, or in the background. */
+  automatic: "opened" | "timer" | null = null,
 ) {
   const registry = useContext(RegistryContext);
   // A retained Usage tab stays mounted while another tab is shown; it holds still until shown.
@@ -362,7 +229,9 @@ export function useRefreshLimits(
     .map(([environmentId]) => environmentId);
   const connectedKey = environmentIdsKey(connectedIds);
   useAtomMount(
-    active && tabActive && connectedKey !== "" ? limitsAutoRefreshSetAtom(connectedKey) : IDLE_ATOM,
+    automatic !== null && tabActive && connectedKey !== ""
+      ? limitsAutoRefreshSetAtom[automatic](connectedKey)
+      : IDLE_ATOM,
   );
   const failedIds = new Set(
     useAtomValue(limitsRefreshFailuresAtom(environmentIdsKey(selected.map(([id]) => id)))),
@@ -391,44 +260,4 @@ export function useRefreshLimits(
     failedLabels,
     refresh: refreshManually,
   };
-}
-
-export function resetLabels(
-  window: ServerProviderUsageWindow,
-  now: number,
-  resolve: MessageResolver,
-): { readonly full: string; readonly compact: string } | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    const full = resolve(msg({ context: "usage limit" })`resets now`);
-    return { full, compact: full };
-  }
-  if (countdown.kind === "momentarily") {
-    const momentarily = resolve(msg("Resets momentarily"));
-    return { full: momentarily, compact: momentarily };
-  }
-  const duration = formatDuration(countdown.ms, resolve);
-  return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
-}
-
-export function refillLabel(
-  window: ServerProviderUsageWindow,
-  now: number,
-  percent: number,
-  resolve: MessageResolver,
-): string | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
-  }
-  if (countdown.kind === "momentarily") {
-    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
-  }
-  return resolve(
-    msg({
-      context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
-  );
 }

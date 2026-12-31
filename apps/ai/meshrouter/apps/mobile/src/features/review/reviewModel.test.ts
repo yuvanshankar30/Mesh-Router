@@ -253,7 +253,7 @@ describe("buildReviewParsedDiff", () => {
       return;
     }
 
-    expect(parsed.notice).toContain("server size cap");
+    expect(parsed.notice).toContain("size limit");
     expect(parsed.fileCount).toBe(1);
     expect(parsed.files[0]?.rows[0]).toMatchObject({
       kind: "hunk",

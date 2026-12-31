@@ -1,22 +1,23 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@t3tools/contracts/auth";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import type { AuthSessionState } from "@meshrouter/contracts/auth";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { connectPairing } from "../../connection/onboarding";
+import { noComputerAnswered, usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
+  takePairingTokenFromUrl,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { resolveRemotePairingTarget } from "@meshrouter/shared/remote";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
-import { useAtomCommand } from "../../state/use-atom-command";
 import type { MessageResolver } from "../../i18n/messages";
 
 export function PairingPendingSurface() {
@@ -24,7 +25,7 @@ export function PairingPendingSurface() {
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pairing with this environment`}
+        title={gt`Pairing with this computer`}
         description={gt`Validating the pairing link and preparing your session.`}
       />
     </StandalonePage>
@@ -47,8 +48,10 @@ export function PairingRouteSurface({
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
+  const latestSubmitRef = useRef(0);
 
   const submitCredential = async (nextCredential: string) => {
+    const submit = ++latestSubmitRef.current;
     setIsSubmitting(true);
     setErrorMessage("");
 
@@ -56,6 +59,9 @@ export function PairingRouteSurface({
       () => null,
       (error) => errorMessageFromUnknown(error, messages),
     );
+
+    // A link pasted meanwhile is still being checked, so an older one's refusal says nothing.
+    if (submitError && submit !== latestSubmitRef.current) return;
 
     setIsSubmitting(false);
 
@@ -78,7 +84,7 @@ export function PairingRouteSurface({
     void submitCredential(token);
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- strips the pairing token from the URL and submits it once when the route carries one
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- strips the pairing token from the URL and submits it once when the route carries one
   useEffect(() => {
     if (!autoPairToken || autoSubmitAttemptedRef.current) {
       return;
@@ -89,10 +95,23 @@ export function PairingRouteSurface({
     autoSubmit(autoPairToken);
   }, [autoPairToken]);
 
+  // A pairing link pasted over this page changes only the part after "#", so nothing reloads.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- listens to the address bar while this page is open
+  useEffect(() => {
+    const onHashChange = () => {
+      const token = takePairingTokenFromUrl();
+      if (!token) return;
+      setCredential(token);
+      autoSubmit(token);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
+        title={gt`Pair with this computer`}
         description={describeAuthGate(auth.bootstrapMethods, messages)}
       />
 
@@ -146,9 +165,7 @@ export function PairingRouteSurface({
 
 export function HostedPairingRouteSurface() {
   const m = useMessages();
-  const connectPairingEnvironment = useAtomCommand(connectPairing, {
-    reportFailure: false,
-  });
+  const connectPairingEnvironment = usePairAskingFirst({ reportFailure: false });
   const [request] = useState(readHostedPairingRequest);
   // The origin shows the scheme along with the host.
   const [origin] = useState(() => {
@@ -165,12 +182,15 @@ export function HostedPairingRouteSurface() {
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
     origin ? "confirm" : "error",
   );
+  const trustQuestion = m(
+    msg("This link adds a computer to this browser. Continue only if you trust it."),
+  );
   const [message, setMessage] = useState(() =>
     origin
-      ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
+      ? trustQuestion
       : request
-        ? m(msg("This pairing link has an invalid backend host."))
-        : m(msg("This pairing link is missing its backend host or token.")),
+        ? m(msg("This pairing link has an invalid computer address."))
+        : m(msg("This pairing link is missing its computer address or token.")),
   );
   const [canRetry, setCanRetry] = useState(false);
   // Nothing is sent to the link's host until the user confirms.
@@ -180,7 +200,7 @@ export function HostedPairingRouteSurface() {
   const submitHostedPairingRequest = async () => {
     if (!request) {
       setStatus("error");
-      setMessage(gt`This pairing link is missing its backend host or token.`);
+      setMessage(gt`This pairing link is missing its computer address or token.`);
       setCanRetry(false);
       return;
     }
@@ -195,7 +215,7 @@ export function HostedPairingRouteSurface() {
     }
 
     setStatus("pairing");
-    setMessage(gt`Connecting to this backend.`);
+    setMessage(gt`Connecting to this computer.`);
     setCanRetry(false);
     tokenSubmittedRef.current = true;
     stripPairingTokenFromUrl();
@@ -204,12 +224,19 @@ export function HostedPairingRouteSurface() {
       host: request.host,
       pairingCode: request.token,
     });
+    if (result === null) {
+      // The person said no, and the link's code is still good.
+      tokenSubmittedRef.current = false;
+      setStatus("confirm");
+      setMessage(trustQuestion);
+      return;
+    }
     if (result._tag === "Success") {
       setStatus("paired");
       setMessage(
         request.label
           ? gt`${{ environment: request.label }} is saved in this browser.`
-          : gt`The environment is saved in this browser.`,
+          : gt`The computer is saved in this browser.`,
       );
       return;
     }
@@ -218,7 +245,7 @@ export function HostedPairingRouteSurface() {
     setStatus("error");
     setCanRetry(true);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the computer accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -227,12 +254,12 @@ export function HostedPairingRouteSurface() {
       <StandalonePageHeader
         title={
           status === "paired"
-            ? gt`Backend paired`
+            ? gt`Computer added`
             : status === "error"
               ? gt`Pairing failed`
               : status === "confirm"
-                ? gt`Add this backend?`
-                : gt`Pairing backend`
+                ? gt`Add this computer?`
+                : gt`Connecting…`
         }
         description={message}
       />
@@ -252,8 +279,8 @@ export function HostedPairingRouteSurface() {
         <Alert variant="error" className="mt-5">
           <AlertDescription>
             <T>
-              Verify the backend is reachable from this browser, supports CORS for hosted clients,
-              and is served over HTTPS when opening this page from HTTPS.
+              Verify the computer is reachable from this browser, supports CORS for the website, and
+              is served over HTTPS when opening this page from HTTPS.
             </T>
           </AlertDescription>
         </Alert>
@@ -263,7 +290,7 @@ export function HostedPairingRouteSurface() {
         {status === "confirm" ? (
           <>
             <Button size="sm" onClick={() => void submitHostedPairingRequest()}>
-              <T>Add backend</T>
+              <T>Add computer</T>
             </Button>
             <Button
               size="sm"
@@ -291,11 +318,17 @@ export function HostedPairingRouteSurface() {
           </Button>
         ) : null}
       </div>
+      {/* This page opens without the app around it, which holds the window for questions. */}
+      <ConfirmDialogHost />
     </StandalonePage>
   );
 }
 
 function errorMessageFromUnknown(error: unknown, m: M): string {
+  if (noComputerAnswered(error)) {
+    console.warn("Could not add a computer.", error);
+    return m(msg("Couldn't add that computer. Check that it is on and reachable."));
+  }
   const detail = errorDisplayMessage(error, m);
   if (detail !== null) return detail;
 
@@ -312,11 +345,11 @@ function describeAuthGate(
 ): string {
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
+      msg("This computer expects a trusted pairing credential before the app can connect."),
     );
   }
 
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
+  return resolve(msg("Enter a pairing token to sign in to this computer."));
 }
 
 function describeSupportedMethods(
@@ -329,7 +362,7 @@ function describeSupportedMethods(
   ) {
     return resolve(
       msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
+        "Desktop-managed pairing and one-time pairing tokens are both accepted for this computer.",
       ),
     );
   }
@@ -337,14 +370,14 @@ function describeSupportedMethods(
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
       msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
+        "This computer is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
       ),
     );
   }
 
   return resolve(
     msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
+      "This computer accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
     ),
   );
 }

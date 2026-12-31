@@ -6,18 +6,21 @@ import {
   type McpServerTransport,
   mcpServerTransportSummary,
   suggestMcpServerName,
-} from "@t3tools/contracts/agentTools";
+} from "@meshrouter/contracts/agentTools";
 import {
   type AuthSessionState,
   AuthSettingsWriteScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { type ManagedPolicySummary, isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { McpGatewayServer, McpGatewayServers } from "@t3tools/contracts/provider";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import {
+  type ManagedPolicySummary,
+  isManagedSettingPath,
+} from "@meshrouter/contracts/managedPolicy";
+import type { McpGatewayServer, McpGatewayServers } from "@meshrouter/contracts/provider";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff, isMeshMcpServer } from "@meshrouter/shared/agentTools";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -54,7 +57,7 @@ import {
   type EnvironmentMcpFailures,
   GATEWAY_OFF_MESSAGES,
   gatewayOffImpact,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInMesh,
   type McpServerCommands,
   type McpServerFailure,
   mcpServerNote,
@@ -217,7 +220,7 @@ export function toolsEnvironmentsInScope(
 export interface ToolCell {
   readonly environment: ToolsEnvironment;
   readonly state: MatrixState;
-  /** T3's own config for it. Absent where only agents have it, or nobody. */
+  /** MeshRouter's own config for it. Absent where only agents have it, or nobody. */
   readonly config: McpServerConfig | undefined;
   readonly gateway: McpGatewayServer | undefined;
   readonly project: { readonly id: ProjectId; readonly workspaceRoot: string } | undefined;
@@ -247,7 +250,7 @@ export interface ToolRow extends MatrixRow {
 }
 
 const isServerName = Schema.is(McpServerName);
-/** Agents name servers more freely than T3, which adds "Linear Docs" as "linear-docs". */
+/** Agents name servers more freely than MeshRouter, which adds "Linear Docs" as "linear-docs". */
 const sharedName = (name: string) =>
   isServerName(name) ? name : suggestMcpServerName(name, new Set());
 const projectRowKey = (groupKey: string, name: string) => JSON.stringify([groupKey, name]);
@@ -572,8 +575,8 @@ export function toolRowNote(
               ? msg`Unreachable on ${{ environment: failed[0]!.label }}`
               : msg`Failed to start on ${{ environment: failed[0]!.label }}`
             : unreachable
-              ? msg`Unreachable on ${{ count: failed.length }} environments`
-              : msg`Failed to start on ${{ count: failed.length }} environments`,
+              ? msg`Unreachable on ${{ count: failed.length }} computers`
+              : msg`Failed to start on ${{ count: failed.length }} computers`,
     };
   }
   const signIn = matrixSignInNote(row, online);
@@ -667,14 +670,14 @@ const managedLock = (environment: ToolsEnvironment, path: string): ToolLock | nu
 const permissionLock = (environment: ToolsEnvironment): ToolLock | null =>
   environment.canManage && environment.canWriteSettings
     ? null
-    : msg("This connection lacks permission to change settings on the selected environment.");
+    : msg("This connection lacks permission to change settings on the selected computer.");
 
 const scopeLock = (projectSelected: boolean): ToolLock | null =>
   projectSelected
-    ? msg("These servers apply to the whole environment. Select All projects to change them.")
+    ? msg("These servers apply to the whole computer. Select All projects to change them.")
     : null;
 
-/** Why T3's config for this cell can't be changed, or null when it can. */
+/** Why MeshRouter's config for this cell can't be changed, or null when it can. */
 function toolCellLock(
   { environment, project }: ToolCell,
   name: string,
@@ -740,12 +743,12 @@ const agentLock = (environment: ToolsEnvironment, projectSelected: boolean): Too
   managedLock(environment, "disabledAgentMcpServers");
 
 /**
- * Whether T3 can keep agents from loading their own copy. Only Claude, Codex and Copilot sessions
+ * Whether MeshRouter can keep agents from loading their own copy. Only Claude, Codex and Copilot sessions
  * apply the switch, and Codex splits config keys on every dot, so it can't name a server with one.
  */
 const canTurnCopyOff = ({ settings }: ToolsEnvironment, copy: AgentMcpServer) =>
   settings !== null &&
-  !isT3McpServer(settings, copy.name) &&
+  !isMeshMcpServer(settings, copy.name) &&
   copy.sources.some(
     ({ driver }) =>
       driver === "claudeAgent" ||
@@ -777,14 +780,14 @@ export interface ToolCellActions {
   readonly lock: ToolLock | null;
 }
 
-/** Agents' own copy that differs from the server T3 runs by its name, to add under another one. */
+/** Agents' own copy that differs from the server MeshRouter runs by its name, to add under another one. */
 export function toolCopySource({ environment, copies, config }: ToolCell): ToolAddSource | null {
   const configs = environment.settings?.mcpServers ?? {};
   const copy =
     config === undefined
       ? undefined
       : copies.find(
-          (entry) => entry.transport !== undefined && !isAgentMcpServerInT3(entry, configs),
+          (entry) => entry.transport !== undefined && !isAgentMcpServerInMesh(entry, configs),
         );
   return copy === undefined
     ? null
@@ -872,7 +875,7 @@ export function toolActionLabel(
   { environment, config }: ToolCell,
   named: boolean,
 ): string | Msg {
-  // Next to T3's own server, "Turn off" alone would read as that one's switch.
+  // Next to MeshRouter's own server, "Turn off" alone would read as that one's switch.
   if (config !== undefined && action === "agent-on") return msg("Turn on the agents' own copy");
   if (config !== undefined && action === "agent-off") return msg("Turn off the agents' own copy");
   switch (action) {
@@ -880,7 +883,7 @@ export function toolActionLabel(
     case "session-sign-in":
       return msg("Sign in");
     case "open-thread":
-      return msg("Open thread");
+      return msg("Open chat");
     case "recheck":
       return msg("Check again");
     case "add":
@@ -1033,7 +1036,7 @@ export const toolRemovalClearsRow = (row: ToolRow, removed: ReadonlyArray<ToolCe
     // The server drops the failures of a config that's removed, but not an agent's own.
     if (failures.some(({ definedBy }) => definedBy === "agent")) return false;
     if (project !== undefined || environment.settings === null) return true;
-    // `agentNamesOff` leaves out a name for as long as T3 has a server by it.
+    // `agentNamesOff` leaves out a name for as long as MeshRouter has a server by it.
     const { [row.name]: _removed, ...mcpServers } = environment.settings.mcpServers;
     return !isAgentMcpServerOff({ ...environment.settings, mcpServers }, row.name);
   });
@@ -1077,7 +1080,7 @@ export type ToolAddSource = Exclude<McpServerFormMode, { kind: "add" | "edit" }>
 
 /**
  * What to add on these environments: a copy their own agents have, else what another environment
- * runs, else a copy found elsewhere. Null when T3 can't run any of them.
+ * runs, else a copy found elsewhere. Null when MeshRouter can't run any of them.
  */
 export function toolAddSource(
   row: ToolRow,
@@ -1271,12 +1274,12 @@ export interface ToolAgent {
   readonly driver: string;
   readonly label: string;
   readonly environments: ReadonlyArray<ToolsEnvironment>;
-  /** T3 can't run any of its copies: they use SSE. */
+  /** MeshRouter can't run any of its copies: they use SSE. */
   readonly unsupported: boolean;
 }
 
 /**
- * The agents with a copy in their own config, once each. An environment where T3 already has the
+ * The agents with a copy in their own config, once each. An environment where MeshRouter already has the
  * server doesn't count, since its agents get that one.
  */
 export function toolAgents(row: ToolRow): ReadonlyArray<ToolAgent> {
@@ -1316,8 +1319,8 @@ export const toolAgentWhere = ({ environments }: ToolAgent): string | Msg =>
     : msg`${plural(
         { count: environments.length },
         {
-          one: part`${{ count: environments.length }} environment`,
-          other: part`${{ count: environments.length }} environments`,
+          one: part`${{ count: environments.length }} computer`,
+          other: part`${{ count: environments.length }} computers`,
         },
       )}`;
 
@@ -1331,7 +1334,7 @@ export const toolAgentsCopy = (row: ToolRow, projectSelected: boolean): Readonly
   )
     ? [
         msg(
-          "Turning it off for an environment stops Claude, Codex and GitHub Copilot from loading it there. Other agents still do.",
+          "Turning it off for a computer stops Claude, Codex and GitHub Copilot from loading it there. Other agents still do.",
         ),
       ]
     : []),

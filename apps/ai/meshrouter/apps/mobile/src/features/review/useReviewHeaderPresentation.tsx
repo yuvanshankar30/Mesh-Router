@@ -4,7 +4,7 @@ import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-s
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { vcsEnvironment } from "../../state/vcs";
 import { useThreadGitMenuDefinition } from "../threads/ThreadGitControls";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type { ReviewSectionItem } from "./reviewModel";
 import type { AppBarMenuItem, AppBarMenu } from "../../components/ui/AppBar.types";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
@@ -25,7 +25,7 @@ export function useReviewHeaderPresentation(props: {
   readonly androidSubtitle: string;
   readonly selectedThreadCwd: string | null;
   readonly selectedSection: ReviewSectionItem | null;
-  readonly onRefresh: () => Promise<void>;
+  readonly onRefresh: () => void;
 }): ReviewHeaderPresentation {
   const { selectedThread, selectedThreadProject } = useThreadSelection();
   const gitState = useSelectedThreadGitState();

@@ -1,13 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
-import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
-import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
+import { toggleThreadGroupCollapse } from "@meshrouter/client-runtime/state/thread-groups";
+import type { ThreadListGroupHeading } from "@meshrouter/client-runtime/state/thread-list";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMemo } from "react";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+
+/** Whether chats are grouped by project: off on a phone and on elsewhere, until someone chooses. */
+export function resolveGroupByProject(saved: boolean | undefined, isPhoneList: boolean): boolean {
+  return saved ?? !isPhoneList;
+}
 
 export function useThreadListShelfPreferences() {
+  const isPhoneList = usePhoneChatList();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const loaded = AsyncResult.isSuccess(preferencesResult);
@@ -20,7 +27,8 @@ export function useThreadListShelfPreferences() {
   const workingFirst = loaded && preferencesResult.value.workingShelfEnabled !== true;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
-  const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled !== false;
+  const groupByProject =
+    loaded && resolveGroupByProject(preferencesResult.value.boringSidebarEnabled, isPhoneList);
   const collapsedFolders = loaded
     ? preferencesResult.value.threadListCollapsedProjectFolders
     : null;
@@ -56,6 +64,14 @@ export function useThreadListShelfPreferences() {
       }),
     });
   };
+  const toggleGroupByProject = () => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => ({
+        boringSidebarEnabled: !resolveGroupByProject(current.boringSidebarEnabled, isPhoneList),
+      }),
+    });
+  };
   const toggleProjectFolder = (folderKey: string) => {
     if (!loaded) return;
     void savePreferences({
@@ -87,9 +103,10 @@ export function useThreadListShelfPreferences() {
     workingShelfEnabled,
     workingFirst,
     workingShelfExpanded,
-    boringSidebarEnabled,
+    groupByProject,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
+    toggleGroupByProject,
     toggleThreadGroup,
     toggleSettledShelf,
     toggleSnoozedShelf,

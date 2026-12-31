@@ -1,6 +1,6 @@
-import { gateMountPath } from "@t3tools/shared/remote";
+import { gateMountPath } from "@meshrouter/shared/remote";
 
-export * from "@t3tools/shared/advertisedEndpoint";
+export * from "@meshrouter/shared/advertisedEndpoint";
 
 /** Resolves an environment's root-relative URL, keeping it under a gate mount. */
 export const resolveEnvironmentUrl = (baseUrl: string, relativeUrl: string): URL => {

@@ -1,6 +1,6 @@
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts/ipc";
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@meshrouter/contracts/ipc";
 
-import { textDirection } from "@t3tools/shared/textDirection";
+import { textDirection } from "@meshrouter/shared/textDirection";
 
 import { addStrokePoint, openStrokePath, startStroke, strokeBounds } from "./annotationStroke.ts";
 

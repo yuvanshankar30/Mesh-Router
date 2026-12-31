@@ -1,15 +1,15 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { scopedProjectKey, scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import { isScratchProject } from "@meshrouter/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { FolderOpenIcon, FolderPlusIcon, ListTreeIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -18,20 +18,21 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
+import { openFolder } from "~/lib/openFolder";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
 import { readNewThreadProject } from "~/lib/newThreadProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "~/hooks/useSettings";
-import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
+import { isTriagePrompt } from "@meshrouter/shared/triagePrompt";
 import {
   groupIconFallbacks,
   isPickableProjectMember,
   pickableProjectGroups,
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@meshrouter/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
@@ -61,6 +62,7 @@ import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
 
 const ADD_PROJECT_VALUE = "add-project";
+const OPEN_FOLDER_VALUE = "open-folder";
 
 const EMPTY_STRING_LIST: readonly string[] = [];
 const EMPTY_PICKER_ENTRY_MAP: ReadonlyMap<string, SidebarProjectPickerEntry> = new Map();
@@ -199,6 +201,7 @@ export function DraftHeroHeadline({
       scratchWorkspaceRootFor={scratchWorkspaceRootFor}
       onSelectProject={selectProject}
       onOpenAddProject={openAddProject}
+      onOpenFolder={() => void openFolder(draftId)}
     />
   ) : (
     <button
@@ -294,6 +297,7 @@ function DraftHeroProjectPicker({
   scratchWorkspaceRootFor,
   onSelectProject,
   onOpenAddProject,
+  onOpenFolder,
 }: {
   readonly pickableGroups: readonly SidebarProjectSnapshot[];
   readonly activeProjectRef: ScopedProjectRef | null;
@@ -307,6 +311,7 @@ function DraftHeroProjectPicker({
   readonly scratchWorkspaceRootFor: (environmentId: EnvironmentId) => string | null;
   readonly onSelectProject: (project: EnvironmentProject) => void;
   readonly onOpenAddProject: () => void;
+  readonly onOpenFolder: () => void;
 }) {
   const gt = useGT();
   const triggerLabel = isScratchDraft
@@ -338,7 +343,7 @@ function DraftHeroProjectPicker({
   // The active project always leads buildSidebarProjectPickerEntries, so seeding it while closed
   // lets Base UI resolve selectedIndex = 0 before open without building every picker entry.
   const baseKeys: readonly string[] = hasPopupContent
-    ? [...menuEntries.map(({ group }) => group.projectKey), ADD_PROJECT_VALUE]
+    ? [...menuEntries.map(({ group }) => group.projectKey), OPEN_FOLDER_VALUE, ADD_PROJECT_VALUE]
     : activeProjectKey.length > 0
       ? [activeProjectKey]
       : EMPTY_STRING_LIST;
@@ -351,7 +356,7 @@ function DraftHeroProjectPicker({
     !hasPopupContent || pickerSearch.length === 0
       ? orderedKeys
       : orderedKeys.filter((key) => {
-          if (key === ADD_PROJECT_VALUE) return false;
+          if (key === ADD_PROJECT_VALUE || key === OPEN_FOLDER_VALUE) return false;
           const entry = projectEntryByKey.get(key);
           return (
             entry !== undefined &&
@@ -361,7 +366,9 @@ function DraftHeroProjectPicker({
   const labelForKey = (key: string) =>
     key === ADD_PROJECT_VALUE
       ? gt`Add project`
-      : (projectEntryByKey.get(key)?.group.displayName ?? key);
+      : key === OPEN_FOLDER_VALUE
+        ? gt`Open folder`
+        : (projectEntryByKey.get(key)?.group.displayName ?? key);
   const selectedKey =
     activeProjectKey.length > 0 && orderedKeys.includes(activeProjectKey) ? activeProjectKey : null;
   const initialSelectedIndex =
@@ -376,6 +383,10 @@ function DraftHeroProjectPicker({
     combobox.clearHighlight();
     if (key === ADD_PROJECT_VALUE) {
       onOpenAddProject();
+      return;
+    }
+    if (key === OPEN_FOLDER_VALUE) {
+      onOpenFolder();
       return;
     }
     const entry = projectEntryByKey.get(key);
@@ -483,6 +494,8 @@ function DraftHeroProjectPicker({
               >
                 {key === ADD_PROJECT_VALUE ? (
                   <FolderPlusIcon className="size-4 shrink-0" />
+                ) : key === OPEN_FOLDER_VALUE ? (
+                  <FolderOpenIcon className="size-4 shrink-0" />
                 ) : entry ? (
                   <ProjectFavicon
                     project={entry.group}

@@ -55,29 +55,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(root) {
   animation: none;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-composer) {
+html[data-mobile-composer-route-transition="true"]::view-transition-group(mesh-mobile-composer) {
   animation-duration: var(--mobile-composer-transition-duration);
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(t3-mobile-composer) {
+html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(mesh-mobile-composer) {
   isolation: isolate;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-composer) {
-  animation: t3-mobile-composer-old var(--mobile-composer-transition-duration) linear both;
+html[data-mobile-composer-route-transition="true"]::view-transition-old(mesh-mobile-composer) {
+  animation: mesh-mobile-composer-old var(--mobile-composer-transition-duration) linear both;
   mix-blend-mode: normal;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobile-composer) {
-  animation: t3-mobile-composer-new var(--mobile-composer-transition-duration) linear both;
+html[data-mobile-composer-route-transition="true"]::view-transition-new(mesh-mobile-composer) {
+  animation: mesh-mobile-composer-new var(--mobile-composer-transition-duration) linear both;
   mix-blend-mode: normal;
 }
 
 /* The expanded and compact composers have different internal layouts. Use a
    brief crossfade while their shared wrapper moves so the layout change does
    not read as a single-frame cut. */
-@keyframes t3-mobile-composer-old {
+@keyframes mesh-mobile-composer-old {
   0%,
   35% {
     opacity: 1;
@@ -88,7 +88,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobil
   }
 }
 
-@keyframes t3-mobile-composer-new {
+@keyframes mesh-mobile-composer-new {
   0%,
   35% {
     opacity: 0;
@@ -99,17 +99,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobil
   }
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-draft-headline) {
+html[data-mobile-composer-route-transition="true"]::view-transition-group(mesh-mobile-draft-headline) {
   animation-duration: var(--mobile-composer-transition-duration);
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-draft-headline) {
-  animation: t3-mobile-draft-headline-exit var(--mobile-composer-transition-duration)
+html[data-mobile-composer-route-transition="true"]::view-transition-old(mesh-mobile-draft-headline) {
+  animation: mesh-mobile-draft-headline-exit var(--mobile-composer-transition-duration)
     cubic-bezier(0.4, 0, 1, 1) both;
   mix-blend-mode: normal;
 }
 
-@keyframes t3-mobile-draft-headline-exit {
+@keyframes mesh-mobile-draft-headline-exit {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -267,11 +267,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       transparent calc(var(--chat-composer-attachment-overlap) + 10px)
     );
   --color-zinc-25: oklch(99.2% 0 0);
-  --animate-skeleton: skeleton 2.4s infinite;
+  --animate-skeleton: none;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
      compositor updates discrete frames instead of every vsync. */
-  --animate-status-pulse: status-pulse 2s infinite;
-  --animate-status-ping: status-ping 2s infinite;
+  --animate-status-pulse: none;
+  --animate-pulse: none;
   /* Stash pulses hold a highlight for 1.2s; the row then eases back over 200ms, the count snaps.
      The row alternates two identical keyframes so each stash restarts it without a remount. */
   --animate-stash-pulse-row: stash-pulse-row 1400ms;
@@ -281,6 +281,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --animate-step-in: step-in 180ms ease-out;
   --animate-step-ping: step-ping 520ms ease-out;
   --animate-check-draw: check-draw 200ms ease-out;
+  --animate-click-ripple: click-ripple 600ms ease-out;
   /* The voice level's bars grow in once when its capsule appears. */
   --animate-voice-level-in: voice-level-in 240ms ease-out;
   --color-warning-foreground: var(--warning-foreground);
@@ -345,25 +346,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
-  @keyframes skeleton {
-    /* The single loading-bar breath used by every skeleton: one opacity pulse
-       per container, stepped so however many bars sit under it, the compositor
-       draws a handful of discrete frames per cycle rather than one per vsync —
-       which on a 120Hz display is the difference between ~14 and ~288 updates. */
-    0%,
-    42% {
-      opacity: 1;
-      animation-timing-function: steps(4);
-    }
-    50%,
-    92% {
-      opacity: 0.55;
-      animation-timing-function: steps(4);
-    }
-    100% {
-      opacity: 1;
-    }
-  }
   @keyframes stash-pulse-row {
     from,
     85.7% {
@@ -382,21 +364,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       color: var(--color-primary);
     }
   }
-  @keyframes status-pulse {
-    0%,
-    40% {
-      opacity: 1;
-      animation-timing-function: steps(6);
-    }
-    50%,
-    90% {
-      opacity: 0.5;
-      animation-timing-function: steps(6);
-    }
-    100% {
-      opacity: 1;
-    }
-  }
   @keyframes step-in {
     from {
       opacity: 0;
@@ -413,6 +380,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       scale: 1.45;
     }
   }
+  @keyframes click-ripple {
+    from {
+      opacity: 0.9;
+      scale: 0.75;
+    }
+    to {
+      opacity: 0;
+      scale: 2;
+    }
+  }
   @keyframes check-draw {
     from {
       stroke-dashoffset: 12;
@@ -422,21 +399,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     from {
       opacity: 0;
       scale: 1 0.2;
-    }
-  }
-  @keyframes status-ping {
-    /* Burst first (immediate feedback for click ripples), then hold
-       invisible for the rest of the cycle. Mirrors animate-ping's
-       75%-scale start. */
-    0% {
-      opacity: 0.9;
-      scale: 0.75;
-      animation-timing-function: steps(8);
-    }
-    40%,
-    100% {
-      opacity: 0;
-      scale: 2;
     }
   }
 }
@@ -532,10 +494,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Paint find results without changing rendered markdown or copied text. File find has its own
    names and marker, so it and thread find can be open at the same time. */
-[data-thread-find-highlights]::highlight(t3-thread-find),
-[data-thread-find-highlights] ::highlight(t3-thread-find),
-[data-file-find-highlights]::highlight(t3-file-find),
-[data-file-find-highlights] ::highlight(t3-file-find) {
+[data-thread-find-highlights]::highlight(mesh-thread-find),
+[data-thread-find-highlights] ::highlight(mesh-thread-find),
+[data-file-find-highlights]::highlight(mesh-file-find),
+[data-file-find-highlights] ::highlight(mesh-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -545,10 +507,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-[data-thread-find-highlights]::highlight(t3-thread-find-active),
-[data-thread-find-highlights] ::highlight(t3-thread-find-active),
-[data-file-find-highlights]::highlight(t3-file-find-active),
-[data-file-find-highlights] ::highlight(t3-file-find-active) {
+[data-thread-find-highlights]::highlight(mesh-thread-find-active),
+[data-thread-find-highlights] ::highlight(mesh-thread-find-active),
+[data-file-find-highlights]::highlight(mesh-file-find-active),
+[data-file-find-highlights] ::highlight(mesh-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -577,11 +539,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
    The tokens carry the theme because a highlight selector cannot take the dark variant. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-block) {
   background-color: var(--read-aloud-block);
 }
 
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-word) {
   background-color: var(--read-aloud-word);
 }
 
@@ -594,7 +556,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* The word a click reads from while a reply is read aloud. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-hover) {
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-decoration-color: var(--read-aloud-word);
@@ -748,105 +710,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
-@keyframes live-activity-focus {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes live-activity-focus-counter {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
-
+/* The sweep over a working line is left out: nothing on screen moves without end. */
 @utility live-activity-focus {
-  --live-activity-focus-width: 4.5rem;
-
-  right: auto;
-  left: calc(-1 * var(--live-activity-focus-width));
-  width: calc(100% + var(--live-activity-focus-width) + var(--live-activity-focus-width));
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  -webkit-mask-repeat: no-repeat;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    rgb(0 0 0 / 12%) 0.675rem,
-    rgb(0 0 0 / 55%) 1.575rem,
-    black 2.25rem,
-    rgb(0 0 0 / 55%) 2.925rem,
-    rgb(0 0 0 / 12%) 3.825rem,
-    transparent var(--live-activity-focus-width),
-    transparent 100%
-  );
-  mask-repeat: no-repeat;
-  animation: live-activity-focus 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    opacity: 0;
-    will-change: auto;
-  }
+  display: none;
 }
 
+/* The parts inside the hidden sweep. */
 @utility live-activity-focus-counter {
   width: 100%;
-  animation: live-activity-focus-counter 2.2s steps(30) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
-
-  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-    animation: none;
-    will-change: auto;
-  }
 }
 
 @utility live-activity-focus-aligned {
-  width: calc(100% - var(--live-activity-focus-width) - var(--live-activity-focus-width));
-  margin-inline-start: var(--live-activity-focus-width);
-}
-
-@utility live-tool-shine {
-  & > .live-activity-focus {
-    width: calc(100% + var(--live-activity-focus-width));
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 2.25rem,
-      transparent var(--live-activity-focus-width)
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      black 2.25rem,
-      transparent var(--live-activity-focus-width)
-    );
-  }
-
-  .live-activity-focus-aligned {
-    /* The overlay only overhangs on the left, so a right-to-left label needs the physical margin. */
-    width: calc(100% - var(--live-activity-focus-width));
-    margin-inline: 0;
-    margin-left: var(--live-activity-focus-width);
-  }
+  width: 100%;
 }
 
 @property --assistant-citation-highlight-opacity {
@@ -857,8 +732,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @layer base {
   /* The cited reply carries the marker and the animated opacity. */
-  [data-citation-highlighted]::highlight(t3-assistant-citation),
-  [data-citation-highlighted] ::highlight(t3-assistant-citation) {
+  [data-citation-highlighted]::highlight(mesh-assistant-citation),
+  [data-citation-highlighted] ::highlight(mesh-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--assistant-citation-highlight-color)
@@ -866,7 +741,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       transparent
     );
   }
-  body[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
+  body[data-citation-comment-highlights] ::highlight(mesh-assistant-citation-comment) {
     background-color: color-mix(
       in oklab,
       var(--assistant-citation-highlight-color) var(--assistant-citation-highlight-peak),
@@ -874,37 +749,37 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     );
   }
   :root {
-    /* Keep the original T3 Code artwork palettes as the defaults. Built-in
-       themes override them with their own pigments in the components layer. */
-    --stage-art-top: oklch(0.782169 0.123386 240.226);
-    --stage-art-mid: oklch(0.616111 0.195824 259.735);
-    --stage-art-bottom: oklch(0.441553 0.232394 265.474);
-    --stage-art-highlight: oklch(0.951597 0.037289 215.482);
-    --stage-art-secondary: oklch(0.794668 0.12136 235.46);
-    --stage-art-tertiary: oklch(0.678991 0.170261 275.365);
-    --stage-art-line: oklch(0.959666 0.029238 218.179);
-    --stage-art-celeste-highlight: oklch(0.968763 0.045822 196.42);
-    --stage-art-celeste-secondary: oklch(0.827395 0.126071 211.26);
-    --stage-art-violet-highlight: oklch(0.895381 0.053248 286.447);
-    --stage-art-grid-line: oklch(0.966822 0.01757 239.99);
-    --stage-night-base-top: oklch(0.283792 0.117327 297.201);
-    --stage-night-base-mid: oklch(0.227147 0.086086 277.99);
-    --stage-night-base-bottom: oklch(0.200528 0.055699 261.216);
+    /* Grey by default. Built-in themes override these with their own pigments in the
+       components layer; `none` lets them mix with a base below in their own hue. */
+    --stage-art-top: oklch(0.782169 0 none);
+    --stage-art-mid: oklch(0.616111 0 none);
+    --stage-art-bottom: oklch(0.441553 0 none);
+    --stage-art-highlight: oklch(0.951597 0 none);
+    --stage-art-secondary: oklch(0.794668 0 none);
+    --stage-art-tertiary: oklch(0.678991 0 none);
+    --stage-art-line: oklch(0.959666 0 none);
+    --stage-art-celeste-highlight: oklch(0.968763 0 none);
+    --stage-art-celeste-secondary: oklch(0.827395 0 none);
+    --stage-art-violet-highlight: oklch(0.895381 0 none);
+    --stage-art-grid-line: oklch(0.966822 0 none);
+    --stage-night-base-top: oklch(0.283792 0 none);
+    --stage-night-base-mid: oklch(0.227147 0 none);
+    --stage-night-base-bottom: oklch(0.200528 0 none);
     --stage-night-top: var(--stage-night-base-top);
     --stage-night-mid: var(--stage-night-base-mid);
     --stage-night-bottom: var(--stage-night-base-bottom);
-    --stage-night-highlight: oklch(0.707246 0.157418 252.091);
-    --stage-night-secondary: oklch(0.600473 0.182225 277.296);
-    --stage-night-tertiary: oklch(0.62583 0.210886 305.994);
-    --stage-night-line: oklch(0.938794 0.029114 273.103);
-    --stage-night-glow-highlight: oklch(0.553749 0.176543 271.958);
-    --stage-night-glow-secondary: oklch(0.345571 0.117466 273.568);
-    --stage-night-sparkle: oklch(0.880867 0.057747 269.011);
+    --stage-night-highlight: oklch(0.707246 0 none);
+    --stage-night-secondary: oklch(0.600473 0 none);
+    --stage-night-tertiary: oklch(0.62583 0 none);
+    --stage-night-line: oklch(0.938794 0 none);
+    --stage-night-glow-highlight: oklch(0.553749 0 none);
+    --stage-night-glow-secondary: oklch(0.345571 0 none);
+    --stage-night-sparkle: oklch(0.880867 0 none);
 
     @variant dark {
-      --stage-art-top: oklch(0.581473 0.149124 256.9);
-      --stage-art-mid: oklch(0.456509 0.159377 261.945);
-      --stage-art-bottom: oklch(0.291327 0.136578 267.649);
+      --stage-art-top: oklch(0.581473 0 none);
+      --stage-art-mid: oklch(0.456509 0 none);
+      --stage-art-bottom: oklch(0.291327 0 none);
     }
   }
 
@@ -962,7 +837,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
      vellum, forest drafting paper, marine cyanotype, copper, and violet ink.
      These colors stay deliberately deep at the top edge so the white stage
      wordmark and controls retain contrast in both appearance modes. */
-  html[data-theme-id="t3-chat"] {
+  html[data-theme-id="rose"] {
     --stage-art-top: oklch(0.760675 0.141361 348.019);
     --stage-art-mid: oklch(0.588093 0.188832 353.138);
     --stage-art-bottom: oklch(0.383959 0.135096 348.656);
@@ -1090,7 +965,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
-  :is(html[data-theme-id="t3-chat"], html[data-theme-id="ocean"], html[data-theme-id="iris"]) {
+  :is(html[data-theme-id="rose"], html[data-theme-id="ocean"], html[data-theme-id="iris"]) {
     --stage-night-top: color-mix(in oklch, var(--stage-art-top) 38%, var(--stage-night-base-top));
     --stage-night-mid: color-mix(in oklch, var(--stage-art-mid) 38%, var(--stage-night-base-mid));
     --stage-night-bottom: color-mix(
@@ -1113,7 +988,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 
   :is(
-    html[data-theme-id="t3-chat"],
+    html[data-theme-id="rose"],
     html[data-theme-id="grove"],
     html[data-theme-id="ocean"],
     html[data-theme-id="ember"],
@@ -1341,8 +1216,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --card-foreground: var(--color-zinc-900);
   --popover: var(--color-white);
   --popover-foreground: var(--color-zinc-900);
-  --primary: oklch(0.488 0.217 264);
-  --primary-foreground: var(--color-white);
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
   --secondary: var(--color-zinc-50);
   --secondary-foreground: var(--color-zinc-800);
   --muted: var(--color-zinc-50);
@@ -1365,15 +1240,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --destructive: var(--error);
   --border: var(--color-zinc-200);
   --input: var(--color-zinc-300);
-  --ring: var(--primary);
+  --ring: #71717a;
   --destructive-foreground: var(--error-foreground);
-  --info: var(--color-blue-500);
-  --info-foreground: var(--color-blue-700);
+  --info: #3f3f46;
+  --info-foreground: #3f3f46;
   /* Read aloud: a soft wash on the block being read and a strong one on the spoken word. */
   --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
   --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   --assistant-citation-highlight-color: var(--primary);
-  --assistant-citation-highlight-peak: 45%;
+  --assistant-citation-highlight-peak: 30%;
   /* Messages from a guest link, and the sidebar Request status. */
   --guest: var(--color-fuchsia-500);
   --guest-foreground: var(--color-fuchsia-600);
@@ -1400,8 +1275,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --code-foreground: var(--foreground);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
-  --terminal-cursor: rgb(38 56 78);
-  --terminal-selection-background: rgb(37 63 99 / 20%);
+  --terminal-cursor: var(--foreground);
+  --terminal-selection-background: color-mix(in srgb, var(--foreground) 18%, transparent);
 
   @variant dark {
     color-scheme: dark;
@@ -1415,7 +1290,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --card-foreground: var(--color-neutral-100);
     --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
     --popover-foreground: var(--color-neutral-100);
-    --primary: oklch(0.571 0.21 264);
+    --primary: #f1f1f1;
+    --primary-foreground: #0a0a0a;
+    --ring: #8a8a8a;
     --secondary: --alpha(var(--color-white) / 3%);
     --secondary-foreground: var(--color-neutral-100);
     --muted: --alpha(var(--color-white) / 3%);
@@ -1430,26 +1307,24 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
     --border: --alpha(var(--color-white) / 8%);
     --input: --alpha(var(--color-white) / 11%);
-    --info-foreground: var(--color-blue-400);
-    --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
-    --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
+    --info: #d4d4d4;
+    --info-foreground: #d4d4d4;
+    --read-aloud-block: color-mix(in srgb, var(--info) 18%, transparent);
+    --read-aloud-word: color-mix(in srgb, var(--info) 42%, transparent);
     @supports (color: oklch(from white min(l, 0.62) c h)) {
       --assistant-citation-highlight-color: oklch(from var(--primary) min(l, 0.62) c h);
-      --assistant-citation-highlight-peak: 80%;
     }
     --guest-foreground: var(--color-fuchsia-300);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
-    --update-foreground: var(--color-blue-400);
     --sidebar: var(--card);
     --sidebar-control-surface: var(--muted);
     --sidebar-row-hover: var(--accent);
     --sidebar-row-active: var(--accent);
     --sidebar-row-selected: var(--muted);
     --sidebar-stage-fade: var(--card);
-    --terminal-cursor: rgb(180 203 255);
-    --terminal-selection-background: rgb(180 203 255 / 25%);
+    --terminal-selection-background: color-mix(in srgb, var(--foreground) 25%, transparent);
   }
 }
 
@@ -1502,14 +1377,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Modified files get a muted blue so added and deleted files lead. Built from the info token,
-   which themes do not override, so it stays blue in every theme. */
+/* Modified files get a muted blue so added and deleted files lead. A diff colour, so it stays
+   blue in every theme. */
 :root {
-  --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 50%, var(--muted-foreground));
+  --diff-modified-icon: color-mix(in srgb, var(--color-blue-700) 50%, var(--muted-foreground));
 
   @variant dark {
     /* On black a gray mix stays as bright as the blue, so dim with transparency instead. */
-    --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 65%, transparent);
+    --diff-modified-icon: color-mix(in srgb, var(--color-blue-400) 65%, transparent);
     --diff-added-icon: var(--success-foreground);
   }
 }
@@ -1611,6 +1486,13 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --terminal-foreground: var(--app-theme-terminal-foreground);
   --terminal-cursor: var(--app-theme-terminal-cursor);
   --terminal-selection-background: var(--app-theme-terminal-selection-background);
+  --assistant-citation-highlight-peak: 45%;
+
+  @variant dark {
+    @supports (color: oklch(from white min(l, 0.62) c h)) {
+      --assistant-citation-highlight-peak: 80%;
+    }
+  }
 }
 
 /* Theme-token dependency probes are restored synchronously, before paint. Keep
@@ -1763,10 +1645,10 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
 }
 
-/* T3 Chat renders inline code with its translucent
+/* Rose renders inline code with its translucent
    secondary surface flattened over the light chat canvas. The raw muted and
    secondary tokens are substantially darker than those visible pixels. */
-html[data-theme-id="t3-chat"] {
+html[data-theme-id="rose"] {
   @variant light {
     & .chat-markdown :not(pre) > code {
       background-color: var(--message-surface);
@@ -1804,9 +1686,9 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
-/* T3 Chat's panel divider is deliberately pink, and its resize affordance
+/* Rose's panel divider is deliberately pink, and its resize affordance
    keeps that color while hovered. Do not neutralize this branded edge. */
-html[data-theme-id="t3-chat"] [data-app-sidebar] {
+html[data-theme-id="rose"] [data-app-sidebar] {
   @variant dark {
     border-color: var(--contrast-sidebar-border);
   }
@@ -1978,6 +1860,11 @@ body {
 /* Lighter default icon stroke. In the base layer so stroke-* utilities still win; any
    CSS beats lucide's stroke-width="2" attribute. */
 @layer base {
+  /* A long hint, as in German on a phone, ends in dots instead of half a letter. */
+  :where(input):placeholder-shown {
+    text-overflow: ellipsis;
+  }
+
   :where(svg.lucide[stroke-width="2"]) {
     stroke-width: 1.75;
   }
@@ -2040,10 +1927,10 @@ body {
   --surface-grain-size: 256px 256px;
 }
 
-/* The live T3 Chat texture is a 128px grayscale tile with a constant 7/255
+/* The live Rose texture is a 128px grayscale tile with a constant 7/255
    alpha. Keep our procedural texture cheap while matching that scale and
    strength for the branded preset. */
-html[data-theme-id="t3-chat"] {
+html[data-theme-id="rose"] {
   --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02745'/%3E%3C/svg%3E");
   --surface-grain-size: 128px 128px;
 }
@@ -2375,26 +2262,21 @@ code {
 }
 
 /* File links and context chips own their color and focus ring. */
-.chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
-  color: var(--info-foreground);
-}
-
+/* The colour is close to the text's, so the underline always shows. */
 .chat-markdown
   a:not(
     .chat-markdown-file-link,
     :has([data-slot="context-chip-label"]),
     [data-markdown-image-link]
-  ):hover,
-.chat-markdown
-  a:not(
-    .chat-markdown-file-link,
-    :has([data-slot="context-chip-label"]),
-    [data-markdown-image-link]
-  ):focus-visible {
+  ) {
   background-image: radial-gradient(circle, currentcolor 0.75px, transparent 1px);
   background-position: left bottom;
   background-repeat: repeat-x;
   background-size: 4px 2px;
+}
+
+.chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: var(--info-foreground);
 }
 
 :is(.chat-markdown, .composer-tiptap) blockquote {
@@ -2742,16 +2624,7 @@ code {
 }
 
 .ultrathink-frame {
-  --ultrathink-spectrum: linear-gradient(
-    120deg,
-    #ff6b6b 0%,
-    #f59e0b 18%,
-    #22c55e 36%,
-    #14b8a6 54%,
-    #3b82f6 72%,
-    #ec4899 90%,
-    #ff6b6b 100%
-  );
+  --ultrathink-spectrum: linear-gradient(var(--ring), var(--ring));
   position: relative;
 }
 
@@ -2762,10 +2635,7 @@ code {
   border-radius: inherit;
   padding: 2px;
   background-image: var(--ultrathink-spectrum);
-  background-size: 220% 220%;
-  background-position: 0% 50%;
   pointer-events: none;
-  filter: saturate(0.82) brightness(0.92);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);

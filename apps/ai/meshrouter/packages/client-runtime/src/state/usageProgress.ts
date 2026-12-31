@@ -1,4 +1,4 @@
-import type { UsageProviderKind, UsageSummary } from "@t3tools/contracts/usage";
+import type { UsageProviderKind, UsageSummary } from "@meshrouter/contracts/usage";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -70,7 +70,7 @@ export function usageProgress(
           ? resolve(msg("Updating…"))
           : waiting.length === 1
             ? resolve(msg`Updating ${{ environment: waiting[0]!.label }}…`)
-            : resolve(msg`Updating ${{ count: waiting.length }} environments…`),
+            : resolve(msg`Updating ${{ count: waiting.length }} computers…`),
   };
 }
 

@@ -3,23 +3,23 @@ import {
   pullRequestAnchorMatchesUrl,
   pullRequestLinkCommit,
   resolvePullRequestReviewAnchor,
-} from "@t3tools/shared/pullRequestAnchor";
-import { stripInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/shared/pullRequestAnchor";
+import { stripInlineContextReferences } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
 import type { Nodes } from "hast";
-import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
-import { scriptNumber } from "@t3tools/shared/scriptNumber";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
-import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
-import { pullRequestReviewerEntries } from "@t3tools/client-runtime/pull-request-reviewers";
-import { matchesPullRequestCommentFilter } from "@t3tools/client-runtime/pull-request-activity-filter";
-import type { GuideDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
-import { orderByTime } from "@t3tools/client-runtime/time-order";
+import { GITHUB_ALERT_MARKER } from "@meshrouter/shared/markdownGithubAlerts";
+import { scriptNumber } from "@meshrouter/shared/scriptNumber";
+import { graphemeCutIndex, trimCutPrefix } from "@meshrouter/shared/String";
+import { expandGithubEmojiAliases } from "@meshrouter/client-runtime/pull-request-markdown";
+import { pullRequestReviewerEntries } from "@meshrouter/client-runtime/pull-request-reviewers";
+import { matchesPullRequestCommentFilter } from "@meshrouter/client-runtime/pull-request-activity-filter";
+import type { GuideDiffFocus } from "@meshrouter/client-runtime/review-guide-tour";
+import { orderByTime } from "@meshrouter/client-runtime/time-order";
 import {
   allowedPullRequestUpdateMethods,
   canPerformPullRequestAction,
   type PullRequestActionSubject,
-} from "@t3tools/client-runtime/pull-request-actions";
+} from "@meshrouter/client-runtime/pull-request-actions";
 
 import {
   isEscapedAlertQuote,
@@ -32,15 +32,15 @@ import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   type PullRequestContextMetadata,
-} from "@t3tools/contracts/composerContext";
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import { GitCommandError, type VcsRef } from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/composerContext";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
+import { GitCommandError, type VcsRef } from "@meshrouter/contracts/git";
 import {
   PullRequestDetail,
   PullRequestOperationError,
@@ -60,17 +60,17 @@ import {
   type PullRequestReviewThread,
   type PullRequestState,
   type PullRequestUpdateMethod,
-} from "@t3tools/contracts/pullRequest";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/pullRequest";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 
 import { type M, mSource, msg, select } from "gt-react";
 
@@ -78,6 +78,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
   merge: msg("Merge"),
@@ -277,13 +278,13 @@ export function pullRequestHandoffLabels(
   return inThisThread
     ? {
         fixFinding: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
-        fixCheck: resolve(msg("Fix in this thread")),
-        fixFindings: resolve(msg("Fix findings in this thread")),
+        fixCheck: resolve(msg("Fix in this chat")),
+        fixFindings: resolve(msg("Fix findings in this chat")),
       }
     : {
-        fixFinding: resolve(msg("Fix in a thread")),
+        fixFinding: resolve(msg("Fix in a chat")),
         fixCheck: resolve(msg({ context: "verb, fix a review finding" })`Fix`),
-        fixFindings: resolve(msg("Fix findings in a thread")),
+        fixFindings: resolve(msg("Fix findings in a chat")),
       };
 }
 
@@ -389,7 +390,8 @@ export function resolveThreadPanelPullRequestAction(
 }
 
 // One saved order for the Summary comments and the Timeline, kept across pull requests.
-export const PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY = "t3code:pull-request-comment-order:v1";
+export const PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY =
+  `${OLD_KEY}:pull-request-comment-order:v1` as const;
 export const PullRequestCommentOrderSchema = Schema.Literals(["newest", "oldest"]);
 
 export function orderPullRequestComments<T extends { readonly createdAt: string }>(
@@ -1051,7 +1053,7 @@ function reviewThreadContext(
   return {
     id: `pull-request-finding:${thread.id}`,
     sectionId: `pull-request:${pullRequestNumber}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${pullRequestNumber} review`,
     filePath: thread.path,
     startIndex: lineIndex,
@@ -1067,9 +1069,9 @@ function reviewThreadContext(
 // A task added to an existing thread's composer has no checkout prepared for it.
 function checkoutInstruction(inThisThread: boolean | undefined): string {
   return inThisThread
-    ? // oxlint-disable-next-line t3code/no-untranslated-copy -- agent prompt
+    ? // oxlint-disable-next-line meshrouter/no-untranslated-copy -- agent prompt
       "Work on its branch, switching to it or checking it out first if this workspace is not on it"
-    : // oxlint-disable-next-line t3code/no-untranslated-copy -- agent prompt
+    : // oxlint-disable-next-line meshrouter/no-untranslated-copy -- agent prompt
       "Work in the prepared checkout";
 }
 
@@ -1327,7 +1329,7 @@ function pullRequestContextComment(
     // Use URLs because repositories can share pull request numbers.
     id: `pull-request-context:${input.url}`,
     sectionId: `pull-request:${input.number}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${input.number}`,
     filePath: `PR #${input.number}`,
     startIndex: 0,
@@ -1414,7 +1416,7 @@ export function buildPullRequestCommentContext(
   return {
     id: `pr-comment:${pullRequest.url}:comment:${comment.id}`,
     sectionId: `pull-request:${pullRequestNumber}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${pullRequestNumber} conversation`,
     // The chip wears `filePath rangeLabel`: the file a remark names, or who wrote one that names none.
     filePath: comment.path ?? `@${author}`,
@@ -1596,7 +1598,7 @@ export function buildAskAboutGuideStopHandoff(input: {
       {
         id: `pull-request-guide-stop:${input.url}:${stop.index}`,
         sectionId: `pull-request:${input.number}`,
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
+        // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context title sent to the agent
         sectionTitle: `PR #${input.number} review guide`,
         filePath: `Guide stop ${stop.index + 1}`,
         startIndex: 0,

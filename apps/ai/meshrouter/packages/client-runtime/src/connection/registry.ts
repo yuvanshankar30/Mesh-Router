@@ -1,7 +1,7 @@
-import { routineSpan } from "@t3tools/shared/routineSpan";
+import { routineSpan } from "@meshrouter/shared/routineSpan";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -36,7 +36,7 @@ import type {
   PersistedConnectionTarget,
   SupervisorConnectionState,
 } from "./model.ts";
-import { ConnectionBlockedError, isGateTarget } from "./model.ts";
+import { ConnectionBlockedError, isGateTarget, ListedComputerError } from "./model.ts";
 import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionDriver from "./driver.ts";
@@ -99,6 +99,7 @@ export class PlatformEnvironmentRemovalError extends Schema.TaggedError<Platform
 
 interface RegistrationOptions {
   readonly knownAddressOnly?: boolean;
+  readonly replaceListed?: EnvironmentId;
   readonly sshTunnelClaim?: string;
   readonly adopt?: number;
   readonly directPairing?: { readonly generation: number; readonly routeId: string };
@@ -113,16 +114,18 @@ export class EnvironmentRegistry extends Context.Service<
     readonly networkStatus: SubscriptionRef.SubscriptionRef<NetworkStatus>;
     readonly start: Effect.Effect<void>;
     /**
-     * Succeeds with `false` and changes nothing for a platform-managed environment. `adopt` is the
-     * `relayGeneration` of a T3 Connect listing: it skips an environment saved or removed here, or a
-     * listing a later sign-out ended. `knownAddressOnly` fails like `assertKnownAddress`. Every
-     * route takes the registration's label, the name its server reported.
+     * Succeeds with `false` and changes nothing for a platform-managed environment, or a stale
+     * `adopt` listing. Fails as `assertKnownAddress` and `assertNotListed` do. Every route takes
+     * the registration's label, the name its server reported.
      */
     readonly register: (
       registration: ConnectionRegistration,
       options?: RegistrationOptions,
-    ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
-    /** Counts sign-out cleanups, each of which ends the T3 Connect listings before it. */
+    ) => Effect.Effect<
+      boolean,
+      Persistence.ConnectionPersistenceError | ConnectionBlockedError | ListedComputerError
+    >;
+    /** Counts sign-out cleanups, each of which ends the MeshRouter Connect listings before it. */
     readonly relayGeneration: Effect.Effect<number>;
     /**
      * Fails when the route would add a new address to a saved user environment. Pairing that does
@@ -131,6 +134,8 @@ export class EnvironmentRegistry extends Context.Service<
     readonly assertKnownAddress: (
       route: ConnectionRoute,
     ) => Effect.Effect<void, ConnectionBlockedError>;
+    /** Fails when the route would take over a computer the website lists. */
+    readonly assertNotListed: (route: ConnectionRoute) => Effect.Effect<void, ListedComputerError>;
     readonly reconcilePlatform: (
       registrations: ReadonlyArray<PlatformConnectionRegistration>,
     ) => Effect.Effect<void>;
@@ -236,7 +241,7 @@ export class EnvironmentRegistry extends Context.Service<
       },
     ) => Stream.Stream<A, E, Exclude<R, EnvironmentSupervisor.EnvironmentSupervisor>>;
   }
->()("@t3tools/client-runtime/connection/registry/EnvironmentRegistry") {}
+>()("@meshrouter/client-runtime/connection/registry/EnvironmentRegistry") {}
 
 interface EnvironmentServiceScope {
   readonly entry: ConnectionCatalogEntry;
@@ -669,10 +674,33 @@ export const make = Effect.gen(function* () {
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg`That address claims to be ${{ host: saved.target.label }}, which is already saved. Add it as a route from that environment's settings instead.`,
+          msg`That address claims to be ${{ host: saved.target.label }}, which is already saved. Add it as a route from that computer's settings instead.`,
         ),
       });
     }
+  });
+
+  const assertNotListed = Effect.fn("EnvironmentRegistry.assertNotListed")(function* ({
+    target: { environmentId },
+    profile,
+  }: ConnectionRoute) {
+    const saved = (yield* SubscriptionRef.get(entries)).get(environmentId);
+    if (saved === undefined || !isGateTarget(saved.target)) return;
+    const details = Option.getOrUndefined(profile);
+    const address =
+      details?._tag === "BearerConnectionProfile"
+        ? new URL(details.httpBaseUrl).origin
+        : details?._tag === "SshConnectionProfile"
+          ? details.target.hostname
+          : "MeshRouter Connect";
+    // The name the website gave it: the address could claim any.
+    return yield* new ListedComputerError({
+      environmentId,
+      ...translatableDetail(
+        msg`${{ name: saved.target.label }} is already connected through your website.`,
+        msg`Connect to it directly at ${{ address }} instead?`,
+      ),
+    });
   });
 
   // A sign-out cleanup waits for an adoption save in flight, then ends that listing's generation.
@@ -691,17 +719,23 @@ export const make = Effect.gen(function* () {
     const save = withLeaseLock(
       environmentId,
       Effect.gen(function* () {
-        if ((yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
-          return false;
-        }
+        // The website's listing gives way to an address the person says yes to, which then outlasts
+        // that sign-in. What the app runs itself does not.
+        const known = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        const listed = (yield* Ref.get(platformEnvironmentIds)).has(environmentId);
+        if (listed && (known === undefined || !isGateTarget(known.target))) return false;
         if (options?.knownAddressOnly === true) {
           yield* assertKnownAddress(incoming);
         }
-        const previous = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        if (options?.adopt === undefined && options?.replaceListed !== environmentId) {
+          yield* assertNotListed(incoming);
+        }
+        // The website's way in is not kept as a second route.
+        const previous = listed ? undefined : known;
         if (
           options?.adopt !== undefined &&
           (options.adopt !== (yield* Ref.get(relayGeneration)) ||
-            previous !== undefined ||
+            known !== undefined ||
             (yield* storage.listRemoved).includes(environmentId))
         ) {
           return false;
@@ -736,11 +770,25 @@ export const make = Effect.gen(function* () {
           }
           entry = entryWithLabel(next.entry, reported);
         }
+        if (listed) yield* forgetRoutingTrust(environmentId, "register-connection");
         yield* registrations.register(
           registration,
           persistedRoutes(entry),
           options?.sshTunnelClaim,
         );
+        // It starts switched on, so an off mark from the website's listing must not outlast it.
+        if (
+          (previous === undefined || entry.enabled) &&
+          disabledEnvironmentIds.has(environmentId)
+        ) {
+          yield* registrations.setEnabled(environmentId, true);
+          disabledEnvironmentIds.delete(environmentId);
+        }
+        yield* Ref.update(platformEnvironmentIds, (current) => {
+          const next = new Set(current);
+          next.delete(environmentId);
+          return next;
+        });
         yield* Ref.update(persistedEnvironmentIds, (current) =>
           new Set(current).add(environmentId),
         );
@@ -783,6 +831,14 @@ export const make = Effect.gen(function* () {
       return yield* withLeaseLock(
         target.environmentId,
         Effect.gen(function* () {
+          // A computer the person added themselves stays theirs: a website that lists it too
+          // neither replaces it nor, when it later drops it, deletes it.
+          if (
+            isGateTarget(target) &&
+            (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId)
+          ) {
+            return true;
+          }
           let applied = true;
           const previous = (yield* SubscriptionRef.get(entries)).get(target.environmentId);
           // The live server name, once followed, outranks the label a refreshed registration
@@ -936,6 +992,8 @@ export const make = Effect.gen(function* () {
       return yield* withLeaseLock(
         environmentId,
         Effect.gen(function* () {
+          // The person added it themselves while this waited: it is no longer the platform's.
+          if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) return true;
           const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
           const revoked = yield* pullRequestRoutingPermissions.forget(environmentId).pipe(
             Effect.tapError((error) =>
@@ -1010,6 +1068,7 @@ export const make = Effect.gen(function* () {
 
   const reconcileLock = yield* Semaphore.make(1);
   let appliedPlatformRegistrations: ReadonlyArray<PlatformConnectionRegistration> | undefined;
+  let removals = 0;
   // Untraced: platforms repeat unchanged registrations every few seconds, and a
   // span per poll would make idle clients export traces continuously.
   const reconcilePlatform = Effect.fnUntraced(function* (
@@ -1017,7 +1076,9 @@ export const make = Effect.gen(function* () {
   ) {
     if (Equal.equals(appliedPlatformRegistrations, platformRegistrations)) return;
     appliedPlatformRegistrations = undefined;
-    if (yield* applyPlatformRegistrations(platformRegistrations)) {
+    const removalsBefore = removals;
+    // A removal while this ran may have been of a computer this list skipped.
+    if ((yield* applyPlatformRegistrations(platformRegistrations)) && removals === removalsBefore) {
       appliedPlatformRegistrations = platformRegistrations;
     }
   }, reconcileLock.withPermits(1));
@@ -1035,6 +1096,9 @@ export const make = Effect.gen(function* () {
 
     yield* pullRequestRoutingPermissions.forget(environmentId);
     yield* registrations.remove(environmentId);
+    // A platform may list this computer too. Apply its unchanged list again, so that copy returns.
+    removals++;
+    appliedPlatformRegistrations = undefined;
     yield* Ref.update(persistedEnvironmentIds, (current) => {
       const next = new Set(current);
       next.delete(environmentId);
@@ -1468,6 +1532,7 @@ export const make = Effect.gen(function* () {
     register,
     relayGeneration: Ref.get(relayGeneration),
     assertKnownAddress,
+    assertNotListed,
     reconcilePlatform,
     remove,
     removeRoute,

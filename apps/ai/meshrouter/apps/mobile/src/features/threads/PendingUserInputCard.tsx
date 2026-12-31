@@ -1,14 +1,14 @@
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadUserInputQuestion } from "@meshrouter/client-runtime/state/thread-requests";
 import {
   markdownFieldsDirection,
   markdownProseDirection,
   textDirection,
   type TextDirection,
-} from "@t3tools/shared/textDirection";
+} from "@meshrouter/shared/textDirection";
 import { useNavigation } from "@react-navigation/native";
 import { T, useGT, plural, part } from "gt-react-native";
 import { useRef } from "react";
@@ -25,7 +25,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Chip } from "../../components/ui/Chip";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
-import { ListSection } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
@@ -42,8 +41,8 @@ import { serverEnvironment } from "../../state/server";
 import {
   isPendingUserInputOptionSelected,
   type PendingUserInputDraftAnswer,
-} from "@t3tools/client-runtime/state/pending-user-input";
-import type { PendingUserInput } from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@meshrouter/client-runtime/state/pending-user-input";
+import type { PendingUserInput } from "@meshrouter/client-runtime/work-log/thread-feed";
 
 export interface PendingUserInputCardProps {
   readonly environmentId: EnvironmentId;
@@ -136,6 +135,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
   const { colorScheme } = useControlTheme();
   const count = props.pendingUserInput.questions.length;
+  const countLabel = gt`${plural({ count }, { one: part`${{ count }} question`, other: part`${{ count }} questions` })}`;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
   const responseDisabled = !canRespond || isResponding;
@@ -189,12 +189,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         accessibilityLabel={gt({ context: "verb, stops the thread" })`Stop`}
         icon="stop.fill"
         iconNode={
-          compact ? (
-            <SymbolView name="stop.fill" size={13} tintColorClassName="accent-danger-foreground" />
-          ) : undefined
+          <SymbolView name="stop.fill" size={13} tintColorClassName="accent-status-failed" />
         }
-        variant="danger"
-        className={compact ? "bg-transparent" : undefined}
+        className={compact ? "bg-transparent" : "bg-secondary"}
         disabled={!props.canOperateThread}
         onPress={props.onStopThread}
       />
@@ -219,12 +216,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         onPress={props.onToggleCollapsed}
         className="min-h-[44px] shrink justify-center active:opacity-70"
       >
-        <Chip
-          glass
-          colorScheme={colorScheme}
-          label={gt`${plural({ count }, { one: part`${{ count }} question`, other: part`${{ count }} questions` })}`}
-          trailingIcon="chevron.up"
-        />
+        <Chip glass colorScheme={colorScheme} label={countLabel} trailingIcon="chevron.up" />
       </Pressable>
       {stopButton(true)}
     </View>
@@ -235,9 +227,25 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       pointerEvents={props.collapsed ? "none" : "auto"}
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
-      className="overflow-hidden gap-2.5 rounded-[20px] border border-border bg-card-alt p-4"
+      // RequestCard by hand: only a direct child of this height limit can shrink and scroll.
+      className="overflow-hidden gap-[12px] rounded-[20px] border-continuous bg-grouped-card p-[16px]"
       style={cardAnimatedStyle}
     >
+      <View className="flex-row items-center gap-2">
+        <SymbolView
+          name="questionmark.bubble"
+          size={18}
+          tintColorClassName="accent-status-waiting"
+          type="monochrome"
+        />
+        <Text
+          textRole="rowTitle"
+          accessibilityRole="header"
+          className="min-w-0 flex-1 font-mesh-medium text-foreground"
+        >
+          {countLabel}
+        </Text>
+      </View>
       <ScrollView
         bounces={false}
         className="min-h-0"
@@ -270,7 +278,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               {question.header.trim() && question.header.trim() !== question.question.trim() ? (
                 <Text
                   textRole="footnote"
-                  className="font-t3-medium text-foreground-secondary"
+                  className="font-mesh-medium text-foreground-secondary"
                   style={proseDirectionStyle(question.header, setDirection)}
                 >
                   {question.header}
@@ -281,17 +289,14 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   <T>Select all that apply</T>
                 </Text>
               ) : null}
-              <ListSection>
-                {question.options.map((option, index) => {
+              <View className="gap-1.5">
+                {question.options.map((option) => {
                   const optionValue = option.value ?? option.label.trim();
                   const selected = isPendingUserInputOptionSelected(question, draft, optionValue);
                   const description =
                     option.description !== option.label ? option.description : undefined;
                   return (
-                    <View
-                      key={optionValue}
-                      className={index > 0 ? "border-t border-border-subtle" : undefined}
-                    >
+                    <View key={optionValue} className="overflow-hidden rounded-[12px] bg-screen">
                       <Pressable
                         accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
                         accessibilityState={{ checked: selected, disabled: responseDisabled }}
@@ -336,7 +341,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                               size={18}
                               tintColorClassName="accent-primary-text"
                               type="monochrome"
-                              weight="semibold"
                             />
                           ) : null}
                         </View>
@@ -356,7 +360,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     </View>
                   );
                 })}
-              </ListSection>
+              </View>
               {question.allowCustomAnswer !== false ? (
                 <QuestionAttachments
                   key={`${props.pendingUserInput.requestId}:${question.id}`}
@@ -375,7 +379,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           );
         })}
       </ScrollView>
-      <View className="flex-row items-center gap-3">
+      <View className="flex-row items-center gap-[12px]">
         <ControlPill
           accessibilityLabel={gt`Collapse user input`}
           icon="chevron.down"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ContextMenuItem } from "@meshrouter/contracts/ipc";
 
 import {
   buildSidebarThreadMenuItems,
@@ -82,6 +82,26 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
+
+  it("leads the thread menu with Stop agent while the thread is running", () => {
+    const items = buildThreadActionMenuItems({ ...baseState, isRunning: true });
+    expect(items[0]?.id).toBe("stop");
+    expect(items[0]?.label).toBe("Stop agent");
+  });
+
+  it("leaves Stop agent out while the thread is idle", () => {
+    const items = buildThreadActionMenuItems(baseState);
+    expect(items.some((item) => item.id === "stop")).toBe(false);
+  });
+
+  it("locks Stop agent without permission to operate", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      isRunning: true,
+      canOperate: false,
+    });
+    expect(items.find((item) => item.id === "stop")?.disabled).toBe(true);
+  });
 });
 
 describe("buildSidebarThreadMenuItems", () => {
@@ -113,5 +133,29 @@ describe("buildSidebarThreadMenuItems", () => {
       "archive",
       "delete",
     ]);
+  });
+
+  it("leads the sidebar menu with Stop agent only while the thread is running", () => {
+    const state = {
+      ...baseState,
+      grouped: false,
+      confirmsDelete: true,
+    };
+    const running = buildSidebarThreadMenuItems({ ...state, isRunning: true });
+    expect(running[0]?.id).toBe("stop");
+    expect(running[0]?.label).toBe("Stop agent");
+    const idle = buildSidebarThreadMenuItems(state);
+    expect(idle.some((item) => item.id === "stop")).toBe(false);
+  });
+
+  it("locks Stop agent in the sidebar menu without permission to operate", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      isRunning: true,
+      canOperate: false,
+      grouped: false,
+      confirmsDelete: true,
+    });
+    expect(items.find((item) => item.id === "stop")?.disabled).toBe(true);
   });
 });

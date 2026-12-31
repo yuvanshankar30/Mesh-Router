@@ -1,4 +1,7 @@
-import type { ServerSelfUpdateOutcome } from "@t3tools/contracts/server";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import { OLD_LOG_FOLDER, OLD_SERVICE, OLD_SERVICE_LABEL } from "@meshrouter/contracts/legacyNames";
+import { LOG_FOLDER, SERVICE, SERVICE_LABEL } from "@meshrouter/contracts/names";
+import type { ServerSelfUpdateOutcome } from "@meshrouter/contracts/server";
 
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
@@ -11,12 +14,46 @@ export const isSupportedLauncherProtocol = (
   protocol: unknown,
 ): protocol is SupportedLauncherProtocol =>
   protocol === 3 || protocol === SERVICE_LAUNCHER_PROTOCOL;
-export const SERVICE_LAUNCHER_CONTEXT_ENV = "T3_SERVICE_LAUNCHER_CONTEXT";
+export const SERVICE_LAUNCHER_CONTEXT_ENV = "MESH_SERVICE_LAUNCHER_CONTEXT";
 export const SERVICE_ENV_FILE = "service.env";
 export const SERVICE_STATE_FILE = "service-state.json";
 /** Set by the unit or launch agent to its own file name, so the launcher can
     find the definition that started it. */
-export const SERVICE_UNIT_ENV = "T3_BOOT_SERVICE_UNIT";
+export const SERVICE_UNIT_ENV = "MESH_BOOT_SERVICE_UNIT";
+/**
+ * What the service and its files are called on this computer. A service that an earlier version installed keeps its
+ * names, so there are never two of them on one data folder.
+ */
+export interface ServiceNames {
+  readonly service: string;
+  readonly launchdLabel: string;
+  readonly unitFile: string;
+  readonly plistFile: string;
+  /** Task Scheduler keeps its own copy; this one lets status and repair read the task back. */
+  readonly taskFile: string;
+  readonly logFolder: string;
+}
+const serviceNames = (service: string, launchdLabel: string, logFolder: string): ServiceNames => ({
+  service,
+  launchdLabel,
+  unitFile: `${service}.service`,
+  plistFile: `${launchdLabel}.plist`,
+  taskFile: `${service}-task.xml`,
+  logFolder,
+});
+export const SERVICE_NAMES = serviceNames(SERVICE, SERVICE_LABEL, LOG_FOLDER);
+export const OLD_SERVICE_NAMES = serviceNames(
+  OLD_SERVICE,
+  `${OLD_SERVICE_LABEL}.service`,
+  OLD_LOG_FOLDER,
+);
+/** The names that go with a definition's file name, as `SERVICE_UNIT_ENV` holds it. */
+export const serviceNamesOfUnit = (unitName: string): ServiceNames =>
+  [OLD_SERVICE_NAMES.unitFile, OLD_SERVICE_NAMES.plistFile, OLD_SERVICE_NAMES.taskFile].includes(
+    unitName,
+  )
+    ? OLD_SERVICE_NAMES
+    : SERVICE_NAMES;
 /** Written before explicit stop to distinguish shutdown from update handoff. */
 export const SERVICE_STOP_MARKER_FILE = ".service-stopping";
 /** Marks a repointed unit whose service still runs the old version; launcher startup clears it. */
@@ -61,16 +98,21 @@ export const disabledServiceTask = (taskXml: string): string =>
 
 export function serviceUnitEnvironmentValueOf(
   contents: string,
-  name: "T3CODE_HOME" | "T3CODE_INSTALL_BIN_DIR",
+  name: "MESHROUTER_HOME" | "MESHROUTER_INSTALL_BIN_DIR",
 ): string | undefined {
-  const systemd = new RegExp(`^Environment=${name}=(.*)$`, "m").exec(contents)?.[1];
-  if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
-  const plist = new RegExp(`<key>${name}</key>\\s*<string>([^<]*)</string>`).exec(contents)?.[1];
-  return plist === undefined ? undefined : unescapeXmlText(plist);
+  for (const spelling of envNamesOf(name)) {
+    const systemd = new RegExp(`^Environment=${spelling}=(.*)$`, "m").exec(contents)?.[1];
+    if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
+    const plist = new RegExp(`<key>${spelling}</key>\\s*<string>([^<]*)</string>`).exec(
+      contents,
+    )?.[1];
+    if (plist !== undefined) return unescapeXmlText(plist);
+  }
+  return undefined;
 }
 
 export function serviceUnitBaseDirOf(contents: string): string | undefined {
-  const unix = serviceUnitEnvironmentValueOf(contents, "T3CODE_HOME");
+  const unix = serviceUnitEnvironmentValueOf(contents, "MESHROUTER_HOME");
   if (unix !== undefined) return unix;
   const task = /<Arguments>[^<]* "--base-dir" "([^"]*)"/.exec(contents)?.[1];
   return task === undefined ? undefined : unquoteWindowsArgument(task);

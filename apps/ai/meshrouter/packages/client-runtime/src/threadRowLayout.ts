@@ -8,8 +8,8 @@ import {
   type SidebarRowItemId,
   type SidebarRowLine,
   type StoredSidebarRowLayout,
-} from "@t3tools/shared/sidebarRowLayout";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/shared/sidebarRowLayout";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import { msg } from "gt-i18n";
 
 export type {
@@ -21,10 +21,10 @@ export type {
 };
 
 export const SIDEBAR_ROW_ITEMS = [
-  { id: "title", label: msg("Thread title") },
+  { id: "title", label: msg("Chat title") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
-  { id: "environment", label: msg("Environment") },
+  { id: "environment", label: msg("Computer") },
   { id: "branch", label: msg("Branch and worktree") },
   { id: "terminals", label: msg("Running terminals") },
   { id: "pullRequest", label: msg("Pull request") },

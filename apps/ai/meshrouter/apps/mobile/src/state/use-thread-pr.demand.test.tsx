@@ -1,8 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   EnvironmentRegistry,
   EnvironmentSupervisor,
@@ -11,8 +11,8 @@ import {
   type SupervisorConnectionState,
   type PreparedConnection,
   type ConnectionCatalogEntry,
-} from "@t3tools/client-runtime/connection";
-import type { RpcSession } from "@t3tools/client-runtime/rpc";
+} from "@meshrouter/client-runtime/connection";
+import type { RpcSession } from "@meshrouter/client-runtime/rpc";
 import * as Effect from "effect/Effect";
 import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
@@ -44,7 +44,7 @@ vi.mock("react-native", () => ({
 vi.mock("../connection/runtime", async () => {
   const { Atom } = await import("effect/reactivity");
   const Layer = await import("effect/Layer");
-  const { EnvironmentRegistry } = await import("@t3tools/client-runtime/connection");
+  const { EnvironmentRegistry } = await import("@meshrouter/client-runtime/connection");
   return {
     connectionAtomRuntime: Atom.runtime(
       Layer.suspend(() =>
@@ -127,6 +127,8 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
                 headBranch: "feature",
                 isDraft: false,
                 updatedAt: null,
+                additions: 310,
+                deletions: 24,
               };
             }),
           [WS_METHODS.pullRequestsSubscribeRefreshes]: () => Stream.never,
@@ -165,7 +167,11 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
     const [passive] = useState(() => ++mounts);
     const pr = useThreadPr(value);
     return (
-      <output data-name={name} data-passive={passive}>
+      <output
+        data-name={name}
+        data-passive={passive}
+        data-changes={pr?.changes ? `+${pr.changes.additions} -${pr.changes.deletions}` : undefined}
+      >
         {pr?.accessibilityLabel ?? "none"}
       </output>
     );
@@ -189,6 +195,9 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
     },
     badge(name = "sidebar") {
       return container.querySelector(`output[data-name="${name}"]`)?.textContent;
+    },
+    changes() {
+      return container.querySelector("output")?.getAttribute("data-changes");
     },
     passive() {
       return container.querySelector("output")?.getAttribute("data-passive");
@@ -245,6 +254,7 @@ it.effect(
       yield* Effect.promise(async () => {
         await h.render();
         expect(h.badge()).toBe("#12 pull request open");
+        expect(h.changes()).toBe("+310 -24");
         const passive = h.passive();
         expect(h.requests).toHaveLength(1);
         await h.render({ visible: false });

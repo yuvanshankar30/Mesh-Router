@@ -6,7 +6,7 @@ import {
   connectionErrorText,
   type EnvironmentConnectionPhase,
   type EnvironmentConnectionPresentation,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { View } from "react-native";
 
@@ -52,15 +52,15 @@ const OFFLINE_DETAIL = {
 } satisfies Record<ConnectionNoticeResource, string>;
 
 const CONNECTING_DETAIL = {
-  preview: msg("The preview will load as soon as the environment is ready."),
-  review: msg("The review will load as soon as the environment is ready."),
-  terminal: msg("The terminal will load as soon as the environment is ready."),
+  preview: msg("The preview will load as soon as the computer is ready."),
+  review: msg("The review will load as soon as the computer is ready."),
+  terminal: msg("The terminal will load as soon as the computer is ready."),
 } satisfies Record<ConnectionNoticeResource, string>;
 
 const RECONNECT_DETAIL = {
-  preview: msg("Reconnect the environment to load the preview."),
-  review: msg("Reconnect the environment to load the review."),
-  terminal: msg("Reconnect the environment to load the terminal."),
+  preview: msg("Reconnect the computer to load the preview."),
+  review: msg("Reconnect the computer to load the review."),
+  terminal: msg("Reconnect the computer to load the terminal."),
 } satisfies Record<ConnectionNoticeResource, string>;
 
 function noticeDetail(
@@ -84,7 +84,9 @@ function noticeDetail(
     case "reconnecting":
       return resolve(CONNECTING_DETAIL[resource]);
     case "unsupported":
-      return resolve(msg("Use compatible versions of the app and server to connect."));
+      return resolve(
+        msg("Use compatible versions of the app and MeshRouter on the computer to connect."),
+      );
     case "available":
     case "error":
       return resolve(RECONNECT_DETAIL[resource]);
@@ -118,7 +120,7 @@ export function EnvironmentConnectionNotice(props: {
           />
         )}
 
-        <Text className="text-center text-lg font-t3-bold text-foreground">
+        <Text className="text-center text-lg font-mesh-medium text-foreground">
           {noticeTitle(
             props.connection.phase,
             props.environmentLabel,

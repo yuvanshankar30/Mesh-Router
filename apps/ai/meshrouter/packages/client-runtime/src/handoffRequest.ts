@@ -1,8 +1,8 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
 
 import type { LinkableMachine } from "./linkRequest.ts";
 
@@ -26,7 +26,7 @@ export function handoffRequestDisplay(
     case "pending":
       return visibility === "local"
         ? { kind: "pending" }
-        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original thread")) };
+        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original chat")) };
     case "accepted":
       return {
         kind: "answered",

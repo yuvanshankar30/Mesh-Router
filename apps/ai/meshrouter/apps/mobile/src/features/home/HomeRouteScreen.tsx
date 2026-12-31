@@ -7,14 +7,14 @@ import { useMemo, useState } from "react";
 import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
 import {
   enterThreadSelection,
   exitThreadSelection,
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
+} from "@meshrouter/client-runtime/state/thread-selection";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
 
 import { useProjects } from "../../state/entities";
@@ -55,7 +55,14 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
-import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+import {
+  buildHomeListFilterMenuItems,
+  homeListFilterEnvironments,
+  type HomeListFilterMenuProject,
+} from "./home-list-filter-menu";
+
+const parseProjectOptions = (json: string): ReadonlyArray<HomeListFilterMenuProject> =>
+  JSON.parse(json);
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -69,7 +76,7 @@ export function HomeRouteScreen() {
   const visible = useHomeRouteVisible();
   // Split views keep the thread open beside the list, so nothing marks the end of reading it.
   const listAlone = visible && !layout.usesSplitView;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the store for its rating sheet when a finished thread closes, and drops the ask if the list is covered first
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the store for its rating sheet when a finished thread closes, and drops the ask if the list is covered first
   useEffect(() => (listAlone ? reviewPrompt.threadListShown() : undefined), [listAlone]);
   const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
@@ -170,20 +177,27 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
-  const projectFilterOptions = useMemo(
+  const projectFilterOptionsJson = useMemo(
     () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: projectScopes,
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
-      ).map((scope) => ({
-        key: scope.key,
-        label: scope.title,
-      })),
+      JSON.stringify(
+        pickableProjectGroups(
+          sortHomeProjectScopes({
+            scopes: projectScopes,
+            threads,
+            pendingTasks: [],
+            projectSortOrder: "updated_at",
+          }),
+        ).map((scope) => ({
+          key: scope.key,
+          label: scope.title,
+        })),
+      ),
     [projectScopes, threads],
+  );
+  // The same list until a project moves or is renamed, not a new one with every chat's update.
+  const projectFilterOptions = useMemo(
+    () => parseProjectOptions(projectFilterOptionsJson),
+    [projectFilterOptionsJson],
   );
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
@@ -212,14 +226,14 @@ export function HomeRouteScreen() {
   return (
     <>
       <WorkspaceListHeader
-        accessibilityLabel={gt`MeshRouter, Threads`}
+        accessibilityLabel={gt`MeshRouter, Chats`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         search={{
           value: searchQuery,
           onChangeText: setSearchQuery,
           onActiveChange: setAndroidSearchActive,
           placeholder: gt({ context: "search field placeholder" })`Search`,
-          accessibilityLabel: gt`Search threads`,
+          accessibilityLabel: gt`Search chats`,
         }}
         filter={{
           customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
@@ -245,6 +259,7 @@ export function HomeRouteScreen() {
         catalogState={catalogState}
         environments={environments}
         onAddConnection={() => openSettings(navigation, "SettingsEnvironmentNew")}
+        onManageEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         onArchiveThread={archiveThread}
         onDeleteThread={confirmDeleteThread}
         onSettleThread={settleThread}
@@ -293,7 +308,7 @@ export function HomeRouteScreen() {
         pendingTasks={pendingTasks}
         projectGroupingMode={listOptions.projectGroupingMode}
         projects={projects}
-        projectSortOrder={listOptions.projectSortOrder}
+        projectOptions={projectFilterOptions}
         searchActive={searchActive}
         searchQuery={searchQuery}
         selectedEnvironmentId={selectedEnvironmentId}

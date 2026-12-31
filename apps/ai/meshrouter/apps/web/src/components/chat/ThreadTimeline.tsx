@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
@@ -12,6 +12,7 @@ import {
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { TimelineHoldover } from "./TimelineHoldover";
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -57,7 +58,7 @@ export function ThreadTimeline({
     nextEntries: entries,
     rememberedForActive: remembered,
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stores the committed ready timeline in the module-level cache used during thread switches
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- stores the committed ready timeline in the module-level cache used during thread switches
   useLayoutEffect(() => {
     if (detailLoading || entries.length === 0 || timelineHasEphemeralPreviewUrls(entries)) {
       return;
@@ -66,7 +67,18 @@ export function ThreadTimeline({
   }, [activeThreadKey, detailLoading, entries]);
   return (
     <FileLinkOpenerContext value={openFileLinkFromChat}>
-      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      <TimelineHoldover
+        threadKey={activeThreadKey}
+        rows={
+          displayedEntries.length > 0
+            ? "ready"
+            : draftEntries === null && (syncing || detailLoading)
+              ? "waiting"
+              : "none"
+        }
+      >
+        <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      </TimelineHoldover>
     </FileLinkOpenerContext>
   );
 }

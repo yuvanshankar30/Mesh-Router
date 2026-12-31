@@ -2,8 +2,8 @@ import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
-import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { managedRelaySessionAtom } from "@meshrouter/client-runtime/relay";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -26,7 +26,6 @@ import {
   SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
-import { isGateApp } from "../../gate/isGateApp";
 import { UnseenComputers } from "../../gate/UnseenComputers";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
@@ -109,35 +108,31 @@ export function SettingsEnvironmentsRouteScreen() {
 
   return (
     <SettingsScreen
-      title={gt`Environments`}
+      title={gt`Computers`}
       refresh={
         relaySession
           ? {
-              accessibilityLabel: gt`Refresh cloud environments`,
+              accessibilityLabel: gt`Refresh cloud computers`,
               disabled: isRefreshingCloud,
               onPress: () => void refreshCloudEnvironments(),
             }
           : undefined
       }
-      actions={
-        isGateApp
-          ? []
-          : [
-              {
-                accessibilityLabel: gt`Add environment`,
-                icon: "plus",
-                tintColor: headerIconColor,
-                onPress: () => navigation.navigate("SettingsEnvironmentNew"),
-              },
-            ]
-      }
+      actions={[
+        {
+          accessibilityLabel: gt`Add computer`,
+          icon: "plus",
+          tintColor: headerIconColor,
+          onPress: () => navigation.navigate("SettingsEnvironmentNew"),
+        },
+      ]}
     >
       <ScrollView
         alwaysBounceVertical
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="px-5 pt-4"
+        contentContainerClassName="px-[16px] pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
@@ -152,9 +147,9 @@ export function SettingsEnvironmentsRouteScreen() {
       >
         {pinnedEnvironments.length > 0 ? (
           <View collapsable={false} className="mb-5 gap-3">
-            <View className="px-1">
-              <Text className="text-sm font-t3-bold text-foreground-muted">
-                {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
+            <View className="px-[8px]">
+              <Text textRole="rowDetail" className="text-foreground-muted">
+                {gt({ context: "section heading for pinned environments" })`Pinned`}
               </Text>
             </View>
             <LocalEnvironmentList
@@ -171,16 +166,16 @@ export function SettingsEnvironmentsRouteScreen() {
           </View>
         ) : null}
 
-        {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
+        {/* Its empty state would claim nothing is connected while saved MeshRouter Connect rows are listed below. */}
         {unpinnedLocalEnvironments.length > 0 ||
         (pinnedEnvironments.length === 0 && connectedCloudEnvironments.length === 0) ? (
           <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
             {pinnedEnvironments.length > 0 ? (
-              <View className="px-1">
-                <Text className="text-sm font-t3-bold text-foreground-muted">
+              <View className="px-[8px]">
+                <Text textRole="rowDetail" className="text-foreground-muted">
                   {gt({
                     context: "section heading for unpinned environments",
-                  })`Other environments`.toUpperCase()}
+                  })`Other computers`}
                 </Text>
               </View>
             ) : null}

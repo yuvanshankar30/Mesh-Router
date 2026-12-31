@@ -26,37 +26,37 @@ The [setup guide](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/g
 
 ## Why some update commands refuse to run
 
-MeshRouter is a fork of T3 Code and still uses its `t3` name. Every published `t3`, on GitHub, npm or a mirror, is T3 Code. Installing one would replace MeshRouter with T3 Code.
+MeshRouter has no published releases. A download, from GitHub, npm or a mirror, would be someone else's program, and installing it would replace MeshRouter.
 
 So these stop with a message and install nothing:
 
-- `t3 update`
-- `t3 service install` and `t3 service update`
+- `meshrouter update`
+- `meshrouter service install` and `meshrouter service update`
 - updates sent to this server from another app
 
-`t3 up` carries on, but reports that the background service could not be set up.
+`meshrouter up` carries on, but reports that the background service could not be set up.
 
 To keep MeshRouter running in the background, use the scripts in [`apps/ai/ops`](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/ops/README.md).
 
-## Continue threads after restarts
+## Continue chats after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once MeshRouter starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Continue after restart** (in the phone app under **Settings → Maintenance**) is on by default. After an update, crash, or reboot (once MeshRouter starts again), supported active chats automatically resume—and chats waiting on subagents or monitors are woken and notified that background work stopped.
 
-- Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
-- After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older MeshRouter versions](./thread-migration.md).
+- Chats waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
+- After 3 consecutive crash recoveries of an unfinished turn, the chat waits for your next message.
+- Updating from V1? Read [Chats from older MeshRouter versions](./thread-migration.md).
 
 ## Update providers
 
-Open **Settings → Providers** and click **Update** on a provider or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
+On the web and in the Mac app, press the update button at the bottom of the sidebar: it updates every provider that has a newer version, on all connected computers. On the phone, open an account in **Settings → Providers** and tap its update. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in the phone app's **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
-Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile) in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
+Turn on **Automatically update provider CLIs** (**Automatic updates** in the phone app, under **Settings → Providers**) to install compatible updates per computer when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 
 ## Troubleshooting
 
 - **Version mismatch**: Update the side (app or server) that the notice names.
-- **You also use T3 Code**: Both use `~/.t3` by default. Give MeshRouter its own folder: `T3CODE_HOME=~/.meshrouter pnpm start`.
+- **You also use the program MeshRouter was made from**: MeshRouter opens that program's data folder if it finds one and has none of its own yet. Give MeshRouter its own folder: `MESHROUTER_HOME=~/.meshrouter pnpm start`.
 
 ### Update refused: old service launcher
 
-This message comes from a T3 Code background service, not from MeshRouter. Update T3 Code with its own `t3` command, or start MeshRouter with its own folder as shown above.
+This message comes from the background service of the program MeshRouter was made from, not from MeshRouter. Update that program with its own command, or start MeshRouter with its own folder as shown above.

@@ -2,17 +2,18 @@ import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 
-import { CheckpointRef } from "@t3tools/contracts/baseSchemas";
-import type { VcsInitInput } from "@t3tools/contracts/git";
+import { CheckpointRef } from "@meshrouter/contracts/baseSchemas";
+import type { VcsInitInput } from "@meshrouter/contracts/git";
 import type {
   VcsError,
   VcsListRemotesResult,
   VcsListWorkspaceFilesResult,
   VcsRepositoryIdentity,
-} from "@t3tools/contracts/vcs";
+} from "@meshrouter/contracts/vcs";
 import * as VcsProcess from "./VcsProcess.ts";
+import { OLD_REFS } from "@meshrouter/contracts/legacyNames";
 
-export const CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints";
+export const CHECKPOINT_REFS_PREFIX = `${OLD_REFS}orchestration-v2/checkpoints` as const;
 
 export interface VcsCaptureCheckpointInput {
   readonly cwd: string;
@@ -189,4 +190,4 @@ export class VcsDriver extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<string>, VcsError>;
     readonly initRepository: (input: VcsInitInput) => Effect.Effect<void, VcsError>;
   }
->()("t3/vcs/VcsDriver") {}
+>()("meshrouter/vcs/VcsDriver") {}

@@ -1,12 +1,13 @@
-import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
+import { createWorktreeWhileTyping } from "@meshrouter/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import { submittedThreadParams } from "./thread-route-state";
+import { shownThreadTitle } from "./shownThreadTitle";
+import { submittedThreadParams, type NewTaskDraftRouteParams } from "./thread-route-state";
 import { ThreadScreenBinding, ThreadScreenFallback } from "./ThreadScreenHost";
 import { draftThreadShell } from "./draft-thread-shell";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -14,19 +15,19 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@meshrouter/contracts/providerPolicy";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   CommonActions,
   StackActions,
@@ -55,7 +56,7 @@ import {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText as Text } from "../../components/ui/AppText";
-import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
+import { threadContextsOutsideEnvironment } from "@meshrouter/shared/composerContextReferences";
 
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 
@@ -109,7 +110,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { vcsEnvironment } from "../../state/vcs";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { readEnvironmentScopeDenied, useEnvironmentScope } from "../../state/session";
 
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
@@ -167,6 +168,7 @@ function DraftGroupNote(props: {
   readonly sendsToGroup: boolean;
 }) {
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
   const name = useComposerDraft(props.draftKey).group?.name;
   if (!props.sendsToGroup || name === undefined) return null;
   return (
@@ -177,7 +179,10 @@ function DraftGroupNote(props: {
         tintColorClassName="accent-foreground-muted"
         type="monochrome"
       />
-      <Text className="min-w-0 shrink text-sm text-foreground-muted" numberOfLines={1}>
+      <Text
+        className="min-w-0 shrink text-sm text-foreground-muted"
+        numberOfLines={fontScale >= LARGE_TEXT_SCALE ? undefined : 1}
+      >
         {gt`In group ${{ name }}`}
       </Text>
     </View>
@@ -208,6 +213,8 @@ export function NewTaskDraftScreen(props: {
   const goBack = useWorkspaceBackNavigation();
   const currentRoute = useRoute();
   const flowKey = newTaskFlowKey(currentRoute);
+  const draftParams = (currentRoute.params as { draft?: NewTaskDraftRouteParams } | undefined)
+    ?.draft;
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
   // selectedProject falls back to the environment's first project; remember only a chosen one.
@@ -449,7 +456,7 @@ export function NewTaskDraftScreen(props: {
     (hasImportedIncomingShare && !incomingShare) ||
     isIncomingShareUnavailable;
   const appliedInitialProjectKeyRef = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
   useEffect(() => {
     if (isReturningToProjectPicker && hasProject) {
       // oxlint-disable-next-line react/set-state-in-effect -- Ends the return-to-picker flow once the requested project arrives from the catalog.
@@ -482,7 +489,7 @@ export function NewTaskDraftScreen(props: {
   const lastInitialProjectRefRef = useRef(props.initialProjectRef);
   const initialPickerRef = useRef<"open" | "dismissed" | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the route or catalog project to the draft once projects load, or opens the picker in the navigator
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- applies the route or catalog project to the draft once projects load, or opens the picker in the navigator
   useEffect(() => {
     // Reapplying the initial project would silently retarget a draft waiting for a choice.
     if (props.draftId || (flow.draftKey !== null && !selectedProject)) {
@@ -591,7 +598,7 @@ export function NewTaskDraftScreen(props: {
   ]);
 
   const { loadBranches } = flow;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests the selected project's branch list from the server once per project
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- requests the selected project's branch list from the server once per project
   useEffect(() => {
     if (!selectedProject) {
       loadedBranchesProjectKeyRef.current = null;
@@ -608,7 +615,7 @@ export function NewTaskDraftScreen(props: {
   const selectedEnvironmentLabel =
     flow.environments.find(
       (environment) => environment.environmentId === flow.selectedEnvironmentId,
-    )?.environmentLabel ?? gt`Environment`;
+    )?.environmentLabel ?? gt`Computer`;
   const availableCurrentBranchName =
     flow.availableBranches.find((branch) => branch.current)?.name ??
     flow.availableBranches.find((branch) => branch.isDefault)?.name ??
@@ -662,7 +669,9 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@t3tools/contracts/baseSchemas").MessageId | null> {
+  async function handleStart(): Promise<
+    import("@meshrouter/contracts/baseSchemas").MessageId | null
+  > {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (
@@ -677,7 +686,7 @@ export function NewTaskDraftScreen(props: {
     }
     if (
       environmentConnected &&
-      !readEnvironmentScope(selectedProject.environmentId, AuthOrchestrationOperateScope)
+      readEnvironmentScopeDenied(selectedProject.environmentId, AuthOrchestrationOperateScope)
     ) {
       return null;
     }
@@ -744,11 +753,12 @@ export function NewTaskDraftScreen(props: {
       const owner = flow.environments.find(
         (environment) => environment.environmentId === strandedThread.environmentId,
       )?.environmentLabel;
+      const title = shownThreadTitle(strandedThread.title, m);
       Dialog.alert(
-        gt`Attached thread unavailable`,
+        gt`Attached chat unavailable`,
         owner === undefined
-          ? gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to its machine or remove it from the draft.`
-          : gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to ${{ owner }} or remove it from the draft.`,
+          ? gt`"${{ title }}" is on another computer. Switch back to its computer or remove it from the draft.`
+          : gt`"${{ title }}" is on another computer. Switch back to ${{ owner }} or remove it from the draft.`,
       );
       return null;
     }
@@ -805,7 +815,7 @@ export function NewTaskDraftScreen(props: {
       ? cloneBlocksStart
         ? gt`Wait for the project clone to finish.`
         : flow.submitting
-          ? gt`Starting the thread…`
+          ? gt`Starting the chat…`
           : flow.workspaceMode === "worktree" &&
               (!flow.isGitRepoKnown || (flow.isGitRepo && !flow.selectedBranchName))
             ? gt`Choose a base branch before creating a worktree.`
@@ -860,7 +870,7 @@ export function NewTaskDraftScreen(props: {
   );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+      <Text className="text-center text-2xl font-mesh-medium text-foreground">
         <T>What should we work on?</T>
       </Text>
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
@@ -880,44 +890,44 @@ export function NewTaskDraftScreen(props: {
     </View>
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
-      <View className="w-full items-center gap-1.5">
-        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-          {headingFirstLine}
-        </Text>
-        <View
-          className={
-            largeText
-              ? "w-full flex-row flex-wrap items-center justify-center"
-              : "max-w-full flex-row items-center justify-center"
-          }
+      {largeText ? (
+        <Pressable
+          accessibilityHint={gt`Opens the project picker`}
+          accessibilityRole="button"
+          disabled={isComposerInteractionLocked}
+          onPress={chooseProject}
+          className="w-full active:opacity-65"
         >
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingLead}
-          </Text>
-          <Pressable
-            accessibilityHint={gt`Opens the project picker`}
-            accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
-            accessibilityRole="button"
-            disabled={isComposerInteractionLocked}
-            onPress={chooseProject}
-            className={
-              largeText
-                ? "min-w-0 shrink border-b border-foreground-muted active:opacity-65"
-                : "min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
-            }
-          >
-            <Text
-              className="text-2xl font-t3-medium tracking-tight text-foreground"
-              numberOfLines={largeText ? undefined : 1}
-            >
-              {selectedProjectLabel ?? selectedProject.title}
-            </Text>
-          </Pressable>
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
+          <Text className="text-center text-2xl font-mesh-medium text-foreground">
+            {headingBefore}
+            {selectedProjectLabel ?? selectedProject.title}
             {headingAfter}
           </Text>
+        </Pressable>
+      ) : (
+        <View className="w-full items-center gap-1.5">
+          <Text className="text-center text-2xl font-mesh-medium text-foreground">
+            {headingFirstLine}
+          </Text>
+          <View className="max-w-full flex-row items-center justify-center">
+            <Text className="text-2xl font-mesh-medium text-foreground">{headingLead}</Text>
+            <Pressable
+              accessibilityHint={gt`Opens the project picker`}
+              accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
+              accessibilityRole="button"
+              disabled={isComposerInteractionLocked}
+              hitSlop={{ top: 8, bottom: 8 }}
+              onPress={chooseProject}
+              className="min-w-0 max-w-[250px] active:opacity-65"
+            >
+              <Text className="text-2xl font-mesh-medium text-foreground" numberOfLines={1}>
+                {selectedProjectLabel ?? selectedProject.title}
+              </Text>
+            </Pressable>
+            <Text className="text-2xl font-mesh-medium text-foreground">{headingAfter}</Text>
+          </View>
         </View>
-      </View>
+      )}
 
       {environmentControl}
       {groupNote}
@@ -965,7 +975,13 @@ export function NewTaskDraftScreen(props: {
     ? gt`No project`
     : (selectedProjectLabel ?? selectedProject.title);
   const contextControls = (
-    <View className="flex-row items-center gap-1 px-2">
+    <View
+      className={
+        largeText
+          ? "flex-row flex-wrap items-center gap-1 px-2"
+          : "flex-row items-center gap-1 px-2"
+      }
+    >
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
@@ -982,8 +998,8 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityLabel={
             connectionState === "connected"
-              ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
-              : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Offline`
+              ? gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Connected`
+              : gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Offline`
           }
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
@@ -1110,9 +1126,9 @@ export function NewTaskDraftScreen(props: {
 
   if (!flow.selectedModel) {
     return (
-      <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
+      <ThreadScreenFallback header={<AppBar title={gt`New chat`} onBack={goBack} />}>
         <KeyboardStickyView pointerEvents="box-none" style={{ flex: 1 }}>
-          <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-4">
+          <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-[16px]">
             {environmentControl}
             <Text className="text-foreground-muted">
               {environmentConnected && selectedEnvironmentServerConfig ? (
@@ -1122,7 +1138,7 @@ export function NewTaskDraftScreen(props: {
                 </T>
               ) : (
                 <T>
-                  Your draft is saved on this device. Connect to an environment to choose its first
+                  Your draft is saved on this device. Connect to a computer to choose its first
                   model.
                 </T>
               )}
@@ -1163,6 +1179,7 @@ export function NewTaskDraftScreen(props: {
           <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
         }
         draftMode={{
+          requestId: draftParams?.requestId,
           content: heroViewport,
           controls: draftControls,
           editorRef: promptInputRef,

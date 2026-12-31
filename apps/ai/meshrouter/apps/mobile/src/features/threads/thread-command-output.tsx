@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react-native";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminalOutput";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
+import { TERMINAL_PALETTES, terminalOutputSpans } from "@meshrouter/shared/terminalOutput";
 import type React from "react";
 import { useMemo, useRef, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
@@ -159,8 +159,8 @@ function ResizableOutput({ label, children }: { label: string; children: React.R
   });
   const style = useAnimatedStyle(() => ({ maxHeight: Math.min(max, height.value) }));
   return (
-    <View className="border-t border-border-subtle pt-1.5">
-      <Animated.View className="pl-3" style={style}>
+    <View className="pb-2">
+      <Animated.View className="px-3" style={style}>
         {children}
       </Animated.View>
       <GestureDetector gesture={gesture}>

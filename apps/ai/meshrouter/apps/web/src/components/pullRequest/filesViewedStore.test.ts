@@ -1,5 +1,8 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestFilesViewedResult, PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type {
+  PullRequestFilesViewedResult,
+  PullRequestRef,
+} from "@meshrouter/contracts/pullRequest";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -12,7 +15,7 @@ import {
 
 const reference = (number: number): PullRequestRef => ({
   projectId: ProjectId.make("project"),
-  repository: "t3/code",
+  repository: "meshrouter/code",
   number,
 });
 

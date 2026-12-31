@@ -1,12 +1,15 @@
-import { ClientCapabilities, PlatformConnectionSource } from "@t3tools/client-runtime/platform";
+import { ClientCapabilities, PlatformConnectionSource } from "@meshrouter/client-runtime/platform";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
   Wakeups,
-} from "@t3tools/client-runtime/connection";
-import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
+} from "@meshrouter/client-runtime/connection";
+import {
+  managedRelayAccountChanges,
+  managedRelaySessionAtom,
+} from "@meshrouter/client-runtime/relay";
 import * as Clock from "effect/Clock";
-import { translatableDetail } from "@t3tools/client-runtime/errors";
+import { translatableDetail } from "@meshrouter/client-runtime/errors";
 import { msg } from "gt-react-native";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -94,7 +97,7 @@ const layerCapabilities = Layer.effectContext(
             return yield* new ConnectionBlockedError({
               reason: "authentication",
               ...translatableDetail(
-                msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`,
+                msg`Sign in to ${{ product: "MeshRouter Connect" }} to connect this computer.`,
               ),
             });
           }
@@ -110,7 +113,9 @@ const layerCapabilities = Layer.effectContext(
           if (token === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              ...translatableDetail(msg`The ${{ product: "T3 Connect" }} session is unavailable.`),
+              ...translatableDetail(
+                msg`The ${{ product: "MeshRouter Connect" }} session is unavailable.`,
+              ),
             });
           }
           return token;
@@ -157,7 +162,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 ...translatableDetail(
-                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+                  msg`${{ feature: "SSH" }} computers are only available in the desktop app.`,
                 ),
               }),
             ),
@@ -167,7 +172,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 ...translatableDetail(
-                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
+                  msg`${{ feature: "SSH" }} computers are only available in the desktop app.`,
                 ),
               }),
             ),

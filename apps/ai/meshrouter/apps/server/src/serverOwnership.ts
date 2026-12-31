@@ -3,8 +3,8 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
-import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts/desktopBootstrap";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@meshrouter/contracts/desktopBootstrap";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -14,15 +14,12 @@ import * as Option from "effect/Option";
 import * as Runtime from "effect/Runtime";
 import * as Schema from "effect/Schema";
 
-import {
-  BOOT_SERVICE_LAUNCHD_LABEL,
-  BOOT_SERVICE_PLIST_FILE,
-  BOOT_SERVICE_UNIT_FILE,
-  bootServiceBaseDirOf,
-} from "./cloud/bootService.ts";
+import { bootServiceBaseDirOf } from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
 import {
+  OLD_SERVICE_NAMES,
   SERVICE_LAUNCHER_CONTEXT_ENV,
+  SERVICE_NAMES,
   SERVICE_RESTART_PENDING_FILE,
   SERVICE_STATE_FILE,
   compareExactServiceVersions,
@@ -62,7 +59,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A T3 Code background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`t3 update\` and let it restart (or run \`t3 service restart\` if the update is already installed). If the older launcher cannot update, run \`t3 service uninstall\`, then reinstall with \`t3 service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`node apps/server/dist/bin.mjs\` in the MeshRouter folder if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
+    return `A background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`meshrouter update\` and let it restart (or run \`meshrouter service restart\` if the update is already installed). If the older launcher cannot update, run \`meshrouter service uninstall\`, then reinstall with \`meshrouter service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`node apps/server/dist/bin.mjs\` in the MeshRouter folder if \`meshrouter\` is not installed or is outdated. Then retry. No server was stopped.`;
   }
 }
 
@@ -131,10 +128,12 @@ const bootServiceForStateDir = Effect.fn("bootServiceForStateDir")(
     const homeDir = yield* HostProcess.HomeDirectory;
     const fs = yield* FileSystem.FileSystem;
     const runner = yield* ProcessRunner.ProcessRunner;
-    const unitPath =
+    const unitPathOf = (names: typeof SERVICE_NAMES) =>
       platform === "darwin"
-        ? NodePath.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE)
-        : NodePath.join(homeDir, ".config", "systemd", "user", BOOT_SERVICE_UNIT_FILE);
+        ? NodePath.join(homeDir, "Library", "LaunchAgents", names.plistFile)
+        : NodePath.join(homeDir, ".config", "systemd", "user", names.unitFile);
+    const names = (yield* fs.exists(unitPathOf(SERVICE_NAMES))) ? SERVICE_NAMES : OLD_SERVICE_NAMES;
+    const unitPath = unitPathOf(names);
     const baseDir = bootServiceBaseDirOf(yield* fs.readFileString(unitPath));
     if (baseDir === undefined) return undefined;
     const serviceDir = NodePath.join(baseDir, "userdata");
@@ -165,26 +164,25 @@ const bootServiceForStateDir = Effect.fn("bootServiceForStateDir")(
       });
     let loaded: boolean;
     if (platform === "darwin") {
-      loaded =
-        (yield* run("launchctl", ["print", `gui/${uid}/${BOOT_SERVICE_LAUNCHD_LABEL}`])).code === 0;
+      loaded = (yield* run("launchctl", ["print", `gui/${uid}/${names.launchdLabel}`])).code === 0;
       if (!loaded) {
         const disabled = yield* run("launchctl", ["print-disabled", `gui/${uid}`]);
         // Older macOS versions print `true` instead of `disabled`.
         if (
           disabled.code !== 0 ||
-          disabled.stdout.includes(`"${BOOT_SERVICE_LAUNCHD_LABEL}" => disabled`) ||
-          disabled.stdout.includes(`"${BOOT_SERVICE_LAUNCHD_LABEL}" => true`)
+          disabled.stdout.includes(`"${names.launchdLabel}" => disabled`) ||
+          disabled.stdout.includes(`"${names.launchdLabel}" => true`)
         )
           return undefined;
       }
     } else {
-      const active = yield* run("systemctl", ["--user", "is-active", BOOT_SERVICE_UNIT_FILE]);
+      const active = yield* run("systemctl", ["--user", "is-active", names.unitFile]);
       // A restarting unit is activating. A stopping launcher can still be finishing its backup.
       loaded =
         active.code === 0 ||
         (active.code === 3 && ["activating", "deactivating"].includes(active.stdout.trim()));
       if (!loaded) {
-        const enabled = yield* run("systemctl", ["--user", "is-enabled", BOOT_SERVICE_UNIT_FILE]);
+        const enabled = yield* run("systemctl", ["--user", "is-enabled", names.unitFile]);
         if (enabled.code !== 0 || enabled.stdout.trim() !== "enabled") return undefined;
       }
     }
@@ -307,7 +305,7 @@ export const claimServerOwnerMachine = Effect.fn("claimServerOwnerMachine")(func
 export class ServerOwnership extends Context.Service<
   ServerOwnership,
   Effect.Success<ReturnType<typeof acquireServerOwnership>>
->()("t3/serverOwnership") {}
+>()("meshrouter/serverOwnership") {}
 
 /** Hold an exclusive lock on the state directory until the scope closes. */
 export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(function* (

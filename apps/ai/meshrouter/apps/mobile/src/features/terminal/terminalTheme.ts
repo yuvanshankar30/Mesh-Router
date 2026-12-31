@@ -4,6 +4,7 @@ import {
   themeColorToNativeColor,
   type MobileThemeId,
 } from "../../lib/mobileTheme";
+import { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
 
 export type TerminalAppearanceScheme = "light" | "dark";
 
@@ -36,14 +37,9 @@ type TerminalPalette = readonly [
   string,
 ];
 
-const PIERRE_LIGHT_THEME: TerminalTheme = {
-  background: "#fcfcfc",
-  foreground: "#6C6C71",
-  mutedForeground: "#8E8E95",
-  border: "#eeeeef",
-  cursorForeground: "#009fff",
-  cursorBackground: "#fcfcfc",
-  palette: [
+// The ANSI colours only; background, text and cursor come from the app theme.
+const PIERRE_PALETTES: Record<TerminalAppearanceScheme, TerminalPalette> = {
+  light: [
     "#1F1F21",
     "#ff2e3f",
     "#0dbe4e",
@@ -61,16 +57,7 @@ const PIERRE_LIGHT_THEME: TerminalTheme = {
     "#08c0ef",
     "#c6c6c8",
   ],
-};
-
-const PIERRE_DARK_THEME: TerminalTheme = {
-  background: "#0a0a0a",
-  foreground: "#adadb1",
-  mutedForeground: "#8E8E95",
-  border: "#2e2e30",
-  cursorForeground: "#009fff",
-  cursorBackground: "#0a0a0a",
-  palette: [
+  dark: [
     "#141415",
     "#ff2e3f",
     "#0dbe4e",
@@ -89,22 +76,17 @@ const PIERRE_DARK_THEME: TerminalTheme = {
     "#c6c6c8",
   ],
 };
-
-function getPierreTerminalTheme(scheme: TerminalAppearanceScheme): TerminalTheme {
-  return scheme === "light" ? PIERRE_LIGHT_THEME : PIERRE_DARK_THEME;
-}
 
 export function getMobileTerminalTheme(
   themeId: MobileThemeId,
   scheme: TerminalAppearanceScheme,
 ): TerminalTheme {
-  const base = getPierreTerminalTheme(scheme);
-  const paletteId = themeId === "material-you" ? "t3-code" : themeId;
+  const paletteId = themeId === "material-you" ? OLD_THEME_DEFAULT : themeId;
   const palette = getMobileThemeColors(paletteId, scheme);
   const colors = getMobileThemeVariables(paletteId, scheme);
   const background = themeColorToNativeColor(palette.terminalBackground);
   return {
-    ...base,
+    palette: PIERRE_PALETTES[scheme],
     background,
     foreground: themeColorToNativeColor(palette.terminalForeground),
     mutedForeground: colors["--color-foreground-muted"],

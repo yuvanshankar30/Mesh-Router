@@ -1,15 +1,14 @@
 import * as Dialog from "../components/ui/Dialog";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { Discovery } from "@t3tools/client-runtime/relay";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { pairAskingFirst } from "@meshrouter/client-runtime/connection";
+import { Discovery } from "@meshrouter/client-runtime/relay";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { getMessages, useMessages, msg, type Msg, type M } from "gt-react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-
-import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
@@ -27,12 +26,11 @@ import {
 import { serverEnvironment } from "./server";
 import { relayEnvironmentDiscovery } from "./relay";
 import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
-import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
-  registered: msg`It stays on your ${{ connect: "T3 Connect" }} account and keeps its host space. Deregister it under ${{ account: "T3 Account" }} → ${{ connect: "T3 Connect" }} to free it.`,
-  unregistered: msg`It's no longer on your ${{ connect: "T3 Connect" }} account.`,
-  unknown: msg`This doesn't change your ${{ connect: "T3 Connect" }} account. To deregister it there, use ${{ account: "T3 Account" }} → ${{ connect: "T3 Connect" }}.`,
+  registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its computer space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
+  unregistered: msg`It's no longer on your ${{ connect: "MeshRouter Connect" }} account.`,
+  unknown: msg`This doesn't change your ${{ connect: "MeshRouter Connect" }} account. To deregister it there, use ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }}.`,
 };
 
 const connectionPairingUrlAtom = Atom.make("").pipe(
@@ -52,7 +50,7 @@ export function setPendingConnectionError(message: PendingConnectionError): void
 
 export interface PairingOutcome {
   readonly ok: boolean;
-  /** Shown beside the pairing form; null when the failure got its own dialog. */
+  /** Shown beside the pairing form; null when the failure or the question got its own dialog. */
   readonly error: string | null;
 }
 
@@ -62,18 +60,36 @@ export async function pairEnvironment(
   expectedEnvironmentId?: EnvironmentId,
 ): Promise<PairingOutcome> {
   const m = await getMessages();
-  const result = await runAtomCommand(
-    appAtomRegistry,
-    connectPairingUrlCommand,
-    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
-    { reportFailure: false },
+  const result = await pairAskingFirst(
+    (replaceListed) =>
+      runAtomCommand(
+        appAtomRegistry,
+        connectPairingUrlCommand,
+        {
+          pairingUrl,
+          ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
+          ...(replaceListed === undefined ? {} : { replaceListed }),
+        },
+        { reportFailure: false },
+      ),
+    ({ i18nMessage: [told, ...asked] }) =>
+      new Promise((resolve) => {
+        void Dialog.confirm({
+          title: told === undefined ? "" : m(told),
+          message: asked.map((sentence) => m(sentence)).join(" "),
+          confirmText: m(msg("Connect directly")),
+          onConfirm: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      }),
   );
+  if (result === null) return { ok: false, error: null };
   if (AsyncResult.isSuccess(result)) {
     appAtomRegistry.set(connectionPairingUrlAtom, "");
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
-  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
+  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the computer."));
   if (
     error !== null &&
     typeof error === "object" &&
@@ -213,26 +229,19 @@ export function useRemoteConnections() {
         appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
         environmentId,
       );
-      const openAccount = {
-        text: m(msg`Open ${{ account: "T3 Account" }}`),
-        onPress: openAccountSheet,
-      };
-      const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
-          msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device.`,
+          msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
-        registration === "unregistered" || !hasCloudPublicConfig()
-          ? [cancel, remove]
-          : [cancel, openAccount, remove],
+        [{ text: m(msg("Cancel")), style: "cancel" }, remove],
       );
       return;
     }
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+        msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device. Switch it off instead to keep it saved.`,
       ),
       [{ text: m(msg("Cancel")), style: "cancel" }, remove],
     );

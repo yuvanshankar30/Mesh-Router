@@ -1,5 +1,5 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -369,32 +369,32 @@ it.each([false])(
       watching("turn", "completed", "2026-09-13T07:00:01.000Z", false, monitor),
     );
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Chat completed"]);
 
     state.shells.set("one", watching("wake", "running", null, true, monitor));
     state.shells.set(
       "one",
       watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, monitor),
     );
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Chat completed"]);
 
     // The adapter drains the roster before the final wake starts.
     state.shells.set("one", watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, []));
-    expect(titles()).toEqual(["Thread completed"]);
+    expect(titles()).toEqual(["Chat completed"]);
     if (disconnect) {
       state.shells.set("one", {
         ...watching("wake", "completed", "2026-09-13T07:00:09.000Z", true, []),
         status: "cached",
       });
       vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
-      expect(titles()).toEqual(["Thread completed"]);
+      expect(titles()).toEqual(["Chat completed"]);
     }
 
     state.shells.set("one", watching("final", "running", null, false, []));
     vi.advanceTimersByTime(RELEASED_COMPLETION_GRACE_MS);
     state.shells.set("one", watching("final", "completed", "2026-09-13T07:00:11.000Z", false, []));
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(2));
-    expect(titles()).toEqual(["Thread completed", "Thread completed"]);
+    expect(titles()).toEqual(["Chat completed", "Chat completed"]);
     expect(state.sound).toHaveBeenCalledTimes(2);
   },
 );
@@ -434,18 +434,58 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
     await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(3));
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([
       "Approval needed",
-      "Thread completed",
+      "Chat completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
     ]);
     state.shells.set("one", { ...shell(completed, asking, offline, done), status: "cached" });
     state.shells.set("one", shell(completed, asking, offline, done));
     expect(TestNotification.sent.map(({ title }) => title)).toEqual([
       "Approval needed",
-      "Thread completed",
+      "Chat completed",
       flag === "hasPendingApprovals" ? "Approval needed" : "Input needed",
     ]);
   },
 );
+
+it("counts the chats that need the person for the Mac app's Dock badge", async () => {
+  await using app = setup();
+  const postMessage = vi.fn();
+  using _webkit = stubGlobal("webkit", { messageHandlers: { meshrouterBadge: { postMessage } } });
+  // Counted whatever the notification settings.
+  state.mode = "off";
+  app.start();
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+
+  state.shells.set("one", shell({ hasPendingApprovals: true }, { id: "working" }));
+  state.shells.set("two", shell({ hasPendingUserInput: true }));
+  expect(postMessage).toHaveBeenLastCalledWith(2);
+
+  app.setEnvironmentIds(["one"]);
+  expect(postMessage).toHaveBeenLastCalledWith(1);
+
+  const failed = (lastVisitedAt: string | null) => ({
+    status: "live",
+    snapshot: Option.some({
+      threads: [
+        {
+          ...toV2ThreadShell({
+            ...thread,
+            latestTurn: { turnId: "turn", state: "error", completedAt: "2026-09-13T07:05:00.000Z" },
+          }),
+          lastVisitedAt: lastVisitedAt === null ? null : DateTime.makeUnsafe(lastVisitedAt),
+        },
+      ],
+    }),
+  });
+  state.shells.set("one", shell());
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+  state.shells.set("one", failed(null));
+  expect(postMessage).toHaveBeenLastCalledWith(1);
+  // Opening a failed chat is all there is to do about it.
+  state.shells.set("one", failed("2026-09-13T07:06:00.000Z"));
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+  expect(TestNotification.sent).toHaveLength(0);
+});
 
 it("closes a completion notification once the thread is read on another client", async () => {
   await using app = setup();
@@ -468,7 +508,7 @@ it("closes a completion notification once the thread is read on another client",
   state.shells.set("one", completed(null));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   const notification = TestNotification.sent[0]!;
-  expect(notification.title).toBe("Thread completed");
+  expect(notification.title).toBe("Chat completed");
   expect(state.badge).toHaveBeenLastCalledWith(1);
 
   state.shells.set("one", completed("2026-09-13T07:06:00.000Z"));
@@ -576,7 +616,7 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
   );
   state.shells.set("one", completed("next", "2026-09-13T07:00:05.000Z"));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(titles()).toEqual(["Thread completed"]);
+  expect(titles()).toEqual(["Chat completed"]);
 
   useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
   expect(TestNotification.sent[0]!.close).toHaveBeenCalled();
@@ -594,7 +634,7 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
     }),
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
+  expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Chat completed"]);
 });
 
 const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => ({
@@ -632,7 +672,7 @@ it("notifies when a side chat finishes", async () => {
     sideChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
   );
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
-  expect(TestNotification.sent[0]?.title).toBe("Thread completed");
+  expect(TestNotification.sent[0]?.title).toBe("Chat completed");
   expect(TestNotification.sent[0]?.options.body).toBe("Side question");
   TestNotification.sent[0]!.dispatchEvent(new Event("click"));
   expect(state.navigate).toHaveBeenCalledWith({

@@ -9,17 +9,17 @@ import { GlassSurface } from "./GlassSurface";
 
 const TONES = {
   default: {
-    surface: "border-border bg-card",
+    surface: "bg-grouped-card",
     text: "text-foreground",
     icon: "accent-icon-muted",
   },
   warning: {
-    surface: "border-warning-border bg-warning",
+    surface: "bg-warning",
     text: "text-warning-foreground",
     icon: "accent-warning-foreground",
   },
   danger: {
-    surface: "border-danger-border bg-danger",
+    surface: "bg-danger",
     text: "text-danger-foreground",
     icon: "accent-danger-foreground",
   },
@@ -28,6 +28,8 @@ const TONES = {
 export function Notice(props: {
   readonly title?: string;
   readonly message: string;
+  /** Lines of the message shown; all of it by default. */
+  readonly messageLines?: number;
   readonly tone?: keyof typeof TONES;
   readonly icon?: AppSymbolName;
   readonly iconTone?: "default" | "danger";
@@ -38,7 +40,7 @@ export function Notice(props: {
   const gt = useGT();
   const tone = TONES[props.tone ?? "default"];
   const announcement = props.title ? `${props.title} ${props.message}` : props.message;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announces the message to VoiceOver through AccessibilityInfo
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- announces the message to VoiceOver through AccessibilityInfo
   useEffect(() => {
     // Live regions reach TalkBack; VoiceOver needs an explicit announcement.
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(announcement);
@@ -57,15 +59,16 @@ export function Notice(props: {
       ) : null}
       <View className="min-w-0 flex-1 gap-0.5">
         {props.title ? (
-          <AppText selectable className={cn("text-base font-t3-semibold", tone.text)}>
+          <AppText selectable className={cn("text-base font-mesh-medium", tone.text)}>
             {props.title}
           </AppText>
         ) : null}
         <AppText
           selectable
           textRole="footnote"
+          numberOfLines={props.messageLines}
           accessibilityLiveRegion="polite"
-          className={cn(tone.text, !props.floating && !props.title && "font-t3-medium")}
+          className={cn(tone.text, !props.floating && !props.title && "font-mesh-medium")}
         >
           {props.message}
         </AppText>
@@ -90,7 +93,7 @@ export function Notice(props: {
       </GlassSurface>
     );
   return (
-    <View className={cn("rounded-2xl border px-3.5 py-3", tone.surface, props.floating && "p-4")}>
+    <View className={cn("rounded-[20px] px-4 py-3", tone.surface, props.floating && "p-4")}>
       {content}
     </View>
   );

@@ -1,9 +1,9 @@
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { DiffCounts } from "../../components/ui/DiffCounts";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { getReviewSectionIdForCheckpoint, type ReviewSectionItem } from "./reviewModel";
@@ -26,6 +26,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { Delayed } from "../../components/ui/Delayed";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
@@ -59,6 +60,7 @@ import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCo
 import { useReviewDiffData } from "./useReviewDiffData";
 import { useReviewDiffPrewarming } from "./useReviewDiffPrewarming";
 import { useReviewFileVisibility } from "./reviewFileVisibility";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import { useReviewSections } from "./useReviewSections";
 import { useNativeReviewDiffBridge } from "./useNativeReviewDiffBridge";
 import {
@@ -208,9 +210,7 @@ const ReviewNotice = function ReviewNotice(props: { readonly notice: string }) {
   const gt = useGT();
   return (
     <ContentBand tone="warning">
-      <Text className="text-xs font-t3-bold text-warning-foreground">
-        {gt`Partial diff`.toUpperCase()}
-      </Text>
+      <Text className="text-xs font-mesh-medium text-warning-foreground">{gt`Partial diff`}</Text>
       <Text className="text-xs leading-normal text-warning-foreground">{props.notice}</Text>
     </ContentBand>
   );
@@ -248,7 +248,7 @@ export function ReviewSelectionActionBar(props: {
             tintColorClassName="accent-primary-foreground"
             type="monochrome"
           />
-          <Text className="text-base font-t3-bold text-primary-foreground">{action.title}</Text>
+          <Text className="text-base font-mesh-medium text-primary-foreground">{action.title}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -277,10 +277,10 @@ export function ReviewSelectionActionBar(props: {
         bottom: Math.max(props.bottomInset, 10) + 14,
       }}
     >
-      <View className="gap-2.5 rounded-[22px] border border-border bg-card p-3">
+      <View className="gap-2.5 rounded-[22px] bg-grouped-card p-3">
         <View className="flex-row items-center gap-2 pl-1">
           <View className="min-w-0 flex-1 flex-row items-center gap-2">
-            <Text className="font-mono text-xs font-t3-bold text-foreground" numberOfLines={1}>
+            <Text className="font-mono text-xs text-foreground" numberOfLines={1}>
               {action.title}
             </Text>
             {action.subtitle ? (
@@ -319,7 +319,7 @@ export function ReviewSelectionActionBar(props: {
                 tintColorClassName="accent-primary-foreground"
                 type="monochrome"
               />
-              <Text className="text-sm font-t3-bold text-primary-foreground">
+              <Text className="text-sm font-mesh-medium text-primary-foreground">
                 {gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
               </Text>
             </Pressable>
@@ -328,7 +328,7 @@ export function ReviewSelectionActionBar(props: {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Comment on selection`}
-              className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full border border-border bg-sheet px-4"
+              className="h-11 flex-1 flex-row items-center justify-center gap-2 rounded-full bg-secondary px-4"
               onPress={action.onOpenComment}
             >
               <SymbolView
@@ -337,7 +337,7 @@ export function ReviewSelectionActionBar(props: {
                 tintColorClassName="accent-foreground"
                 type="monochrome"
               />
-              <Text className="text-sm font-t3-bold text-foreground">
+              <Text className="text-sm font-mesh-medium text-foreground">
                 {gt({ context: "verb, adds a comment on selected code" })`Comment`}
               </Text>
             </Pressable>
@@ -370,27 +370,14 @@ const ReviewFileNavigatorRow = function ReviewFileNavigatorRow(props: {
       <Text
         className={
           selected
-            ? "text-xs font-t3-bold text-foreground"
-            : "text-xs font-t3-medium text-foreground-secondary"
+            ? "text-xs font-mesh-medium text-foreground"
+            : "text-xs text-foreground-secondary"
         }
         numberOfLines={2}
       >
         {file.path}
       </Text>
-      {file.additions > 0 || file.deletions > 0 ? (
-        <View className="mt-1 flex-row gap-2">
-          {file.additions > 0 ? (
-            <Text className="text-2xs font-t3-bold text-adaptive-emerald-700-300">
-              +{formatDiffCount(file.additions)}
-            </Text>
-          ) : null}
-          {file.deletions > 0 ? (
-            <Text className="text-2xs font-t3-bold text-adaptive-rose-700-300">
-              −{formatDiffCount(file.deletions)}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      <DiffCounts additions={file.additions} deletions={file.deletions} size="small" />
     </PaneListItem>
   );
 };
@@ -515,11 +502,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
 
   const {
     error,
+    isSelectedSectionPending,
     reviewSections,
     selectedSection,
     refreshSelectedSection,
     selectSection,
-    isSelectedSectionPending,
   } = useReviewSections({
     enabled: isEnvironmentReady,
     environmentId,
@@ -556,7 +543,6 @@ export function ReviewSheet(props: ReviewSheetProps) {
     pendingReviewCommentCount,
     sectionFiles,
     loadVisibleFile,
-    isPending: areFilePatchesPending,
   } = useReviewDiffData({
     threadKey: reviewCache.threadKey,
     environmentId,
@@ -577,13 +563,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const NativeReviewDiffView = resolveNativeReviewDiffView();
   const nativeReviewDiffViewRef = useRef<NativeReviewDiffViewHandle>(null);
   const showcasedReviewDrawRef = useRef<string | null>(null);
-  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const handlePullToRefresh = async () => {
-    setIsPullRefreshing(true);
-    await refreshSelectedSection();
-    setIsPullRefreshing(false);
-  };
-  const isRefreshing = isPullRefreshing || isSelectedSectionPending || areFilePatchesPending;
+  const pull = usePulledRefresh(isSelectedSectionPending, refreshSelectedSection);
   const isFallbackLoadingStatus =
     selectedSection?.isLoading === true && selectedSection.diff === null && !error;
   // A refresh that starts programmatically adds its height to the native top inset and
@@ -593,7 +573,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const [fallbackScrollViewKey, setFallbackScrollViewKey] = useState(0);
   if (fallbackInset !== topContentInset) {
     setFallbackInset(topContentInset);
-    if (isRefreshing) setFallbackScrollViewKey((key) => key + 1);
+    if (pull.refreshing) setFallbackScrollViewKey((key) => key + 1);
   }
   const reviewFileNavigatorRef = useRef<ReviewFileNavigatorHandle>(null);
   const initialFileId =
@@ -616,7 +596,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   });
   const { collapsedFileIds, toggleExpandedFile, toggleViewedFile, viewedFileIds } = fileVisibility;
   const [quotedToastCount, setQuotedToastCount] = useState(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- auto-dismisses the quote confirmation toast after a short delay
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- auto-dismisses the quote confirmation toast after a short delay
   useEffect(() => {
     if (quotedToastCount === 0) return;
     const timer = setTimeout(() => setQuotedToastCount(0), 2200);
@@ -768,7 +748,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
     if (error) {
       children.push(
         <ContentBand key="review-error">
-          <Text className="text-sm font-t3-bold text-foreground">
+          <Text className="text-sm font-mesh-medium text-foreground">
             <T>Review unavailable</T>
           </Text>
           <Text className="text-xs leading-normal text-foreground-muted">{error}</Text>
@@ -853,7 +833,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
         selectedRepositoryKey={selectedRepository?.key ?? null}
         onSelectRepository={handleSelectRepository}
         fileFilter={fileFilter}
-        onRefresh={handlePullToRefresh}
+        onRefresh={pull.onRefresh}
         onSelectSection={selectSection}
         onReturnToThread={handleReturnToThread}
       />
@@ -865,7 +845,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               <EnvironmentConnectionNotice
                 environmentLabel={
                   environment.presentation?.entry.target.label ??
-                  gt({ context: "fallback name for a server" })`Environment`
+                  gt({ context: "fallback name for a server" })`Computer`
                 }
                 connection={
                   environment.presentation?.connection ?? {
@@ -899,14 +879,12 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     collapsable={false}
                     testID="review-native-diff-view"
                     loadingFallback={
-                      <View style={contentStatusContainerStyle}>
+                      <Delayed>
                         <ContentStatus loading detail={gt`Loading diff…`} />
-                      </View>
+                      </Delayed>
                     }
-                    refreshing={
-                      isPullRefreshing || isSelectedSectionPending || areFilePatchesPending
-                    }
-                    onPullToRefresh={() => void handlePullToRefresh()}
+                    refreshing={pull.refreshing}
+                    onPullToRefresh={pull.onRefresh}
                     style={StyleSheet.absoluteFill}
                     appearanceScheme={selectedTheme}
                     collapsedFileIdsJson={nativeBridge.collapsedFileIdsJson}
@@ -952,11 +930,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               className="flex-1"
               refreshControl={
                 // Fallback and empty states need refresh controls; only Android has an explicit refresh menu.
-                // While "Loading diff…" shows, a second spinner above it would push it down.
-                <RefreshControl
-                  refreshing={isPullRefreshing || (isRefreshing && !isFallbackLoadingStatus)}
-                  onRefresh={() => void handlePullToRefresh()}
-                />
+                <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
               }
             >
               {listHeader}
@@ -964,11 +938,13 @@ export function ReviewSheet(props: ReviewSheetProps) {
                 error ? null : (
                   <ContentStatus
                     title={gt`No review diffs`}
-                    detail={gt`This thread has no ready turn diffs and the worktree diff is empty.`}
+                    detail={gt`This chat has no ready turn diffs and the worktree diff is empty.`}
                   />
                 )
               ) : error && selectedSection.diff === null ? null : isFallbackLoadingStatus ? (
-                <ContentStatus loading detail={gt`Loading diff…`} />
+                <Delayed>
+                  <ContentStatus loading detail={gt`Loading diff…`} />
+                </Delayed>
               ) : parsedDiff.kind === "empty" ? (
                 <ContentStatus
                   title={gt`No changes`}

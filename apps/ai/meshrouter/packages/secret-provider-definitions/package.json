@@ -1,12 +1,12 @@
 {
-  "name": "@t3tools/secret-provider-definitions",
+  "name": "@meshrouter/secret-provider-definitions",
   "private": true,
   "type": "module",
   "exports": {
     "./registry": "./src/registry.ts"
   },
   "dependencies": {
-    "@t3tools/secret-provider-core": "workspace:*",
-    "@t3tools/secret-provider-onepassword": "workspace:*"
+    "@meshrouter/secret-provider-core": "workspace:*",
+    "@meshrouter/secret-provider-onepassword": "workspace:*"
   }
 }

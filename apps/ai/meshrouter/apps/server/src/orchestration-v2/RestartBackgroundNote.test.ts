@@ -1,22 +1,24 @@
 import { assert, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   MessageId,
   NodeId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
+  ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2Run,
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -28,6 +30,7 @@ import {
   pendingStoppedDelegatedTasks,
   pendingStoppedPullRequestWatches,
   previousTurnInterruptedOnFailure,
+  restartContinuationBlockReason,
   restartContinuationNote,
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
@@ -57,6 +60,61 @@ const turnFor = (source: OrchestrationV2Run) => ({
   runAttemptId: source.activeAttemptId,
   providerThreadId: source.providerThreadId!,
   status: "completed" as const,
+});
+
+it("leaves a linked helper stopped for the lead to retry after restart", () => {
+  const projection = {
+    thread: { archivedAt: null, deletedAt: null, settledOverride: null },
+    messages: [],
+    runtimeRequests: [],
+    providerTurns: [],
+    turnItems: [],
+  };
+  const now = DateTime.makeUnsafe(1000);
+  const source = run(1, claudeThread, { status: "cancelled", startedAt: now });
+  assert.isUndefined(restartContinuationBlockReason(projection, source, now, false));
+  const delegatedFrom = {
+    environmentId: EnvironmentId.make("lead"),
+    threadId: ThreadId.make("parent"),
+    title: "Lead",
+  };
+  const linked = { ...projection, thread: { ...projection.thread, delegatedFrom } };
+  // Missing user message stays blocked on the safe side.
+  assert.equal(restartContinuationBlockReason(linked, source, now, false), "linked-delegation");
+  // The lead's own turn stays blocked for the lead to retry.
+  const leadLinked = {
+    ...linked,
+    messages: [{ id: source.userMessageId, linkedSender: delegatedFrom }],
+  };
+  assert.equal(restartContinuationBlockReason(leadLinked, source, now, false), "linked-delegation");
+  // A person's turn on the same delegated thread has no lead retrying it, so it continues.
+  const personRun = run(2, claudeThread, { status: "cancelled", startedAt: now });
+  const personLinked = {
+    ...linked,
+    messages: [
+      { id: source.userMessageId, linkedSender: delegatedFrom },
+      { id: personRun.userMessageId },
+    ],
+  };
+  assert.isUndefined(restartContinuationBlockReason(personLinked, personRun, now, false));
+  // A message from a different linked sender is not the delegated lead.
+  const otherSenderRun = run(3, claudeThread, { status: "cancelled", startedAt: now });
+  const otherSenderLinked = {
+    ...linked,
+    messages: [
+      {
+        id: otherSenderRun.userMessageId,
+        linkedSender: { ...delegatedFrom, threadId: ThreadId.make("other-parent") },
+      },
+    ],
+  };
+  assert.isUndefined(restartContinuationBlockReason(otherSenderLinked, otherSenderRun, now, false));
+  // Its prompt never reached the agent, so sending it again repeats nothing.
+  assert.isUndefined(
+    restartContinuationBlockReason(leadLinked, { ...source, startedAt: null }, now, false),
+  );
+  // Its turn ended and only background work was lost, which the helper still has to hear.
+  assert.isUndefined(restartContinuationBlockReason(leadLinked, source, now, true));
 });
 
 it("keeps the note for the provider thread that lost the work across a provider switch", () => {
@@ -322,7 +380,7 @@ it("tells the next completed turn about pull request watches Stop ended, once", 
   assert.deepEqual(pending([{ ...initial, status: "rolled_back" }]), []);
 });
 
-it("tells the next turn only after a failed run whose turn T3 interrupted", () => {
+it("tells the next turn only after a failed run whose turn MeshRouter interrupted", () => {
   const at = (seconds: number) => DateTime.makeUnsafe(seconds * 1000);
   const started = (ordinal: number, extra: Partial<OrchestrationV2Run> = {}) =>
     run(ordinal, claudeThread, {

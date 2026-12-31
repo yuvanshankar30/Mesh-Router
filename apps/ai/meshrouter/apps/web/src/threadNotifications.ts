@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ClientSettings } from "@meshrouter/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
 import completionUrl from "./assets/notification-completion.mp3";
@@ -79,6 +79,18 @@ export function setNotificationBadge(count: number) {
     }
   }
   void bridge?.setNotificationBadge({ count, image }).catch(() => undefined);
+}
+
+/**
+ * In the Mac app, sets the Dock badge to the number of chats that need the person. Undefined
+ * anywhere else.
+ */
+export function macDockBadge(): ((count: number) => void) | undefined {
+  const app =
+    typeof window === "undefined" ? undefined : window.webkit?.messageHandlers?.meshrouterBadge;
+  if (!app) return undefined;
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit's own handler, not a window
+  return (count) => app.postMessage(count);
 }
 
 let audioContext: AudioContext | undefined;

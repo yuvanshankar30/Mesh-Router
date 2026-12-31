@@ -1,16 +1,16 @@
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { EditorId } from "@t3tools/contracts/editor";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import type { ProjectScript } from "@t3tools/contracts/project";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { EditorId } from "@meshrouter/contracts/editor";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import type { ProjectScript } from "@meshrouter/contracts/project";
 
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { ThreadOutput } from "@t3tools/client-runtime/state/thread-panel";
-import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
+import { isScratchProject } from "@meshrouter/client-runtime/state/projects";
+import type { ThreadOutput } from "@meshrouter/client-runtime/state/thread-panel";
+import type { OrchestrationV2PendingBackgroundTask } from "@meshrouter/contracts/orchestrationV2";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
+import { useMeshProjectFileState } from "../../hooks/useMeshProjectFileScripts";
 import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
@@ -88,7 +88,8 @@ interface ThreadDetailsPanelProps extends Pick<
   openInShortcutEnabled: boolean;
   gitCwd: string | null;
   workspaceMutationId: string | null;
-  isGitRepo: boolean;
+  /** Undefined for the moment before the folder's first answer, which draws no Git row. */
+  isGitRepo: boolean | undefined;
   /** False when no worktree can come from this folder, so it offers no workspace modes. */
   offersWorkspaceModes: boolean;
   envLocked: boolean;
@@ -138,7 +139,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const t3File = useT3ProjectFileState(
+  const meshFile = useMeshProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
@@ -161,7 +162,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   );
   const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
   // A task folder's plain project directory can sit inside someone else's repository.
-  const folderIsRepo = props.isGitRepo && taskFolder?.projectIsWorktree !== false;
+  const folderIsRepo = props.isGitRepo === true && taskFolder?.projectIsWorktree !== false;
   // A No project thread's folder sits inside the shared scratch root, so it must never get git.
   // Until the config and project load, a No project thread looks like any other folder.
   const offersGit =
@@ -221,6 +222,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     // A plain folder that tracks repositories is not asked to become one itself.
     git:
       offersGit &&
+      props.isGitRepo !== undefined &&
       props.activeProjectName !== undefined &&
       (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
       (visible.gitActions || (showChanges && folderIsRepo)),
@@ -272,8 +274,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           environmentId={props.environmentId}
           displayMode="panel"
           scripts={props.activeProjectScripts}
-          fileScripts={t3File.scripts}
-          onActionsMenuOpen={t3File.refresh}
+          fileScripts={meshFile.scripts}
+          onActionsMenuOpen={meshFile.refresh}
           preferredScriptId={props.preferredScriptId}
           onRunScript={props.onRunProjectScript}
           onAddScript={props.onAddProjectScript}
@@ -363,6 +365,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           name={props.activeProjectName ?? ""}
           workspaceMutationId={props.workspaceMutationId}
           activeThreadRef={activeThreadRef}
+          isRepoBeforeStatus={props.isGitRepo}
           {...(props.draftId ? { draftId: props.draftId } : {})}
           {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
         />
@@ -377,7 +380,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         taskFolder={taskFolder}
         reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
         onTaskFolderChange={taskFolderQuery.refresh}
-        explainsEmpty={!folderIsRepo}
+        explainsEmpty={props.isGitRepo !== undefined && !folderIsRepo}
         showActions={visible.gitActions}
       />
     ) : null,

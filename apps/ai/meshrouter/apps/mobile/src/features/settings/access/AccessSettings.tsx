@@ -11,17 +11,17 @@ import {
   isAccessSettingSaving,
   tunnelOffQuestion,
   tunnelProblems,
-} from "@t3tools/client-runtime/access-settings";
-import type { AccessEnvironment } from "@t3tools/client-runtime/access-matrix";
+} from "@meshrouter/client-runtime/access-settings";
+import type { AccessEnvironment } from "@meshrouter/client-runtime/access-matrix";
 import {
   createCloudLinkCommands,
   createCloudLinkStateAtom,
   requireRelayClient,
-} from "@t3tools/client-runtime/cloud-link";
-import { environmentWriteFailure } from "@t3tools/client-runtime/environment-matrix";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
-import { scopedSwitch } from "@t3tools/client-runtime/scoped-switch";
+} from "@meshrouter/client-runtime/cloud-link";
+import { environmentWriteFailure } from "@meshrouter/client-runtime/environment-matrix";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { managedRelaySessionAtom } from "@meshrouter/client-runtime/relay";
+import { scopedSwitch } from "@meshrouter/client-runtime/scoped-switch";
 import * as Effect from "effect/Effect";
 import { getMessages, msg, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -38,8 +38,7 @@ import { relayEnvironmentDiscovery } from "../../../state/relay";
 import { serverEnvironment } from "../../../state/server";
 import { environmentSession } from "../../../state/session";
 import { refreshManagedRelayEnvironments } from "../../cloud/managedRelayState";
-import { hasCloudPublicConfig, resolveCloudPublicConfig } from "../../cloud/publicConfig";
-import { openAccount } from "../../layout/account-presentation";
+import { resolveCloudPublicConfig } from "../../cloud/publicConfig";
 import { SettingsSection } from "../components/SettingsSection";
 import { accessEnvironmentsAtom } from "./accessClients";
 
@@ -51,7 +50,8 @@ const settingsAtom = createAccessSettingsAtom({
   preparedConnectionValueAtom: environmentSession.preparedConnectionValueAtom,
   linkStateAtom,
   relayDiscoveryAtom: relayEnvironmentDiscovery.stateValueAtom,
-  cloudConfigured: hasCloudPublicConfig,
+  // No account can sign in on the phone, so the MeshRouter Connect switches stay out.
+  cloudConfigured: () => false,
 });
 
 const {
@@ -107,17 +107,7 @@ export function AccessSettingsSection(props: {
         const account = id === "tunnel" || id === "activity" || id === "webhooks";
         const presence = accessSettingPresence(id, settings);
         if (presence === "hidden") return null;
-        if (account && !signedIn) {
-          return id === "tunnel" ? (
-            <ListRow
-              key={id}
-              icon={ICONS[id]}
-              label={messages(label)}
-              detail={gt`Sign in`}
-              onPress={openAccount}
-            />
-          ) : null;
-        }
+        if (account && !signedIn) return null;
         return (
           <AccessSwitch
             key={id}
@@ -148,15 +138,15 @@ export function AccessSettingsSection(props: {
           <ListRow
             key={environmentId}
             icon="exclamationmark.triangle"
-            label={gt`Couldn't check T3 Connect`}
+            label={gt`Couldn't check MeshRouter Connect`}
             description={linkFailure.retrying ? gt`Checking…` : label}
             oneLine
             disabled={linkFailure.retrying}
             onPress={() =>
               Dialog.alert(
-                gt`Couldn't check T3 Connect`,
+                gt`Couldn't check MeshRouter Connect`,
                 errorDisplayMessage(linkFailure.error, messages) ??
-                  gt`The environment request failed.`,
+                  gt`The computer request failed.`,
                 [
                   { text: gt`Close`, style: "cancel" },
                   { text: gt`Try again`, onPress: () => refreshLink(environmentId) },

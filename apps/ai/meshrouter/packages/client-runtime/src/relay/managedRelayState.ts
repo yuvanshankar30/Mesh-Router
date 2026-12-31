@@ -1,9 +1,9 @@
 import { msg } from "gt-i18n";
 import { MarkedText, messageFromError, translatableMessage } from "../errors/translatable.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { RelayHostRequest } from "@t3tools/contracts/relay";
-import { hostKeyThumbprint, hostRequestCode } from "@t3tools/shared/hostRequest";
-import { decodeRelayJwt } from "@t3tools/shared/relayJwt";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { RelayHostRequest } from "@meshrouter/contracts/relay";
+import { hostKeyThumbprint, hostRequestCode } from "@meshrouter/shared/hostRequest";
+import { decodeRelayJwt } from "@meshrouter/shared/relayJwt";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -55,7 +55,7 @@ export interface ManagedRelaySnapshotState<A> {
 }
 
 export interface ManagedRelayQueryEvent {
-  readonly operation: "environments" | "devices" | "t3chat-link" | "host-requests";
+  readonly operation: "environments" | "devices" | "partner-chat-link" | "host-requests";
   readonly stage: "clerk-token" | "relay-request";
   readonly phase: "start" | "success" | "failure";
   readonly accountId: string;
@@ -209,10 +209,12 @@ function readSessionClerkToken(
 }
 
 const SIGN_IN_BEFORE = {
-  deregister: msg("Sign in to MeshRouter Connect before deregistering an environment."),
-  "link-t3chat": msg("Sign in to MeshRouter Connect before linking T3 Chat."),
-  "unlink-t3chat": msg("Sign in to MeshRouter Connect before unlinking T3 Chat."),
-  "decide-host-request": msg("Sign in to MeshRouter Connect before adding or rejecting a machine."),
+  deregister: msg("Sign in to MeshRouter Connect before deregistering a computer."),
+  "link-partner-chat": msg("Sign in to MeshRouter Connect before linking partner chat."),
+  "unlink-partner-chat": msg("Sign in to MeshRouter Connect before unlinking partner chat."),
+  "decide-host-request": msg(
+    "Sign in to MeshRouter Connect before adding or rejecting a computer.",
+  ),
 };
 
 function requireSessionClerkToken(
@@ -238,22 +240,30 @@ export const deregisterManagedRelayEnvironment = Effect.fn(
   yield* relay.unlinkEnvironment({ clerkToken, environmentId: input.environmentId });
 });
 
-/** Returns the T3 Chat page URL where the signed-in user confirms the link. */
-export const createManagedRelayT3ChatLinkRequest = Effect.fn(
-  "clientRuntime.managedRelaySession.createT3ChatLinkRequest",
+/** Returns the partner chat page URL where the signed-in user confirms the link. */
+export const createManagedRelayPartnerChatLinkRequest = Effect.fn(
+  "clientRuntime.managedRelaySession.createPartnerChatLinkRequest",
 )(function* (registry: AtomRegistry.AtomRegistry, input: { readonly accountId: string }) {
-  const clerkToken = yield* requireSessionClerkToken(registry, input.accountId, "link-t3chat");
+  const clerkToken = yield* requireSessionClerkToken(
+    registry,
+    input.accountId,
+    "link-partner-chat",
+  );
   const relay = yield* ManagedRelay.ManagedRelayClient;
-  return (yield* relay.createT3ChatLinkRequest({ clerkToken })).url;
+  return (yield* relay.createPartnerChatLinkRequest({ clerkToken })).url;
 });
 
-export const unlinkManagedRelayT3Chat = Effect.fn("clientRuntime.managedRelaySession.unlinkT3Chat")(
-  function* (registry: AtomRegistry.AtomRegistry, input: { readonly accountId: string }) {
-    const clerkToken = yield* requireSessionClerkToken(registry, input.accountId, "unlink-t3chat");
-    const relay = yield* ManagedRelay.ManagedRelayClient;
-    yield* relay.unlinkT3Chat({ clerkToken });
-  },
-);
+export const unlinkManagedRelayPartnerChat = Effect.fn(
+  "clientRuntime.managedRelaySession.unlinkPartnerChat",
+)(function* (registry: AtomRegistry.AtomRegistry, input: { readonly accountId: string }) {
+  const clerkToken = yield* requireSessionClerkToken(
+    registry,
+    input.accountId,
+    "unlink-partner-chat",
+  );
+  const relay = yield* ManagedRelay.ManagedRelayClient;
+  yield* relay.unlinkPartnerChat({ clerkToken });
+});
 
 export type HostRequestDecision = "approve" | "reject";
 
@@ -326,7 +336,7 @@ const logListingFailure =
       Effect.tapCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) return Effect.void;
         const { message, traceId } = describeManagedRelayFailure(cause);
-        return Effect.logError(`[t3-cloud] Relay ${label} listing failed`).pipe(
+        return Effect.logError(`[mesh-cloud] Relay ${label} listing failed`).pipe(
           Effect.annotateLogs({ message, traceId }),
         );
       }),
@@ -414,11 +424,11 @@ export function createManagedRelayQueryManager(
       ),
   );
 
-  const t3ChatLinkAtom = Atom.family((accountId: string) =>
+  const partnerChatLinkAtom = Atom.family((accountId: string) =>
     runtime
       .atom((get) =>
         Effect.gen(function* () {
-          const base = { operation: "t3chat-link" as const, accountId };
+          const base = { operation: "partner-chat-link" as const, accountId };
           const clerkToken = yield* observe(
             { ...base, stage: "clerk-token" },
             requireClerkToken(get, accountId),
@@ -426,14 +436,14 @@ export function createManagedRelayQueryManager(
           const relay = yield* ManagedRelay.ManagedRelayClient;
           return yield* observe(
             { ...base, stage: "relay-request" },
-            relay.getT3ChatLink({ clerkToken }),
+            relay.getPartnerChatLink({ clerkToken }),
           );
         }),
       )
       .pipe(
         Atom.swr({ staleTime, revalidateOnMount: true }),
         Atom.setIdleTTL(idleTtl),
-        Atom.withLabel(`managed-relay:t3chat-link:${accountId}`),
+        Atom.withLabel(`managed-relay:partner-chat-link:${accountId}`),
       ),
   );
 
@@ -520,7 +530,7 @@ export function createManagedRelayQueryManager(
   return {
     environmentsAtom,
     devicesAtom,
-    t3ChatLinkAtom,
+    partnerChatLinkAtom,
     hostRequestListAtom,
     hostRequestsAtom: Atom.family((accountId: string) =>
       hostRequestListAtom(accountId).pipe(Atom.withRefresh(HOST_REQUESTS_POLL_MS)),
@@ -535,8 +545,8 @@ export function createManagedRelayQueryManager(
     refreshDevices(registry: AtomRegistry.AtomRegistry, accountId: string): void {
       registry.refresh(devicesAtom(accountId));
     },
-    refreshT3ChatLink(registry: AtomRegistry.AtomRegistry, accountId: string): void {
-      registry.refresh(t3ChatLinkAtom(accountId));
+    refreshPartnerChatLink(registry: AtomRegistry.AtomRegistry, accountId: string): void {
+      registry.refresh(partnerChatLinkAtom(accountId));
     },
   };
 }

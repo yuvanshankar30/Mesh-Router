@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import type { ReactNode } from "react";
 
 import { isElectron } from "~/env";
@@ -46,11 +47,7 @@ export function DiffPanelShell(props: {
   );
 }
 
-export function DiffFileHeaderSkeleton({
-  titleWidth,
-}: {
-  titleWidth: "short" | "medium" | "long";
-}) {
+function DiffFileHeaderSkeleton({ titleWidth }: { titleWidth: "short" | "medium" | "long" }) {
   return (
     <div className="flex h-8 items-center gap-2 px-2 pr-3">
       <div className="flex size-5 shrink-0 items-center justify-center">
@@ -112,5 +109,15 @@ export function DiffPanelLoadingState(props: { label: string }) {
       <DiffFileHeaderSkeleton titleWidth="long" />
       <span className="sr-only">{props.label}</span>
     </div>
+  );
+}
+
+/** The panel while its own code arrives. */
+export function DiffPanelCodeLoading({ mode = "inline" }: { mode?: DiffPanelMode }) {
+  const gt = useGT();
+  return (
+    <DiffPanelShell mode={mode} header={null}>
+      <DiffPanelLoadingState label={gt`Loading diff…`} />
+    </DiffPanelShell>
   );
 }

@@ -3,13 +3,16 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/preview";
 import {
   DESKTOP_VIEWPORTS,
   viewportSizeKey,
   viewportSizeLabel,
-} from "@t3tools/client-runtime/preview/viewport-rows";
-import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@t3tools/shared/previewViewport";
+} from "@meshrouter/client-runtime/preview/viewport-rows";
+import {
+  PREVIEW_VIEWPORT_PRESETS,
+  resolvePreviewViewport,
+} from "@meshrouter/shared/previewViewport";
 import { Link2, Unlink2, X } from "lucide-react";
 import { useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";

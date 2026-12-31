@@ -5,11 +5,11 @@ import {
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
   parseMcpApprovalCode,
-} from "@t3tools/contracts/auth";
-import { isRuntimeModeAbove } from "@t3tools/contracts/providerPolicy";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
+} from "@meshrouter/contracts/auth";
+import { isRuntimeModeAbove } from "@meshrouter/contracts/providerPolicy";
+import { managedRuntimeModeCeilingMessage } from "@meshrouter/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { isLoopbackHost } from "@meshrouter/shared/preview";
 import { EyeIcon, type LucideIcon } from "lucide-react";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -41,14 +41,14 @@ export const accessConfig: Record<
 > = {
   "read-only": {
     label: msg("Read only"),
-    description: msg("Read projects and threads. Cannot start, message or change anything."),
+    description: msg("Read projects and chats. Cannot start, message or change anything."),
     icon: EyeIcon,
   },
   ...runtimeModeConfig,
 };
 
 const ARM_DELAY_MS = 700;
-const UNSAFE_REDIRECT = msg("The environment returned an address this page will not open.");
+const UNSAFE_REDIRECT = msg("The computer returned an address this page will not open.");
 
 function followRedirect(url: string): boolean {
   const safe = agentRedirectUrl(url);
@@ -69,7 +69,7 @@ type Loaded =
     }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = msg("Could not reach this environment. Try again.");
+const UNREACHABLE = msg("Could not reach this computer. Try again.");
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
 export type McpApprovalAnswer<A> =
@@ -176,7 +176,7 @@ export function McpConsent({
   const [errorMessage, setErrorMessage] = useState("");
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the MCP OAuth approval and redirects the window or stores details, ignoring stale answers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- fetches the MCP OAuth approval and redirects the window or stores details, ignoring stale answers
   useEffect(() => {
     let cancelled = false;
     void transport.load(authorization).then((answer) => {
@@ -198,7 +198,7 @@ export function McpConsent({
     };
   }, [authorization, transport]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps Approve off briefly after the page shows or regains focus, so a click aimed at another window cannot land on it
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps Approve off briefly after the page shows or regains focus, so a click aimed at another window cannot land on it
   useEffect(() => {
     if (loaded.status !== "ready") return;
     let timer = window.setTimeout(() => setArmed(true), ARM_DELAY_MS);
@@ -243,7 +243,7 @@ export function McpConsent({
       <StandalonePage>
         <ConnectAgentHeading
           title={gt`Checking the sign-in request`}
-          description={gt`One moment while this environment verifies the agent's request.`}
+          description={gt`One moment while this computer verifies the agent's request.`}
         />
         <Spinner className="mt-6" size="lg" tone="muted" />
       </StandalonePage>
@@ -268,9 +268,9 @@ export function McpConsent({
             <T>
               Run{" "}
               <code>
-                t3 auth connect-device approve <Var>{loaded.deviceCode}</Var>
+                meshrouter auth connect-device approve <Var>{loaded.deviceCode}</Var>
               </code>{" "}
-              on the environment's machine. Then reload this page.
+              on that computer. Then reload this page.
             </T>
           )}
         </p>
@@ -285,7 +285,7 @@ export function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
+  // A code from "Use MeshRouter in another app" names its level, so the page does not ask again.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
   const approveLevel = codeAccess ?? access;
 
@@ -296,7 +296,7 @@ export function McpConsent({
         description={
           environmentLabel ? (
             <T>
-              This agent wants to use the threads in every project on{" "}
+              This agent wants to use the chats in every project on{" "}
               <span className="font-medium text-foreground">
                 <Var>{environmentLabel}</Var>
               </span>{" "}
@@ -304,7 +304,7 @@ export function McpConsent({
             </T>
           ) : (
             <T>
-              This agent wants to use the threads in every project on{" "}
+              This agent wants to use the chats in every project on{" "}
               <span className="font-medium text-foreground">
                 <Var>{environmentLabel ?? details.environmentHost}</Var>
               </span>
@@ -378,7 +378,7 @@ export function McpConsent({
             <p className="text-xs text-muted-foreground">
               <T>
                 Get one from Use MeshRouter in another app (MCP), or run{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                <code>meshrouter auth pairing create</code> on this computer.
               </T>
             </p>
           </div>
@@ -412,7 +412,7 @@ export function McpConsent({
             </RadioGroup>
             <p className="text-xs text-muted-foreground">
               <T>
-                Beyond read only, it can start, message and stop threads, and none of them can run
+                Beyond read only, it can start, message and stop chats, and none of them can run
                 with more than the mode you pick.
               </T>
             </p>

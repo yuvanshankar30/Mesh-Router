@@ -5,7 +5,7 @@ import {
   parsePullRequestQuery,
   pullRequestMenuFilters,
   typedAuthorsConflict,
-} from "@t3tools/client-runtime/pull-request-query";
+} from "@meshrouter/client-runtime/pull-request-query";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -56,6 +56,8 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { SharedSlotPageTitle } from "../layout/workspace/SharedSlotTitle";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
@@ -70,7 +72,7 @@ function PullRequestListError(props: { readonly message: string }) {
       // A long press selects the text; collapsing under that selection crashes Android's
       // smart-select animation, so it must not also count as a press.
       onLongPress={() => undefined}
-      className="min-h-11 flex-row items-center gap-3 px-4 py-2.5 active:opacity-70"
+      className="min-h-[44px] flex-row items-center gap-3 px-[24px] py-2.5 active:opacity-70"
     >
       <SymbolView
         name="exclamationmark.triangle"
@@ -128,6 +130,10 @@ export function PullRequestsScreen(
       animated: false,
     });
   });
+  const titled = workspace.phoneDock !== undefined && tab.searchMode === "resting";
+  const reportTitleScroll = useWorkspaceTitleScroll("pullRequests", titled, () =>
+    workspace.getScrollOffset("pullRequests"),
+  );
   const maintainVisiblePosition = {
     data: tab.searchMode === "resting",
     shouldRestorePosition: () => workspace.getScrollOffset("pullRequests") > 0,
@@ -341,10 +347,9 @@ export function PullRequestsScreen(
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "pullRequests",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
+          const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+          workspace.recordScrollOffset("pullRequests", offset);
+          reportTitleScroll(offset);
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -353,6 +358,7 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            {titled ? <SharedSlotPageTitle tab="pullRequests" /> : null}
             <PullRequestListFilters
               sidebar={sidebar}
               savedViewsMenu={
@@ -395,7 +401,7 @@ export function PullRequestsScreen(
                 {result.data.errors.map((error) => (
                   <PullRequestListError
                     key={`${error.environmentId} ${error.projectTitle} ${error.message}`}
-                    message={`${error.projectTitle || environments.find((environment) => environment.environmentId === error.environmentId)?.environmentLabel || gt({ context: "fallback name for a server" })`Environment`}: ${error.message}`}
+                    message={`${error.projectTitle || environments.find((environment) => environment.environmentId === error.environmentId)?.environmentLabel || gt({ context: "fallback name for a server" })`Computer`}: ${error.message}`}
                   />
                 ))}
               </View>
@@ -442,22 +448,22 @@ export function PullRequestsScreen(
                   result.error
                     ? gt`Couldn't load pull requests`
                     : targets.length && connectedTargets.length === 0
-                      ? gt`Environment offline`
+                      ? gt`Computer offline`
                       : targets.length
                         ? query
                           ? gt`No results`
                           : gt`No matching pull requests`
-                        : gt`Connect an environment`
+                        : gt`Connect a computer`
                 }
                 detail={
                   result.error ??
                   (targets.length && connectedTargets.length === 0
                     ? gt`Reconnect to load pull requests that aren't saved on this device.`
                     : targets.length
-                      ? gt`Pull requests from the selected environments' projects appear here.`
+                      ? gt`Pull requests from the selected computers' projects appear here.`
                       : isGateApp
                         ? noComputers
-                        : gt`Add an environment in Settings to browse its pull requests.`)
+                        : gt`Add a computer in Settings to browse its pull requests.`)
                 }
                 variant="plain"
               />

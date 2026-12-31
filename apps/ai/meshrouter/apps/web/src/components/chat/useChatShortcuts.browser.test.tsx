@@ -1,5 +1,8 @@
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { EnvironmentId, MessageId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type {
+  KeybindingCommand,
+  ResolvedKeybindingsConfig,
+} from "@meshrouter/contracts/keybindings";
 import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
@@ -11,7 +14,7 @@ import { userEvent } from "vite-plus/test/browser";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
-} from "@t3tools/shared/keybindings";
+} from "@meshrouter/shared/keybindings";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isElementOfAnyWindow, OwnerWindowContext } from "~/lib/ownerWindow";
 import { isPreviewFocused } from "~/lib/previewFocus";
@@ -660,7 +663,7 @@ it("steps an open find before the branch picker even after focus leaves the inpu
     <ChatWithFindBar branchOpens={branchOpens} steps={steps} />,
     options,
   );
-  await userEvent.click(screen.getByRole("searchbox", { name: "Find in thread" }));
+  await userEvent.click(screen.getByRole("searchbox", { name: "Find in chat" }));
   await userEvent.keyboard("{Control>}g{/Control}");
   await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
   expect(steps).toEqual([1, -1]);

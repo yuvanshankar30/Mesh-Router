@@ -7,22 +7,23 @@ import {
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
 import type { MessageResolver } from "../i18n/messages";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import * as Atom from "effect/reactivity/Atom";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import type { IssueTrackerKind } from "@t3tools/contracts/issue";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
-import type { PullRequestState } from "@t3tools/contracts/pullRequest";
-import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ContextMenuItem } from "@meshrouter/contracts/ipc";
+import type { IssueTrackerKind } from "@meshrouter/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import type { PreviewSessionSnapshot } from "@meshrouter/contracts/preview";
+import type { PullRequestState } from "@meshrouter/contracts/pullRequest";
+import { getTerminalLabel } from "@meshrouter/shared/terminalLabelsCopy";
+import { formatSubagentDisplayTitle } from "@meshrouter/client-runtime/state/subagent-display";
 import {
   closestCenter,
   DndContext,
@@ -101,7 +102,7 @@ import {
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
-import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
+import { faviconUrlForOrigin } from "@meshrouter/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
 import { useDeviceState } from "~/state/device";
 import type { PreviewPanelInlineSize } from "~/hooks/usePreviewPanelInlineSize";
@@ -215,13 +216,13 @@ function shouldOpenDefaultBrowserProfileFromMenuClick(pointerType: string | unde
 
 const SURFACE_DISABLED_REASONS = {
   browser: msg("Browser previews are only available in the MeshRouter desktop app."),
-  terminal: msg("Terminal surfaces are only available from a project thread."),
+  terminal: msg("Terminal surfaces are only available from a project chat."),
   files: msg("Files are only available when a project is open."),
-  diff: msg("Diff is only available for server threads in Git repositories."),
-  pullRequest: msg("This thread's branch has no pull request yet."),
-  pullRequests: msg("This thread has no linked items."),
-  device: msg("Devices are only available from a thread."),
-  subagents: msg("This thread has no subagents yet."),
+  diff: msg("Diff is only available for saved chats in Git repositories."),
+  pullRequest: msg("This chat's branch has no pull request yet."),
+  pullRequests: msg("This chat has no linked items."),
+  device: msg("Devices are only available from a chat."),
+  subagents: msg("This chat has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -248,8 +249,8 @@ const SURFACE_UNAVAILABLE_HINTS = {
   diff: msg("Available for Git repositories."),
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
-  device: msg("Available from a thread."),
-  subagents: msg("No subagents in this thread yet."),
+  device: msg("Available from a chat."),
+  subagents: msg("No subagents in this chat yet."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -457,7 +458,7 @@ function RightPanelEmptyState(props: {
       ? [
           {
             label: msg("Subagents"),
-            description: msg("Watch and open subagents running for this thread."),
+            description: msg("Watch and open subagents running for this chat."),
             icon: Bot,
             shortcut: "A",
             available: props.subagentsAvailable,
@@ -470,7 +471,7 @@ function RightPanelEmptyState(props: {
       ? [
           {
             label: msg("Side chat"),
-            description: msg("Ask a side question while this thread keeps working."),
+            description: msg("Ask a side question while this chat keeps working."),
             icon: MessagesSquare,
             shortcut: "S",
             available: props.sideChatAvailable && !props.sideChatDisabledReason,
@@ -501,7 +502,7 @@ function RightPanelEmptyState(props: {
     event.stopPropagation();
     action.onClick();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
   useEffect(() => {
     const handler = (event: KeyboardEvent) => handleShortcut(event);
     view.addEventListener("keydown", handler, true);
@@ -687,11 +688,11 @@ function surfaceTitle(
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
     case "thread":
       // Until the thread's own title loads.
-      return resolve(msg("Thread"));
+      return resolve(msg("Chat"));
     case "workflow-run":
       return surface.title;
     case "linked-thread":
-      return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
+      return linkedThreadTitle(surface, resolve(msg`Chat on ${{ label: surface.label }}`));
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
@@ -1003,7 +1004,7 @@ function SortableTabList(props: {
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const mounted = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -1100,7 +1101,7 @@ function RightPanelTab(
   const translation = CSS.Translate.toString(transform);
   const { tabListRef } = props;
   const groupTranslation = props.selected && isDragging ? translation : undefined;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
   useLayoutEffect(() => {
     if (groupTranslation === undefined) return;
     const strip = tabListRef.current;
@@ -1119,7 +1120,7 @@ function RightPanelTab(
         )
       : NO_THREAD_SHELL;
   const sideChatTitle = useAtomValue(sideChatShellAtom, selectSideChatTabTitle);
-  const title = sideChatTitle ?? props.title;
+  const title = shownThreadTitle(sideChatTitle ?? props.title, useMessages());
   const sideChatState = useAtomValue(sideChatShellAtom, sideChatTabState);
   const subagentsTabState =
     surface.kind !== "subagents" ||
@@ -1487,7 +1488,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const onMenuAction = useEffectEvent((action: string) => {
     if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) setAddSurfaceMenuOpen(true);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
   useEffect(() => {
     if (props.open === false || !canAddSurface) return;
     view.document.addEventListener("keydown", onNewSurfaceKeyDown, true);
@@ -1665,7 +1666,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   });
 
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
   useEffect(() => {
     if (!props.activeSurfaceId || !tabScrollState.hasOverflow) return;
     const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");

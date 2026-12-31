@@ -1,16 +1,16 @@
-import { GuestShareId, MessageId, RunId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { GuestShareId, MessageId, RunId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
 import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_HISTORY_ROUTE,
   GUEST_RENDER_ROUTE,
-} from "@t3tools/contracts/guestShare";
-import { GuestStreamEvent, type GuestShareView } from "@t3tools/contracts/guestStream";
+} from "@meshrouter/contracts/guestShare";
+import { GuestStreamEvent, type GuestShareView } from "@meshrouter/contracts/guestStream";
 import {
   OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -100,12 +100,12 @@ const items: ReadonlyArray<OrchestrationV2TurnItem> = [
   {
     ...itemBase("visual", 2),
     type: "dynamic_tool",
-    toolName: "mcp__t3-code__html_render",
+    toolName: "mcp__meshrouter__html_render",
     input: null,
     output: { htmlRender: { attachmentId: "thread-a-1", title: "Chart", height: 200 } },
   },
   reply("reply", 3, "All checks pass."),
-  // T3 Code sends this itself when a usage limit resets.
+  // MeshRouter sends this itself when a usage limit resets.
   {
     ...itemBase("resume", 4),
     type: "user_message",
@@ -213,7 +213,7 @@ describe("GuestPage", () => {
     await using screen = await render(<GuestPage />, { container });
 
     await expect.element(screen.getByText("All checks pass.")).toBeVisible();
-    // Screen readers name who wrote each message: the owner, the agent, then T3 Code itself.
+    // Screen readers name who wrote each message: the owner, the agent, then MeshRouter itself.
     await expect.element(screen.getByText("Continue where you left off.")).toBeInTheDocument();
     expect(
       screen

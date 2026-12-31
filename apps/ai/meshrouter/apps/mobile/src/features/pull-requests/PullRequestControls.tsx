@@ -1,9 +1,9 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";
 import { PR_ROW_LAYOUT } from "./pullRequestAnimations";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { PullRequestDetail } from "@meshrouter/contracts/pullRequest";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, select as gtSelect } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -29,7 +29,7 @@ export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
     <Animated.View
       layout={PR_ROW_LAYOUT}
-      className="overflow-hidden rounded-[22px] border border-composer-border border-continuous bg-grouped-card"
+      className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
     >
       {props.children}
     </Animated.View>
@@ -45,7 +45,6 @@ export function PullRequestCardRow(props: {
   readonly onPress?: () => void;
   readonly accessibilityLabel?: string;
   readonly destructive?: boolean;
-  readonly last?: boolean;
   readonly compact?: boolean;
   readonly menu?: boolean;
   readonly expanded?: boolean;
@@ -58,7 +57,7 @@ export function PullRequestCardRow(props: {
       accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
       onPress={props.onPress}
       disabled={!props.onPress && !props.menu}
-      className={`${props.compact ? "min-h-11 py-2.5" : "min-h-13 py-3"} flex-row items-center gap-3 px-4 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
+      className={`${props.compact ? "min-h-11 py-2.5" : "min-h-13 py-3"} flex-row items-center gap-3 px-4 ${props.onPress ? "active:opacity-70" : ""}`}
     >
       <SymbolView
         name={props.icon}
@@ -71,8 +70,8 @@ export function PullRequestCardRow(props: {
         <Text
           className={
             props.destructive
-              ? "text-sm font-t3-medium text-danger-foreground"
-              : "text-sm font-t3-medium"
+              ? "text-sm font-mesh-medium text-danger-foreground"
+              : "text-sm font-mesh-medium"
           }
         >
           {props.title}
@@ -142,7 +141,7 @@ export function PullRequestActionToolbar(props: {
     sourceControlClients.get((props.pr ?? props.params.initialSummary)?.provider).changeRequest,
   );
   const threadLabel = agent.threads.length
-    ? gt`Continue thread`
+    ? gt`Continue chat`
     : gt`Work on ${gtSelect({ term }, { mr: "MR", cr: "change request", other: "PR" })}`;
   const primaryLabel = pendingReview
     ? gt`Submit review · ${{ count: draft.comments.length }}`
@@ -203,7 +202,7 @@ export function PullRequestActionToolbar(props: {
               <View className="min-w-0 shrink">
                 {!pendingReview && chooseThread ? (
                   <Menu
-                    title={gt`Open thread`}
+                    title={gt`Open chat`}
                     actions={threadMenuItems}
                     onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
                   >

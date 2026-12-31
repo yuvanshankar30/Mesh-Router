@@ -1,22 +1,22 @@
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistryRuntimeCoordinator from "@meshrouter/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@meshrouter/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@meshrouter/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@meshrouter/provider-core/server/textGenerationOperations";
 import { assert, it } from "@effect/vitest";
-import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import { AcpRegistryOperationError } from "@meshrouter/contracts/acpRegistry";
 import {
   MessageId,
   ProjectId,
   ProviderThreadId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -217,7 +217,7 @@ it.effect(
         disableProvider: unsupported,
       });
 
-      const baseLayer = makeMcpTestBaseLayer({ prefix: "t3-acp-sessions-" });
+      const baseLayer = makeMcpTestBaseLayer({ prefix: "mesh-acp-sessions-" });
       const depsLayer = Layer.mergeAll(
         AcpRegistryRuntimeCoordinator.layer,
         Layer.succeed(
@@ -278,7 +278,7 @@ it.effect(
           ran: false,
           archived: true,
         });
-        const owned = yield* seedAcpThread("existing-t3-thread", {
+        const owned = yield* seedAcpThread("existing-mesh-thread", {
           imported: false,
           ran: true,
           nativeId: "owned-session",

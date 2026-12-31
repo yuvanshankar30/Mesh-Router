@@ -1,5 +1,5 @@
 import { useMessages } from "gt-react-native";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
@@ -27,8 +27,8 @@ import {
   resolveVoiceInputState,
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
-import { dictationStateAtom } from "./dictationState";
+} from "@meshrouter/client-runtime/voice-input";
+import { micWriterAtom } from "./dictationState";
 import { reachedDictationLimit } from "./dictationTranscriber";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
@@ -137,8 +137,6 @@ export const voiceInputAtom = Atom.make((get) => {
   const registry = get.registry;
   // Mounted so the recorder can read known microphones synchronously.
   get.mount(mobilePreferencesAtom);
-  // Likewise the saved key, for the recording limit.
-  get.mount(dictationStateAtom);
   const audioLevels = makeMutable<ReadonlyArray<number>>(
     Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0),
   );
@@ -229,8 +227,7 @@ export const voiceInputAtom = Atom.make((get) => {
       const status = recorder.getStatus();
       if (!status?.isRecording) return null;
       const { rawAudio } = session.getSnapshot();
-      const own = isGateApp ? registry.get(dictationStateAtom) : null;
-      if (reachedDictationLimit(status.durationMillis, rawAudio, own?.key, own?.settings.speech))
+      if (reachedDictationLimit(status.durationMillis, rawAudio, registry.get(micWriterAtom)))
         void session.controller.stop();
       return { durationMillis: status.durationMillis, metering: status.metering };
     },

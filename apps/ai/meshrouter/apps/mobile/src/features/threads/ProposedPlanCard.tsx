@@ -1,18 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@meshrouter/shared/proposedPlanText";
 import { useMessages, useGT } from "gt-react-native";
 
 import { useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -59,31 +59,33 @@ export function ProposedPlanCard(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="flex-row items-center gap-2">
-        <Text accessibilityRole="header" className="flex-1 font-t3-bold text-base text-foreground">
-          {proposedPlanTitle(props.markdown) ?? gt`Proposed plan`}
-        </Text>
-        <CopyTextButton accessibilityLabel={gt`Copy plan`} text={contents} />
-      </View>
-      {props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown))}
-      <View className="flex-row">
-        <Button
-          label={saving ? gt`Saving...` : gt`Save to workspace`}
-          tone="secondary"
-          disabled={!canWrite || !props.workspaceRoot || saving}
-          onPress={() =>
-            Dialog.prompt({
-              title: gt`Save plan to workspace`,
-              // The write replaces an existing file, and the RPC has no create-only mode.
-              message: gt`Enter a path relative to the thread's workspace. A file already at that path is replaced.`,
-              initialValue: lastPath,
-              confirmText: gt({ context: "verb, confirm button" })`Save`,
-              onConfirm: (path) => void save(path),
-            })
-          }
-        />
-      </View>
+    <View className="mb-3">
+      <RequestCard
+        icon="doc.text"
+        title={proposedPlanTitle(props.markdown) ?? gt`Proposed plan`}
+        actions={
+          <View className="flex-row items-center justify-between gap-3">
+            <Button
+              label={saving ? gt`Saving...` : gt`Save to workspace`}
+              tone="secondary"
+              disabled={!canWrite || !props.workspaceRoot || saving}
+              onPress={() =>
+                Dialog.prompt({
+                  title: gt`Save plan to workspace`,
+                  // The write replaces an existing file, and the RPC has no create-only mode.
+                  message: gt`Enter a path relative to the chat's workspace. A file already at that path is replaced.`,
+                  initialValue: lastPath,
+                  confirmText: gt({ context: "verb, confirm button" })`Save`,
+                  onConfirm: (path) => void save(path),
+                })
+              }
+            />
+            <CopyTextButton accessibilityLabel={gt`Copy plan`} text={contents} />
+          </View>
+        }
+      >
+        {props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown))}
+      </RequestCard>
     </View>
   );
 }

@@ -1,11 +1,11 @@
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import {
   UsageLimitSourceError,
   type ProviderConsumeResetCreditResult,
   type ServerProviderUsageWindow,
   type UsageLimitSourceAccount,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { UsageLimitSourceConfig } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { UsageLimitSourceConfig } from "@meshrouter/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
@@ -28,7 +28,7 @@ import {
   clampPercent,
   makeUnavailableUsageLimits,
   makeUsageLimits,
-} from "@t3tools/provider-core/server/usageLimits";
+} from "@meshrouter/provider-core/server/usageLimits";
 
 /** A hub with its management key already read from wherever the setting keeps it. */
 export interface CliproxyHub {
@@ -224,7 +224,7 @@ const CREDIT_REDEEM_NAMESPACE = new Uint8Array([
   0x6f, 0x1c, 0x2a, 0x9e, 0x2d, 0x4b, 0x4c, 0x1e, 0x9a, 0x7f, 0x3b, 0x8d, 0x5e, 0x0c, 0x1a, 0x42,
 ]);
 
-// UUIDv5 per account and credit also deduplicates retries across T3 environments.
+// UUIDv5 per account and credit also deduplicates retries across MeshRouter environments.
 const creditRedeemRequestId = Effect.fn("CliproxyApi.creditRedeemRequestId")(function* (
   accountId: string,
   creditId: string,

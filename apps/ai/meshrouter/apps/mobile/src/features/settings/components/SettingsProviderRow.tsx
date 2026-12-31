@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -36,19 +36,13 @@ export function SettingsProviderRow(props: {
   const summary = (
     <View className="min-w-0 flex-1 gap-0.5">
       <View className={cn("flex-row items-center gap-2", stacked && "flex-wrap")}>
-        <View className="size-5 items-center justify-center">
-          {props.icon}
-          <View className="absolute -top-1 -left-1">
-            <ConnectionStatusDot
-              state={props.ready ? "connected" : "available"}
-              pulse={false}
-              size={7}
-            />
-          </View>
-        </View>
-        <Text className="min-w-0 shrink text-base font-t3-bold leading-snug text-foreground">
-          {props.label}
-        </Text>
+        <ConnectionStatusDot
+          state={props.ready ? "connected" : "available"}
+          pulse={false}
+          size={7}
+        />
+        <View className="size-5 items-center justify-center">{props.icon}</View>
+        <Text className="min-w-0 shrink text-base leading-snug text-foreground">{props.label}</Text>
         {props.detail ? (
           <Text
             className="min-w-0 shrink font-mono text-xs text-foreground-muted"
@@ -58,18 +52,19 @@ export function SettingsProviderRow(props: {
           </Text>
         ) : null}
       </View>
-      <Text className="text-xs text-foreground-muted" numberOfLines={lineLimit(2, fontScale)}>
+      <Text className="text-xs text-foreground-muted" numberOfLines={lineLimit(4, fontScale)}>
         {props.description}
       </Text>
     </View>
   );
   return (
-    <View
-      className={cn(
-        "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-        props.separated && "border-t border-border-subtle",
-      )}
-    >
+    <View className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
+      {props.separated ? (
+        <View
+          className="absolute top-0 right-0 left-[16px] bg-border-subtle"
+          style={{ height: StyleSheet.hairlineWidth }}
+        />
+      ) : null}
       {props.onPress ? (
         <Pressable
           className="min-w-0 flex-1 active:opacity-70"
@@ -83,9 +78,6 @@ export function SettingsProviderRow(props: {
       ) : (
         summary
       )}
-      {props.onPress && props.toggle ? (
-        <View className="h-6 w-px bg-icon-muted opacity-60" />
-      ) : null}
       {props.toggle ? (
         <ThemedSwitch
           accessibilityLabel={props.toggle.accessibilityLabel}

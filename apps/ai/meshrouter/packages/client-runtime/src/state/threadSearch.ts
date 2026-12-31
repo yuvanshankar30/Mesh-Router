@@ -1,14 +1,14 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadFamily,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   OrchestrationSearchThreadsInput,
   type OrchestrationThreadSearchMatch,
-} from "@t3tools/contracts/threadSearch";
+} from "@meshrouter/contracts/threadSearch";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -21,10 +21,12 @@ import {
   messageSearchTokens,
   THREAD_OPEN_DEDUPE_MS,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
-import { foldLatinDiacritics } from "@t3tools/shared/path";
-import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
+} from "@meshrouter/shared/paletteSearch";
+import { foldLatinDiacritics } from "@meshrouter/shared/path";
+import { threadSearchPullRequests } from "@meshrouter/shared/threadPullRequests";
+import { type M, mSource } from "gt-i18n";
 
+import { shownThreadTitle } from "../operations/threadTitle.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
 
@@ -40,12 +42,14 @@ export interface ThreadOpenLedger {
   readonly release: (environmentId: EnvironmentId, threadId: string) => void;
   /**
    * What the web and mobile palettes rank a thread shell by. Pass the environment label only
-   * when there are two or more environments.
+   * when there are two or more environments, and `resolve` so a chat without a title is found by
+   * the name people see.
    */
   readonly subject: (
     thread: ThreadSearchShell,
     projectTitle: string | null | undefined,
     environmentLabel?: string | null,
+    resolve?: M,
   ) => ThreadSearchSubject;
   /** A thread's recency alone, for callers that rank without searching. */
   readonly recency: (thread: ThreadSearchShell) => ThreadRecency;
@@ -92,11 +96,13 @@ export function makeThreadOpenLedger(): ThreadOpenLedger {
     release: (environmentId, threadId) => {
       if (lastOpenedKey === `${environmentId}:${threadId}`) lastOpenedKey = null;
     },
-    subject: (thread, projectTitle, environmentLabel) => {
+    subject: (thread, projectTitle, environmentLabel, resolve = mSource) => {
       const cached = subjects.get(thread);
+      const title = shownThreadTitle(thread.title, resolve);
       const localOpenedAt = localOpens.get(thread.environmentId)?.get(thread.id) ?? 0;
       if (
         cached !== undefined &&
+        cached.subject.title === title &&
         cached.projectTitle === projectTitle &&
         cached.environmentLabel === environmentLabel &&
         cached.localOpenedAt === localOpenedAt
@@ -105,6 +111,7 @@ export function makeThreadOpenLedger(): ThreadOpenLedger {
       }
       const subject = buildThreadSearchSubject(
         thread,
+        title,
         projectTitle,
         environmentLabel,
         localOpenedAt,
@@ -128,7 +135,7 @@ export const claimThreadOpen = appThreadOpens.claim;
 
 /** The client's open ledger, for clients that read client-runtime without atoms. */
 export class ThreadOpens extends Context.Service<ThreadOpens, ThreadOpenLedger>()(
-  "@t3tools/client-runtime/state/threadSearch/ThreadOpens",
+  "@meshrouter/client-runtime/state/threadSearch/ThreadOpens",
 ) {
   static readonly layer = Layer.sync(ThreadOpens, makeThreadOpenLedger);
 }
@@ -411,6 +418,7 @@ function threadRecency(thread: ThreadSearchShell, localOpenedAt: number): Thread
 
 function buildThreadSearchSubject(
   thread: ThreadSearchShell,
+  title: string,
   projectTitle: string | null | undefined,
   environmentLabel: string | null | undefined,
   localOpenedAt: number,
@@ -422,7 +430,7 @@ function buildThreadSearchSubject(
     opens === null;
   return {
     id: thread.id,
-    title: thread.title,
+    title,
     branch: thread.branch,
     projectTitle: projectTitle ?? null,
     environmentLabel: environmentLabel ?? null,

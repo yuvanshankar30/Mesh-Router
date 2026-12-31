@@ -1,8 +1,8 @@
 import type {
   SourceControlDiscoveryResult,
   VcsDiscoveryItem,
-} from "@t3tools/contracts/sourceControl";
-import type { VcsDriverKind } from "@t3tools/contracts/vcs";
+} from "@meshrouter/contracts/sourceControl";
+import type { VcsDriverKind } from "@meshrouter/contracts/vcs";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,7 @@ import {
   failedProbeHint,
   firstNonEmptyLine,
   isExecutableOnPath,
-} from "@t3tools/source-control-core/server/discovery";
+} from "@meshrouter/source-control-core/server/discovery";
 import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
 
 interface DiscoveryProbe {
@@ -70,7 +70,7 @@ export class SourceControlDiscovery extends Context.Service<
   {
     readonly discover: Effect.Effect<SourceControlDiscoveryResult>;
   }
->()("t3/sourceControl/SourceControlDiscovery") {}
+>()("meshrouter/sourceControl/SourceControlDiscovery") {}
 
 /** @public */
 export const make = Effect.gen(function* () {

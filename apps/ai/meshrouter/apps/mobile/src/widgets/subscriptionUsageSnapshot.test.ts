@@ -1,16 +1,23 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import { refreshUsageLimits } from "@meshrouter/client-runtime/state/usage";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@meshrouter/contracts/providerUsageLimits";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,
   serverProviderCheckStamps,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-} from "@t3tools/contracts/server";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import { describe, expect, it } from "vite-plus/test";
-import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+} from "@meshrouter/contracts/server";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
+import { mSource } from "gt-react-native";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  buildSubscriptionUsageSnapshot,
+  createWidgetRefresher,
+  subscriptionUsageTimeline,
+  WIDGET_REFRESH_INTERVAL,
+} from "./subscriptionUsageSnapshot";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
 const now = Date.parse(checkedAt);
@@ -22,7 +29,7 @@ const window = {
   resetsAt: "2026-09-05T12:10:00.000Z",
 } as const;
 const limits = { checkedAt, windows: [window] };
-const deepLink = "t3code-dev://settings/usage?tab=limits";
+const deepLink = "meshrouter-dev://settings/usage?tab=limits";
 function provider(overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
     instanceId: ProviderInstanceId.make("codex"),
@@ -64,6 +71,15 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.url).toBe(deepLink);
     expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
   });
+  it("names this app in every text", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(presentations(), deepLink);
+    expect(snapshot.text).toMatchObject({
+      refresh: "Open MeshRouter to refresh",
+      tapToConnect: "Tap to connect in MeshRouter",
+      moreInApp: { 1: "1 more in MeshRouter" },
+      noSessionLimit: "No 5-hour limit reported",
+    });
+  });
   it("uses the freshest copy of an account across environments before pooling", () => {
     const input = presentations();
     input.set(EnvironmentId.make("other"), {
@@ -82,6 +98,92 @@ describe("subscription widget snapshots", () => {
     const snapshot = buildSubscriptionUsageSnapshot(input, deepLink);
     expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(20);
+  });
+  it("tells two accounts apart by short names, with the same order for every window", () => {
+    const weekly = { id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 10 } as const;
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations(
+        ["work", "home"].map((name) =>
+          provider({
+            instanceId: ProviderInstanceId.make(name),
+            displayName: "alex",
+            auth: { status: "authenticated", email: `alex@${name}.example` },
+            usageLimits: { checkedAt, windows: [window, weekly] },
+          }),
+        ),
+      ),
+      deepLink,
+    );
+    const names = snapshot.providers[0]?.windows.map((row) =>
+      row.accounts?.map((account) => account.name),
+    );
+    expect(names?.[0]).toHaveLength(2);
+    expect(new Set(names?.[0]).size).toBe(2);
+    expect(names?.[1]).toEqual(names?.[0]);
+    expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
+    expect(snapshot.text?.nextReset).toBe("Next reset {time}");
+    expect(snapshot.text?.moreInApp["2"]).toBeDefined();
+    expect(JSON.stringify(snapshot)).not.toContain("@");
+  });
+  it("expires each account by itself, so an old reading does not take the fresh ones along", () => {
+    const old = new Date(now - 60 * 60_000).toISOString();
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({ instanceId: ProviderInstanceId.make("awake"), displayName: "awake" }),
+        provider({
+          instanceId: ProviderInstanceId.make("asleep"),
+          displayName: "asleep",
+          auth: { status: "authenticated", email: "asleep@example.com" },
+          usageLimits: { checkedAt: old, windows: [{ ...window, resetsAt: undefined }] },
+        }),
+      ]),
+      deepLink,
+    );
+    const codex = snapshot.providers[0];
+    expect(codex?.expiresAt).toBe(now + 10 * 60_000);
+    expect(
+      Object.fromEntries(
+        codex?.windows[0]?.accounts?.map((account) => [account.name, account.expiresAt]) ?? [],
+      ),
+    ).toEqual({ awake: now + 10 * 60_000, asleep: now - 45 * 60_000 });
+    const drawn = subscriptionUsageTimeline(snapshot, now - 60 * 60_000, mSource);
+    expect(drawn.map((entry) => entry.date.getTime())).toEqual([
+      now - 60 * 60_000,
+      now - 45 * 60_000,
+      now + 10 * 60_000,
+    ]);
+    expect(drawn.map((entry) => entry.props.providers[0]?.windows.length)).toEqual([1, 1, 0]);
+  });
+  it("keeps the account's own limits ahead of a single model's, and marks that one", () => {
+    const main = { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 10 } as const;
+    const model = { id: "seven_day_opus", kind: "weekly", label: "Weekly · Opus", usedPercent: 99 };
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({
+          driver: ProviderDriverKind.make("claudeAgent"),
+          usageLimits: { checkedAt, windows: [{ ...model, kind: "weekly" }, main] },
+        }),
+      ]),
+      deepLink,
+      1,
+    );
+    const claude = snapshot.providers.find((entry) => entry.name === "Claude");
+    expect(claude?.windows.map((row) => [row.label, row.scoped])).toEqual([["Weekly", undefined]]);
+    expect(claude?.totalWindows).toBe(2);
+  });
+  it("counts more accounts than windows for the rows a widget hides", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations(
+        Array.from({ length: 8 }, (_, index) =>
+          provider({
+            instanceId: ProviderInstanceId.make(`codex${index}`),
+            auth: { status: "authenticated", email: `user${index}@example.com` },
+          }),
+        ),
+      ),
+      deepLink,
+    );
+    expect(snapshot.text?.moreInApp["6"]).toMatch(/^6 more in /);
   });
   it("extends widget expiry after unchanged polls via check-stamp deltas without resending catalogs", () => {
     const farReset = "2026-09-05T18:00:00.000Z";
@@ -178,4 +280,35 @@ describe("subscription widget snapshots", () => {
       tenMinutesLaterMs + 15 * 60_000,
     ]);
   });
+});
+
+it("reads the limits again at every interval, although the last read ended a few seconds in", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const id = EnvironmentId.make("widget-interval");
+    let reading = Promise.withResolvers<void>();
+    let reads = 0;
+    const refresh = createWidgetRefresher(() =>
+      refreshUsageLimits(
+        id,
+        () => {
+          reads += 1;
+          return reading.promise;
+        },
+        true,
+      ),
+    );
+    for (const expected of [1, 2, 3]) {
+      const tick = now + expected * WIDGET_REFRESH_INTERVAL;
+      vi.setSystemTime(tick);
+      reading = Promise.withResolvers<void>();
+      const refreshed = refresh([id], tick);
+      vi.setSystemTime(tick + 4_000);
+      reading.resolve();
+      await refreshed;
+      expect(reads).toBe(expected);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });

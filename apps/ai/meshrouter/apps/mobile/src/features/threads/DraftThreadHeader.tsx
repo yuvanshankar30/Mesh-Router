@@ -1,15 +1,15 @@
 import { uuidv4 } from "../../lib/uuid";
 import * as Dialog from "../../components/ui/Dialog";
 import { useNavigation } from "@react-navigation/native";
-import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
-import { vcsActionLabelText } from "@t3tools/client-runtime/state/vcs";
+import { atomCommandFailureMessage } from "@meshrouter/client-runtime/state/runtime";
+import { vcsActionLabelText } from "@meshrouter/client-runtime/state/vcs";
 import { useGT, useMessages } from "gt-react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import { AuthFilesystemReadScope, AuthSourceControlWriteScope } from "@meshrouter/contracts/auth";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -46,11 +46,11 @@ export function DraftThreadHeader(props: {
     });
   };
   const requiresThread = () =>
-    Dialog.alert(gt`Available after the first message`, gt`This action needs a saved thread.`);
+    Dialog.alert(gt`Available after the first message`, gt`This action needs a saved chat.`);
   return (
     <ThreadHeader
       draft
-      title={gt`New thread`}
+      title={gt`New chat`}
       subtitle=""
       hasThreadCwd={props.cwd !== null}
       cwd={props.cwd}

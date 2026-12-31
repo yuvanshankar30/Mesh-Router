@@ -1,9 +1,10 @@
+import { OLD_DESKTOP_SCHEME, OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthAdministrativeClientScopes,
   connectDeviceVerificationCode,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -35,7 +36,9 @@ const layerServerConfig = (overrides?: Partial<ServerConfig.ServerConfig["Servic
         port: TEST_SERVER_PORT,
       } satisfies ServerConfig.ServerConfig["Service"];
     }),
-  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-server-test-" })));
+  ).pipe(
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-auth-server-test-" })),
+  );
 
 const layerEnvironmentAuth = (overrides?: Partial<ServerConfig.ServerConfig["Service"]>) =>
   EnvironmentAuth.layer.pipe(
@@ -146,7 +149,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const sessions = yield* SessionStore.SessionStore;
         const bearer = yield* serverAuth.issueSession();
         const verified = yield* serverAuth.authenticateHttpRequest({
-          cookies: { [sessions.legacyCookieName ?? "t3_session"]: "stale" },
+          cookies: { [sessions.legacyCookieName ?? OLD_SESSION_COOKIE]: "stale" },
           headers: { authorization: `Bearer ${bearer.token}` },
         } as never);
 
@@ -229,7 +232,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           });
           const [oldestDeviceSession, newestDeviceSession] = yield* deviceSessions();
           expect(newestDeviceSession).toBeDefined();
-          // Authorized clients lists T3 Connect sessions under this name.
+          // Authorized clients lists MeshRouter Connect sessions under this name.
           expect(newestDeviceSession?.client.label).toBe("MeshRouter Connect");
           // Revoking any one of the device's sessions ends all of them and its trust.
           expect(
@@ -336,7 +339,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const wrongKey = yield* refused(renewed.access_token, other.thumbprint);
         expect(wrongKey._tag).toBe("ServerAuthInvalidCredentialError");
         expect(wrongKey).not.toHaveProperty("credentialFailureReason");
-        // Bearer and T3 Connect sessions keep their fixed lifetimes, so unlinking still cuts off.
+        // Bearer and MeshRouter Connect sessions keep their fixed lifetimes, so unlinking still cuts off.
         const bearer = yield* pair();
         const nonRenewableBearer = yield* refused(bearer.access_token, key.thumbprint);
         expect(nonRenewableBearer._tag).toBe("ServerAuthInvalidCredentialError");
@@ -377,6 +380,65 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           _tag: "ServerAuthInvalidCredentialError",
           credentialFailureReason: "session_expired",
         });
+      }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
+    );
+
+    it.effect("removing an iPhone ends the key it made for its Apple Watch, and no other", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const admin = yield* serverAuth.issueSession({ label: "Owner" });
+        const pair = Effect.fnUntraced(function* (
+          label: string,
+          by: (typeof admin)["sessionId"],
+          proofKeyThumbprint?: string,
+        ) {
+          const code = yield* serverAuth.issuePairingCredential({ label }, undefined, by);
+          const { access_token: token } =
+            yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
+              code.credential,
+              undefined,
+              requestMetadata,
+              proofKeyThumbprint ? { proofKeyThumbprint } : undefined,
+            );
+          return { token, sessionId: (yield* sessions.verify(token)).sessionId };
+        });
+        const left = Effect.map(serverAuth.listClientSessions(admin.sessionId), (list) =>
+          list.map((session) => session.sessionId).toSorted(),
+        );
+        for (const key of [undefined, makeDpopKey().thumbprint]) {
+          const phone = yield* pair("iPhone", admin.sessionId, key);
+          const watch = yield* pair("Apple Watch", phone.sessionId);
+          const laptop = yield* pair("Laptop", phone.sessionId);
+          const otherWatch = yield* pair("Apple Watch", laptop.sessionId);
+          const unspent = yield* serverAuth.issuePairingCredential(
+            { label: "Apple Watch" },
+            undefined,
+            phone.sessionId,
+          );
+
+          expect(yield* serverAuth.revokeClientSession(admin.sessionId, phone.sessionId)).toBe(
+            true,
+          );
+          expect(yield* left).toEqual(
+            [admin.sessionId, laptop.sessionId, otherWatch.sessionId].toSorted(),
+          );
+          expect(
+            yield* serverAuth
+              .authenticateHttpRequest(makeBearerRequest(watch.token))
+              .pipe(Effect.flip),
+          ).toMatchObject({ credentialFailureReason: "session_revoked" });
+          const late = yield* serverAuth
+            .exchangeBootstrapCredentialForAccessToken(
+              unspent.credential,
+              undefined,
+              requestMetadata,
+            )
+            .pipe(Effect.flip);
+          expect(late._tag).toBe("ServerAuthInvalidCredentialError");
+          yield* serverAuth.revokeClientSession(admin.sessionId, laptop.sessionId);
+          expect(yield* left).toEqual([admin.sessionId]);
+        }
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
@@ -738,7 +800,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
             makeCookieRequest(sessions.cookieName, administrativeExchange.sessionToken),
           );
           const pairingCredential = yield* serverAuth.issuePairingCredential({
-            label: "Julius iPhone",
+            label: "Jordan iPhone",
           });
           const listedPairingLinks = yield* serverAuth.listPairingLinks();
           const clientExchange = yield* serverAuth.createBrowserSession(
@@ -780,7 +842,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
           expect(listedPairingLinks.map((entry) => entry.id)).toContain(pairingCredential.id);
           expect(listedPairingLinks.find((entry) => entry.id === pairingCredential.id)?.label).toBe(
-            "Julius iPhone",
+            "Jordan iPhone",
           );
           expect(clientsBeforeRevoke).toHaveLength(2);
           expect(
@@ -794,7 +856,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .label,
-          ).toBe("Julius iPhone");
+          ).toBe("Jordan iPhone");
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .deviceType,
@@ -878,7 +940,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        yield* upgrade({ origin: "t3code://app" });
+        yield* upgrade({ origin: `${OLD_DESKTOP_SCHEME}://app` });
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});
 

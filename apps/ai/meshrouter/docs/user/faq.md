@@ -10,7 +10,7 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
 - **Use it from anywhere**: Your agents run on your computer. You steer them from a browser, a Mac, an iPhone or an Apple Watch.
-- **Native iPhone app**: Approve steps, review PRs, and steer threads from your phone.
+- **Native iPhone app**: Approve steps, review PRs, and steer chats from your phone.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use MeshRouter with my Claude Code subscription?
@@ -23,19 +23,19 @@ Nothing. You pay your own model/agent providers. If you set up [your own website
 
 ## Can I fork or redistribute MeshRouter?
 
-Yes, for the source code. The [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/TRADEMARK.md).
+Yes. The code has the [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE): keep its copyright line and the third-party notices in every copy.
 
 ## Why is my Claude 5-hour limit draining so fast?
 
-Since v0.1.7, Claude in MeshRouter drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update MeshRouter](./updating.md) on the machine running your agents.
+Since v0.1.7, Claude in MeshRouter drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update MeshRouter](./updating.md) on the computer running your agents.
 
 ## How do I use MeshRouter remotely?
 
-Your agents run wherever the MeshRouter server runs. To reach it from anywhere, [set up your own website](../../../../../docs/guides/web-app.md) with your own Google sign-in. There is no website run by MeshRouter. On your own network, you can also pair a browser directly: see [Remote access](./remote-access.md).
+Your agents run wherever MeshRouter runs. To reach it from anywhere, [set up your own website](../../../../../docs/guides/web-app.md) with your own Google sign-in. There is no website run by MeshRouter. On your own network, you can also pair a browser directly: see [Remote access](./remote-access.md).
 
 ## How do I use MeshRouter on my phone?
 
-[Set up your own website](../../../../../docs/guides/web-app.md), then [build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Scan code** or **Paste code** and use a code from **Devices** on your website. The phone never asks for Google. It is a remote control: your computer runs the agents and must stay on. There is no Android app.
+[Build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Add a computer** and use the code from **Connect a phone** on your computer. That needs the same network or Tailscale, and no website. To reach your computers from anywhere else, [set up your own website](../../../../../docs/guides/web-app.md), then tap **Scan website code** or **Paste website code** and use a code from **Devices** there. The phone is a remote control: your computer runs the agents and must stay on. There is no Android app.
 
 ## Will I get banned for using my subscription?
 
@@ -61,16 +61,16 @@ MeshRouter sends no usage data unless you set up a service of your own to receiv
 
 ## Worktrees are eating my disk. How do I clean them up?
 
-Enable automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Delete now** in **Settings → Maintenance → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
+Turn on automatic cleanup in the phone app under **Settings → Worktrees**, or clean up now under **Settings → Maintenance**. See [Storage cleanup](./project-settings.md#storage-cleanup).
 
 ## Is there voice input?
 
-Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a dictation keyboard for other apps. See [Voice input](./voice-input.md).
+Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a keyboard for other apps: a full keyboard with a microphone for dictation. What you type on it stays on your iPhone. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 
-The server and the web app are built from source on all three. The desktop app is for Mac only (macOS 15 or later on Apple silicon). Windows users can also run agents inside WSL. See the [setup guide](../../../../../docs/guides/meshrouter-setup.md).
+The server and the web app are built from source on all three. The Mac app is for macOS 15 or later on Apple silicon. Windows users can also run agents inside WSL. See the [setup guide](../../../../../docs/guides/meshrouter-setup.md).
 
 ## Why is my provider not showing up?
 
-Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **server machine** (especially with version managers). Authenticate on the server machine first (e.g. `codex login` or `claude auth login`) and set **Command** in **Settings → Providers** if needed.
+Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **computer** (especially with version managers). Authenticate on that computer first (e.g. `codex login` or `claude auth login`) and set **Command** in **Settings → Providers** if needed.

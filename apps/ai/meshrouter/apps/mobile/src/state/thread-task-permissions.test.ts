@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
 import {
   EnvironmentId,
   MessageId,
@@ -7,22 +7,22 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@meshrouter/contracts/composerContext";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { OrchestrationV2ThreadProjection } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import {
   v2Now,
   v2Projection,
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { QueuedRunEdit } from "./queued-run-edit";
-import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import { sendApprovalFeedback } from "@t3tools/client-runtime/state/thread-requests";
+import type { PendingThreadRequests } from "@meshrouter/client-runtime/state/thread-requests";
+import { sendApprovalFeedback } from "@meshrouter/client-runtime/state/thread-requests";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
@@ -30,6 +30,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   grantedEnvironments: new Set<string>(),
+  unansweredEnvironments: new Set<string>(),
   connectionState: "connected",
   draft: {
     text: "Keep my draft",
@@ -104,8 +105,8 @@ vi.mock("gt-react-native", async (importOriginal) => {
     useMessages: () => gt.mSource,
   };
 });
-vi.mock("@t3tools/client-runtime/state/context-window", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@t3tools/client-runtime/state/context-window")>()),
+vi.mock("@meshrouter/client-runtime/state/context-window", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@meshrouter/client-runtime/state/context-window")>()),
   compactBeforeSendTokens: (input: { readonly selection: ModelSelection; readonly now: string }) =>
     input.selection.model === state.compactModel && input.now >= state.compactDueAt
       ? 248_000
@@ -162,6 +163,9 @@ vi.mock("./query", () => ({ useEnvironmentQuery: () => ({ data: undefined }) }))
 vi.mock("./session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string, scope: string) =>
+    !state.unansweredEnvironments.has(environmentId) &&
+    !(scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId)),
 }));
 vi.mock("./use-thread-selection", () => ({
   useThreadSelection: () => ({
@@ -272,13 +276,14 @@ import {
   questionAttachmentPreparationAtom,
 } from "./question-attachments";
 import { appendComposerDraftText, composerDraftsAtom } from "./use-composer-drafts";
-import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
+import { makeThreadRequestsResolvedAnnouncer } from "@meshrouter/client-runtime/state/thread-requests";
 
 const NO_SIDE_CHATS = { startSideChat: async () => false };
 
 beforeEach(() => {
   state.queuedEdit = null;
   state.grantedEnvironments = new Set(["primary"]);
+  state.unansweredEnvironments = new Set();
   state.connectionState = "connected";
   state.draft = {
     text: "Keep my draft",
@@ -347,6 +352,31 @@ describe("mobile task permissions", () => {
     expect(state.clearDraft).not.toHaveBeenCalled();
     composer.onChangeDraftMessage("Edited locally");
     expect(state.draft.text).toBe("Edited locally");
+  });
+
+  it("queues a message sent before the computer has said what this phone may do", async () => {
+    state.unansweredEnvironments.add("secondary");
+    expect(await useThreadComposerState(NO_SIDE_CHATS).onSendMessage()).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ environmentId: "secondary", text: "Keep my draft" }),
+    );
+    expect(state.clearDraft).toHaveBeenCalledOnce();
+  });
+
+  it("answers an approval by message before the computer has said what this phone may do", async () => {
+    state.unansweredEnvironments.add("secondary");
+    const requests = useSelectedThreadRequests();
+    await useThreadComposerState(NO_SIDE_CHATS).onSendMessage(undefined, async (text) =>
+      (await sendApprovalFeedback(
+        { ...state.pendingRequests.approvals[0]!, supportsFeedback: true },
+        text,
+        requests.onRespondToApproval,
+      ))
+        ? "responded"
+        : false,
+    );
+    expect(state.approve).toHaveBeenCalledOnce();
+    expect(state.clearDraft).toHaveBeenCalledOnce();
   });
 
   it("compacts a stale thread before sending unless kept or a fresh session is armed", async () => {
@@ -552,7 +582,7 @@ describe("mobile task permissions", () => {
     );
   });
 
-  // `t3` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
+  // `meshrouter` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
   it("sends an empty thread's first message to an installed agent when its stored one is missing", async () => {
     state.grantedEnvironments.add("secondary");
     const claude = ProviderInstanceId.make("claudeAgent");

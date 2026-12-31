@@ -10,16 +10,18 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   OrchestrationV2DomainEventJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OLD_MCP_SERVER, OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import { MCP_SERVER, TOOL } from "@meshrouter/contracts/names";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -228,6 +230,24 @@ describe("ProviderEventIngestor progress writes", () => {
         ];
         assert.deepEqual(yield* ingest({ type: "node.updated", driver, node: extraNode }), []);
         assert.equal(stored.length, 4);
+        // Older phones know our own tools by their old names, so calls are saved under those.
+        const { input: _input, output: _output, exitCode: _exitCode, ...shared } = item;
+        const [call] = yield* ingest({
+          type: "turn_item.updated",
+          driver,
+          turnItem: {
+            ...shared,
+            type: "dynamic_tool",
+            id: TurnItemId.make("item:ingest-own-tool"),
+            toolName: `mcp__${MCP_SERVER}__${TOOL}thread_list`,
+            input: {},
+            output: null,
+          } as OrchestrationV2TurnItem,
+        });
+        assert(call?.event.type === "turn-item.updated");
+        assert.include(call.event.payload, {
+          toolName: `mcp__${OLD_MCP_SERVER}__${OLD_TOOL}thread_list`,
+        });
         const encode = Schema.encodeEffect(OrchestrationV2DomainEventJson);
         for (const { event, sequence } of stored) {
           const [row] = yield* sql<{
@@ -245,7 +265,7 @@ describe("ProviderEventIngestor progress writes", () => {
         const replayed = yield* eventStore
           .read({ threadId, afterSequence: stored[0]!.sequence - 1 })
           .pipe(Stream.runCollect);
-        assert.deepEqual(replayed, stored);
+        assert.deepEqual(replayed, [...stored, call]);
       }).pipe(Effect.provide(layer)),
   );
 });

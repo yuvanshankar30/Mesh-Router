@@ -1,10 +1,10 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
 import { useMessages, msg } from "gt-react";
 import type { KeyboardEvent } from "react";
 
@@ -55,15 +55,13 @@ export function useSetEnvironmentPinned() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: pinned
-              ? m(msg("Could not pin environment"))
-              : m(msg("Could not unpin environment")),
+            title: pinned ? m(msg("Could not pin computer")) : m(msg("Could not unpin computer")),
             description:
               error instanceof Error
                 ? (errorDisplayMessage(error, m) ?? error.message)
                 : pinned
-                  ? m(msg("Failed to pin the environment."))
-                  : m(msg("Failed to unpin the environment.")),
+                  ? m(msg("Failed to pin the computer."))
+                  : m(msg("Failed to unpin the computer.")),
           }),
         );
       }

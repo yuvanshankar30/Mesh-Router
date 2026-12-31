@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import * as ModelManifest from "./ModelManifest.ts";
 import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Digest from "effect/crypto/Digest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -42,11 +42,13 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
     environment?: NodeJS.ProcessEnv;
     /** Served by URL instead of the pinned package. */
     responses?: Readonly<Record<string, () => Response>>;
+    /** Returns while the startup check still runs. */
+    unsettled?: boolean;
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
   const baseDir =
-    input.baseDir ?? (yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-install-test-" }));
+    input.baseDir ?? (yield* fs.makeTempDirectoryScoped({ prefix: "mesh-codex-install-test-" }));
   const localDirectory = `${baseDir}/local`;
   const localBinaryPath = `${localDirectory}/codex`;
   const probeLog = `${baseDir}/local-probes.txt`;
@@ -99,6 +101,7 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
       ),
     ),
   );
+  if (!input.unsettled) yield* installation.settled!;
   return {
     installation,
     fs,
@@ -145,6 +148,27 @@ it.effect.each(["0.156.0"])(
       expect((yield* h.installation.state).source).toBe("local");
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+it.effect("starts without waiting for the installed Codex to answer", () =>
+  Effect.gen(function* () {
+    const gate = yield* Deferred.make<void>();
+    const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const h = yield* makeHarness({
+      local: { version: "0.156.0" },
+      spawner: ChildProcessSpawner.make((command) =>
+        Deferred.await(gate).pipe(Effect.andThen(real.spawn(command))),
+      ),
+      unsettled: true,
+    });
+    // Checking, not missing.
+    expect((yield* h.installation.state).phase).toBe("verifying");
+    yield* Deferred.succeed(gate, undefined);
+    yield* h.installation.settled!;
+    expect(yield* h.installation.state).toMatchObject({
+      source: "local",
+      installedVersion: "0.156.0",
+    });
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
 it.effect("probes an installed Codex without the server's AppImage runtime", () =>
   Effect.gen(function* () {
     const nodeSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -153,11 +177,11 @@ it.effect("probes an installed Codex without the server's AppImage runtime", () 
       if (command._tag === "StandardCommand") probeEnvs.push(command.options.env);
       return nodeSpawner.spawn(command);
     });
-    const appDir = "/tmp/.mount_T3-CodXXXX";
+    const appDir = "/tmp/.mount_MESH-CodXXXX";
     const h = yield* makeHarness({
       local: { version: "0.156.1" },
       spawner,
-      environment: { APPIMAGE: "/home/ada/T3-Code.AppImage", APPDIR: appDir },
+      environment: { APPIMAGE: "/home/ada/MeshRouter.AppImage", APPDIR: appDir },
     });
     expect((yield* h.installation.resolve()).source).toBe("local");
     expect(probeEnvs).toHaveLength(2);
@@ -190,7 +214,7 @@ it.effect.each([
 it.effect("recognizes an installed Codex after a temporary local probe failure clears", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-probe-retry-" });
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-codex-probe-retry-" });
     const packageDirectory = `${baseDir}/npm/lib/node_modules/@openai/codex`;
     const payload = `${packageDirectory}/bin/codex.js`;
     const unavailable = `${baseDir}/unavailable`;
@@ -224,7 +248,7 @@ it.effect("recognizes an installed Codex after a temporary local probe failure c
 it.effect("re-probes an npm bin symlink after a restart only when its payload changed", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-install-test-" });
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-codex-install-test-" });
     const packageDirectory = `${baseDir}/npm/lib/node_modules/@openai/codex`;
     const payload = `${packageDirectory}/bin/codex.js`;
     const install = Effect.fn("test.installPayload")(function* (version: string) {
@@ -281,7 +305,7 @@ it.effect("rechecks a cached local executable when the shared manifest policy ch
       compatibility: [
         {
           driver: "codex",
-          t3CodeRange: ">=0.0.42",
+          meshRouterRange: ">=0.0.42",
           ranges: [
             { range: ">=0.156.1", status: "supported" },
             { range: "<0.156.1", status: "broken" },
@@ -447,7 +471,7 @@ const upstreamWithdrawn: ModelManifest.ModelManifestData = {
   compatibility: [
     {
       driver: "codex",
-      t3CodeRange: ">=0.0.42",
+      meshRouterRange: ">=0.0.42",
       ranges: [
         { range: ">=0.160.0", status: "unsupported" },
         { range: ">=0.156.0 <0.160.0", status: "supported" },

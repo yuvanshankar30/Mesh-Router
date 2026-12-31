@@ -1,7 +1,7 @@
 import { T } from "gt-react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { parseUrl } from "@t3tools/shared/url";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { parseUrl } from "@meshrouter/shared/url";
 import { Globe, History, RadioTower } from "lucide-react";
 
 import type { BrowserHistoryEntry } from "~/browserHistoryStore";
@@ -50,8 +50,8 @@ export function PreviewEmptyState({
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Type a URL above, or run a dev script. Local servers this thread starts will show up
-            here automatically.
+            Type a URL above, or run a dev script. Local servers this chat starts will show up here
+            automatically.
           </T>
         </EmptyDescription>
       </Empty>

@@ -1,30 +1,30 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { trimMessageText } from "@t3tools/shared/model";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { trimMessageText } from "@meshrouter/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isBackgroundWorkRefusal } from "@t3tools/client-runtime/state/thread-execution";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { isBackgroundWorkRefusal } from "@meshrouter/client-runtime/state/thread-execution";
 import * as Dialog from "../components/ui/Dialog";
 import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import {
   type AtomCommand,
   type AtomCommandResult,
   awaitAtomResult,
   reportAtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { threadFamilyRead, type ThreadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import { currentThreadGroup } from "@t3tools/client-runtime/state/thread-groups";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { CommandId, MessageId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/client-runtime/state/runtime";
+import { threadFamilyRead, type ThreadFamilyRead } from "@meshrouter/client-runtime/state/threads";
+import { currentThreadGroup } from "@meshrouter/client-runtime/state/thread-groups";
+import { deriveThreadTitleSeed } from "@meshrouter/client-runtime/operations";
+import { managedRuntimeModeDenial } from "@meshrouter/client-runtime/contract-labels";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { CommandId, MessageId, type EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-} from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerPolicy";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -1264,6 +1264,7 @@ export function createThreadOutboxDelivery(): {
       };
     }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
+    threadOutboxManager.noteSent(persistedMessage.messageId);
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput(
@@ -1433,8 +1434,11 @@ export function createThreadOutboxDelivery(): {
     const resendLaunch =
       creation !== undefined &&
       launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId);
+    // Only the live list says which group a new task's group has become.
+    const neverSent = threadOutboxManager.isNeverSent(messageId) && creation?.group === undefined;
     const deliveryAction = resolveThreadOutboxDeliveryAction({
       isCreation: creation !== undefined,
+      neverSent,
       // A resend goes through the same gates as the first launch.
       threadExists: thread !== undefined && !resendLaunch,
       shellStatus,
@@ -1526,6 +1530,7 @@ export function createThreadOutboxDelivery(): {
         );
         const liveDeliveryAction = resolveThreadOutboxDeliveryAction({
           isCreation: creation !== undefined,
+          neverSent,
           threadExists: liveThread !== undefined && !resendLaunch,
           shellStatus,
           environmentConnected: environment?.connectionState === "connected",
@@ -1540,7 +1545,7 @@ export function createThreadOutboxDelivery(): {
         if (yield* queuedMessageThreadExists(nextQueuedMessage)) {
           return yield* restoreQueuedMessage(
             nextQueuedMessage,
-            m(msg("Archived threads can't receive messages. Unarchive the thread to send this.")),
+            m(msg("Archived chats can't receive messages. Unarchive the chat to send this.")),
           );
         }
         return yield* removeQueuedMessage(

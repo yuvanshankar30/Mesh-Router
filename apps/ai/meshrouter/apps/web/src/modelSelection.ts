@@ -1,30 +1,30 @@
-import { resolveTextGenerationProvider } from "@t3tools/client-runtime/provider-instance-settings";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { resolveTextGenerationProvider } from "@meshrouter/client-runtime/provider-instance-settings";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
-} from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   type ServerSettings,
   type ClientSettings,
   UnifiedSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import {
   type CustomModelDefinition,
   createModelSelection,
   normalizeCustomModelSlug,
   readCustomModelEntries,
   resolveSelectableModel,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
-import { resolveModelPreferences } from "@t3tools/shared/serverSettings";
+import { resolveModelPreferences } from "@meshrouter/shared/serverSettings";
 import * as Arr from "effect/Array";
 import * as Equal from "effect/Equal";
 import * as Result from "effect/Result";
@@ -43,9 +43,9 @@ import {
   resolveDefaultProviderModelSelection,
   resolveProjectDefaultProviderModelSelection,
 } from "./providerInstances";
-import { MAX_CUSTOM_MODEL_LENGTH } from "@t3tools/client-runtime/custom-model-editor";
-import { sortModelsForProviderInstance } from "@t3tools/client-runtime/model-ordering";
-import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+import { MAX_CUSTOM_MODEL_LENGTH } from "@meshrouter/client-runtime/custom-model-editor";
+import { sortModelsForProviderInstance } from "@meshrouter/client-runtime/model-ordering";
+import { resolveModelShortName } from "@meshrouter/client-runtime/provider-clients";
 
 const DEFAULT_TEXT_GENERATION_INSTANCE_ID = ProviderInstanceId.make("codex");
 

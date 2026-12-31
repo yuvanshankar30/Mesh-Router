@@ -7,24 +7,33 @@ import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.t
 
 const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
+  "src/features/browser/browser-preview-button.test.tsx",
+  "src/features/browser/BrowserBar.test.tsx",
+  "src/features/threads/ThreadLocalServers.test.tsx",
   "src/features/dictation/DictationScreen.test.tsx",
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",
+  "src/features/threads/untitledChatRows.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
   "src/features/threads/useHandoffProject.test.tsx",
+  "src/features/threads/useJobStop.test.tsx",
   "src/features/threads/git/GitBranchesSheet.test.tsx",
   "src/features/threads/git/GitConfirmSheet.test.tsx",
   "src/features/threads/git/GitCommitSheet.test.tsx",
   "src/features/threads/new-task-flow-provider.test.tsx",
   "src/features/layout/workspace/workspace-tabs-state.test.ts",
+  "src/features/layout/workspace/useNativeSearchText.test.tsx",
   "src/state/use-thread-pr.demand.test.tsx",
   "src/features/threads/git/GitBranchesSheet.occupancy.test.tsx",
   "src/features/threads/git/GitBranchesSheet.pagination.test.tsx",
   "src/features/files/useFileTreeEntries.test.tsx",
+  "src/features/browser/useThreadLocalServers.test.tsx",
   "src/features/files/source-file-document.test.ts",
   "src/features/projects/AddProjectScreen.test.ts",
   "src/lib/useMediaVideoPlayback.test.tsx",
+  "src/lib/useHeldAnswer.test.tsx",
+  "src/features/home/useSearchOutcome.test.tsx",
   "src/features/pull-requests/usePullRequestEnvironmentFallback.test.tsx",
   "src/lib/filePreview.test.ts",
   "src/features/threads/thread-inspector-navigation.test.tsx",
@@ -36,10 +45,13 @@ const reactTests = [
   "src/components/ui/AppBar.android.test.tsx",
   "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
+  "src/components/LoadingScreen.test.tsx",
+  "src/components/ui/ScreenScrollView.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
   "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
+  "src/features/usage/UsageRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",
@@ -60,10 +72,14 @@ const reactTests = [
   "src/features/threads/useProviderSignInDismissal.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
   "src/features/connection/ConnectionsNewRouteScreen.test.tsx",
+  "src/features/connection/SignOutCover.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
   "src/features/browser/preview-stream-marks.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
   "src/widgets/SubscriptionUsageCoordinator.test.tsx",
+  "src/features/review/ReviewSheet.test.tsx",
+  "src/features/files/FilePreviewFeedback.test.tsx",
+  "src/lib/usePulledRefresh.test.ts",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;
@@ -75,7 +91,7 @@ const babel: {
   ) => Promise<{ code?: string | null; map?: object | null } | null>;
 } = require("@babel/core");
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
-const testPlatform = process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
+const testPlatform = process.env.MESH_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
 
 export default defineConfig({
   run: {
@@ -86,7 +102,7 @@ export default defineConfig({
           // Vitest reads and rewrites these caches while running otherwise unchanged tests.
           input: [{ auto: true }, "!**/node_modules/.vite/**", "!**/node_modules/.vitest-cache/**"],
           output: [],
-          env: ["T3_MOBILE_TEST_PLATFORM"],
+          env: ["MESH_MOBILE_TEST_PLATFORM"],
           untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
         },
       },

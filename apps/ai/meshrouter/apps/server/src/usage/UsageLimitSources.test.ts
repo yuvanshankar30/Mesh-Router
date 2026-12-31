@@ -1,26 +1,26 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { AuthSessionId, EnvironmentId, RpcClientId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AuthSessionId, EnvironmentId, RpcClientId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ServerProviderUsageWindow,
   UsageLimitSourceSnapshot,
-} from "@t3tools/contracts/providerUsageLimits";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
+} from "@meshrouter/contracts/providerUsageLimits";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
 import {
   ServerConfigStreamEvent,
   applyUsageLimitSourceCheckStamps,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
   SecretProviderKind,
   type ServerSettings as ServerSettingsValue,
-} from "@t3tools/contracts/settings";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
+} from "@meshrouter/contracts/settings";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
+import { collectLimitAccounts } from "@meshrouter/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -140,6 +140,63 @@ it.effect("keeps malformed source URLs encodable for config subscribers", () =>
     ),
   ),
 );
+
+it.effect("shares one hub read between automatic asks, and always reads when asked fresh", () => {
+  let reads = 0;
+  const client = HttpClient.make((request) =>
+    Effect.sync(() => {
+      reads += 1;
+      return HttpClientResponse.fromWeb(request, new Response("{}", { status: 503 }));
+    }),
+  );
+  return Effect.gen(function* () {
+    const sources = yield* UsageLimitSources.make;
+    // Settles the read made at startup before counting.
+    yield* sources.refresh;
+    yield* sources.refresh;
+    const before = reads;
+    yield* sources.refresh;
+    const perRead = reads - before;
+    expect(perRead).toBeGreaterThan(0);
+
+    yield* TestClock.adjust("1 minute");
+    let last = reads;
+    yield* sources.automaticRefresh;
+    yield* sources.automaticRefresh;
+    expect(reads).toBe(last);
+
+    yield* TestClock.adjust("5 minutes");
+    yield* sources.automaticRefresh;
+    yield* sources.automaticRefresh;
+    expect(reads - last).toBe(perRead);
+
+    last = reads;
+    yield* sources.refresh;
+    expect(reads - last).toBe(perRead);
+
+    // A client's five-minute tick that lands a moment early still gets new numbers.
+    last = reads;
+    yield* TestClock.adjust("299 seconds");
+    yield* sources.automaticRefresh;
+    expect(reads - last).toBe(perRead);
+  }).pipe(
+    Effect.provide(
+      layerUsageTestEnv(
+        {
+          usageLimitSources: {
+            [UsageLimitSourceId.make("hub")]: {
+              kind: "cliproxy",
+              url: "https://hub.test",
+              managementKey: "test-key",
+              enabled: true,
+            },
+          },
+        },
+        client,
+      ),
+    ),
+  );
+});
 
 it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   const window = { id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 35 };
@@ -506,6 +563,7 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
               UsageLimitSources.UsageLimitSources.of({
                 current: Effect.sync(() => current),
                 refresh: Effect.suspend(() => refresh),
+                automaticRefresh: Effect.void,
                 streamChanges: Stream.empty,
                 consumeResetCredit: () => Effect.die("unused"),
               }),

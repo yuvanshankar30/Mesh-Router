@@ -6,52 +6,16 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { NOT_OUR_RELEASES, OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
 import { chromium } from "playwright-core";
 import { expect, it, onTestFinished } from "vite-plus/test";
 
+import { LOOPBACK, RECORDER } from "../testkit/LoopbackOnly.ts";
+
 const serverDir = NodePath.resolve(import.meta.dirname, "..");
 const webDir = NodePath.resolve(serverDir, "../web");
-const T3_CODE = /\bt3\.(?:codes|chat|gg|tools)\b|t3tools|pingdotgg|\/t3(?:@|\/|$)/i;
-const LOOPBACK = /^(?:localhost|127\.0\.0\.1|::1|\[::1\]|0\.0\.0\.0|::)$/;
-
-// Loaded into every Node process of the start: writes down each address outside this computer and
-// refuses the connection.
-const RECORDER = `
-import NodeDns from "node:dns";
-import * as NodeFS from "node:fs";
-import * as NodeNet from "node:net";
-const loopback = ${LOOPBACK};
-const record = (address) => NodeFS.appendFileSync(process.env.OUTGOING_LOG, address + "\\n");
-const refuse = (address) => {
-  record(address);
-  return Object.assign(new Error("No network in this test: " + address), { code: "ENETUNREACH" });
-};
-const fetch = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = new URL(input instanceof Request ? input.url : input);
-  if (/^https?:$/.test(url.protocol) && !loopback.test(url.hostname)) throw refuse(url.href);
-  return fetch(input, init);
-};
-const connect = NodeNet.Socket.prototype.connect;
-NodeNet.Socket.prototype.connect = function (...args) {
-  const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-  const options = typeof first === "object" ? first : { port: first, host: args[1] };
-  const host = typeof options.host === "string" ? options.host : "localhost";
-  if (!options.path && !loopback.test(host)) {
-    const error = refuse(host + ":" + options.port);
-    process.nextTick(() => this.destroy(error));
-    return this;
-  }
-  return connect.apply(this, args);
-};
-for (const api of [NodeDns, NodeDns.promises]) {
-  const lookup = api.lookup;
-  api.lookup = (host, ...rest) => {
-    if (!loopback.test(host) && !NodeNet.isIP(host)) record(host);
-    return lookup(host, ...rest);
-  };
-}
-`;
+// The original project's own addresses, and its package.
+const NOT_OURS = new RegExp(`${NOT_OUR_RELEASES.source}|/${OLD_COMMAND}(?:@|/|$)`, "i");
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -62,7 +26,7 @@ const freePort = () =>
     });
   });
 
-it("a clean start of server and web contacts no T3 Code service", async () => {
+it("a clean start of server and web contacts no service of the original project", async () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-clean-start-"));
   const log = NodePath.join(dir, "outgoing.log");
   const recorder = NodePath.join(dir, "recorder.mjs");
@@ -129,8 +93,8 @@ it("a clean start of server and web contacts no T3 Code service", async () => {
     [NodePath.join(webDir, "node_modules/vite-plus/bin/vp"), "dev"],
     {
       PORT: String(webPort),
-      T3CODE_PORT: String(serverPort),
-      T3CODE_SINGLE_ORIGIN_DEV: "1",
+      MESHROUTER_PORT: String(serverPort),
+      MESHROUTER_SINGLE_ORIGIN_DEV: "1",
     },
     /Local:/,
   );
@@ -138,9 +102,9 @@ it("a clean start of server and web contacts no T3 Code service", async () => {
     serverDir,
     ["src/bin.ts"],
     {
-      T3CODE_HOME: NodePath.join(dir, "home"),
-      T3CODE_PORT: String(serverPort),
-      T3CODE_NO_BROWSER: "1",
+      MESHROUTER_HOME: NodePath.join(dir, "home"),
+      MESHROUTER_PORT: String(serverPort),
+      MESHROUTER_NO_BROWSER: "1",
       VITE_DEV_SERVER_URL: webOrigin,
     },
     /pairingUrl: (\S+)/,
@@ -176,5 +140,5 @@ it("a clean start of server and web contacts no T3 Code service", async () => {
   const outgoing = [...asked, ...NodeFS.readFileSync(log, "utf8").split("\n").filter(Boolean)];
   // The model list is read at every start, so an empty record would mean the recorder is broken.
   expect(outgoing).toContainEqual(expect.stringContaining("model-manifest.json"));
-  expect(outgoing.filter((address) => T3_CODE.test(address))).toEqual([]);
+  expect(outgoing.filter((address) => NOT_OURS.test(address))).toEqual([]);
 });

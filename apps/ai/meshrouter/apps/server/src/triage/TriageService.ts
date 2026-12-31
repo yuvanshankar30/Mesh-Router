@@ -1,11 +1,11 @@
-import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
-import { MESHROUTER_REPOSITORY_URL } from "@t3tools/contracts/meshrouterLinks";
-import { HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
+import type { AuthClientPresentationMetadata } from "@meshrouter/contracts/auth";
+import { MESHROUTER_REPOSITORY_URL } from "@meshrouter/contracts/meshrouterLinks";
+import { HOSTED_APP_HOST } from "@meshrouter/shared/connectAuth";
 import {
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -29,7 +29,7 @@ const GIT_ENV = {
   LANGUAGE: "C",
 } satisfies NodeJS.ProcessEnv;
 
-/** Starts in-app triage sessions: the same files `t3 triage` writes, plus a source clone. */
+/** Starts in-app triage sessions: the same files `meshrouter triage` writes, plus a source clone. */
 export class TriageService extends Context.Service<
   TriageService,
   {
@@ -39,7 +39,7 @@ export class TriageService extends Context.Service<
     /** Waits for the background removal of earlier builds' clones. */
     readonly drain: Effect.Effect<void>;
   }
->()("t3/triage/TriageService") {}
+>()("meshrouter/triage/TriageService") {}
 
 export const describeClient = (client: AuthClientPresentationMetadata) =>
   [

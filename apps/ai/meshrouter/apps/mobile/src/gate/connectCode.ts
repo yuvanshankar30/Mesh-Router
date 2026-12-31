@@ -109,3 +109,11 @@ export async function connectWithCode(
   await signOut();
   return null;
 }
+
+/**
+ * Welcome goes away. Signing in replaces the whole app, Welcome too, and that is not Cancel:
+ * stopping then would sign the phone out again.
+ */
+export function leaveConnecting(attempt: AbortController | null, signedIn: boolean): void {
+  if (!signedIn) attempt?.abort();
+}

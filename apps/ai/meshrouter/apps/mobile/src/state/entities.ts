@@ -1,26 +1,26 @@
 import { useAtomValue } from "@effect/atom-react";
-import { deriveReportedModelSelection } from "@t3tools/client-runtime/state/thread-execution";
+import { deriveReportedModelSelection } from "@meshrouter/client-runtime/state/thread-execution";
 
 import { appAtomRegistry } from "./atom-registry";
 import type {
   EnvironmentProject,
   EnvironmentThread,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { allowsPreviewTunnel } from "@t3tools/contracts/managedPolicy";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/state/shell";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { allowsPreviewTunnel } from "@meshrouter/contracts/managedPolicy";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { quietThreadShellList } from "@meshrouter/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
   hasThreadLinks,
   threadLinkCandidates,
   threadLinkRefs,
   type ThreadLink,
-} from "@t3tools/shared/threadLinks";
-import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
+} from "@meshrouter/shared/threadLinks";
+import { relabelThreadLinks } from "@meshrouter/shared/threadLinksCopy";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -230,9 +230,9 @@ export function useLiveThreadLinkLabels(
       // A thread only the message's environment can reach keeps its written name.
       const machine = linked.get(ref.environmentId);
       if (machine !== undefined) {
-        return label?.trim() || gt`Thread on ${{ label: machine }}`;
+        return label?.trim() || gt`Chat on ${{ label: machine }}`;
       }
-      return title && resolve(msg({ context: "fallback title of a linked thread" })`Thread`);
+      return title && resolve(msg({ context: "fallback title of a linked thread" })`Chat`);
     },
     resolve,
   );

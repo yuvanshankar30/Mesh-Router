@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
+import { listRowLineLimit } from "../../lib/accessibility";
 import { cn } from "../../lib/cn";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText } from "./AppText";
@@ -14,6 +15,8 @@ export interface ListRowContentProps {
   readonly mark?: ReactNode;
   readonly label: string;
   readonly description?: string;
+  /** "middle" keeps both ends of a path, whose last part is what tells rows apart. */
+  readonly descriptionEllipsizeMode?: "tail" | "middle";
   /** Why the row's last action failed, in the failure color. */
   readonly problem?: string | undefined;
   readonly detail?: string;
@@ -30,6 +33,7 @@ export function ListRowLayout({
   mark,
   label,
   description,
+  descriptionEllipsizeMode = "tail",
   problem,
   detail,
   meta,
@@ -45,8 +49,7 @@ export function ListRowLayout({
   return (
     <View
       className={cn(
-        "min-h-14 flex-row items-center gap-3 px-4 py-3",
-        (description || problem) && "min-h-18",
+        "min-h-[48px] flex-row items-center gap-3 px-4 py-3 android:min-h-14",
         disabled && "opacity-45",
       )}
     >
@@ -54,7 +57,7 @@ export function ListRowLayout({
         <View className="size-6 items-center justify-center">
           <SymbolView
             name={icon}
-            size={Platform.OS === "android" ? 24 : 22}
+            size={Platform.OS === "android" ? 24 : 18}
             tintColorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
             type="monochrome"
             weight="regular"
@@ -63,11 +66,11 @@ export function ListRowLayout({
       ) : leading ? (
         <View className="size-6 items-center justify-center">{leading}</View>
       ) : null}
-      <View className="min-w-0 flex-1 gap-1">
+      <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">
           {mark}
           <AppText
-            textRole="body"
+            textRole="rowTitle"
             className={cn(
               "shrink",
               tone === "danger" ? "text-danger-foreground" : "text-foreground",
@@ -80,33 +83,34 @@ export function ListRowLayout({
         </View>
         {description ? (
           <AppText
-            textRole="footnote"
+            textRole="rowDetail"
             className="text-foreground-muted"
-            numberOfLines={oneLine ? 1 : undefined}
+            numberOfLines={listRowLineLimit(oneLine, fontScale)}
+            ellipsizeMode={descriptionEllipsizeMode}
           >
             {description}
           </AppText>
         ) : null}
         {problem ? (
           <AppText
-            textRole="footnote"
+            textRole="rowDetail"
             className="text-danger-foreground"
-            numberOfLines={oneLine ? 1 : undefined}
+            numberOfLines={listRowLineLimit(oneLine, fontScale)}
           >
             {problem}
           </AppText>
         ) : null}
         {meta}
         {detail && stackDetail ? (
-          <AppText textRole="footnote" className="text-foreground-muted">
+          <AppText textRole="rowDetail" className="text-foreground-muted">
             {detail}
           </AppText>
         ) : null}
       </View>
       {detail && !stackDetail ? (
         <AppText
-          textRole="footnote"
-          className="max-w-[40%] shrink text-right text-foreground-muted"
+          textRole="rowDetail"
+          className="max-w-[55%] shrink text-right text-foreground-muted"
           numberOfLines={1}
           ellipsizeMode="middle"
         >

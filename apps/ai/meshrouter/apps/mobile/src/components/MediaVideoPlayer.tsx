@@ -1,4 +1,4 @@
-import { loneVideoFrame } from "@t3tools/client-runtime/lone-video-frame";
+import { loneVideoFrame } from "@meshrouter/client-runtime/lone-video-frame";
 import { useEvent } from "expo";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useIsFocused } from "@react-navigation/native";
@@ -46,7 +46,7 @@ function LoadedMediaVideo(props: {
     useMediaVideoPlayback(player, props, playback);
   const previousPlaybackRequested = useRef(false);
   const onPlaybackStart = useEffectEvent(() => props.onPlaybackStart?.());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to native video player events to keep the shared audio session in step
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to native video player events to keep the shared audio session in step
   useEffect(() => {
     const subscription = player.addListener("playingChange", ({ isPlaying }) => {
       if (isPlaying && !active.current && !fullscreen.current) playback.pause();
@@ -88,7 +88,7 @@ function LoadedMediaVideo(props: {
     if (!signal.aborted && props.playRequested) await playIfUninterrupted();
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the video source into the native player and aborts the load on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- loads the video source into the native player and aborts the load on cleanup
   useEffect(() => {
     const controller = new AbortController();
     // oxlint-disable-next-line react/set-state-in-effect -- Starting a native media load publishes pending before its async result.
@@ -223,8 +223,8 @@ function VideoActionBar(props: {
               numberOfLines={1}
               className={
                 saveToLibrary.disabled
-                  ? "font-t3-medium text-xs text-foreground-muted"
-                  : "font-t3-medium text-xs text-secondary-foreground"
+                  ? "font-mesh-medium text-xs text-foreground-muted"
+                  : "font-mesh-medium text-xs text-secondary-foreground"
               }
             >
               {media.saving
@@ -263,8 +263,8 @@ function VideoActionBar(props: {
               numberOfLines={1}
               className={
                 shareAction.disabled
-                  ? "font-t3-medium text-xs text-foreground-muted"
-                  : "font-t3-medium text-xs text-secondary-foreground"
+                  ? "font-mesh-medium text-xs text-foreground-muted"
+                  : "font-mesh-medium text-xs text-secondary-foreground"
               }
             >
               {shareAction.title}
@@ -332,7 +332,7 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
   const wantsSize = props.fitToVideo || (lone && props.thumbnailVisible !== false);
   const sizeSource = wantsSize && isFocused && videoSize === null ? props.uri : null;
   // Queue before the poster so early Play cannot cancel the extraction that supplies frame dimensions.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads native thumbnail dimensions independently of the poster's lifetime
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- loads native thumbnail dimensions independently of the poster's lifetime
   useLayoutEffect(() => {
     if (sizeSource === null) return;
     // Thumbnails are oriented like the displayed frame, unlike VideoTrack.size.

@@ -1,4 +1,7 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react";
 import { create } from "zustand";
 import type { AppModelOption } from "../../modelSelection";
@@ -81,7 +84,7 @@ export function useAddedApiAccount(input: {
       (input.lockedContinuationGroupKey &&
         entry.continuationGroupKey !== input.lockedContinuationGroupKey));
   const blockReason = locked
-    ? gt`${{ provider: name }} is unavailable in this thread. Start a new thread to switch providers.`
+    ? gt`${{ provider: name }} is unavailable in this chat. Start a new chat to switch providers.`
     : input.getModelDisabledReason(instanceId, model);
   return { instanceId, name, model, blockReason };
 }

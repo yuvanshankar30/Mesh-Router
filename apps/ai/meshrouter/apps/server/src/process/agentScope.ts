@@ -8,9 +8,10 @@ import {
   agentScopeCommand,
   type AgentScopeShape,
   type AgentSystemdScope,
-} from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
+} from "@meshrouter/shared/AgentScope";
+import { OLD_AGENT_SCOPE } from "@meshrouter/contracts/legacyNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { resolveCommandPath } from "@meshrouter/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -24,9 +25,9 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 import { type WindowsKillJob, windowsKillJob } from "./windowsJob.ts";
 
-const AGENT_SLICE = "app-t3code-agents.slice";
+const AGENT_SLICE = "app-meshrouter-agents.slice";
 // Owns every agent slice and competes with the server's unit or scope under app.slice.
-const AGENTS_PARENT_SLICE = "app-t3code.slice";
+const AGENTS_PARENT_SLICE = "app-meshrouter.slice";
 // Low weights yield CPU and disk to the server under contention, where the user manager
 // has those controllers: current systemd delegates cpu, rarely io. TasksMax keeps agents
 // below logind's 33% per-user task limit, leaving forks for the server.
@@ -34,7 +35,7 @@ const AGENTS_PARENT_PROPERTIES = ["CPUWeight=10", "IOWeight=10", "TasksMax=25%"]
 
 export function ownedAgentSlice(stateDir: string): string {
   const hash = NodeCrypto.createHash("sha256").update(stateDir).digest("hex").slice(0, 12);
-  return `app-t3code-agents-${hash}.slice`;
+  return `app-meshrouter-agents-${hash}.slice`;
 }
 
 const GiB = 1024 ** 3;
@@ -119,8 +120,11 @@ const CLEAR_FAILED_INTERVAL = "1 second";
 const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
+// What agents of an earlier version can still run under.
+const SCOPE_PREFIXES = ["meshrouter-", OLD_AGENT_SCOPE];
+const AGENT_SCOPE_UNIT = new RegExp(`^(?:${SCOPE_PREFIXES.join("|")})(.+)-[0-9a-f]{8}\\.scope$`);
 const unitName = (name: string, suffix: string) =>
-  `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
+  `meshrouter-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
 
 // A job is created only once the agent runs, so a unit that is never held costs nothing.
 function makeWindows(): AgentScopeShape {
@@ -579,7 +583,8 @@ export const make = Effect.gen(function* () {
   });
 
   const stop: AgentScopeShape["stop"] = Effect.fn("AgentScope.stop")(function* (unit, options) {
-    if (!unit.startsWith("t3code-") || !unit.endsWith(".scope")) return;
+    if (!SCOPE_PREFIXES.some((prefix) => unit.startsWith(prefix)) || !unit.endsWith(".scope"))
+      return;
     const scope = yield* systemd;
     if (scope === undefined) return;
     if (yield* stopExited(scope, unit, options)) return;
@@ -658,7 +663,7 @@ export const make = Effect.gen(function* () {
     return {
       slice: sliceControlGroup,
       scopes: entries.flatMap((unit) => {
-        const agent = /^t3code-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
+        const agent = AGENT_SCOPE_UNIT.exec(unit)?.[1];
         return agent === undefined
           ? []
           : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];
@@ -713,7 +718,7 @@ export const make = Effect.gen(function* () {
       return {
         ...agentScopeCommand({
           ...(owned && continuing
-            ? { command: shell, args: ["-c", HOLD_SCRIPT, "t3-agent", anchor(resolved), ...args] }
+            ? { command: shell, args: ["-c", HOLD_SCRIPT, "mesh-agent", anchor(resolved), ...args] }
             : { command: anchor(resolved), args }),
           scope: systemdScope,
           shell,

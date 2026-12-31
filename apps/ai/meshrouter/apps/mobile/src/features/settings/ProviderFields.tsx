@@ -1,32 +1,33 @@
-import type { ArgumentRow } from "@t3tools/client-runtime/argument-rows";
+import type { ArgumentRow } from "@meshrouter/client-runtime/argument-rows";
 import {
   type ProviderInstanceDescription,
   withProviderConfig,
-} from "@t3tools/client-runtime/provider-instance-settings";
+} from "@meshrouter/client-runtime/provider-instance-settings";
 import {
   type ProviderInstanceDraft,
   providerArgumentRows,
   type ProviderTextId,
   savedProviderText,
-} from "@t3tools/client-runtime/provider-instance-draft";
+} from "@meshrouter/client-runtime/provider-instance-draft";
 import {
   providerConfigSecret,
   type ProviderSecretSetting,
   providerSignInSecret,
-} from "@t3tools/client-runtime/provider-secret-forms";
+} from "@meshrouter/client-runtime/provider-secret-forms";
 import {
   nextProviderConfigWithFieldValue,
   type ProviderSettingsFieldModel,
   readProviderConfigBoolean,
   readSelectValue,
-} from "@t3tools/client-runtime/provider-settings-form";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
-import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/client-runtime/provider-settings-form";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
+import { isSecretReference } from "@meshrouter/contracts/settingsSecretValue";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { ListActionRow } from "../../components/ui/ListActionRow";
+import { AppText as Text } from "../../components/ui/AppText";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListInputRow } from "../../components/ui/ListInputRow";
 import { ListRow } from "../../components/ui/ListRow";
@@ -188,6 +189,7 @@ export function ProviderConfigSections({
             </View>
           );
         }
+        const value = draft.texts[id] ?? savedProviderText(instance, id);
         return (
           <View
             key={field.key}
@@ -197,12 +199,18 @@ export function ProviderConfigSections({
               <ListInputRow
                 accessibilityLabel={field.label}
                 placeholder={field.placeholder}
-                value={draft.texts[id] ?? savedProviderText(instance, id)}
+                value={value}
                 keyboard="verbatim"
                 multiline={field.control === "textarea"}
                 disabled={locked || managedReason !== undefined}
                 onChangeText={(text) => onChangeText(id, text)}
               />
+              {field.control !== "textarea" && value.includes("/") ? (
+                // A field shows one line, and the end of a path is what tells paths apart.
+                <Text selectable textRole="label" className="px-4 pb-3 text-foreground-muted">
+                  {value}
+                </Text>
+              ) : null}
             </SettingsSection>
           </View>
         );

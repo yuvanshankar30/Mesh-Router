@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { buildRemoteOpenUrl, EditorId } from "@t3tools/contracts/editor";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { buildRemoteOpenUrl, EditorId } from "@meshrouter/contracts/editor";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
@@ -150,11 +150,11 @@ export const OpenInPicker = memo(function OpenInPicker({
     remote.mode === "remote-unavailable"
       ? environmentLabel !== null
         ? gt`No SSH route to ${{ environment: environmentLabel }}`
-        : gt`No SSH route to this machine`
+        : gt`No SSH route to this computer`
       : remote.mode === "remote-links" && options.length === 0
         ? environmentLabel !== null
           ? gt`Open from a computer to edit on ${{ environment: environmentLabel }}`
-          : gt`Open from a computer to edit on this machine`
+          : gt`Open from a computer to edit here`
         : null;
 
   const editorItems = (
@@ -185,7 +185,7 @@ export const OpenInPicker = memo(function OpenInPicker({
             <MenuItem disabled>
               {environmentLabel !== null
                 ? gt`Opens over SSH. Needs your key on ${{ environment: environmentLabel }}`
-                : gt`Opens over SSH. Needs your key on this machine`}
+                : gt`Opens over SSH. Needs your key on this computer`}
             </MenuItem>
           )}
         </>

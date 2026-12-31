@@ -12,18 +12,19 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  isGateTarget,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
   pendingRouteOrder,
   signsInThroughConnect,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -43,7 +44,6 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SessionPermissions } from "./access/SessionPermissions";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
-import { isGateApp } from "../../gate/isGateApp";
 
 const ICON_SIZE = Platform.OS === "android" ? 24 : 22;
 const REMOVE_SIZE = 20;
@@ -221,7 +221,7 @@ export function EnvironmentRoutesSection({
           />
         );
       })}
-      {isGateApp ? null : (
+      {isGateTarget(entry.target) ? null : (
         <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
       )}
     </SettingsSection>
@@ -254,7 +254,7 @@ function RouteRow(props: {
   const address = connectionRouteAddress(route);
   const refusedHint =
     props.refused && address !== null
-      ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
+      ? gt`The computer refused this device's sign-in. Pair this address again with Add route.`
       : null;
   const style = useAnimatedStyle(() => ({
     transform: [
@@ -298,7 +298,7 @@ function RouteRow(props: {
           isLearned(route) ? gt`Found automatically` : null,
           isPairedOverConnect(route) ? gt`Paired directly` : null,
           isPairedOverConnect(route)
-            ? gt`Removed when you sign out of T3 Connect or switch accounts.`
+            ? gt`Removed when you sign out of MeshRouter Connect or switch accounts.`
             : null,
           props.inUse ? gt`In use` : null,
           props.refused ? gt`Sign-in refused` : null,

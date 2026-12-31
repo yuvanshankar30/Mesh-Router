@@ -7,7 +7,6 @@ import { bindingName } from "./settings.ts";
 
 interface DevEnv extends Env {
   DEV_AUTH_EMULATOR_URL?: string;
-  DEV_FIRESTORE_EMULATOR_URL?: string;
   [address: `DEV_COMPUTER_${string}`]: string | undefined;
 }
 
@@ -30,8 +29,7 @@ const config: GateConfig<DevEnv> = {
   },
   extra(env) {
     const emulator = env.DEV_AUTH_EMULATOR_URL || "http://127.0.0.1:9099";
-    const firestore = env.DEV_FIRESTORE_EMULATOR_URL || "http://127.0.0.1:8080";
-    return { page: { emulatorUrl: emulator }, connect: `${emulator} ${firestore}` };
+    return { page: { emulatorUrl: emulator }, connect: emulator };
   },
 };
 

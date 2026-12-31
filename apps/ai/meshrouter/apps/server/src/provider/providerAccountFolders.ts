@@ -4,21 +4,24 @@ import * as NodeFSP from "node:fs/promises";
 import {
   managedPolicyKeepsAccountFolder,
   type ManagedPolicySummaryLimits,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
   type ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
-} from "@t3tools/contracts/providerInstance";
-import { resolveProviderInstanceEnabled, type ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/providerInstance";
+import {
+  resolveProviderInstanceEnabled,
+  type ServerSettings,
+} from "@meshrouter/contracts/settings";
 import {
   inheritedProviderCredentialNames,
   PROVIDER_ACCOUNTS_DIRECTORY,
-} from "@t3tools/provider-core/server/accountFolder";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/provider-core/server/accountFolder";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { randomUuidV4 } from "@meshrouter/provider-core/server/randomUuid";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

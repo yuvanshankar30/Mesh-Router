@@ -1,17 +1,17 @@
 import {
   managedNightlyDeniedMessage,
   managedUpdatesDenial,
-} from "@t3tools/client-runtime/contract-labels";
-import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
-import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
-import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
+} from "@meshrouter/client-runtime/contract-labels";
+import type { ServerUpdateState } from "@meshrouter/client-runtime/state/server";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
+import type { DesktopUpdateChannel } from "@meshrouter/contracts/ipc";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@meshrouter/shared/cliRelease";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
+import { formatConjunctionList } from "@meshrouter/client-runtime/list-format";
 import { getLocale, type M, mSource, msg, plural, part } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -23,7 +23,7 @@ import {
 import {
   countUpdatedProviders,
   type ProviderUpdateRunOutcome,
-} from "@t3tools/client-runtime/provider-update-all";
+} from "@meshrouter/client-runtime/provider-update-all";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 
 export interface UpdateEverythingMachine {
@@ -81,7 +81,7 @@ export interface SkippedMachine {
 
 // Desktop servers without the desktop control fd (older apps, WSL backends: wsl.exe cannot pass
 // fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
-const UPDATE_ON_THAT_MACHINE = msg("update MeshRouter on that machine");
+const UPDATE_ON_THAT_MACHINE = msg("update MeshRouter on that computer");
 
 /** The registry can know a release this app's own check has not found yet. Only a newer release on
  * the app's track raises the version servers move to. */
@@ -235,7 +235,7 @@ function channelSwitchBlockReason(
   const version = release.version;
   switch (block) {
     case "server-predates-checks":
-      return resolve(msg`its server predates database checks; update it on ${{ from }} first`);
+      return resolve(msg`its version predates database checks; update it on ${{ from }} first`);
     case "release-predates-checks":
       return resolve(
         msg`${{ version }} predates database checks; wait for a newer ${{ to }} release`,
@@ -259,7 +259,7 @@ function localChannelSwitchBlockReason(
   switch (block) {
     case "server-predates-checks":
       return resolve(
-        msg`This app cannot switch: its server predates database checks; update it on ${{ from }} first.`,
+        msg`This app cannot switch: its version predates database checks; update it on ${{ from }} first.`,
       );
     case "release-predates-checks":
       return resolve(
@@ -295,7 +295,7 @@ export function localSwitchBlockReason(
   ) {
     return resolve(
       msg(
-        "This app cannot switch: its server is not connected, so its database cannot be checked.",
+        "This app cannot switch: its computer is not connected, so its database cannot be checked.",
       ),
     );
   }
@@ -406,7 +406,7 @@ export function collectChannelSwitchTargets(
     ) {
       skip(
         resolve(
-          msg`run \`${{ command: `t3 update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
+          msg`run \`${{ command: `meshrouter update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
         ),
       );
       continue;
@@ -450,7 +450,7 @@ function trackSwitchMove(
   if (config.environment.capabilities.desktopAppChannelSwitch !== true) {
     return {
       skip: resolve(
-        sameTrack ? UPDATE_ON_THAT_MACHINE : msg("change the update track on that machine"),
+        sameTrack ? UPDATE_ON_THAT_MACHINE : msg("change the update track on that computer"),
       ),
     };
   }
@@ -910,8 +910,8 @@ function updateTargetsSentence(
           msg`Update this app, ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}, and ${plural(
             { providers },
@@ -925,8 +925,8 @@ function updateTargetsSentence(
           msg`Updated this app, ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}, and ${plural(
             { providers },
@@ -943,8 +943,8 @@ function updateTargetsSentence(
           msg`Update this app and ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}`,
         )
@@ -952,8 +952,8 @@ function updateTargetsSentence(
           msg`Updated this app and ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}`,
         );
@@ -985,8 +985,8 @@ function updateTargetsSentence(
           msg`Update ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )} and ${plural(
             { providers },
@@ -1000,8 +1000,8 @@ function updateTargetsSentence(
           msg`Updated ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )} and ${plural(
             { providers },
@@ -1019,8 +1019,8 @@ function updateTargetsSentence(
           msg`Update ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}`,
         )
@@ -1028,8 +1028,8 @@ function updateTargetsSentence(
           msg`Updated ${plural(
             { servers },
             {
-              one: part`${{ servers }} server`,
-              other: part`${{ servers }} servers`,
+              one: part`${{ servers }} computer`,
+              other: part`${{ servers }} computers`,
             },
           )}`,
         );
@@ -1047,8 +1047,8 @@ function updateTargetsSentence(
         )} on ${plural(
           { machines },
           {
-            one: part`${{ machines }} machine`,
-            other: part`${{ machines }} machines`,
+            one: part`${{ machines }} computer`,
+            other: part`${{ machines }} computers`,
           },
         )}`,
       );

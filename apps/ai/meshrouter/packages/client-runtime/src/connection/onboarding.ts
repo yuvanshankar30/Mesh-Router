@@ -1,9 +1,9 @@
 import { msg } from "gt-i18n";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@meshrouter/contracts/ipc";
+import { resolveRemotePairingTarget } from "@meshrouter/shared/remote";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -42,6 +42,8 @@ import {
   BearerConnectionTarget,
   ConnectionBlockedError,
   ConnectionTransientError,
+  isGateTarget,
+  type ListedComputerError,
   SshConnectionTarget,
   type ConnectionAttemptError,
 } from "./model.ts";
@@ -58,12 +60,15 @@ import {
   signsInThroughConnect,
   sshTargetKey,
 } from "./routes.ts";
+import { OLD_CONNECT } from "@meshrouter/contracts/legacyNames";
 
 export interface PairingConnectionInput {
   readonly pairingUrl?: string;
   readonly host?: string;
   readonly pairingCode?: string;
   readonly expectedEnvironmentId?: EnvironmentId;
+  /** The computer of a `ListedComputerError` the person said yes to. */
+  readonly replaceListed?: EnvironmentId;
 }
 
 export interface SshConnectionInput {
@@ -74,7 +79,7 @@ export interface SshConnectionInput {
 
 export interface DirectPairingInput {
   readonly environmentId: EnvironmentId;
-  /** A route T3 Connect found (`isRelayLearnedRoute`). */
+  /** A route MeshRouter Connect found (`isRelayLearnedRoute`). */
   readonly routeId: string;
 }
 
@@ -90,32 +95,38 @@ export class ConnectionOnboarding extends Context.Service<
       input: PairingConnectionInput,
     ) => Effect.Effect<
       EnvironmentId,
-      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
     >;
     readonly registerSsh: (
       input: SshConnectionInput,
     ) => Effect.Effect<
       EnvironmentId,
-      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
     >;
     /**
-     * Pairs this device with an address T3 Connect found, using a code the host mints over the
+     * Pairs this device with an address MeshRouter Connect found, using a code the host mints over the
      * live Connect session and binds to this device's key. The host lists the new session like
-     * any paired device; a T3 Connect sign-out removes it from this device.
+     * any paired device; a MeshRouter Connect sign-out removes it from this device.
      */
     readonly pairDirectly: (
       input: DirectPairingInput,
-    ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    ) => Effect.Effect<
+      void,
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
+    >;
     readonly updateBearer: (
       input: BearerConnectionUpdateInput,
-    ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    ) => Effect.Effect<
+      void,
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
+    >;
     /** Whether `host` answers this device as `environmentId`. Nothing is sent but the question. */
     readonly reaches: (input: {
       readonly host: string;
       readonly environmentId: EnvironmentId;
     }) => Effect.Effect<boolean>;
   }
->()("@t3tools/client-runtime/connection/onboarding/ConnectionOnboarding") {}
+>()("@meshrouter/client-runtime/connection/onboarding/ConnectionOnboarding") {}
 
 const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.resolvePairingTarget")(
   function* (input: PairingConnectionInput) {
@@ -140,7 +151,7 @@ function differentMachineError(label: string) {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`That address reaches ${{ host: label }}, a different machine. Add it as its own environment instead.`,
+      msg`That address reaches ${{ host: label }}, a different computer. Add it as its own computer instead.`,
     ),
   });
 }
@@ -175,11 +186,11 @@ const preparePairingRegistration = Effect.fn(
       wsBaseUrl: target.wsBaseUrl,
     }),
   };
-  // The registry checks again under its lease; this early check keeps a refused code unspent.
-  if (input.expectedEnvironmentId === undefined) {
-    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-    yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
-  }
+  // The registry checks again under its lease; these early checks keep a refused code unspent.
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const incoming = { ...route, profile: Option.some(route.profile) };
+  if (input.expectedEnvironmentId === undefined) yield* registry.assertKnownAddress(incoming);
+  if (input.replaceListed !== descriptor.environmentId) yield* registry.assertNotListed(incoming);
   const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);
   // An outdated server is still saved so it can be updated from this client.
   if (compatibilityError !== null && compatibilityError.serverUpdateRequired !== true) {
@@ -239,7 +250,13 @@ const registerPairingConnection = Effect.fn(
   const registration = yield* preparePairingRegistration(input);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const knownAddressOnly = input.expectedEnvironmentId === undefined;
-  if (!(yield* registry.register(registration, { knownAddressOnly }))) {
+  const { replaceListed } = input;
+  if (
+    !(yield* registry.register(registration, {
+      knownAddressOnly,
+      ...(replaceListed === undefined ? {} : { replaceListed }),
+    }))
+  ) {
     return registration.target.environmentId;
   }
   yield* registry.setCompatibility(registration.target.environmentId, null);
@@ -289,7 +306,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       if (prepared === null) {
         return yield* new ConnectionTransientError({
           reason: "endpoint-unavailable",
-          ...translatableDetail(msg("Connect to this environment before pairing directly.")),
+          ...translatableDetail(msg("Connect to this computer before pairing directly.")),
         });
       }
       const active = savedRoutes.find(
@@ -297,12 +314,12 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       );
       if (!signsInThroughConnect(active)) {
         return yield* directPairingError(
-          msg("Connect to this environment through MeshRouter Connect before pairing directly."),
+          msg("Connect to this computer through MeshRouter Connect before pairing directly."),
         );
       }
       if (!supportsDirectPairing(prepared.descriptor)) {
         return yield* directPairingError(
-          msg("Update MeshRouter on this environment to pair directly."),
+          msg("Update MeshRouter on this computer to pair directly."),
         );
       }
       return yield* executeConnectedEnvironmentHttpRequest({
@@ -318,7 +335,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
             new ConnectionTransientError({
               reason: "remote-unavailable",
               ...translatableDetail(
-                msg`The environment could not issue a pairing code: ${{ cause: cause.message }}`,
+                msg`The computer could not issue a pairing code: ${{ cause: cause.message }}`,
               ),
             }),
         ),
@@ -327,7 +344,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
     const issued = yield* registry.run(input.environmentId, mintCode).pipe(
       Effect.catchTags({
         EnvironmentNotRegisteredError: () =>
-          Effect.fail(directPairingError(msg("This environment is no longer saved."))),
+          Effect.fail(directPairingError(msg("This computer is no longer saved."))),
       }),
     );
     const revokeUnusedCode = registry
@@ -358,7 +375,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       profile: new BearerConnectionProfile({
         ...paired.profile,
         ...(learned.network === undefined ? {} : { network: learned.network }),
-        pairedOver: "t3-connect",
+        pairedOver: OLD_CONNECT,
       }),
     });
     const directPairing = { generation, routeId: input.routeId };
@@ -377,7 +394,7 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
       catch: () =>
         new ConnectionBlockedError({
           reason: "configuration",
-          ...translatableDetail(msg("The environment URL is invalid.")),
+          ...translatableDetail(msg("The computer URL is invalid.")),
         }),
     });
     const descriptor = yield* fetchRemoteEnvironmentDescriptor({
@@ -394,7 +411,7 @@ const isBearerProfile = Schema.is(BearerConnectionProfile);
 const notEditableError = () =>
   new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(msg("Only saved bearer environments can be edited.")),
+    ...translatableDetail(msg("Only saved bearer computers can be edited.")),
   });
 
 const updateBearerConnection = Effect.fn(
@@ -434,6 +451,8 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     entry === undefined ||
     entry === null ||
     entry.target._tag !== "BearerConnectionTarget" ||
+    // The website's own address. Only pairing takes a listed computer over, never an edit.
+    isGateTarget(entry.target) ||
     Option.isNone(entry.profile) ||
     !isBearerProfile(entry.profile.value)
   ) {
@@ -457,7 +476,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
         reason: "configuration",
         ...(cause instanceof Error
           ? detailFromError(cause)
-          : translatableDetail(msg("The environment URL is invalid."))),
+          : translatableDetail(msg("The computer URL is invalid."))),
       }),
   });
   const connectionId = entry.target.connectionId;

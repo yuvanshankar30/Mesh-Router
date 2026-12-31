@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.t3/
+.meshrouter/
 .DS_Store
 .env
 .env.*
@@ -14,3 +16,7 @@ apps/ai/gate/wrangler.jsonc
 
 apps/ai/gate/wrangler.test.jsonc
 !apps/ai/settings.test.example.json
+
+# From .github/apple/build.sh and phone-tests.sh.
+/built/
+/screenshots/

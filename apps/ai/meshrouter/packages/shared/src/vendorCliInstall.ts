@@ -1,5 +1,5 @@
 /**
- * The vendors' own install scripts for the CLIs T3 Code can set up on first run. The server runs
+ * The vendors' own install scripts for the CLIs MeshRouter can set up on first run. The server runs
  * these and the clients show them, so both read this one table. None needs Node or sudo.
  */
 const VENDOR_CLI_INSTALL_COMMANDS = {
@@ -38,6 +38,15 @@ export function vendorCliInstallCommand(
 export function vendorCliBinary(driver: VendorCliInstallDriver): string {
   return VENDOR_CLI_INSTALL_COMMANDS[driver].binary;
 }
+
+/**
+ * Pi's own installer, for the person to run: it asks questions, so the server never runs it, which
+ * is why it is not in the table above.
+ */
+export const piInstallCommand = (platform: "darwin" | "linux" | "windows" | "unknown"): string =>
+  platform === "windows"
+    ? "irm https://pi.dev/install.ps1 | iex"
+    : "curl -fsSL https://pi.dev/install.sh | sh";
 
 /**
  * Where each script puts its CLI, given the env the script runs with. None of them changes the

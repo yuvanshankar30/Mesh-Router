@@ -1,16 +1,16 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { VcsRef } from "@t3tools/client-runtime/state/vcs";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { VcsRef } from "@meshrouter/client-runtime/state/vcs";
 import {
   type AtomCommandResult,
   mapAtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import type {
   VcsListRefsInput,
   VcsListRefsResult,
   VcsSwitchRefInput,
   VcsSwitchRefResult,
-} from "@t3tools/contracts/git";
-import { deriveLocalBranchNameFromRemoteRef } from "@t3tools/shared/git";
+} from "@meshrouter/contracts/git";
+import { deriveLocalBranchNameFromRemoteRef } from "@meshrouter/shared/git";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg } from "gt-react-native";
@@ -69,7 +69,7 @@ export async function checkoutNewTaskBranch<E>(input: {
             new Error(
               m(
                 msg(
-                  "The server did not report whether this project is at the repository root, so this worktree cannot be reused safely. Update the server or choose another branch.",
+                  "The computer did not report whether this project is at the repository root, so this worktree cannot be reused safely. Update MeshRouter on it or choose another branch.",
                 ),
               ),
             ),

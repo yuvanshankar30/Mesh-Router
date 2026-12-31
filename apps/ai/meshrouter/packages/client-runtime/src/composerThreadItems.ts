@@ -1,9 +1,14 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
-import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
-import { fileBasename } from "@t3tools/shared/path";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { isListedThreadLineage } from "@meshrouter/contracts/orchestrationV2";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@meshrouter/shared/paletteSearch";
+import { fileBasename } from "@meshrouter/shared/path";
 
+import { shownThreadTitle } from "./operations/threadTitle.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
 import { mSource, msg } from "gt-i18n";
@@ -98,7 +103,7 @@ export function matchComposerThreadItems(
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   return rankSearchItems(candidates, (shell, options) =>
-    scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
+    scoreThreadSearch(query, input.threadOpens.subject(shell, null, null, resolve), input.now, {
       ...options,
       picks: false,
     }),
@@ -113,12 +118,12 @@ export function matchComposerThreadItems(
         id: `thread:${shell.environmentId}:${shell.id}`,
         type: "thread",
         thread: { environmentId: shell.environmentId, threadId: shell.id },
-        label: shell.title,
+        label: shownThreadTitle(shell.title, resolve),
         description: isOwnSideChat(shell)
           ? resolve(msg("Side chat"))
           : machine === undefined
-            ? resolve(msg({ context: "noun, search result type" })`Thread`)
-            : resolve(msg`Thread on ${{ machine }}`),
+            ? resolve(msg({ context: "noun, search result type" })`Chat`)
+            : resolve(msg`Chat on ${{ machine }}`),
       };
     });
 }
@@ -173,6 +178,6 @@ export function matchComposerEnvironmentItems(
       environmentId: environment.environmentId,
       machine: environment.machine,
       label: environment.label,
-      description: resolve(msg({ context: "noun, search result type" })`Machine`),
+      description: resolve(msg({ context: "noun, search result type" })`Computer`),
     }));
 }

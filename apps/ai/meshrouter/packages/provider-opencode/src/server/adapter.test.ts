@@ -1,3 +1,4 @@
+import { OLD_COMPACTED_KEY } from "@meshrouter/contracts/legacyNames";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Exercise HTTP authentication with the real SDK.
 import * as NodeHttp from "node:http";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -14,24 +15,24 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@meshrouter/contracts/model";
 import type {
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
   type McpProviderSessionTools,
-} from "@t3tools/provider-core/server/mcpSession";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { toolOutputImages } from "@t3tools/shared/toolOutput";
+} from "@meshrouter/provider-core/server/mcpSession";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import * as AdapterHarness from "@meshrouter/provider-testing/adapterHarness";
+import { toolOutputImages } from "@meshrouter/shared/toolOutput";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -159,7 +160,7 @@ const setUserTools = Effect.fn("setUserTools")(function* (
     threadId,
     providerSessionId: `mcp-${threadId}`,
     providerInstanceId: ProviderInstanceId.make("opencode-test"),
-    endpoint: "http://t3.invalid/mcp",
+    endpoint: "http://meshrouter.invalid/mcp",
     authorizationHeader: "Bearer test",
     browserToolsAvailable: false,
     tools: { ...EMPTY_MCP_PROVIDER_SESSION_TOOLS, ...tools },
@@ -342,9 +343,12 @@ const ev = {
 const limitCatalog = (
   limit: { context: number; output: number } | null = { context: 200_000, output: 8_000 },
 ) => ({
-  list: async () =>
+  get: async () => ok({}),
+  providers: async () =>
     ok({
-      all: [{ id: MODEL.providerID, models: { [MODEL.modelID]: { limit: limit ?? undefined } } }],
+      providers: [
+        { id: MODEL.providerID, models: { [MODEL.modelID]: { limit: limit ?? undefined } } },
+      ],
     }),
 });
 
@@ -538,8 +542,7 @@ const openBgCompaction = Effect.fn("openBgCompaction")(function* (
     sid: sourceId,
     bgCompaction: true,
     sdk: {
-      config: { get: async () => ok({}) },
-      provider: limitCatalog(
+      config: limitCatalog(
         fx.limit === undefined ? { context: 200_000, output: 32_000 } : fx.limit,
       ),
     },
@@ -752,14 +755,14 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           { id: "agent", value: "plan" },
         ],
         sdk: {
-          provider: {
-            list: async () => {
+          config: {
+            providers: async () => {
               invCalls++;
               if (kind === "failure") throw new Error("inventory unavailable");
               const variants =
                 kind === "supported" ? { medium: {} } : kind === "unsupported" ? { high: {} } : {};
               return ok({
-                all: [
+                providers: [
                   {
                     id: "opencode",
                     models:
@@ -1318,14 +1321,14 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           yield* Fiber.join(opened);
           return added;
         });
-        assert.deepEqual(yield* register("mcp-owned", true), ["t3-code", "hangs", "reports"]);
+        assert.deepEqual(yield* register("mcp-owned", true), ["meshrouter", "hangs", "reports"]);
         assert.deepEqual(yield* register("mcp-ext", false), []);
 
         const enabled = yield* Ref.make(true);
         const u = yield* openHarness({
           suffix: "usage-running",
           bgCompaction: Ref.get(enabled),
-          sdk: { provider: limitCatalog() },
+          sdk: { config: limitCatalog() },
         });
         const uTurn = yield* u.thread.startTurn("hello");
         yield* u.push(
@@ -1376,7 +1379,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       Effect.gen(function* () {
         const { harness, thread, push, promptIds } = yield* openHarness({
           suffix: `usage-${ending}`,
-          sdk: { provider: limitCatalog() },
+          sdk: { config: limitCatalog() },
         });
         const turn = yield* thread.startTurn("hello");
         const pid = promptIds[0]!;
@@ -2457,6 +2460,54 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       }),
   );
 
+  it.effect("waits again for the same command list when an MCP server holds it up", () =>
+    Effect.gen(function* () {
+      const answer = gate<{ data: ReadonlyArray<{ name: string }> }>();
+      const asked = gate<void>();
+      const reads: Array<AbortSignal> = [];
+      const prompts: Array<{ messageID: string }> = [];
+      const calls = yield* Queue.unbounded<{ messageID: string; command: string }>();
+      const h = yield* openHarness({
+        suffix: "cmd-slow-list",
+        sdk: {
+          command: {
+            list: (_: unknown, options: { signal: AbortSignal }) => (
+              reads.push(options.signal),
+              asked.resolve(),
+              answer.promise
+            ),
+          },
+        },
+        session: {
+          promptAsync: async (input: { messageID: string }) => (prompts.push(input), ok(true)),
+          command: async (input: { messageID: string; command: string }) => (
+            Queue.offerUnsafe(calls, input),
+            ok(true)
+          ),
+        },
+      });
+      const first = yield* h.thread.startTurn("/review one").pipe(Effect.forkScoped);
+      yield* wait(asked);
+      yield* TestClock.adjust("10 seconds");
+      const turn = yield* Fiber.join(first);
+      assert.equal(prompts.length, 1);
+      const at = DateTime.toEpochMillis(yield* DateTime.now);
+      yield* h.push(ev.user(prompts[0]!.messageID, "root", at), ev.status("busy"), ev.idle());
+      yield* turn.awaitTerminal();
+
+      const second = yield* h.thread.startTurn("/review two").pipe(Effect.forkScoped);
+      yield* TestClock.adjust("5 seconds");
+      assert.equal(reads.length, 1);
+      assert.isFalse(reads[0]!.aborted);
+      answer.resolve(ok([{ name: "review" }]));
+      const call = yield* Queue.take(calls);
+      assert.equal(call.command, "review");
+      yield* h.push(ev.user(call.messageID, "root", DateTime.toEpochMillis(yield* DateTime.now)));
+      yield* Fiber.join(second);
+      assert.equal(prompts.length, 1);
+    }),
+  );
+
   it.effect("prepares, discards, and validates background compaction forks while turns run", () =>
     Effect.gen(function* () {
       const h = yield* openBgCompaction("prepare", {
@@ -2734,7 +2785,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
                 type: "text",
                 text: "since",
                 synthetic: true,
-                metadata: { t3CompactedFrom: { id: head, count: msgs.length, snapshot } },
+                metadata: { [OLD_COMPACTED_KEY]: { id: head, count: msgs.length, snapshot } },
               },
             ],
           },
@@ -3457,13 +3508,13 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       idleDuringAdmission: true,
     });
 
-    const [t1, syn, t3] = [
+    const [t1, syn, third] = [
       pTurn("turn:1", 1, "msg-user-1"),
       pTurn("turn:2", 2, null),
       pTurn("turn:3", 3, "msg-user-3"),
     ];
-    assert.equal(openCodeBoundaryAfterProviderTurn([t3, t1, syn], t1.id), "msg-user-3");
-    assert.isUndefined(openCodeBoundaryAfterProviderTurn([t1, syn, t3], t3.id));
+    assert.equal(openCodeBoundaryAfterProviderTurn([third, t1, syn], t1.id), "msg-user-3");
+    assert.isUndefined(openCodeBoundaryAfterProviderTurn([t1, syn, third], third.id));
   });
 });
 

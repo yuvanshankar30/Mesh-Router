@@ -1,14 +1,14 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import { msg } from "gt-react-native";
 
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@meshrouter/contracts/settings";
 import {
   type CloudSpeechModelId,
   type CloudSpeechProvider,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-} from "@t3tools/contracts/speech";
+} from "@meshrouter/contracts/speech";
 import {
   getEnvironmentSpeechModels,
   getCloudSpeechKeys,
@@ -19,11 +19,11 @@ import {
   prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { voiceM4aMode, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import type { PreparedConnection } from "@meshrouter/client-runtime/connection";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@meshrouter/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -41,10 +41,11 @@ import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { hasMeshRouterDictation, meshrouterDictation } from "../../native/meshrouterDictation";
-import { lastDictationAtom } from "./dictationState";
+import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
+import { lastDictationAtom, micWriterAtom } from "./dictationState";
 import { createDictationTranscriber } from "./dictationTranscriber";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
-import { gateTranscriber } from "./gateTranscriber";
+import { askGateVoice, gateTranscriber } from "./gateTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
@@ -101,14 +102,14 @@ export function pendingCloudVoiceChoice(
 
 const native = requireOptionalNativeModule<{
   decodeRecording?: (uri: string) => Promise<Uint8Array>;
-}>("T3VoiceTranscription");
+}>("MeshVoiceTranscription");
 export const hasEnvironmentVoiceCapture = typeof native?.decodeRecording === "function";
 
 export function decodeRecording(uri: string) {
   if (!native?.decodeRecording)
     throw new VoiceTranscriptionError({
       code: "unavailable",
-      ...translatableMessage(msg("Update MeshRouter to transcribe on an environment.")),
+      ...translatableMessage(msg("Update MeshRouter to transcribe on a computer.")),
     });
   return native.decodeRecording(uri);
 }
@@ -202,7 +203,7 @@ function environmentTranscriber(
           code: "unavailable",
           ...translatableMessage(
             msg(
-              "Install a transcription model for this environment in Settings → Voice, then try again.",
+              "Install a transcription model for this computer in Settings → Voice, then try again.",
             ),
           ),
         });
@@ -281,12 +282,15 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
-// One object, so the session never sees its route change: a saved key is looked for per recording.
+// One object, so the session never sees its route change: who writes is decided per recording.
 const GATE_ROUTE = {
   transcriber: hasMeshRouterDictation
     ? createDictationTranscriber({
         dictation: meshrouterDictation,
-        withoutKey: gateTranscriber,
+        website: gateTranscriber,
+        askWebsite: askGateVoice,
+        getApple: () => getLocalVoiceTranscriber().catch(() => null),
+        onWriter: (writer) => appAtomRegistry.set(micWriterAtom, writer),
         onOutcome: (outcome) => appAtomRegistry.set(lastDictationAtom, outcome),
         newJobId: uuidv4,
       })
@@ -295,7 +299,7 @@ const GATE_ROUTE = {
 
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
-  // In MeshRouter audio goes to Groq with the owner's key, else to the gate: no grant, no computer.
+  // MeshRouter's mic needs no grant and no computer: see createDictationTranscriber for its order.
   if (isGateApp) return GATE_ROUTE;
   const grant = get(voiceGrantAtom);
   if (!grant) return null;

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { askedAgo, workflowStartedAgo } from "@t3tools/client-runtime/relative-time";
+import { askedAgo, workflowStartedAgo } from "@meshrouter/client-runtime/relative-time";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
@@ -12,9 +12,9 @@ import {
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
   withWorkflowRun,
-} from "@t3tools/client-runtime/workflows";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { WorkflowQuestion } from "@t3tools/contracts/workflow";
+} from "@meshrouter/client-runtime/workflows";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@meshrouter/contracts/workflow";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -99,7 +99,7 @@ function QuestionCard(props: {
     <Card tone="input">
       {props.inline === true ? null : (
         <View className="flex-row items-center gap-2">
-          <Text className="font-t3-medium text-xs text-warning-foreground">
+          <Text className="font-mesh-medium text-xs text-warning-foreground">
             {gt({ context: "workflow run status: it waits on a person" })`Needs you`}
           </Text>
           <Text className="text-xs text-foreground-muted">
@@ -107,7 +107,7 @@ function QuestionCard(props: {
           </Text>
         </View>
       )}
-      <Text className="font-t3-medium text-base text-foreground">{view.title}</Text>
+      <Text className="font-mesh-medium text-base text-foreground">{view.title}</Text>
       {view.body === null ? null : (
         <Text className="text-sm text-foreground-secondary">{plain(view.body)}</Text>
       )}
@@ -275,7 +275,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
   const pause = (
     <Card tone="failed">
-      <Text className="font-t3-medium text-sm text-danger-foreground">
+      <Text className="font-mesh-medium text-sm text-danger-foreground">
         {gt({ context: "workflow run status" })`Paused`}
       </Text>
       <Text className="text-sm text-foreground">{run.detail ?? gt`A step failed.`}</Text>
@@ -310,13 +310,15 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       contentInsetAdjustmentBehavior="automatic"
       // With the reason's keyboard up, a tap on a choice answers; it does not only put it away.
       keyboardShouldPersistTaps="handled"
-      contentContainerClassName="gap-3 px-4 pt-3"
+      contentContainerClassName="gap-3 px-[16px] pt-3"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
       <View className="gap-1 px-1">
         <View className="flex-row items-start gap-3">
-          <Text className="min-w-0 flex-1 font-t3-bold text-lg text-foreground">{run.title}</Text>
-          <Text className={cn("font-t3-medium text-sm", WORKFLOW_TONE_CLASS[state.tone])}>
+          <Text className="min-w-0 flex-1 font-mesh-semibold text-lg text-foreground">
+            {run.title}
+          </Text>
+          <Text className={cn("font-mesh-medium text-sm", WORKFLOW_TONE_CLASS[state.tone])}>
             {state.word}
           </Text>
         </View>
@@ -372,7 +374,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             openedAtMs={openedAtMs}
           />
           {ended && run.status === "completed" && resultSaysMore ? (
-            <View className="gap-2 border-t border-border pt-3">
+            <View className="gap-2 pt-3">
               <Facts
                 facts={resultLines.flatMap((line) =>
                   line.label === null ? [] : [{ label: line.label, value: line.value }],
@@ -443,7 +445,7 @@ export function WorkflowRunRouteScreen({ route }: StaticScreenProps<WorkflowRunP
         <EmptyState
           variant="plain"
           title={gt`This run is not in the list`}
-          detail={unlisted.error ?? gt`It may be older than the runs this server still lists.`}
+          detail={unlisted.error ?? gt`It may be older than the runs this computer still lists.`}
         />
       ) : (
         <RunBody key={node.run.runId} environmentId={environmentId} node={node} />

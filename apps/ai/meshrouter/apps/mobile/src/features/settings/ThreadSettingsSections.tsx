@@ -1,11 +1,13 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { backgroundCompactionDescription } from "@meshrouter/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
+import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -14,7 +16,7 @@ import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { supportsSharedSettingsSync } from "@meshrouter/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -37,8 +39,7 @@ export function SettingsLabsRouteScreen() {
   const insets = useSafeAreaInsets();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const boringSidebarEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled !== false;
+  const isPhoneList = usePhoneChatList();
 
   // Preference load errors resolve to empty preferences, so this only waits out the first read.
   if (!AsyncResult.isSuccess(preferences))
@@ -50,7 +51,7 @@ export function SettingsLabsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {preferences.value.labsWarningAccepted ? null : (
@@ -67,8 +68,8 @@ export function SettingsLabsRouteScreen() {
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
               icon="folder"
-              label={gt`Boring sidebar (group by project)`}
-              value={boringSidebarEnabled}
+              label={gt`Group by project`}
+              value={resolveGroupByProject(preferences.value.boringSidebarEnabled, isPhoneList)}
               onValueChange={(value) => {
                 void savePreferences({ boringSidebarEnabled: value });
               }}
@@ -81,18 +82,18 @@ export function SettingsLabsRouteScreen() {
             />
           </SettingsSection>
           <Text className="px-2 text-sm text-foreground-muted">
-            {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+            {gt`Group sidebar chats into project folders. Pinned chats stay on top, and Snoozed and Settled stay below the folders.`}
           </Text>
         </View>
         <MachineBetaSection
-          title={gt`Thread groups`}
+          title={gt`Chat groups`}
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
           description={
             Platform.OS === "ios"
-              ? gt`Long-press a thread. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
-              : gt`Long-press a thread. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
+              ? gt`Long-press a chat. Choose More → Add to group, or More → Group if already grouped. Forks and agent-started chats join automatically. Subagents stay separate.`
+              : gt`Long-press a chat. Under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started chats join automatically. Subagents stay separate.`
           }
         />
         <MachineBetaSection
@@ -100,20 +101,26 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`}
+          description={gt`On Windows and Linux, prepares a new chat’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`}
         />
         <MachineBetaSection
           title={gt`Delete old tool calls`}
           icon="trash"
           capability="deleteOldToolCalls"
           setting="deleteOldToolCalls"
-          description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
+          description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another chat for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
         />
         <MachineBetaSection
           title={gt`Background compaction`}
           icon="arrow.down.right.and.arrow.up.left"
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
+        />
+        <MachineBetaSection
+          title={gt`Workflows`}
+          icon="point.3.connected.trianglepath.dotted"
+          setting="workflowsEnabled"
+          description={gt`Runs the workflow files on that computer. Runs pause while this is off.`}
         />
       </ScrollView>
     </SettingsScreen>
@@ -190,7 +197,7 @@ export function AutoSettleSettingsRows(props: {
           <SettingsSwitchRow
             icon="clock"
             label={gt`Resume after usage limits`}
-            subtitle={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
+            subtitle={gt`Automatically resume chats when their usage limits reset. You can cancel auto-resume in each chat.`}
             value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
@@ -198,7 +205,7 @@ export function AutoSettleSettingsRows(props: {
           <SettingsSwitchRow
             icon="clock"
             label={gt`Snooze until limits reset`}
-            subtitle={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
+            subtitle={gt`Snooze chats until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
@@ -208,14 +215,14 @@ export function AutoSettleSettingsRows(props: {
       <SettingsSection title={gt`Auto-settle`}>
         <SettingsSwitchRow
           icon="arrow.triangle.branch"
-          label={gt`Auto-settle merged threads`}
+          label={gt`Auto-settle merged chats`}
           value={referenceSettings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
         <SettingsSwitchRow
           icon="clock"
-          label={gt`Auto-settle inactive threads`}
+          label={gt`Auto-settle inactive chats`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -237,7 +244,7 @@ export function AutoSettleSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!props.pending && mismatches.length > 0 ? (
-        <SettingsSection title={gt`Across environments`}>
+        <SettingsSection title={gt`Across computers`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
               <T>Auto-settle defaults differ</T>
@@ -279,7 +286,7 @@ export function WorkingSectionSettings() {
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
-          Fold working and monitoring threads into a Working section below the others. While this is
+          Fold working and monitoring chats into a Working section below the others. While this is
           off, they stay at the top of the list.
         </T>
       </Text>
@@ -295,11 +302,11 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt`New threads`}>
+    <SettingsSection title={gt`New chats`}>
       <SettingsSwitchRow
         icon="square.and.pencil"
         label={gt`Use last project`}
-        subtitle={gt`Start new threads in the last project you used on this device.`}
+        subtitle={gt`Start new chats in the last project you used on this device.`}
         value={useLastProject}
         onValueChange={(value) => {
           void savePreferences({ useLastProjectForNewThreads: value });
@@ -313,7 +320,8 @@ type MachineBetaSetting =
   | "fastWorktreeCheckout"
   | "deleteOldToolCalls"
   | "threadGroupsEnabled"
-  | "backgroundCompactionEnabled";
+  | "backgroundCompactionEnabled"
+  | "workflowsEnabled";
 
 /** One switch per connected machine that offers the beta, since each machine's own setting decides. */
 function MachineBetaSection({

@@ -1,4 +1,4 @@
-import { gateMountPath } from "@t3tools/shared/remote";
+import { gateMountPath } from "@meshrouter/shared/remote";
 
 import { ASSET_ROUTE_PREFIX } from "../assets/AssetAccess.ts";
 import { resolveLocalOrigin } from "../startupAccess.ts";

@@ -1,25 +1,25 @@
 /**
- * Translatable copies of the English labels in `@t3tools/contracts` helpers. Same ids, same
+ * Translatable copies of the English labels in `@meshrouter/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
-import type { BrowserImportFailureReason } from "@t3tools/contracts/browserImport";
+import type { BrowserImportFailureReason } from "@meshrouter/contracts/browserImport";
 import {
   managedCapabilityDenial as contractsManagedCapabilityDenial,
   managedUpdatesDenial as contractsManagedUpdatesDenial,
   type ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProjectCloneSnapshot, ProjectCloneStage } from "@t3tools/contracts/projectClone";
-import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProjectCloneSnapshot, ProjectCloneStage } from "@meshrouter/contracts/projectClone";
+import { isRuntimeModeAbove, type RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@meshrouter/contracts/server";
 import {
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
-} from "@t3tools/contracts/worktreeSetup";
-import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/worktreeSetup";
+import type { IdleCompactionMode } from "@meshrouter/contracts/settings";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -106,13 +106,13 @@ export function managedRuntimeModeCeilingMessage(
 ): string {
   switch (ceiling) {
     case "approval-required":
-      return resolve(msg`${{ organization }} limits threads to Supervised.`);
+      return resolve(msg`${{ organization }} limits chats to Supervised.`);
     case "auto-accept-edits":
-      return resolve(msg`${{ organization }} limits threads to Auto-accept edits.`);
+      return resolve(msg`${{ organization }} limits chats to Auto-accept edits.`);
     case "auto":
-      return resolve(msg`${{ organization }} limits threads to Auto.`);
+      return resolve(msg`${{ organization }} limits chats to Auto.`);
     case "full-access":
-      return resolve(msg`${{ organization }} limits threads to Full access.`);
+      return resolve(msg`${{ organization }} limits chats to Full access.`);
   }
 }
 
@@ -175,7 +175,7 @@ function managedCapabilityDeniedMessage(
       return resolve(msg`${{ organization }}'s policy does not allow importing browser cookies.`);
     case "previewTunnel":
       return resolve(
-        msg`${{ organization }}'s policy does not allow opening this machine's local servers on other devices.`,
+        msg`${{ organization }}'s policy does not allow opening this computer's local servers on other devices.`,
       );
     case "worktreeLayoutCommands":
       return resolve(
@@ -214,7 +214,7 @@ export function idleCompactionModeLabel(
 }
 
 const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string> = {
-  notInstalled: msg("Not installed on this machine."),
+  notInstalled: msg("Not installed on this computer."),
   needsKeychainApproval: msg("Needs Keychain access to read its cookies."),
   keychainItemMissing: msg(
     "No encryption key in your Keychain. Sign in to that browser once, then retry.",
@@ -262,8 +262,8 @@ const INSTALL_HINTS = [
   ),
   msg`Install the Origin CLI with ${{ install: "`curl -fsSL https://downloads.cursor.com/origin/install.sh | sh`" }}, then run ${{ login: "`origin auth login`" }}.`,
   msg`Install ${{ fj: "`fj`" }} 0.6 or later from ${{ fjUrl: "https://codeberg.org/forgejo-contrib/forgejo-cli" }} and run ${{ fjLogin: "`fj --host <server-url> auth add-token`" }}, or install ${{ gt: "`gt`" }} 2.0 or later from ${{ gtUrl: "https://gitea.com/gitea/cli" }} and run ${{ gtLogin: "`gt auth login --host <server-url>`" }} for each Forgejo or Gitea server.`,
-  msg`Install the GitCafe CLI with ${{ install: "`bun install -g @gitcafe/cli`" }}, then run ${{ login: "`cafe auth login --host https://git.cafe/api`" }}, save a token in the MeshRouter phone app under Settings, or set ${{ variable: "CAFE_TOKEN" }} on the server.`,
-  msg`Install the TanStack Source CLI with ${{ install: "`curl -fsSL https://source.tanstack.com/install | sh`" }}, then run ${{ login: "`src auth login --web --hostname source.tanstack.com`" }}, save a token in the MeshRouter phone app under Settings, or set ${{ variable: "SRC_TOKEN" }} on the server.`,
+  msg`Install the GitCafe CLI with ${{ install: "`bun install -g @gitcafe/cli`" }}, then run ${{ login: "`cafe auth login --host https://git.cafe/api`" }}, save a token in the MeshRouter phone app under Settings, or set ${{ variable: "CAFE_TOKEN" }} on the computer.`,
+  msg`Install the TanStack Source CLI with ${{ install: "`curl -fsSL https://source.tanstack.com/install | sh`" }}, then run ${{ login: "`src auth login --web --hostname source.tanstack.com`" }}, save a token in the MeshRouter phone app under Settings, or set ${{ variable: "SRC_TOKEN" }} on the computer.`,
 ];
 
 /** @public A source-control `installHint`, translated when it is one of the server's fixed hints. */

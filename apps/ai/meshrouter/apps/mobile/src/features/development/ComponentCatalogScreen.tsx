@@ -20,6 +20,9 @@ import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { SearchField } from "../../components/ui/SearchField";
+import { DiffCounts } from "../../components/ui/DiffCounts";
+import { RequestCard } from "../../components/ui/RequestCard";
+import { WorkingRing } from "../../components/ui/WorkingRing";
 import { Notice } from "../../components/ui/Notice";
 import { NumberField } from "../../components/ui/NumberField";
 import { AppBar } from "../../components/ui/AppBar";
@@ -103,7 +106,7 @@ export function ComponentCatalogScreen() {
         {page === "controls" ? (
           <>
             <View className="gap-3">
-              <AppText className="text-lg font-t3-semibold">Lists and selection</AppText>
+              <AppText className="text-lg font-mesh-semibold">Lists and selection</AppText>
               <ListSection separated footer="Input rows of a form">
                 <ListInputRow label="Name" value={text} onChangeText={setText} />
                 <ListInputRow label="Token" value={text} onChangeText={setText} secret stored />
@@ -154,7 +157,7 @@ export function ComponentCatalogScreen() {
             </View>
             <View className="gap-3">
               <NativeAppBarExample />
-              <AppText className="text-lg font-t3-semibold">Buttons</AppText>
+              <AppText className="text-lg font-mesh-semibold">Buttons</AppText>
               <View className="flex-row flex-wrap gap-2">
                 <Button label="Primary" tone="primary" onPress={announceAction} />
                 <Button label="Secondary" onPress={announceAction} />
@@ -175,7 +178,7 @@ export function ComponentCatalogScreen() {
         ) : null}
         {page === "forms" ? (
           <View className="gap-3">
-            <AppText className="text-lg font-t3-semibold">Forms</AppText>
+            <AppText className="text-lg font-mesh-semibold">Forms</AppText>
             <AppTextInput
               accessibilityLabel="Example name"
               placeholder="Name"
@@ -219,9 +222,31 @@ export function ComponentCatalogScreen() {
         ) : null}
         {page === "feedback" ? (
           <View className="gap-3">
-            <AppText className="text-lg font-t3-semibold">Feedback and presentation</AppText>
+            <AppText className="text-lg font-mesh-semibold">Feedback and presentation</AppText>
             <Notice message="This action could not finish. Try again." tone="danger" />
             <Button label="Show notice" onPress={announceAction} />
+            <RequestCard
+              icon="exclamationmark.shield"
+              title="Needs approval"
+              tone="warning"
+              actions={
+                <View className="flex-row gap-3">
+                  <View className="flex-1">
+                    <Button label="Deny" onPress={announceAction} fullWidth />
+                  </View>
+                  <View className="flex-1">
+                    <Button label="Allow" tone="primary" onPress={announceAction} fullWidth />
+                  </View>
+                </View>
+              }
+            >
+              <AppText className="font-mono text-sm">pnpm install</AppText>
+            </RequestCard>
+            <View className="flex-row items-center gap-4">
+              <WorkingRing />
+              <DiffCounts additions={1204} deletions={31} />
+              <DiffCounts additions={31} deletions={4} size="small" />
+            </View>
             <View className="flex-row flex-wrap gap-2">
               <Button label="Sheet" onPress={() => setSheet(true)} />
               <Button label="Dialog" onPress={confirm} />

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -53,9 +53,9 @@ it.each(["blur", "Enter"] as const)(
   async (finish) => {
     persisted.title = "New thread";
     await using screen = await render(header(persisted.title));
-    await screen.getByRole("button", { name: "Thread actions for New thread" }).dblClick();
-    const input = screen.getByRole("textbox", { name: "Thread title" });
-    await expect.element(input).toHaveValue("New thread");
+    await screen.getByRole("button", { name: "Chat actions for New chat" }).dblClick();
+    const input = screen.getByRole("textbox", { name: "Chat title" });
+    await expect.element(input).toHaveValue("New chat");
 
     persisted.title = "Fix login redirect";
     await screen.rerender(header(persisted.title));
@@ -68,7 +68,7 @@ it.each(["blur", "Enter"] as const)(
     await expect
       .element(
         finish === "Enter"
-          ? screen.getByRole("button", { name: "Thread actions for Fix login redirect" })
+          ? screen.getByRole("button", { name: "Chat actions for Fix login redirect" })
           : outside,
       )
       .toHaveFocus();
@@ -76,16 +76,16 @@ it.each(["blur", "Enter"] as const)(
     expect(persisted.title).toBe("Fix login redirect");
 
     await screen.rerender(header(persisted.title));
-    await screen.getByRole("button", { name: "Thread actions for Fix login redirect" }).dblClick();
-    await screen.getByRole("textbox", { name: "Thread title" }).fill("My edited title");
+    await screen.getByRole("button", { name: "Chat actions for Fix login redirect" }).dblClick();
+    await screen.getByRole("textbox", { name: "Chat title" }).fill("My edited title");
     persisted.title = "Another concurrent title";
     await screen.rerender(header(persisted.title));
     await userEvent.keyboard("{Enter}");
     await expect
-      .element(screen.getByRole("textbox", { name: "Thread title" }))
+      .element(screen.getByRole("textbox", { name: "Chat title" }))
       .not.toBeInTheDocument();
     await expect
-      .element(screen.getByRole("button", { name: "Thread actions for Another concurrent title" }))
+      .element(screen.getByRole("button", { name: "Chat actions for Another concurrent title" }))
       .toHaveFocus();
     expect(persisted.title).toBe("My edited title");
   },
@@ -115,7 +115,7 @@ it("does not open the current thread's menu when the parent is right-clicked", a
   expect(openMenu).toHaveBeenLastCalledWith("parent");
 
   await screen
-    .getByRole("button", { name: "Thread actions for Child thread" })
+    .getByRole("button", { name: "Chat actions for Child thread" })
     .click({ button: "right" });
   expect(openMenu).toHaveBeenLastCalledWith("thread");
 });

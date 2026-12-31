@@ -1,15 +1,16 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@meshrouter/contracts/chatAttachment";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts/environment";
-import { findVoiceDecoder } from "@t3tools/shared/m4a";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+} from "@meshrouter/contracts/environment";
+import { findVoiceDecoder } from "@meshrouter/shared/m4a";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { MAX_SOCKET_ACK_WINDOW } from "@meshrouter/shared/socketFrameParts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -58,14 +59,14 @@ export class ServerEnvironment extends Context.Service<
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
     readonly getDescriptor: Effect.Effect<ExecutionEnvironmentDescriptor>;
   }
->()("t3/environment/ServerEnvironment") {}
+>()("meshrouter/environment/ServerEnvironment") {}
 
 export class ServerEnvironmentIdentity extends Context.Service<
   ServerEnvironmentIdentity,
   {
     readonly getEnvironmentId: Effect.Effect<EnvironmentId>;
   }
->()("t3/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
+>()("meshrouter/environment/ServerEnvironment/ServerEnvironmentIdentity") {}
 
 function platformOs(platform: NodeJS.Platform): ExecutionEnvironmentDescriptor["platform"]["os"] {
   switch (platform) {
@@ -92,6 +93,9 @@ function platformArch(
       return "other";
   }
 }
+
+const FIRST_READ_WAIT = Duration.seconds(1);
+const REPEAT_READ_WAIT = Duration.millis(50);
 
 const makeIdentity = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -239,6 +243,7 @@ export const make = Effect.gen(function* () {
       pullRequestChecks: true,
       issues: true,
       linkedThreadRefreshes: true,
+      plugins: true,
       issueLinkedThreads: true,
       gitLabIssueSummaries: true,
       reviewFileGroups: true,
@@ -258,6 +263,7 @@ export const make = Effect.gen(function* () {
       textGeneratorUpdates: true,
       agentMcpServerUpdates: true,
       projectMcpServerEdits: true,
+      apiAccountsOnPi: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
@@ -351,9 +357,9 @@ export const make = Effect.gen(function* () {
     },
   };
 
-  // Publishing opt-in, relay links and uptime change at runtime (also from the `t3 connect` CLI),
-  // so they are read per request. The descriptor is the clients' liveness probe: when file I/O
-  // stalls, answer with the last values read and keep one shared read in flight instead of hanging.
+  // Publishing opt-in, relay links and uptime change at runtime (also from the `meshrouter connect` CLI),
+  // so they are read per request. Connecting phones and liveness probes wait for this answer: when
+  // file I/O stalls, answer with the last values read and keep one shared read in flight.
   const scope = yield* Effect.scope;
   const readRuntimeFields = Effect.all({
     agentActivityPublishing: readAgentActivityPublishingActive(secrets),
@@ -361,6 +367,7 @@ export const make = Effect.gen(function* () {
   });
   type RuntimeFields = Effect.Success<typeof readRuntimeFields>;
   let lastRuntimeFields: RuntimeFields = { agentActivityPublishing: false, alwaysOn: undefined };
+  let runtimeFieldsWait = FIRST_READ_WAIT;
   let pendingRead: Deferred.Deferred<RuntimeFields> | undefined;
   const startRead = Effect.suspend(() => {
     if (pendingRead !== undefined) return Effect.succeed(pendingRead);
@@ -370,6 +377,7 @@ export const make = Effect.gen(function* () {
       Effect.tap((fields) =>
         Effect.sync(() => {
           lastRuntimeFields = fields;
+          runtimeFieldsWait = REPEAT_READ_WAIT;
         }),
       ),
       Effect.ensuring(
@@ -383,7 +391,7 @@ export const make = Effect.gen(function* () {
     );
   }).pipe(Effect.uninterruptible);
   const runtimeFields = startRead.pipe(
-    Effect.flatMap((read) => Deferred.await(read).pipe(Effect.timeoutOption("1 second"))),
+    Effect.flatMap((read) => Deferred.await(read).pipe(Effect.timeoutOption(runtimeFieldsWait))),
     Effect.map(Option.getOrElse(() => lastRuntimeFields)),
   );
 

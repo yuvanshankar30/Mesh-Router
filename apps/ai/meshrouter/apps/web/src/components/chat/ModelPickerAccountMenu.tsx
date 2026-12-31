@@ -1,14 +1,12 @@
-import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
-import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
-import { tightestUsageWindow } from "@t3tools/client-runtime/model-picker-accounts";
-import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
-import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import { apiHarnessLabel } from "@meshrouter/client-runtime/api-accounts";
+import { providerInstanceInitials } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { tightestUsageWindow } from "@meshrouter/client-runtime/model-picker-accounts";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { PlusIcon, Settings2Icon } from "lucide-react";
-import { useNowMinute } from "../../hooks/useNowMinute";
-import { useClientSettings } from "../../hooks/useSettings";
-import type { ProviderInstanceEntry } from "../../providerInstances";
+import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { accountLimitSections, limitWindows } from "../usage/accountLimits";
+import { mainLimitWindows, useLimitClock, useLimitWords } from "../usage/AccountLimitViews";
 import { Button } from "../ui/button";
 import {
   MenuItem,
@@ -33,8 +31,32 @@ export interface ModelPickerAccounts {
   accountReason: (entry: ProviderInstanceEntry) => string | null;
   onSelect: (entry: ProviderInstanceEntry) => void;
   onAdd?: (() => void) | undefined;
-  /** Opens the manage dialog of an API account, or the sign-in of an agent account. */
+  /** Opens the account's name, color, sign-in and removal. */
   onManage?: ((entry: ProviderInstanceEntry) => void) | undefined;
+}
+
+/** The account's windows, read the way every other place of limits reads them. */
+function accountWindows(entry: ProviderInstanceEntry, now: number) {
+  const { snapshot } = entry;
+  if (!snapshot.usageLimits) return [];
+  const sections = accountLimitSections(
+    [
+      {
+        key: entry.instanceId,
+        driver: entry.driverKind,
+        displayName: entry.displayName,
+        email: snapshot.auth.email,
+        plan: snapshot.auth.label,
+        accentColor: entry.accentColor,
+        environments: [],
+        sourceLabel: null,
+        redeem: null,
+        limits: snapshot.usageLimits,
+      },
+    ],
+    now,
+  );
+  return sections[0]?.accounts[0]?.windows ?? [];
 }
 
 export function ModelPickerAccountMenu(
@@ -47,30 +69,32 @@ export function ModelPickerAccountMenu(
 ) {
   const gt = useGT();
   const m = useMessages();
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const now = Date.parse(`${useNowMinute()}:00Z`);
+  const words = useLimitWords();
+  const now = useLimitClock();
   const usage = (entry: ProviderInstanceEntry) => {
     // A key has no plan limits to read, so there is never a percentage.
     if (entry.apiProviderId !== undefined) {
-      return { summary: null, detail: gt`Usage limits unknown` };
+      return { summary: null, lines: [gt`Usage limits unknown`] };
     }
-    const limit = tightestUsageWindow(entry.snapshot, props.model, now);
-    if (!limit) return { summary: null, detail: gt`No limit data` };
-    const percent = usageLimitDisplayPercent(remainingPercent(limit), showUsed);
-    return {
-      summary: showUsed ? gt`${{ used: percent }}% used` : gt`${{ left: percent }}% left`,
-      detail: [limit.label, formatResetsIn(limit, now, m)].filter(Boolean).join(" · "),
-    };
+    const tightest = tightestUsageWindow(entry.snapshot, props.model, now);
+    if (!tightest) return { summary: null, lines: [gt`No limit data`] };
+    const windows = accountWindows(entry, now);
+    const shown = mainLimitWindows(windows);
+    // A model's own allowance may be the one that stops the account, so it is listed too.
+    const scoped = windows.find((window) => window.source?.id === tightest.id);
+    const lines = (scoped && !shown.includes(scoped) ? [...shown, scoped] : shown).map((window) => {
+      const { value, reset, percent } = words(window, now);
+      return [percent === null ? value : `${window.label} ${value}`, reset]
+        .filter(Boolean)
+        .join(" · ");
+    });
+    const [headline] = limitWindows(null, [tightest]);
+    return { summary: `${tightest.label} ${words(headline!, now).value}`, lines };
   };
   const label = gt({ context: "which login of a provider to use" })`Account`;
   const name = props.selected.displayName;
   const current = usage(props.selected);
-  // A signed-in account has no setup prompt, so this is the way back to its sign-in.
-  const manage =
-    props.selected.apiProviderId !== undefined ||
-    props.selected.snapshot.setup?.canAuthenticate === true
-      ? props.onManage
-      : undefined;
+  const manage = props.onManage;
   return (
     <PickerOptionMenu
       trigger={
@@ -88,7 +112,7 @@ export function ModelPickerAccountMenu(
           <>
             <OptionRowText label={label} value={name} />
             <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-              {current.summary ?? current.detail}
+              {current.summary ?? current.lines[0]}
             </span>
             <OptionRowChevron />
           </>
@@ -114,9 +138,7 @@ export function ModelPickerAccountMenu(
           const signedOut =
             entry.snapshot.auth.status === "unauthenticated" && props.isSelectable(entry);
           const reason = signedOut ? null : props.accountReason(entry);
-          const { summary, detail } = signedOut
-            ? { summary: null, detail: m(msg("Not signed in")) }
-            : usage(entry);
+          const lines = signedOut ? [m(msg("Not signed in"))] : usage(entry).lines;
           return (
             <MenuRadioItem
               key={entry.instanceId}
@@ -130,6 +152,8 @@ export function ModelPickerAccountMenu(
                     driverKind={entry.driverKind}
                     displayName={entry.displayName}
                     apiProviderId={entry.apiProviderId}
+                    accentColor={entry.accentColor}
+                    showBadge={shouldShowInstanceBadge(entry, props.accounts)}
                     iconClassName="size-4"
                   />
                 )}
@@ -137,22 +161,20 @@ export function ModelPickerAccountMenu(
                   <span dir="auto" className={reason ? "line-clamp-3" : "truncate"}>
                     {reason ?? entry.displayName}
                   </span>
-                  {reason ? null : (
-                    <span
-                      dir="auto"
-                      className="text-xs whitespace-normal break-words text-muted-foreground"
-                    >
-                      {entry.apiProviderId === undefined
-                        ? detail
-                        : `${apiHarnessLabel(entry.driverKind, m)} · ${detail}`}
-                    </span>
-                  )}
+                  {reason
+                    ? null
+                    : lines.map((line, index) => (
+                        <span
+                          key={line}
+                          dir="auto"
+                          className="text-xs whitespace-normal break-words text-muted-foreground tabular-nums"
+                        >
+                          {index === 0 && entry.apiProviderId !== undefined
+                            ? `${apiHarnessLabel(entry.driverKind, m)} · ${line}`
+                            : line}
+                        </span>
+                      ))}
                 </span>
-                {summary && !reason ? (
-                  <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                    {summary}
-                  </span>
-                ) : null}
                 <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>

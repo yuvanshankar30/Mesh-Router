@@ -13,7 +13,7 @@ import {
   withCodexSetupMode,
   withProviderAccentColor,
   withProviderEnabled,
-} from "@t3tools/client-runtime/provider-instance-settings";
+} from "@meshrouter/client-runtime/provider-instance-settings";
 import {
   applyProviderDraft,
   clearedProviderDraft,
@@ -26,19 +26,19 @@ import {
   withoutProviderDraftText,
   withProviderDraftArguments,
   withProviderDraftText,
-} from "@t3tools/client-runtime/provider-instance-draft";
+} from "@meshrouter/client-runtime/provider-instance-draft";
 import {
   getProviderRestartNotice,
   isProviderUpdateActive,
-} from "@t3tools/client-runtime/provider-update";
-import { providerPageStatus } from "@t3tools/client-runtime/provider-page-text";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { groupIconColorLabels } from "@t3tools/client-runtime/thread-group-editor";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProjectIconColor } from "@t3tools/contracts/project";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { providerSecretSettings } from "@t3tools/client-runtime/provider-secret-forms";
-import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
+} from "@meshrouter/client-runtime/provider-update";
+import { providerPageStatus } from "@meshrouter/client-runtime/provider-page-text";
+import { normalizeProviderAccentColor } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { groupIconColorLabels } from "@meshrouter/client-runtime/thread-group-editor";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProjectIconColor } from "@meshrouter/contracts/project";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { providerSecretSettings } from "@meshrouter/client-runtime/provider-secret-forms";
+import { PROJECT_ICON_COLORS } from "@meshrouter/shared/mobileTheme";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
@@ -119,7 +119,7 @@ export function SettingsProviderRouteScreen({
       <ProviderPage title={gt`Provider`} guarded={guarded}>
         <Notice
           title={gt`Device unavailable`}
-          description={gt`This environment is no longer saved on this device.`}
+          description={gt`This computer is no longer saved on this device.`}
         />
       </ProviderPage>
     );
@@ -186,7 +186,7 @@ function ProviderPage({
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {children}
@@ -256,7 +256,7 @@ function ProviderDetail(props: {
   if (!row) {
     return (
       <ProviderPage title={gt`Provider`} guarded={hasProviderDraft(draft)}>
-        <Text className="px-2 text-foreground-muted">
+        <Text className="px-4 text-foreground-muted">
           {gt`This provider is no longer available on this device.`}
         </Text>
       </ProviderPage>
@@ -367,7 +367,7 @@ function ProviderDetail(props: {
           ? gt`Changes apply only to ${{ project: project.label }}.`
           : undefined)),
     projectScoped
-      ? gt`The settings below apply to the whole environment. Select All projects to change them.`
+      ? gt`The settings below apply to the whole computer. Select All projects to change them.`
       : undefined,
   ]
     .filter(Boolean)
@@ -440,6 +440,7 @@ function ProviderDetail(props: {
             environment={environment}
             instanceId={instanceId}
             instance={instance}
+            provider={provider}
             disabled={disabled}
             save={save}
           />

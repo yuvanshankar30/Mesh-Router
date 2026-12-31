@@ -1,7 +1,22 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import { msg } from "gt-react-native";
 
-import type { DictationProblem, PlainReason } from "../../native/meshrouterDictation.types";
+import type {
+  DictationProblem,
+  DictationState,
+  PlainReason,
+} from "../../native/meshrouterDictation.types";
+
+/** Which speech-to-text the app's mic uses, as createDictationTranscriber decides it. */
+export function micWriterMessage({ key, settings }: Pick<DictationState, "key" | "settings">) {
+  if (settings.speech === "phone")
+    return msg("The app’s mic uses the speech model on this iPhone.");
+  if (key === "none")
+    return msg(
+      "Without a key, the app’s mic uses your website’s voice typing. If the website has none or you’re not signed in, it uses Apple’s built-in dictation, which needs iOS 26 or later.",
+    );
+  return msg`Voice typing uses ${{ provider: "Groq" }}.`;
+}
 
 /** What the app says when a dictation gave no text. `tooShort` is a slip: callers show nothing. */
 export function dictationProblemMessage(problem: DictationProblem, waitSeconds?: number) {

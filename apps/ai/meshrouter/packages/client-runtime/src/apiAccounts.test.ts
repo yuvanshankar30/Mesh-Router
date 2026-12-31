@@ -1,11 +1,12 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { API_PROVIDERS } from "@t3tools/shared/apiProviders";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { API_PROVIDERS } from "@meshrouter/shared/apiProviders";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
   apiAccountCheckMessage,
+  apiAccountHarnesses,
   apiAccountModelsOf,
   apiAccountProblems,
   apiModelRows,
@@ -14,9 +15,11 @@ import {
   newApiAccountDraft,
   newApiAccountId,
   newApiAccountInstance,
+  apiHarnessLabel,
   preselectedModels,
   suggestedApiAccountName,
   withApiAccountAddress,
+  withApiAccountHarness,
   withApiAccountModels,
   withFoundModels,
 } from "./apiAccounts.ts";
@@ -38,6 +41,36 @@ describe("API account forms", () => {
       expect(apiProviderLogo(provider.id) !== undefined, provider.id).toBe(provider.logo !== null);
     }
     expect(apiProviderLogo("from-a-newer-server")).toBeUndefined();
+  });
+
+  it("offers Pi only where the computer knows it, and starts there when suggested", () => {
+    expect(newApiAccountDraft("deepseek", true).harness).toBe("pi");
+    expect(newApiAccountDraft("deepseek").harness).toBe("claudeAgent");
+    expect(newApiAccountDraft("openrouter", true).harness).toBe("claudeAgent");
+    expect(apiAccountHarnesses("openrouter", true)).toEqual(["claudeAgent", "codex", "pi"]);
+    expect(apiAccountHarnesses("openrouter", false)).toEqual(["claudeAgent", "codex"]);
+    expect(apiHarnessLabel(ProviderDriverKind.make("pi"))).toBe("through Pi");
+  });
+
+  it("changes an account's program without carrying the old one's settings over", () => {
+    const before = newApiAccountInstance(
+      { ...newApiAccountDraft("openrouter"), apiKey: KEY, models },
+      "OpenRouter",
+    );
+    const after = withApiAccountHarness(before, "pi");
+    expect(after).toEqual({
+      ...before,
+      driver: "pi",
+      config: { customModels: (before.config as { customModels: unknown }).customModels },
+    });
+    const redacted = [
+      { name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true },
+    ];
+    // To Pi and back, a turned off account stays off and its saved key is left alone.
+    const off = { ...before, enabled: false, environment: redacted };
+    const back = withApiAccountHarness(withApiAccountHarness(off, "pi"), "claudeAgent");
+    expect(back).toMatchObject({ driver: "claudeAgent", enabled: false, environment: redacted });
+    expect(apiAccountModelsOf(back)).toEqual(models);
   });
 
   it("builds an account with the key only in a sensitive variable", () => {

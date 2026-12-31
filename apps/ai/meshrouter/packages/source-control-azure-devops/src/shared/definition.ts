@@ -1,5 +1,5 @@
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import { canonicalRepositoryPath } from "@t3tools/shared/git";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import { canonicalRepositoryPath } from "@meshrouter/shared/git";
 import {
   buildCommitUrl,
   changeRequestUrlBelow,
@@ -10,7 +10,7 @@ import {
   parseCommitPath,
   remoteWebOrigin,
   repositoryUrlFromPagePath,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/shared/definition";
 import { icon } from "./icon.ts";
 
 // Azure DevOps Server runs on any hostname; its `_git` route identifies it.

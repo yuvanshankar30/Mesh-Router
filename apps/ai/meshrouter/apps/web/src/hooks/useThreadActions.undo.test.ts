@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -156,7 +156,7 @@ describe("unpin Undo", () => {
     await useThreadActions().unpinThread(target);
     vi.mocked(announce).mockClear();
     await currentUndo()();
-    expect(announce).not.toHaveBeenCalledWith("Pinned 1 thread");
+    expect(announce).not.toHaveBeenCalledWith("Pinned 1 chat");
     expect(commands.pin).toHaveBeenCalledExactlyOnceWith({
       environmentId: target.environmentId,
       input: { threadId: target.threadId, orderKey: "a0" },

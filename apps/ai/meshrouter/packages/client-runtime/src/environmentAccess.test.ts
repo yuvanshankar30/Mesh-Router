@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -76,15 +77,15 @@ describe("resolveDirectPairingUrl", () => {
 
 describe("resolveCurrentOriginPairingUrl", () => {
   it.each([
-    ["t3code://app/settings/connections", null],
+    [`${OLD_DESKTOP_SCHEME}://app/settings/connections`, null],
     ["http://127.0.0.1:3774/settings", null],
     ["http://127.0.0.2:3773/settings", null],
     ["http://[::ffff:127.0.0.1]:3773/settings", null],
     ["http://0.0.0.0:3773/settings", null],
     ["http://[::]:3773/settings", null],
     ["http://[::ffff:0.0.0.0]:3773/settings", null],
-    ["http://t3.localhost:3773/settings/connections", null],
-    ["http://t3.localhost.:3773/settings", null],
+    ["http://meshrouter.localhost:3773/settings/connections", null],
+    ["http://meshrouter.localhost.:3773/settings", null],
     ["https://host.example.ts.net/settings", "https://host.example.ts.net/pair#token=abc"],
   ])("from %s", (href, expected) => {
     expect(resolveCurrentOriginPairingUrl("abc", href)).toBe(expected);
@@ -162,11 +163,11 @@ describe("connectedPairingEndpoints", () => {
           { kind: "lan", httpBaseUrl: "http://192.168.1.5:3773/" },
           { kind: "tailnet", httpBaseUrl: "http://100.80.1.2:3773/" },
         ],
-        prepared: { target: relayTarget, httpBaseUrl: "https://host.t3.example/" },
-        connectHttpBaseUrl: "https://host.t3.example/",
+        prepared: { target: relayTarget, httpBaseUrl: "https://host.meshrouter.example/" },
+        connectHttpBaseUrl: "https://host.meshrouter.example/",
       }),
     ).toEqual([
-      "https://meshrouter.example.com/pair?host=https%3A%2F%2Fhost.t3.example%2F#token=CODE",
+      "https://meshrouter.example.com/pair?host=https%3A%2F%2Fhost.meshrouter.example%2F#token=CODE",
       "http://192.168.1.5:3773/pair#token=CODE",
       "http://100.80.1.2:3773/pair#token=CODE",
     ]);

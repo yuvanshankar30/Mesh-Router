@@ -1,5 +1,5 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -13,7 +13,7 @@ import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
   formatDatabaseMigrationProgress,
-} from "@t3tools/shared/databaseMigrationLog";
+} from "@meshrouter/shared/databaseMigrationLog";
 import {
   reconciledV2PreviewHistory,
   reconcileV2PreviewMigration,
@@ -531,6 +531,7 @@ const migrationEntries = [
   ],
   [185, "FewerEventIndexWrites", () => import("./Migrations/185_FewerEventIndexWrites.ts")],
   [186, "ResumingMessageIndex", () => import("./Migrations/186_ResumingMessageIndex.ts")],
+  [187, "ShellRowSummaries", () => import("./Migrations/187_ShellRowSummaries.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -538,7 +539,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Startup screens warn before steps that scan or rewrite every turn item, event, or message.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
   60, 62, 64, 66, 68, 69, 72, 73, 81, 82, 85, 86, 88, 92, 94, 95, 99, 130, 133, 134, 139, 149, 153,
-  161, 163, 165, 168, 181, 184, 185, 186,
+  161, 163, 165, 168, 181, 184, 185, 186, 187,
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on

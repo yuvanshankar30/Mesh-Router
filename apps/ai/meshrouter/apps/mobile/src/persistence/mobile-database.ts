@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -8,8 +8,9 @@ import * as Schema from "effect/Schema";
 import type { SQLiteDatabase } from "expo-sqlite";
 
 import { decompressText } from "../native/textCompression";
+import { OLD_PHONE_DATABASE } from "@meshrouter/contracts/legacyNames";
 
-const DATABASE_NAME = "t3code-client.db";
+const DATABASE_NAME = OLD_PHONE_DATABASE;
 const DATABASE_SCHEMA_VERSION = 2;
 
 export const ClientCacheKind = Schema.Literals([
@@ -120,7 +121,7 @@ export class MobileDatabase extends Context.Service<
       updatedAt: number,
     ) => Effect.Effect<void, MobileDatabaseError>;
   }
->()("@t3tools/mobile/persistence/mobile-database/MobileDatabase") {}
+>()("@meshrouter/mobile/persistence/mobile-database/MobileDatabase") {}
 
 // Synchronous in Metro/Hermes so native SQLite open starts before App's UI module graph evaluates;
 // kept lazy inside a function so Node tests importing this module never load expo-sqlite.

@@ -8,7 +8,7 @@ import type {
   AuthCreatePairingCredentialInput,
   AuthMcpClientAccess,
   AuthPairingCredentialResult,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
@@ -83,7 +83,7 @@ const mintOnEnvironment = Effect.fnUntraced(function* (payload: AuthCreatePairin
   if (Option.isNone(prepared)) {
     return yield* new PeerPairingCodeError({
       reason: "unavailable",
-      cause: "The environment is not connected.",
+      cause: "The computer is not connected.",
     });
   }
   if (
@@ -92,7 +92,7 @@ const mintOnEnvironment = Effect.fnUntraced(function* (payload: AuthCreatePairin
   ) {
     return yield* new PeerPairingCodeError({
       reason: "unavailable",
-      cause: "The environment does not support peer-link pairing codes.",
+      cause: "The computer does not support peer-link pairing codes.",
     });
   }
   return yield* mintPairingCredential(prepared.value, payload);
@@ -118,7 +118,7 @@ export function createPeerPairingCodeCommand<R, E>(
           () =>
             new PeerPairingCodeError({
               reason: "unavailable",
-              cause: "The environment did not issue a peer-link code.",
+              cause: "The computer did not issue a peer-link code.",
             }),
         ),
         Effect.map((minted) => minted.credential),

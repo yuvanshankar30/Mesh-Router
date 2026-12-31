@@ -1,7 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { issueEventSentence, issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
-import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
-import { workflowRunsAboutIssue } from "@t3tools/client-runtime/workflows";
+import {
+  issueEventSentence,
+  issueWriteAccess,
+} from "@meshrouter/client-runtime/issue-presentation";
+import { createIssueCommentPager } from "@meshrouter/client-runtime/state/issues";
+import { workflowRunsAboutIssue } from "@meshrouter/client-runtime/workflows";
 import {
   issueAssigneeHeld,
   issueAssigneeSearchView,
@@ -12,11 +15,14 @@ import {
   issueWriteAfterPicks,
   matchingIssueLabels,
   noIssuePicks,
-} from "@t3tools/client-runtime/issue-selection";
-import { isSelected, toggleSelection } from "@t3tools/client-runtime/pull-request-selection";
-import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/issue-selection";
+import { isSelected, toggleSelection } from "@meshrouter/client-runtime/pull-request-selection";
+import {
+  executeAtomQuery,
+  squashAtomCommandFailure,
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import type {
   IssueAssigneeCandidate,
   IssueComment,
@@ -28,9 +34,9 @@ import type {
   IssueListEntry,
   IssueReaction,
   IssueRef,
-} from "@t3tools/contracts/issue";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
-import { formatCount } from "@t3tools/shared/usageFormat";
+} from "@meshrouter/contracts/issue";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
+import { formatCount } from "@meshrouter/shared/usageFormat";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -507,7 +513,7 @@ export function IssueDetailPanel({
   const editTitleButtonRef = useRef<HTMLButtonElement>(null);
   const titleFormRef = useRef<HTMLFormElement>(null);
   const editDescriptionButtonRef = useRef<HTMLButtonElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores the issue scroller before paint, including when detail loads after a remount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- restores the issue scroller before paint, including when detail loads after a remount
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     if (scrollKey === null || scroller === null) return;

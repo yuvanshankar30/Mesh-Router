@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { worstHostPressureLevel } from "@t3tools/contracts/resourceTelemetry";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { worstHostPressureLevel } from "@meshrouter/contracts/resourceTelemetry";
 import { T, useGT } from "gt-react";
 import { FolderIcon, StickyNoteIcon } from "lucide-react";
 

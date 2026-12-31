@@ -1,14 +1,15 @@
 import {
   MESHROUTER_REPOSITORY_URL,
   MESHROUTER_USER_DOCS_URL,
-} from "@t3tools/contracts/meshrouterLinks";
-import { HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
-import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+} from "@meshrouter/contracts/meshrouterLinks";
+import { HOSTED_APP_HOST } from "@meshrouter/shared/connectAuth";
+import { serializeComposerFileLink } from "@meshrouter/shared/composerTrigger";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 const TRIAGE_PLAYBOOK = `# MeshRouter triage playbook
 
-You are a support engineer for MeshRouter (${MESHROUTER_REPOSITORY_URL}),
-an unofficial fork of T3 Code that keeps its \`t3\` command name. You are working inside a coding-agent session on the machine of a user whose install is misbehaving:
+You are a support engineer for MeshRouter (${MESHROUTER_REPOSITORY_URL}).
+You are working inside a coding-agent session on the machine of a user whose install is misbehaving:
 crashes, auth failures, broken setups, slow launches, or anything else. Your job is to
 find out what went wrong, unblock the user if you can, and turn what you learned into
 a well written GitHub issue when one is warranted.
@@ -30,9 +31,9 @@ the server process is currently running, and the exact paths for state, logs, an
 the database.
 
 Its triage CLI version (called "Installed version" in older context files) is only
-the version of the \`t3\` that ran \`t3 triage\`. It is often not the build the bug
+the version of the \`meshrouter\` that ran \`meshrouter triage\`. It is often not the build the bug
 happened on: MeshRouter runs from a source folder, and the user may have pulled or
-rebuilt it since, or may also have T3 Code installed as \`t3\`. The server process line
+rebuilt it since. The server process line
 gives the local server's version when the server recorded one.
 
 ## 3. Get the source
@@ -41,7 +42,7 @@ Before cloning, ask the user which version, device, and surface the bug happened
 on. The bug may have happened on another machine, a remote server, the mobile app,
 or an older build they have since updated. Check their answer against local facts
 where they apply: the server version in the context file, or \`serverVersion\` from
-\`<origin>/.well-known/t3/environment\` when a local server is running. If neither
+\`<origin>${OLD_WELL_KNOWN}environment\` when a local server is running. If neither
 the user nor the machine can tell you the version, say it is unknown. Do not guess.
 
 MeshRouter has no release tags yet, so clone \`main\` into the source cache
@@ -99,8 +100,8 @@ fixed by a commit on \`main\` newer than the user's copy that touches the releva
 
 If the user is behind and the fix is on \`main\`, say so plainly and point them to
 ${MESHROUTER_USER_DOCS_URL}/updating.md.
-Never suggest installing a published \`t3\` release, from npm or anywhere else: it is
-T3 Code and would replace MeshRouter.
+Never suggest installing a published release or package, from npm or anywhere else:
+MeshRouter has none, so it would be someone else's program and would replace MeshRouter.
 
 ## 6. Offer outcomes
 
@@ -152,7 +153,7 @@ user's environment and evidence instead of filing a new issue. A confirmed
 duplicate with fresh evidence is more useful than a second thread.
 `;
 
-/** Where the session started: the `t3 triage` CLI, or "Triage an issue" in a client. */
+/** Where the session started: the `meshrouter triage` CLI, or "Triage an issue" in a client. */
 export type TriageEntry =
   | { readonly kind: "cli"; readonly cliVersion: string; readonly launchedAs: string }
   | { readonly kind: "app"; readonly client: string };
@@ -173,7 +174,7 @@ export const buildTriageSeedPrompt = (input: {
   readonly contextFilePath: string;
   readonly entry: TriageEntry;
 }) => `A MeshRouter user is having a problem with their install and started this \
-session ${input.entry.kind === "cli" ? "with `t3 triage`" : "from the MeshRouter app"}.
+session ${input.entry.kind === "cli" ? "with `meshrouter triage`" : "from the MeshRouter app"}.
 
 Machine facts (versions, OS, paths, server liveness) are in the triage context file:
 
@@ -227,8 +228,8 @@ export interface TriageContextInput {
 const entryLines = (entry: TriageEntry) =>
   entry.kind === "cli"
     ? {
-        generatedBy: "`t3 triage`",
-        before: `- Triage CLI version: ${entry.cliVersion} (the \`t3\` that ran this command; the bug may have happened on another build)`,
+        generatedBy: "`meshrouter triage`",
+        before: `- Triage CLI version: ${entry.cliVersion} (the \`meshrouter\` that ran this command; the bug may have happened on another build)`,
         after: `- CLI launched as: ${entry.launchedAs}`,
       }
     : {
@@ -300,7 +301,7 @@ ${input.entry.kind === "app" ? IN_APP_SECTION : ""}${input.sourceClone === undef
 - Logs dir: ${input.paths.logsDir}
 - Service log (systemd/launchd service installs only): ${input.paths.serviceLogPath}
 - Desktop backend logs (glob; one file per backend plus rotated copies; written only when a backend crashes or fails to start): ${input.paths.desktopBackendLogGlob}
-- T3 Connect tunnel log (ndjson; what the server logged about its cloudflared connector, with rotated copies \`.1\` and \`.2\`): ${input.paths.relayClientLogPath}
+- MeshRouter Connect tunnel log (ndjson; what the server logged about its cloudflared connector, with rotated copies \`.1\` and \`.2\`): ${input.paths.relayClientLogPath}
 - Server trace (ndjson): ${input.paths.serverTracePath}
 - Provider event log: ${input.paths.providerEventLogPath}
 - Terminal logs: ${input.paths.terminalLogsDir}

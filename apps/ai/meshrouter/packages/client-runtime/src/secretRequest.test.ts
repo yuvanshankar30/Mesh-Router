@@ -1,7 +1,7 @@
-import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
-import { SecretRequestError } from "@t3tools/contracts/secretRequest";
-import { SecretProviderKind } from "@t3tools/contracts/settings";
+import { ThreadId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import { SecretRequestError } from "@meshrouter/contracts/secretRequest";
+import { SecretProviderKind } from "@meshrouter/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -23,7 +23,7 @@ describe("secretRequestDisplay", () => {
   it("never offers the form for a request inherited from another thread", () => {
     expect(secretRequestDisplay({ secretStatus: "pending" }, "inherited")).toEqual({
       kind: "pending-elsewhere",
-      label: "Waiting for an answer in the original thread",
+      label: "Waiting for an answer in the original chat",
     });
     expect(secretRequestDisplay({ secretStatus: "saved" }, "inherited")).toMatchObject({
       outcome: "saved",

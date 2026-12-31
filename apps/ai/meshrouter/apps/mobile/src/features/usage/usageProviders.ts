@@ -1,6 +1,6 @@
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { UsageProviderKind } from "@t3tools/contracts/usage";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { UsageProviderKind } from "@meshrouter/contracts/usage";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { providerColors } from "./providerColors";
 
@@ -15,11 +15,6 @@ export const PROVIDER_ORDER: readonly UsageProviderKind[] = [
   "githubCopilot",
   "muse",
 ];
-
-export function usageProviderKind(driver: string): UsageProviderKind | null {
-  if (driver === "claudeAgent") return "claude";
-  return PROVIDER_ORDER.find((kind) => kind === driver) ?? null;
-}
 
 export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
   claude: "Claude Code",

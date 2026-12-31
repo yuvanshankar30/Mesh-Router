@@ -3,22 +3,22 @@ import {
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { UsageDay, type UsageSummary } from "@t3tools/contracts/usage";
-import { WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { RelayClientEnvironmentRecord } from "@meshrouter/contracts/relay";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { UsageDay, type UsageSummary } from "@meshrouter/contracts/usage";
+import { WRAPPED_UNTIL } from "@meshrouter/shared/wrappedEveryone";
 import {
   type WrappedMachineSource,
   wrappedMachines,
   wrappedSpendSince,
-} from "@t3tools/shared/wrappedMachines";
+} from "@meshrouter/shared/wrappedMachines";
 import {
   buildWrappedReport,
   WRAPPED_MIN_PROMPTS,
   type WrappedReport,
-} from "@t3tools/shared/wrappedReport";
+} from "@meshrouter/shared/wrappedReport";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
@@ -44,7 +44,7 @@ const canReadWrapped = (session: Extract<SessionState, { readonly _tag: "Success
   sessionGrantsScope(session.value, AuthOrchestrationReadScope);
 
 /**
- * What a machine can add to Wrapped. `outdated` runs a T3 Code from before Wrapped, and `denied`
+ * What a machine can add to Wrapped. `outdated` runs a MeshRouter from before Wrapped, and `denied`
  * is connected without permission to read its history.
  */
 export type WrappedMachineStatus =
@@ -70,7 +70,7 @@ export const WRAPPED_START = {
   accent: "#3B1A9E",
 } as const;
 
-export const T3_WORDMARK_PATH =
+export const MESH_WORDMARK_PATH =
   "M27 93V37H41L62.7 68L84.4 37H98.4V93H85.4V57L68 82H57.4L40 57V93H27Z";
 
 const STATUS_ORDER = ["ready", "loading", "outdated", "denied", "failed", "offline"] as const;
@@ -93,7 +93,7 @@ export function deduplicateWrappedEnvironments<
   return Array.from(byLabel.values()).sort(byShortLabel);
 }
 
-/** The account's T3 Connect machines this device can still add: one per name, none already reachable. */
+/** The account's MeshRouter Connect machines this device can still add: one per name, none already reachable. */
 export function connectableWrappedEnvironments(
   saved: readonly EnvironmentWrappedStatus[],
   discovered: Iterable<{ readonly environment: RelayClientEnvironmentRecord }>,
@@ -140,7 +140,7 @@ export function wrappedWebDocument(input: {
     __WRAPPED_SAVES__: input.savesImages === true,
   };
   const translations = input.bundle.translations[input.locale] ?? "{}";
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- page markup, not copy
+  // oxlint-disable-next-line meshrouter/no-untranslated-copy -- page markup, not copy
   return `<!doctype html>
 <html>
 <head>
@@ -168,7 +168,7 @@ export interface WrappedView {
   readonly isLoading: boolean;
   /** Everything the ready machines know, as one year. Null while `isPending`. */
   readonly report: WrappedReport | null;
-  /** Agents that wait for permission before their spend outside T3 Code can count. */
+  /** Agents that wait for permission before their spend outside MeshRouter can count. */
   readonly accessPrompts: ReadonlyArray<UsageAccessPrompt>;
 }
 
@@ -269,7 +269,7 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
         const result = get(
           options.server.usageSummary({
             environmentId,
-            // T3 Code's own spend starts and ends on UTC days, so the rest has to as well.
+            // MeshRouter's own spend starts and ends on UTC days, so the rest has to as well.
             input: { sinceDay: utcDay(sinceAt), untilDay: utcDay(LAST_AT), timeZone: "UTC" },
           }),
         );
@@ -288,7 +288,7 @@ export function createWrappedViewAtom(options: WrappedAtomOptions) {
         })) {
           accessPrompts.push({ environmentId, environmentLabel: label, instanceId, driver });
         }
-        // Half a scan would make T3 Code's share look too large.
+        // Half a scan would make MeshRouter's share look too large.
         return isScanning ? null : result.value;
       };
       const counted =

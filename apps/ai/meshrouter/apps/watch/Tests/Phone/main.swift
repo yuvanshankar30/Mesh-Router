@@ -46,6 +46,24 @@ check(await PhoneLink.shared.dictation() == .unreadable, "the key can't be read 
 WCSession.default.reply = [:]
 check(await PhoneLink.shared.dictation() == nil, "an empty answer from an older iPhone app is unknown")
 
+// The computers over the same link.
+check(await PhoneLink.shared.computers() == nil, "an older iPhone app knows no computers")
+let one = #"[{"id":"env-s","label":"Studio","address":"http://192.0.2.7:3773","key":"key-s"}]"#
+WCSession.default.reply = PhoneComputers.answer(.list(Data(one.utf8)))
+let studio = DirectComputer(id: "env-s", label: "Studio", address: "http://192.0.2.7:3773", key: "key-s")
+check(await PhoneLink.shared.computers() == [studio], "the iPhone's computers arrive")
+check(PhoneComputers.isRequest(WCSession.default.sent.last ?? [:]), "the watch asks for them")
+WCSession.default.reply = PhoneComputers.answer(.unreadable)
+check(await PhoneLink.shared.computers() == nil, "a locked iPhone changes nothing")
+WCSession.default.isReachable = false
+check(await PhoneLink.shared.computers() == nil, "nor does one that is away")
+var told: [[String]] = []
+PhoneLink.shared.whenComputersChange = { told.append($0) }
+PhoneLink.shared.session(.default, didReceiveApplicationContext: PhoneComputers.context(.list(Data(one.utf8))) ?? [:])
+PhoneLink.shared.session(.default, didReceiveApplicationContext: ["something": "else"])
+try await Task.sleep(for: .milliseconds(100))
+check(told == [["env-s"]], "the ids come also from an iPhone that is away")
+
 // The iPhone coming into reach, once per event.
 var reached = 0
 PhoneLink.shared.whenReachable = { reached += 1 }

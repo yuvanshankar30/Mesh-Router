@@ -1,13 +1,14 @@
 import { msg } from "gt-react";
-import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
-import { DpopProof } from "@t3tools/client-runtime/relay";
-import { computeDpopJwkThumbprint, DpopPublicJwk } from "@t3tools/shared/dpop";
+import { MarkedText, translatableMessage } from "@meshrouter/client-runtime/errors";
+import { DpopProof } from "@meshrouter/client-runtime/relay";
+import { computeDpopJwkThumbprint, DpopPublicJwk } from "@meshrouter/shared/dpop";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export interface BrowserDpopKey {
   readonly privateKey: CryptoKey;
@@ -23,7 +24,7 @@ export class BrowserDpopError extends Schema.TaggedError<BrowserDpopError>()("Br
 
 const isBrowserDpopError = Schema.is(BrowserDpopError);
 
-const DPOP_DATABASE_NAME = "t3code:cloud-auth";
+const DPOP_DATABASE_NAME = `${OLD_KEY}:cloud-auth` as const;
 const DPOP_DATABASE_VERSION = 1;
 const DPOP_KEY_STORE_NAME = "keys";
 const DPOP_KEY_ID = "relay-dpop-proof-key";

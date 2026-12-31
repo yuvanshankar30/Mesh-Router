@@ -5,9 +5,9 @@ import {
   type AcpRegistrySearchInput,
   type AcpRegistrySearchResult,
   resolveOfficialAcpRegistryIconUrl,
-} from "@t3tools/contracts/acpRegistry";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/acpRegistry";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -24,7 +24,7 @@ const FIRST_CLASS_AGENT_IDS: ReadonlySet<string> = new Set(
   providerClients.definitions.flatMap((definition) => definition.acpRegistryAgentIds ?? []),
 );
 
-/** Whether T3 Code runs this registry agent as a provider of its own, so the search leaves it out. */
+/** Whether MeshRouter runs this registry agent as a provider of its own, so the search leaves it out. */
 export const isFirstClassAcpAgent = ({ id }: Pick<AcpRegistrySearchAgent, "id">): boolean =>
   FIRST_CLASS_AGENT_IDS.has(id);
 
@@ -158,6 +158,6 @@ export function acpAgentChoices(
         : Cause.hasInterruptsOnly(failed.cause)
           ? resolve(msg("The connection dropped before this finished."))
           : (errorDisplayMessage(Cause.squash(failed.cause), resolve) ??
-            resolve(msg("The environment request failed."))),
+            resolve(msg("The computer request failed."))),
   };
 }

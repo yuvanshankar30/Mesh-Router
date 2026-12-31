@@ -1,11 +1,11 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { SecretReference, type SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { SecretProviderConfig, SecretProviderKind } from "@t3tools/contracts/settings";
-import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { SecretReference, type SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { SecretProviderConfig, SecretProviderKind } from "@meshrouter/contracts/settings";
+import { builtInSecretProviderDefinitions } from "@meshrouter/secret-provider-definitions/registry";
 import {
   invalidSecretReferenceText,
   supportsSecretReferences,
-} from "@t3tools/client-runtime/secret-request";
+} from "@meshrouter/client-runtime/secret-request";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -161,7 +161,7 @@ function SecretCheckButton(props: {
     const response = await checkSecretSource({ environmentId, input: { source: secret } });
     const next: SecretCheck =
       response._tag !== "Success"
-        ? { status: "failed", detail: gt`Could not reach the server` }
+        ? { status: "failed", detail: gt`Could not reach the computer` }
         : response.value._tag === "Resolved"
           ? { status: "resolved" }
           : { status: "failed", detail: response.value.detail };
@@ -170,7 +170,7 @@ function SecretCheckButton(props: {
 
   if (!supported) return null;
   const description = !canCheck
-    ? gt`You cannot check secrets on this environment`
+    ? gt`You cannot check secrets on this computer`
     : state === undefined
       ? gt`Check that the secret resolves`
       : state.status === "checking"

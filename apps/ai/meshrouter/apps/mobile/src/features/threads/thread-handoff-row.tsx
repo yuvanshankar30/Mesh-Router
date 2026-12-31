@@ -1,29 +1,30 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   resolveHandoffEndpoints,
   resolveModelSwitchLabel,
   type HandoffEndpoints,
-} from "@t3tools/client-runtime/handoff";
-import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+} from "@meshrouter/client-runtime/handoff";
+import { resolveModelShortName } from "@meshrouter/client-runtime/provider-clients";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2ModelSwitch,
   OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { resolveEnvironmentMachineKind, type ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { resolveEnvironmentMachineKind, type ServerProvider } from "@meshrouter/contracts/server";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useMemo } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
@@ -76,7 +77,7 @@ export function ThreadMovedDivider(props: {
         size={12}
         tintColorClassName="accent-foreground-muted"
       />
-      <Text numberOfLines={1} className="shrink font-t3-medium text-xs text-foreground-muted">
+      <Text numberOfLines={1} className="shrink font-mesh-medium text-xs text-foreground-muted">
         {environment.label}
       </Text>
     </View>
@@ -88,11 +89,11 @@ export function ThreadMovedDivider(props: {
       <ThreadContextDivider
         icon="arrow.up.right"
         iconColor={props.iconColor}
-        label={from !== undefined && arrives === null ? gt`Thread moved from` : gt`Thread moved`}
+        label={from !== undefined && arrives === null ? gt`Chat moved from` : gt`Chat moved`}
       >
         <View className="flex-row flex-wrap items-center justify-center gap-1.5">
           {from === undefined ? (
-            <Text className="text-xs text-foreground-muted">{gt`from another machine`}</Text>
+            <Text className="text-xs text-foreground-muted">{gt`from another computer`}</Text>
           ) : (
             endpoint(from)
           )}
@@ -132,8 +133,9 @@ export function ThreadHandoffRow(props: {
     [props.environmentId, props.projectedItem],
   );
   const endpoints = useAtomValue(endpointsAtom);
+  const failedStyle = useResolveClassNames("text-status-failed");
   if (item.type !== "handoff" || endpoints === null) return null;
-  const color = item.status === "failed" ? "#e11d48" : props.iconColor;
+  const color = item.status === "failed" ? (failedStyle.color ?? props.iconColor) : props.iconColor;
   return (
     <ThreadHandoffDivider
       environmentId={props.environmentId}

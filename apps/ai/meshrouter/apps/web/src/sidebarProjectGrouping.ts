@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { SidebarProjectGroupingMode } from "@meshrouter/contracts/settings";
 import {
   buildProjectGroups,
   derivePhysicalProjectKey,
@@ -9,8 +9,8 @@ import {
   resolveScratchProjectScopeKey,
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { selectProjectWithProvider } from "@t3tools/client-runtime/state/new-thread-project";
+} from "@meshrouter/client-runtime/state/project-grouping";
+import { selectProjectWithProvider } from "@meshrouter/client-runtime/state/new-thread-project";
 import { msg, mSource, type Msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

@@ -1,7 +1,7 @@
 import {
   codexFeedbackNotice,
   type CodexFeedbackSubmission,
-} from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/state/threads";
 import { mSource, msg } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
 
@@ -39,7 +39,7 @@ export function feedbackBannerItem(
             }).catch((error: unknown) => {
               toastManager.add({
                 type: "error",
-                title: resolve(msg("Could not copy thread ID")),
+                title: resolve(msg("Could not copy chat ID")),
                 description:
                   error instanceof Error ? error.message : resolve(msg("An error occurred.")),
               });

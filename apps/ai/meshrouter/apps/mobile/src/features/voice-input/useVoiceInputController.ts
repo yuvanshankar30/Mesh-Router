@@ -2,11 +2,11 @@ import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";
 import { AccessibilityInfo } from "react-native";
-import { resolveMarkedText } from "@t3tools/client-runtime/errors";
+import { resolveMarkedText } from "@meshrouter/client-runtime/errors";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
@@ -57,7 +57,7 @@ export function useVoiceInputController(input: {
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
   const mounted = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks mount so async transcription results skip a composer that has unmounted
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tracks mount so async transcription results skip a composer that has unmounted
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -74,7 +74,7 @@ export function useVoiceInputController(input: {
     }, [input.hidden, input.ownerKey, session]),
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a send or an edit, from wherever it comes, ends the note for good
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a send or an edit, from wherever it comes, ends the note for good
   useEffect(() => {
     draftChanged(input.ownerKey, input.draftText);
   }, [input.ownerKey, input.draftText]);
@@ -92,6 +92,8 @@ export function useVoiceInputController(input: {
         !session.getSnapshot().focusedOwners.has(ownerKey)
       )
         return;
+      // The words were taken back, so the mic starts anew. Only "Use plain words" brings them back.
+      if (session.getSnapshot().state.errorCode === "nothing-to-write") session.controller.cancel();
       const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
       // Recording elsewhere, or as raw sound, deletes the recording kept for Retry.
       if (

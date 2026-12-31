@@ -1,6 +1,9 @@
 import { requireOptionalNativeModule } from "expo";
 import { tryOpenExternalUrl } from "../lib/openExternalUrl";
-import type { SubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import {
+  subscriptionUsageDeadlines,
+  type SubscriptionUsageSnapshot,
+} from "./subscriptionUsageSnapshot";
 
 let tapUrl: string | undefined;
 let listening = false;
@@ -22,9 +25,9 @@ export async function publishSubscriptionUsage(snapshot: SubscriptionUsageSnapsh
   widget.updateSnapshot(snapshot);
   // Android lacks timelines; alarms re-render snapshots at expiry to mark readings stale.
   requireOptionalNativeModule<{ schedule: (name: string, deadlines: number[]) => void }>(
-    "T3WidgetExpiry",
+    "MeshWidgetExpiry",
   )?.schedule(
     "SubscriptionUsage",
-    snapshot.providers.map((provider) => provider.expiresAt).filter((at) => at > 0),
+    [...new Set(subscriptionUsageDeadlines(snapshot))].filter((at) => at > 0),
   );
 }

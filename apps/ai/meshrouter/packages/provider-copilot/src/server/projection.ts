@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2ExecutionNode,
@@ -7,17 +7,17 @@ import type {
   OrchestrationV2ProviderTurn,
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { commandFolder } from "@t3tools/shared/toolActivity";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { commandFolder } from "@meshrouter/shared/toolActivity";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
-import { appendGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
+} from "@meshrouter/provider-core/server/subagentProjection";
+import { appendGeneratedImageEmbeds } from "@meshrouter/shared/generatedImageMarkdown";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

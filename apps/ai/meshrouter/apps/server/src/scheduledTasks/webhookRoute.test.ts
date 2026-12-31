@@ -1,3 +1,4 @@
+import { OLD_SESSION_COOKIE, OLD_SIGNED, OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -17,13 +18,13 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as TestClock from "effect/testing/TestClock";
 
-import { RELAY_HOOK_DELIVERY_TYP, signRelayJwt } from "@t3tools/shared/relayJwt";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import { RELAY_HOOK_DELIVERY_TYP, signRelayJwt } from "@meshrouter/shared/relayJwt";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@meshrouter/contracts/environmentHttp";
 import {
   ScheduledTaskWebhookDeliveryId,
   ScheduledTaskError,
-} from "@t3tools/contracts/scheduledTask";
+} from "@meshrouter/contracts/scheduledTask";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { CLOUD_MINT_PUBLIC_KEY, RELAY_ISSUER_SECRET, RELAY_URL_SECRET } from "../cloud/config.ts";
 import * as ServerConfig from "../config.ts";
@@ -70,7 +71,7 @@ const relayProof = Effect.fn("relayProof")(function* (claims: {
     kid: claims.kid,
     payload: {
       iss: relayIssuer,
-      aud: `t3-env:${claims.environmentId}`,
+      aud: `${OLD_SIGNED}env:${claims.environmentId}`,
       sub: claims.environmentId,
       jti: `proof:${claims.deliveryId}`,
       iat: now,
@@ -97,7 +98,7 @@ const makeWebhookRouteHarness = (
       PlatformNodeCrypto.layerSignature,
     );
     const layerConfig = ServerConfig.layerTest("/repo", {
-      prefix: "t3-webhook-route-",
+      prefix: "mesh-webhook-route-",
     }).pipe(Layer.provide(layerNode));
     const layerSecretStore = ServerSecretStore.layer.pipe(
       Layer.provide(layerConfig),
@@ -225,8 +226,8 @@ describe("webhook route", () => {
         const send = (path: string, headers: Record<string, string>) =>
           Effect.promise(() => handler(post(path, "{}", headers)));
         const relayHeaders = {
-          "x-t3-relay-delivery-id": "relay-1",
-          "x-t3-relay-received-at": receivedAt,
+          [`${OLD_X_HEADER}relay-delivery-id` as const]: "relay-1",
+          [`${OLD_X_HEADER}relay-received-at` as const]: receivedAt,
         };
         const forged = NodeCrypto.generateKeyPairSync("ed25519", {
           privateKeyEncoding: { format: "pem", type: "pkcs8" },
@@ -245,15 +246,24 @@ describe("webhook route", () => {
           hookId: "id",
           privateKey: forged.privateKey,
         });
-        yield* send("/api/hooks/id/tok", { ...relayHeaders, "x-t3-relay-delivery": proof });
-        yield* send("/api/hooks/id/tok", relayHeaders);
-        yield* send("/api/hooks/id/tok", { ...relayHeaders, "x-t3-relay-delivery": forgedProof });
         yield* send("/api/hooks/id/tok", {
           ...relayHeaders,
-          "x-t3-relay-delivery-id": "relay-2",
-          "x-t3-relay-delivery": proof,
+          [`${OLD_X_HEADER}relay-delivery` as const]: proof,
         });
-        yield* send("/api/hooks/other/tok", { ...relayHeaders, "x-t3-relay-delivery": proof });
+        yield* send("/api/hooks/id/tok", relayHeaders);
+        yield* send("/api/hooks/id/tok", {
+          ...relayHeaders,
+          [`${OLD_X_HEADER}relay-delivery` as const]: forgedProof,
+        });
+        yield* send("/api/hooks/id/tok", {
+          ...relayHeaders,
+          [`${OLD_X_HEADER}relay-delivery-id` as const]: "relay-2",
+          [`${OLD_X_HEADER}relay-delivery` as const]: proof,
+        });
+        yield* send("/api/hooks/other/tok", {
+          ...relayHeaders,
+          [`${OLD_X_HEADER}relay-delivery` as const]: proof,
+        });
         expect(received.map((request) => request.relayDeliveryId)).toEqual([
           "relay-1",
           undefined,
@@ -275,7 +285,7 @@ describe("webhook route", () => {
         });
         const retried = yield* send("/api/hooks/id/tok", {
           ...relayHeaders,
-          "x-t3-relay-delivery": rotatedProof,
+          [`${OLD_X_HEADER}relay-delivery` as const]: rotatedProof,
         });
         expect(retried.status).toBe(503);
         expect(received).toHaveLength(5);
@@ -298,7 +308,7 @@ describe("webhook route", () => {
         const response = yield* Effect.promise(() =>
           handler(
             new Request("http://env.local/api/hooks/id/tok", {
-              headers: { Cookie: "t3_session=session-secret", "x-github-event": "push" },
+              headers: { Cookie: `${OLD_SESSION_COOKIE}=session-secret`, "x-github-event": "push" },
             }),
           ),
         );

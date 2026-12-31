@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -125,7 +125,7 @@ vi.mock(import("../../state/presentation"), async (importOriginal) => {
     },
   };
 });
-vi.mock(import("@t3tools/client-runtime/state/peerLinks"), async (importOriginal) => {
+vi.mock(import("@meshrouter/client-runtime/state/peerLinks"), async (importOriginal) => {
   const { AsyncResult: EffectAsyncResult, Atom: EffectAtom } = await import("effect/reactivity");
   const actual = await importOriginal();
   const linkedLinksAtom = EffectAtom.make<
@@ -218,13 +218,9 @@ it("resolves an unloaded thread with its icon and the correct destination", asyn
       />
     </RegistryContext>,
   );
-  await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread", exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Chat, Chat", exact: true })).toBeVisible();
   await act(() => registry.set(reply, AsyncResult.failure(Cause.fail("offline"))));
-  await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread", exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Chat, Chat", exact: true })).toBeVisible();
   await act(() =>
     registry.set(
       reply,
@@ -233,17 +229,22 @@ it("resolves an unloaded thread with its icon and the correct destination", asyn
       }),
     ),
   );
-  const link = screen.getByRole("link", { name: "Thread, Older essay" });
+  const link = screen.getByRole("link", { name: "Chat, Older essay" });
   await expect.element(link).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Essays project icon" })).toBeVisible();
   await link.click();
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/environment/older-thread"),
   );
+  await act(() =>
+    registry.set(
+      reply,
+      AsyncResult.success({ [threadId]: { title: "New thread", projectId: null } }),
+    ),
+  );
+  await expect.element(screen.getByRole("link", { name: "Chat, New chat" })).toBeVisible();
   await act(() => registry.set(reply, AsyncResult.success({})));
-  await expect
-    .element(screen.getByText("Thread no longer available", { exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByText("Chat no longer available", { exact: true })).toBeVisible();
 });
 
 it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm" }])(
@@ -269,7 +270,7 @@ it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm
         />
       </RegistryContext>,
     );
-    const chip = screen.getByRole("button", { name: "Thread, Thread on fs-17" });
+    const chip = screen.getByRole("button", { name: "Chat, Chat on fs-17" });
     await chip.click();
     const surface = linkedThreadSurface({
       viaEnvironmentId: environmentId,
@@ -293,6 +294,35 @@ it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm
     expect(panel().surfaces).toHaveLength(1);
   },
 );
+
+it("says New chat for an untitled chat read through a link", async () => {
+  const { registry } = setup();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  registry.set(
+    state.linkedLinksAtom!,
+    AsyncResult.success({
+      links: [{ environmentId: EnvironmentId.make("saved-vm"), label: "Saved VM (remote)" }],
+    }),
+  );
+  state.cached = {
+    environmentId: EnvironmentId.make("saved-vm"),
+    id: ThreadId.make("there"),
+    title: "New thread",
+    projectId: null,
+  };
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <MarkdownThreadLink
+        environmentId={EnvironmentId.make("environment")}
+        threadRef={HERE}
+        link={{ environmentId: EnvironmentId.make("saved-vm"), threadId: ThreadId.make("there") }}
+        label={null}
+      />
+    </RegistryContext>,
+  );
+
+  await expect.element(screen.getByRole("button", { name: "Chat, New chat" })).toBeVisible();
+});
 
 it("skips re-renders on unrelated environment changes while tracking its target environment", async () => {
   const { registry } = setup();
@@ -339,7 +369,7 @@ it("skips re-renders on unrelated environment changes while tracking its target 
   );
 
   // Saved but disconnected, with a peer link: starts as a read-only linked button.
-  await expect.element(screen.getByRole("button", { name: "Thread, Saved thread" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Chat, Saved thread" })).toBeVisible();
   renders = 0;
 
   // An unrelated environment is added, then connects.
@@ -389,7 +419,7 @@ it("skips re-renders on unrelated environment changes while tracking its target 
       ]),
     );
   });
-  await expect.element(screen.getByRole("link", { name: "Thread, Saved thread" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Chat, Saved thread" })).toBeVisible();
   expect(renders).toBeGreaterThan(0);
 });
 
@@ -408,7 +438,7 @@ it("becomes unreachable when its target environment is removed", async () => {
   );
 
   // Saved in catalog (no peer links, metadata lookup still pending): stays a thread link.
-  await expect.element(screen.getByRole("link", { name: "Thread, Thread" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Chat, Chat" })).toBeVisible();
 
   // Removed from catalog: becomes unreachable and renders the unresolved chip.
   await act(() => {
@@ -420,10 +450,6 @@ it("becomes unreachable when its target environment is removed", async () => {
       ]),
     });
   });
-  await expect
-    .element(screen.getByRole("link", { name: "Thread, Thread" }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(screen.getByText("Thread on another machine", { exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Chat, Chat" })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Chat on another computer", { exact: true })).toBeVisible();
 });

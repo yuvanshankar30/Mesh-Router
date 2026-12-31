@@ -128,6 +128,9 @@ import IconQrcode from "@tabler/icons-react-native/IconQrcode";
 import IconQuote from "@tabler/icons-react-native/IconQuote";
 import IconRefresh from "@tabler/icons-react-native/IconRefresh";
 import IconRobot from "@tabler/icons-react-native/IconRobot";
+import IconHourglass from "@tabler/icons-react-native/IconHourglass";
+import IconSelector from "@tabler/icons-react-native/IconSelector";
+import IconUser from "@tabler/icons-react-native/IconUser";
 import IconUserExclamation from "@tabler/icons-react-native/IconUserExclamation";
 import IconSearch from "@tabler/icons-react-native/IconSearch";
 import IconShare from "@tabler/icons-react-native/IconShare";
@@ -228,6 +231,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "chevron.left.forwardslash.chevron.right": IconCode,
   "chevron.right": IconChevronRight,
   "chevron.up": IconChevronUp,
+  "chevron.up.chevron.down": IconSelector,
+  hourglass: IconHourglass,
   desktopcomputer: IconDeviceDesktop,
   doc: IconFileText,
   "doc.on.doc": IconCopy,
@@ -272,6 +277,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   paintbrush: IconPalette,
   pencil: IconPencil,
   "pencil.circle": IconPencil,
+  person: IconUser,
   "person.crop.circle": IconUserCircle,
   "person.crop.circle.badge.exclamationmark.fill": IconUserExclamation,
   "person.fill": IconUserFilled,

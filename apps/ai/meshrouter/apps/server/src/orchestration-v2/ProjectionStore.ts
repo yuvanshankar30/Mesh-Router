@@ -1,4 +1,5 @@
-import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
+import { OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import type { ProjectThreadAwarenessV2Input } from "@meshrouter/shared/agentAwareness";
 import {
   type PlanId,
   type GuestShareId,
@@ -15,8 +16,8 @@ import {
   TurnItemId,
   NodeId,
   ProjectId,
-} from "@t3tools/contracts/baseSchemas";
-import { pendingGuestMessageCount } from "@t3tools/contracts/guestShare";
+} from "@meshrouter/contracts/baseSchemas";
+import { pendingGuestMessageCount } from "@meshrouter/contracts/guestShare";
 import {
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
@@ -78,19 +79,19 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { ProviderRequestKind } from "@meshrouter/contracts/providerPolicy";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
 import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@t3tools/provider-core/server/handoffBudget";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
+import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@meshrouter/provider-core/server/handoffBudget";
 import { makeThreadFind } from "./ThreadFind.ts";
 import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
-import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
-import { truncatedCommandNotificationPrefix } from "@t3tools/shared/toolActivity";
+import { unsentManualContinuationSource } from "@meshrouter/shared/orchestrationV2ManualContinuation";
+import { truncatedCommandNotificationPrefix } from "@meshrouter/shared/toolActivity";
 import {
   latestRootProviderFailure,
   latestUnheldRun,
@@ -98,7 +99,7 @@ import {
   runRanAfter,
   threadErrorSummary,
   usageLimitRunPresentedAsLatest,
-} from "@t3tools/shared/orchestrationV2ThreadError";
+} from "@meshrouter/shared/orchestrationV2ThreadError";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
   anchorsModelSwitch,
@@ -108,12 +109,12 @@ import {
 import {
   createOrchestrationV2TurnItemVisibility,
   withPreviousProviderTurnUsage,
-} from "@t3tools/shared/orchestrationV2Timeline";
+} from "@meshrouter/shared/orchestrationV2Timeline";
 import {
   deriveBlockedOnThreadWait,
   derivePendingBackgroundWork,
   deriveRunningSubagentCount,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -124,14 +125,15 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
+import { markdownFirstLine } from "@meshrouter/shared/markdownFirstLine";
+import { MCP_APP_OUTPUT_KEY } from "@meshrouter/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
-} from "@t3tools/shared/toolOutput";
-import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
-import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@t3tools/shared/turnFoldReplies";
+} from "@meshrouter/shared/toolOutput";
+import { normalizeProjectPathForComparison } from "@meshrouter/shared/path";
+import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@meshrouter/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
 import { DELEGATED_TASK_MESSAGE_CONDITION } from "./delegatedTaskMessage.ts";
 import {
@@ -189,7 +191,7 @@ import {
   type TurnFoldCandidateRun,
 } from "./threadHistoryPaging.ts";
 import { resumingMessageCondition } from "./resumingMessage.ts";
-import { routineSpan } from "@t3tools/shared/observability";
+import { routineSpan } from "@meshrouter/shared/observability";
 
 export class ProjectionStoreApplyEventError extends Schema.TaggedError<ProjectionStoreApplyEventError>()(
   "ProjectionStoreApplyEventError",
@@ -1460,7 +1462,7 @@ type ProjectionWindow = Omit<
 };
 
 export class ProjectionStoreV2 extends Context.Service<ProjectionStoreV2, ProjectionStoreV2Shape>()(
-  "t3/orchestration-v2/ProjectionStore/ProjectionStoreV2",
+  "meshrouter/orchestration-v2/ProjectionStore/ProjectionStoreV2",
 ) {}
 
 // The provider batch owns the writer, so no other write can change these rows before it commits.
@@ -1472,7 +1474,7 @@ export interface ProviderBatchProjection {
 }
 export class ProviderBatchProjectionState extends Context.Reference<
   ProviderBatchProjection | undefined
->("t3/orchestration-v2/ProjectionStore/ProviderBatchProjectionState", {
+>("meshrouter/orchestration-v2/ProjectionStore/ProviderBatchProjectionState", {
   defaultValue: () => undefined,
 }) {}
 
@@ -1928,6 +1930,7 @@ type ShellThreadRow = {
   readonly activity_run_status: string | null;
   readonly activity_run_started_at: string | null;
   readonly activity_tokens_used: number | null;
+  readonly activity_text: string | null;
   readonly runless_work_status: string | null;
   readonly runless_work_started_at: string | null;
   readonly last_error: string | null;
@@ -1945,6 +1948,12 @@ type ShellThreadRow = {
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
+};
+
+type ShellChangesRow = {
+  readonly thread_id: string;
+  readonly additions: number;
+  readonly deletions: number;
 };
 
 type ShellForkRow = {
@@ -2606,6 +2615,26 @@ const runlessTerminalStatus = (status: string | null | undefined) =>
     ? status
     : "idle";
 
+/**
+ * First line of what the agent said last, short enough to keep message bodies out of shell rows.
+ * Only the first 1000 characters count, as the shell query reads no more.
+ */
+const activityLineOf = (text: string | null | undefined) => {
+  const start = Array.from((text ?? "").replace(/^[\t\n\r ]+/, ""))
+    .slice(0, 1000)
+    .join("");
+  const line = markdownFirstLine(start).replaceAll(/\s+/g, " ").trim();
+  return Array.from(line).slice(0, 80).join("").trimEnd() || null;
+};
+
+const shellChanges = (additions: number, deletions: number) =>
+  additions + deletions === 0 ? null : { additions, deletions };
+
+const sumLines = (
+  rows: ReadonlyArray<{ readonly additions: number; readonly deletions: number }>,
+  field: "additions" | "deletions",
+) => rows.reduce((total, row) => total + row[field], 0);
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2616,7 +2645,7 @@ export function threadShellFromProjection(
         (left, right) =>
           DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
       )[0] ?? null;
-  // T3 Code's own idle compactions stay out of the shell unless they fail, so thread lists,
+  // MeshRouter's own idle compactions stay out of the shell unless they fail, so thread lists,
   // notifications and the relay keep presenting the user's last turn.
   const runs = projection.runs.filter((run) => !isSilentRunForShell(run, projection));
   const latestRun =
@@ -2632,6 +2661,22 @@ export function threadShellFromProjection(
   const activityRun =
     runs.filter(isActivityRunForShell).toSorted((left, right) => right.ordinal - left.ordinal)[0] ??
     null;
+  const latestReply =
+    activeRun?.status === "running" && projection.thread.lineage.relationshipToParent !== "subagent"
+      ? projection.messages
+          .filter(
+            (message) =>
+              message.runId === activeRun.id && message.role === "assistant" && !message.streaming,
+          )
+          .toSorted(
+            (left, right) =>
+              DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt) ||
+              (left.id < right.id ? 1 : -1),
+          )[0]
+      : undefined;
+  const changedFiles = projection.checkpoints
+    .filter((checkpoint) => checkpoint.status === "ready" && checkpoint.runId !== null)
+    .flatMap((checkpoint) => checkpoint.files);
   const liveRunIds = new Set(runs.filter(isActivityRunForShell).map((run) => run.id));
   const runlessWork =
     activityRun === null && isProviderNativeSubagentThread(projection.thread)
@@ -2798,6 +2843,11 @@ export function threadShellFromProjection(
             )
             .toSorted((left, right) => right.ordinal - left.ordinal)[0]?.tokenUsage?.usedTokens ??
           null),
+    activityLine:
+      latestReply === undefined
+        ? null
+        : activityLineOf(readableSearchText(latestReply.text) ?? latestReply.text),
+    changes: shellChanges(sumLines(changedFiles, "additions"), sumLines(changedFiles, "deletions")),
     status: latestRun?.status ?? runlessTerminalStatus(runlessWork?.status),
     ...threadErrorSummary(
       latestRootProviderFailure(latestRun, projection.turnItems),
@@ -3001,6 +3051,8 @@ type ShellThreadState = {
   readonly activityRunStatus: ShellActivityRunStatus | null;
   readonly activityRunStartedAt: DateTime.Utc | null;
   readonly activityTokensUsed: number | null;
+  readonly activityLine: string | null;
+  readonly changes: OrchestrationV2ThreadShell["changes"];
   readonly lastError: string | null;
   readonly lastErrorClass: OrchestrationV2ThreadShell["lastErrorClass"];
   readonly lastErrorCode: OrchestrationV2ThreadShell["lastErrorCode"];
@@ -3102,6 +3154,8 @@ function shellFromState(input: {
     activityRunStatus: input.state.activityRunStatus,
     activityRunStartedAt: input.state.activityRunStartedAt,
     activityTokensUsed: input.state.activityTokensUsed,
+    activityLine: input.state.activityLine,
+    changes: input.state.changes,
     status: input.state.latestRunStatus,
     lastError: input.state.lastError,
     lastErrorClass: input.state.lastErrorClass,
@@ -3161,7 +3215,7 @@ const INLINE_WORK_OUTPUT = new RegExp(
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;
-const INLINE_TOOL_NAME = /(?:delegate.task|send.to.user|t3.widget.set)"/is;
+const INLINE_TOOL_NAME = new RegExp(`(?:delegate.task|send.to.user|${OLD_TOOL}widget.set)"`, "is");
 
 const isInlineWorkOutput = (payloadJson: string) => {
   if (INLINE_WORK_OUTPUT.test(payloadJson)) return true;
@@ -4520,7 +4574,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 app_run_ordinal,
                 status,
                 captured_at,
-                payload_json
+                payload_json,
+                additions,
+                deletions
               )
               VALUES (
                 ${event.payload.id},
@@ -4532,7 +4588,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${event.payload.appRunOrdinal},
                 ${event.payload.status},
                 ${stringField(payload, "capturedAt")},
-                ${payloadJson}
+                ${payloadJson},
+                ${sumLines(event.payload.files, "additions")},
+                ${sumLines(event.payload.files, "deletions")}
               )
               ON CONFLICT(checkpoint_id)
               DO UPDATE SET
@@ -4544,7 +4602,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 app_run_ordinal = excluded.app_run_ordinal,
                 status = excluded.status,
                 captured_at = excluded.captured_at,
-                payload_json = excluded.payload_json
+                payload_json = excluded.payload_json,
+                additions = excluded.additions,
+                deletions = excluded.deletions
             `);
               break;
             }
@@ -13710,6 +13770,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ORDER BY turn.ordinal DESC
                 LIMIT 1
               ) END AS activity_tokens_used,
+              CASE WHEN active.status = 'running'
+                AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent' THEN (
+                -- One line is shown, so the rest of a long reply stays in SQLite.
+                SELECT substr(ltrim(COALESCE(message.search_text, CASE
+                  WHEN json_valid(message.payload_json) THEN json_extract(message.payload_json, '$.text')
+                END), char(9, 10, 13, 32)), 1, 1000)
+                FROM orchestration_v2_projection_messages message
+                  INDEXED BY orchestration_v2_projection_messages_latest_reply_idx
+                WHERE message.run_id = active.run_id AND message.thread_id = t.thread_id
+                  AND message.role = 'assistant' AND message.streaming = 0
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              ) END AS activity_text,
               ${runlessWorkShellColumn("status")} AS runless_work_status,
               ${runlessWorkShellColumn("started_at")} AS runless_work_started_at,
               (
@@ -13980,6 +14053,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ), 0) AS item_count
         FROM orchestration_v2_projection_thread_item_counts totals
         WHERE totals.thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
+      `;
+
+    const selectShellChanges = (threadIds: ReadonlyArray<ThreadId>) =>
+      sql<ShellChangesRow>`
+        SELECT thread_id, TOTAL(additions) AS additions, TOTAL(deletions) AS deletions
+        FROM orchestration_v2_projection_checkpoints
+          INDEXED BY orchestration_v2_projection_checkpoints_changes_idx
+        WHERE thread_id IN (SELECT value FROM json_each(${encodeIdList(threadIds)}))
+          AND status = 'ready' AND run_id IS NOT NULL
+        GROUP BY thread_id
       `;
 
     const selectShellProviderThreadRows = (threadIds?: ReadonlyArray<ThreadId>) =>
@@ -14461,6 +14544,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.fnUntraced(function* (input: {
         readonly row: ShellThreadRow;
         readonly itemCount: number;
+        readonly changes: ShellChangesRow | undefined;
         readonly providerThreadsByThreadId: ReadonlyMap<
           ThreadId,
           ReadonlyArray<OrchestrationV2ThreadProjection["providerThreads"][number]>
@@ -14470,7 +14554,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ReadonlyArray<ShellPendingTurnItem>
         >;
       }) {
-        const { row, itemCount, providerThreadsByThreadId, pendingTurnItemsByThreadId } = input;
+        const { row, itemCount, changes, providerThreadsByThreadId, pendingTurnItemsByThreadId } =
+          input;
         const thread = yield* decodeThreadRow(row);
         const latestUserAuthoredMessageAt =
           row.latest_user_authored_message_at === null
@@ -14614,6 +14699,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           }),
           handoffBlocked: row.handoff_blocked === 1,
           ...shellActivity(row),
+          changes:
+            changes === undefined ? null : shellChanges(changes.additions, changes.deletions),
           ...threadErrorSummary(
             terminalFailureItem?.type === "error" ? terminalFailureItem.failure : null,
             row.last_error,
@@ -14656,6 +14743,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         activityRunStatus: runStatus ?? runlessStatus,
         activityRunStartedAt: startedAt === null ? null : DateTime.makeUnsafe(startedAt),
         activityTokensUsed: row.activity_tokens_used,
+        activityLine: activityLineOf(row.activity_text),
       };
     };
 
@@ -14695,13 +14783,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         }
       }
       const forkRows = forkIds.length === 0 ? [] : yield* selectShellForkRows(forkIds);
+      // Asked together: the reader is a worker thread, so reads asked one at a time each wait
+      // for a turn of a busy event loop.
       return {
         threadRows,
         forkRows,
-        runRows: forkRows.length === 0 ? [] : yield* selectShellForkRuns(forkRows),
-        shellItemCountRows: yield* selectShellItemCounts(threadIds),
-        providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
-        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
+        ...(yield* Effect.all(
+          {
+            runRows: forkRows.length === 0 ? Effect.succeed([]) : selectShellForkRuns(forkRows),
+            shellItemCountRows: selectShellItemCounts(threadIds),
+            changesRows: selectShellChanges(threadIds),
+            providerThreadRows: selectShellProviderThreadRows(threadIds),
+            pendingTurnItemRows: selectShellPendingTurnItemRows(threadIds, activeRunIds),
+          },
+          { concurrency: "unbounded" },
+        )),
       };
     });
 
@@ -14713,12 +14809,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const itemCounts = new Map(
         rows.shellItemCountRows.map((row) => [row.thread_id, row.item_count]),
       );
+      const changes = new Map(rows.changesRows.map((row) => [row.thread_id, row]));
       const background = yield* pendingBackgroundDataByThreadId(rows);
       const shells: Array<OrchestrationV2ThreadShell> = [];
       for (const row of rows.threadRows) {
         const state = yield* shellThreadStateFromRow({
           row,
           itemCount: itemCounts.get(row.thread_id) ?? 0,
+          changes: changes.get(row.thread_id),
           ...background,
         });
         let visibleItemCount = state.itemCount;
@@ -14750,13 +14848,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           (row.worktree_path !== null &&
             normalizeProjectPathForComparison(row.worktree_path) === worktreeKey),
       );
-      const rows = yield* readShellRows(targetThreadRows);
-      const sequenceRows = yield* sql<{ readonly snapshot_sequence: number | null }>`
-        SELECT MAX(sequence) AS snapshot_sequence
-        FROM orchestration_events
-        WHERE application_event_version = 2
-          AND aggregate_kind = 'thread'
-      `;
+      const [rows, sequenceRows] = yield* Effect.all(
+        [
+          readShellRows(targetThreadRows),
+          sql<{ readonly snapshot_sequence: number | null }>`
+            SELECT MAX(sequence) AS snapshot_sequence
+            FROM orchestration_events
+            WHERE application_event_version = 2
+              AND aggregate_kind = 'thread'
+          `,
+        ],
+        { concurrency: "unbounded" },
+      );
       return { rows, snapshotSequence: sequenceRows[0]?.snapshot_sequence ?? 0 };
     });
 
@@ -15005,8 +15108,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         const threads = yield* Effect.forEach(threadRows, (row) =>
           shellThreadStateFromRow({
             row,
-            // Awareness never consumes timeline counts or inherited fork history.
+            // Awareness never consumes timeline counts, changed lines or inherited fork history.
             itemCount: 0,
+            changes: undefined,
             providerThreadsByThreadId,
             pendingTurnItemsByThreadId,
           }).pipe(

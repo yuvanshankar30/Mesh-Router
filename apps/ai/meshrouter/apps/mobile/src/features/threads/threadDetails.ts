@@ -2,9 +2,9 @@ import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
-} from "@t3tools/contracts/chatAttachment";
-import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
-import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/chatAttachment";
+import type { ThreadStructureVisibleTurnItem } from "@meshrouter/client-runtime/state/models";
+import type { ProviderThreadId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 
 /** What the chat details sheet reads from the thread's items. No React. */

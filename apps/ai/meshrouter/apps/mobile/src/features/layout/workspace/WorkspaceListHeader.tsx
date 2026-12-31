@@ -27,7 +27,7 @@ function SidebarColumnHeader(
   const searchBarRef = useRef<SearchBarCommands>(null);
   const lastNativeQueryRef = useRef(search.value);
   const rememberSearch = useRememberThreadSearch();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes externally selected recent searches into the native UISearchBar
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pushes externally selected recent searches into the native UISearchBar
   useEffect(() => {
     if (search.value === lastNativeQueryRef.current) return;
     lastNativeQueryRef.current = search.value;
@@ -46,9 +46,9 @@ function SidebarColumnHeader(
   });
   const items = createWorkspaceListHeaderItems({
     filter: {
-      accessibilityLabel: gt`Filter threads`,
+      accessibilityLabel: gt`Filter chats`,
       icon: workspaceListFilterIcon(props.filter.customized),
-      title: gt`Thread list options`,
+      title: gt`Chat list options`,
       items: props.filter.items,
     },
     onOpenSettings: props.onOpenSettings,
@@ -63,7 +63,7 @@ function SidebarColumnHeader(
           headerWidth: sidebar.width,
           trailingItemCount: items.length,
           onOpenEnvironments: props.onOpenEnvironments,
-          fallbackTitleStyle: { fontSize: 18, fontWeight: "800" },
+          fallbackTitleStyle: { fontSize: 18, fontWeight: "600" },
           resolve: m,
         }),
         headerSearchBarOptions: {

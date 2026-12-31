@@ -4,8 +4,9 @@ import {
   ungrouped,
   useSetThreadGroups,
 } from "../components/ThreadGroupDialog";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
@@ -13,12 +14,12 @@ import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+} from "@meshrouter/client-runtime/state/runtime";
+import { canSnooze, effectiveSnoozed } from "@meshrouter/client-runtime/state/thread-settled";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ContextMenuSource } from "@meshrouter/contracts/ipc";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
@@ -37,8 +38,8 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { threadChipCopyTarget } from "@meshrouter/client-runtime/thread-reference";
+import { threadCanStartHandoff } from "@meshrouter/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
@@ -53,7 +54,7 @@ import {
 import { readLocalApi } from "../localApi";
 import { settleAndAdvance, snoozeAndAdvance } from "../settleAndAdvance";
 import { configuredHostedAppUrl } from "../hostedPairing";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+import { threadRuntimeCanArchive } from "@meshrouter/client-runtime/state/models";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -100,6 +101,9 @@ export function useThreadActionMenu(input: {
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
+  const interruptThreadTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -117,7 +121,7 @@ export function useThreadActionMenu(input: {
     onError: (error) => failureToast(m(msg("Failed to copy branch")), error, m),
   });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
-    onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error, m),
+    onError: (error) => failureToast(m(msg("Failed to copy chat ID")), error, m),
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
@@ -179,8 +183,8 @@ export function useThreadActionMenu(input: {
           : readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope))
       ) {
         failureToast(
-          m(msg("Thread action unavailable")),
-          new Error(m(msg("This connection cannot change threads."))),
+          m(msg("Chat action unavailable")),
+          new Error(m(msg("This connection cannot change chats."))),
           m,
         );
         return;
@@ -199,7 +203,7 @@ export function useThreadActionMenu(input: {
         if (!preset || snoozeAndAdvance(threadRef, preset)) return;
         const result = await snoozeThread(threadRef, preset.snoozedUntil);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-          failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result), m);
+          failureToast(m(msg("Failed to snooze chat")), squashAtomCommandFailure(result), m);
         }
         return;
       }
@@ -219,6 +223,14 @@ export function useThreadActionMenu(input: {
         }
       };
       switch (action) {
+        case "stop":
+          await reportFailure(m(msg("Failed to interrupt the current turn.")), () =>
+            interruptThreadTurn({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId },
+            }),
+          );
+          return;
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });
           return;
@@ -251,27 +263,25 @@ export function useThreadActionMenu(input: {
             }),
           );
           if (result._tag === "Failure") {
-            failureToast(m(msg("Could not create thread")), squashAtomCommandFailure(result), m);
+            failureToast(m(msg("Could not create chat")), squashAtomCommandFailure(result), m);
           }
           return;
         }
         case "settle":
           if (settleAndAdvance(threadRef)) return;
-          await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
+          await reportFailure(m(msg("Failed to settle chat")), () => settleThread(threadRef));
           return;
         case "unsettle":
-          await reportFailure(m(msg("Failed to un-settle thread")), () =>
-            unsettleThread(threadRef),
-          );
+          await reportFailure(m(msg("Failed to un-settle chat")), () => unsettleThread(threadRef));
           return;
         case "unsnooze":
-          await reportFailure(m(msg("Failed to wake thread")), () => unsnoozeThread(threadRef));
+          await reportFailure(m(msg("Failed to wake chat")), () => unsnoozeThread(threadRef));
           return;
         case "pin":
-          await reportFailure(m(msg("Failed to pin thread")), () => pinThread(threadRef));
+          await reportFailure(m(msg("Failed to pin chat")), () => pinThread(threadRef));
           return;
         case "unpin": {
-          await reportFailure(m(msg("Failed to unpin thread")), () =>
+          await reportFailure(m(msg("Failed to unpin chat")), () =>
             confirmAndUnpinThread(threadRef),
           );
           return;
@@ -317,11 +327,11 @@ export function useThreadActionMenu(input: {
             toastManager.add({
               type: "success",
               title: m(msg("Project created")),
-              description: thread.title,
+              description: shownThreadTitle(thread.title, m),
             });
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
-              m(msg("Could not turn thread into a project")),
+              m(msg("Could not turn chat into a project")),
               squashAtomCommandFailure(result),
               m,
             );
@@ -342,7 +352,7 @@ export function useThreadActionMenu(input: {
               stackedThreadToast({
                 type: "error",
                 title: m(msg("Path unavailable")),
-                description: m(msg("This thread does not have a workspace path to copy.")),
+                description: m(msg("This chat does not have a workspace path to copy.")),
               }),
             );
             return;
@@ -366,7 +376,9 @@ export function useThreadActionMenu(input: {
         case "archive": {
           if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>
-              api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
+              api.dialogs.confirm(
+                m(msg`Archive chat "${{ title: shownThreadTitle(thread.title, m) }}"?`),
+              ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;
           }
@@ -379,8 +391,8 @@ export function useThreadActionMenu(input: {
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             failureToast(
               didArchive
-                ? m(msg("Thread archived, but navigation failed"))
-                : m(msg("Failed to archive thread")),
+                ? m(msg("Chat archived, but navigation failed"))
+                : m(msg("Failed to archive chat")),
               squashAtomCommandFailure(result),
               m,
             );
@@ -392,8 +404,8 @@ export function useThreadActionMenu(input: {
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
                 [
-                  m(msg`Delete thread "${{ title: thread.title }}"?`),
-                  m(msg("This permanently clears conversation history for this thread.")),
+                  m(msg`Delete chat "${{ title: shownThreadTitle(thread.title, m) }}"?`),
+                  m(msg("This permanently clears chat history for this chat.")),
                 ].join("\n"),
                 { variant: "destructive" },
               ),
@@ -407,7 +419,7 @@ export function useThreadActionMenu(input: {
             // A missing thread means cleanup failed after deletion; deleteThread already toasted that failure.
             readThreadShell(threadRef) !== null
           ) {
-            failureToast(m(msg("Failed to delete thread")), squashAtomCommandFailure(deleted), m);
+            failureToast(m(msg("Failed to delete chat")), squashAtomCommandFailure(deleted), m);
           }
           return;
         }
@@ -425,8 +437,8 @@ export function useThreadActionMenu(input: {
       const menu = readMenu(shortcutLabel);
       if (!menu) {
         failureToast(
-          m(msg("Thread actions unavailable")),
-          new Error(m(msg("This thread has not loaded yet."))),
+          m(msg("Chat actions unavailable")),
+          new Error(m(msg("This chat has not loaded yet."))),
           m,
         );
         return;

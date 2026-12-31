@@ -1,7 +1,7 @@
 import {
   newestAgentSidebarRowLayout,
   sidebarRowLayoutEditedAt,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@meshrouter/client-runtime/thread-row-layout";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -9,9 +9,11 @@ import { environmentServerConfigsAtom, themeServerSettingsAtom } from "../state/
 import { getThemeDefinition, singleAppearanceOf, subscribeToCustomThemes } from "../themePalette";
 import { getClientSettings, persistClientSettingsUpdate } from "./useSettings";
 import { getThemeSnapshot, setAppearanceMode, setTheme } from "./useTheme";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const APPLIED_DEFAULT_THEME_STORAGE_PREFIX = "t3code:default-theme-applied:v2:";
-const APPLIED_DEFAULT_APPEARANCE_STORAGE_PREFIX = "t3code:default-appearance-applied:v1:";
+const APPLIED_DEFAULT_THEME_STORAGE_PREFIX = `${OLD_KEY}:default-theme-applied:v2:` as const;
+const APPLIED_DEFAULT_APPEARANCE_STORAGE_PREFIX =
+  `${OLD_KEY}:default-appearance-applied:v1:` as const;
 
 /** Include set time so reasserting the same theme still applies. */
 export function defaultThemeGeneration(theme: string, setAt: string): string {

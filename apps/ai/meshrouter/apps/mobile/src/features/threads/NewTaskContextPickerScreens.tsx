@@ -1,26 +1,26 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { errorDisplayMessage, gitCommandErrorDetail } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@meshrouter/client-runtime/errors";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SelectionRow } from "../../components/ui/SelectionRow";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import { shouldCheckoutNewTaskBranch } from "./new-task-context-presentation";
-import type { VcsRef } from "@t3tools/client-runtime/state/vcs";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import type { VcsRef } from "@meshrouter/client-runtime/state/vcs";
+import { AuthSourceControlWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import { LegendList } from "@legendapp/list/react-native";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
 import { useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 
 import { useRef, useState, type ReactNode } from "react";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+import { sanitizeNewRefName } from "@meshrouter/shared/git";
 import { Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -61,7 +61,6 @@ function EnvironmentPickerRow(props: {
   pinned: boolean;
   selected: boolean;
   disabled: boolean;
-  isLast: boolean;
   onPress: () => void;
   onTogglePinned: () => void;
 }) {
@@ -77,7 +76,7 @@ function EnvironmentPickerRow(props: {
     diagnosis?.headline ??
     (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
   return (
-    <View className={cn("bg-grouped-card", !props.isLast && "border-b border-border-subtle")}>
+    <View className={"bg-grouped-card"}>
       <View className="flex-row items-center">
         <Pressable
           accessibilityRole="radio"
@@ -85,7 +84,7 @@ function EnvironmentPickerRow(props: {
           accessibilityState={{ checked: props.selected }}
           disabled={props.disabled}
           onPress={props.onPress}
-          className="min-h-16 flex-1 flex-row items-center gap-3 px-4 py-3 active:bg-subtle"
+          className="min-h-16 flex-1 flex-row items-center gap-3 px-[16px] py-3 active:bg-subtle"
         >
           <EnvironmentMachineSymbol
             kind={resolveEnvironmentMachineKind(presentation?.serverConfig ?? null)}
@@ -94,7 +93,7 @@ function EnvironmentPickerRow(props: {
           />
           <View className="min-w-0 flex-1 gap-1">
             <Text
-              className="text-base font-t3-medium text-foreground"
+              className="text-base font-mesh-medium text-foreground"
               numberOfLines={lineLimit(1, fontScale)}
             >
               {props.title}
@@ -120,7 +119,7 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ selected: props.pinned }}
           onPress={props.onTogglePinned}
-          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
         >
           <SymbolView
             name="pin"
@@ -137,7 +136,7 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ expanded }}
           onPress={() => setExpanded(!expanded)}
-          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
         >
           <SymbolView
             name={expanded ? "chevron.up" : "chevron.down"}
@@ -147,7 +146,7 @@ function EnvironmentPickerRow(props: {
         </Pressable>
       </View>
       {expanded ? (
-        <View className="gap-3 px-4 pb-4">
+        <View className="gap-3 px-[16px] pb-4">
           {diagnosis ? (
             <ConnectionDiagnosisDetails hostLabel={props.title} diagnosis={diagnosis} />
           ) : (
@@ -178,11 +177,11 @@ function ToggleRow(props: {
   readonly onValueChange: (value: boolean) => void;
 }) {
   return (
-    <View className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3">
+    <View className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-[16px] py-3">
       <Text
         className={cn(
           "min-w-0 flex-1 text-base text-foreground",
-          Platform.OS !== "android" && "font-t3-medium",
+          Platform.OS !== "android" && "font-mesh-medium",
         )}
         numberOfLines={1}
       >
@@ -221,12 +220,11 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   const otherEnvironments = flow.environments.filter((environment) => !environment.isPinned);
   const renderRows = (environments: typeof flow.environments) => (
     <PickerSurface>
-      {environments.map((environment, index) => (
+      {environments.map((environment) => (
         <EnvironmentPickerRow
           key={String(environment.environmentId)}
           environmentId={environment.environmentId}
           pinned={environment.isPinned}
-          isLast={index === environments.length - 1}
           disabled={flow.switchingToEnvironmentId !== null}
           onPress={() => {
             void Haptics.selectionAsync();
@@ -246,7 +244,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Computer`} hideBottomBorder onBack={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -261,17 +259,17 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           {pinnedEnvironments.length > 0 ? (
             <>
               <View className="gap-2">
-                <Text className="px-1 text-xs font-t3-bold text-foreground-muted">
-                  {gt({ context: "section heading for pinned environments" })`Pinned`.toUpperCase()}
+                <Text className="px-2 text-row-detail text-foreground-muted">
+                  {gt({ context: "section heading for pinned environments" })`Pinned`}
                 </Text>
                 {renderRows(pinnedEnvironments)}
               </View>
               {otherEnvironments.length > 0 ? (
                 <View className="gap-2">
-                  <Text className="px-1 text-xs font-t3-bold text-foreground-muted">
+                  <Text className="px-2 text-row-detail text-foreground-muted">
                     {gt({
                       context: "section heading for unpinned environments",
-                    })`Other environments`.toUpperCase()}
+                    })`Other computers`}
                   </Text>
                   {renderRows(otherEnvironments)}
                 </View>
@@ -428,8 +426,8 @@ export function NewTaskRepositoriesPickerRouteScreen() {
       <View className="gap-3 pb-3">
         <Text textRole="footnote" className="px-1 text-foreground-muted">
           {selection.needsChoice
-            ? gt`Choose the repositories this thread works on.`
-            : gt`Each gets its own worktree on the thread's branch.`}
+            ? gt`Choose the repositories this chat works on.`
+            : gt`Each gets its own worktree on the chat's branch.`}
         </Text>
         <View className="flex-row gap-2">
           <Button
@@ -454,7 +452,7 @@ export function NewTaskRepositoriesPickerRouteScreen() {
       <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
       <ScreenContent>
         {choices === null || choices.length === 0 ? (
-          <View className="flex-1 items-center justify-center gap-3 px-4">
+          <View className="flex-1 items-center justify-center gap-3 px-[16px]">
             {choices === null ? <AppActivityIndicator /> : null}
             <Text className="text-center text-sm text-foreground-muted">
               {choices === null
@@ -559,7 +557,7 @@ export function BranchPickerScreen(props: {
       isLast={index === props.branches.length - 1}
       onPress={() => props.onSelect(item)}
       selected={selectedBranchName === item.name}
-      subtitle={branchBadgeLabel({ branch: item, project: props.project }, m)?.toUpperCase()}
+      subtitle={branchBadgeLabel({ branch: item, project: props.project }, m) ?? undefined}
       title={item.name}
     />
   );
@@ -590,7 +588,7 @@ export function BranchPickerScreen(props: {
       >
         {branchListHeader}
         <View
-          className="flex-1 items-center justify-center gap-3 px-4"
+          className="flex-1 items-center justify-center gap-3 px-[16px]"
           style={{
             marginBottom: searchToolbarInset,
           }}

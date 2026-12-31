@@ -1,5 +1,5 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { resolveThreadActivityTimestamp } from "@meshrouter/client-runtime/state/thread-sort";
 import {
   foldSearchQuery,
   isMessagePhraseMatch,
@@ -13,12 +13,12 @@ import {
   type SearchMatchHint,
   type SearchRange,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/shared/paletteSearch";
 import {
   filterSearchableThreads,
   insertLead,
   threadSearchSubject,
-} from "@t3tools/client-runtime/state/thread-search";
+} from "@meshrouter/client-runtime/state/thread-search";
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import type { DraftId } from "../composerDraftStore";
 import type { ShortcutMatchContext } from "../keybindings";
@@ -28,23 +28,24 @@ import {
   buildAddProjectRemoteSourceReadiness,
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
-} from "@t3tools/client-runtime/operations/projects";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef, EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { FilesystemBrowseEntry } from "@t3tools/contracts/filesystem";
+} from "@meshrouter/client-runtime/operations/projects";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef, EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import type { FilesystemBrowseEntry } from "@meshrouter/contracts/filesystem";
 import {
   type KeybindingCommand,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts/keybindings";
+} from "@meshrouter/contracts/keybindings";
 import type {
   SourceControlDiscoveryResult,
   SourceControlRepositoryInfo,
-} from "@t3tools/contracts/sourceControl";
-import { filterFilesystemBrowseEntries } from "@t3tools/client-runtime/state/filesystem";
+} from "@meshrouter/contracts/sourceControl";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { filterFilesystemBrowseEntries } from "@meshrouter/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@meshrouter/client-runtime/relative-time";
 import type { Project, SidebarThreadSummary, Thread } from "../types";
 
 export const RECENT_THREAD_LIMIT = 12;
@@ -63,9 +64,9 @@ export function buildLinkedThreadActionItems(
     kind: "action",
     value: `thread:${input.environmentId}:${thread.id}`,
     threadRef: { environmentId: input.environmentId, threadId: thread.id },
-    title: thread.title || resolve(msg("Untitled thread")),
+    title: shownThreadTitle(thread.title, resolve) || resolve(msg("Untitled chat")),
     description:
-      thread.archivedAt === null ? resolve(msg("Linked thread")) : resolve(msg("Archived thread")),
+      thread.archivedAt === null ? resolve(msg("Linked chat")) : resolve(msg("Archived chat")),
     searchTerms: [input.query, thread.title],
     icon: input.icon,
     run: () => input.runThread({ environmentId: input.environmentId, id: thread.id }),
@@ -101,7 +102,7 @@ export function buildArchivedThreadItems(
     )
     .toSorted((left, right) => right.archivedAt.localeCompare(left.archivedAt))
     .map(({ environmentId, thread, project, archivedAt }) => {
-      const title = thread.title || resolve(msg("Untitled thread"));
+      const title = shownThreadTitle(thread.title, resolve) || resolve(msg("Untitled chat"));
       const computer = input.computerLabels?.get(environmentId);
       return {
         kind: "action",
@@ -136,6 +137,11 @@ export interface WorkspaceFolderPickerTarget {
   readonly mode: "directory" | "project-directory";
 }
 
+export interface AddProjectFolder {
+  /** The folder already picked on this device's own machine, or null to browse for one. */
+  readonly path: string | null;
+}
+
 export type CommandPaletteOpenIntent =
   | { readonly kind: "new-thread-in" | "change-theme" }
   | { readonly kind: "change-workspace-folder"; readonly target: WorkspaceFolderPickerTarget }
@@ -143,6 +149,7 @@ export type CommandPaletteOpenIntent =
       readonly kind: "add-project";
       /** The draft a project is being picked for; one with user content moves to it. */
       readonly draftId?: DraftId;
+      readonly folder?: AddProjectFolder;
     }
   | {
       readonly kind: "search";
@@ -169,7 +176,11 @@ export type CommandPaletteUiAction =
       readonly query: string;
       readonly linkedThreads?: CommandPaletteLinkedThreads;
     }
-  | { readonly _tag: "OpenAddProject"; readonly draftId?: DraftId }
+  | {
+      readonly _tag: "OpenAddProject";
+      readonly draftId?: DraftId;
+      readonly folder?: AddProjectFolder;
+    }
   | { readonly _tag: "OpenNewThreadIn" }
   | { readonly _tag: "OpenWorkspaceFolder"; readonly target: WorkspaceFolderPickerTarget }
   | { readonly _tag: "OpenChangeTheme" }
@@ -233,6 +244,7 @@ export function reduceCommandPaletteUiState(
       return openWithIntent({
         kind: "add-project",
         ...(action.draftId ? { draftId: action.draftId } : {}),
+        ...(action.folder ? { folder: action.folder } : {}),
       });
     case "OpenWorkspaceFolder":
       return openWithIntent({ kind: "change-workspace-folder", target: action.target });
@@ -564,7 +576,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
       thread.id === input.activeThread?.id &&
       thread.environmentId === input.activeThread.environmentId;
     if (isCurrent) {
-      descriptionParts.push(resolve(msg("Current thread")));
+      descriptionParts.push(resolve(msg("Current chat")));
     }
 
     const leadingContent = input.renderLeadingContent?.(thread);
@@ -584,8 +596,9 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           thread,
           searchableProjectTitle,
           input.environmentLabelOf?.(thread),
+          resolve,
         ),
-        title: thread.title,
+        title: shownThreadTitle(thread.title, resolve),
         description,
         descriptionBelow: true,
         timestamp: formatRelativeTimeLabel(
@@ -721,7 +734,7 @@ export function filterCommandPaletteGroups(
     if (input.threadSearchItems.length > 0) {
       searchableGroups.push({
         value: "threads-search",
-        label: resolve(msg("Threads")),
+        label: resolve(msg("Chats")),
         items: input.threadSearchItems,
       });
     }
@@ -818,7 +831,7 @@ export function filterCommandPaletteGroups(
   ];
 }
 
-/** Every option inside a submenu as one row, e.g. "New thread in t3code" or "Change theme: Dracula". */
+/** Every option inside a submenu as one row, e.g. "New thread in meshrouter" or "Change theme: Dracula". */
 export function buildNestedSearchItems(
   items: ReadonlyArray<CommandPaletteActionItem | CommandPaletteSubmenuItem>,
   query: string,
@@ -940,7 +953,7 @@ export function buildRootGroups(
   if (input.recentThreadItems.length > 0) {
     groups.push({
       value: "recent-threads",
-      label: resolve(msg("Recent Threads")),
+      label: resolve(msg("Recent Chats")),
       items: input.recentThreadItems,
     });
   }
@@ -953,7 +966,7 @@ export function getCommandPaletteInputPlaceholder(
 ): string {
   switch (mode) {
     case "root":
-      return resolve(msg("Search commands, projects, and threads..."));
+      return resolve(msg("Search commands, projects, and chats..."));
     case "root-browse":
       return resolve(msg("Enter project path (e.g. ~/projects/my-app)"));
     case "submenu":

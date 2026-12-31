@@ -7,10 +7,10 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { cn } from "../../lib/cn";
 import { useDeadlinePassed } from "../../lib/clock";
 import { syncingThreadsEnvironmentIdsAtom } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
+import { useScaledTextRole, useTextScale } from "../settings/appearance/useScaledTextRole";
 import {
   workspaceConnectionStatusPresentation,
   type WorkspaceConnectionStatusPresentation,
@@ -71,7 +71,7 @@ function StatusFadeIn(props: {
 }) {
   const { animate } = props;
   const [opacity] = useState(() => new Animated.Value(0));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the Animated opacity fade-in and stops it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- runs the Animated opacity fade-in and stops it on cleanup
   useEffect(() => {
     if (!animate) return;
     const animation = Animated.timing(opacity, {
@@ -128,7 +128,7 @@ export function WorkspaceConnectionTitle(props: {
     <StatusFadeIn animate={status.fadeIn} grow={props.grow} maxWidth={props.maxWidth}>
       {/* Syncing clears by itself, so it is a status, not a button. */}
       <Pressable
-        accessibilityHint={status.syncing ? undefined : gt`Opens environment settings`}
+        accessibilityHint={status.syncing ? undefined : gt`Opens computer settings`}
         accessibilityLabel={status.label}
         accessibilityLiveRegion={status.syncing ? "polite" : undefined}
         accessibilityRole={status.syncing ? "text" : "button"}
@@ -145,7 +145,7 @@ export function WorkspaceConnectionTitle(props: {
           <SymbolView
             name="arrow.triangle.2.circlepath"
             size={Math.round((size === "pageTitle" ? 17 : 15) * scale)}
-            tintColorClassName="accent-primary-text"
+            tintColorClassName="accent-foreground-muted"
             type="monochrome"
           />
         ) : status.showsProgress ? (
@@ -162,14 +162,54 @@ export function WorkspaceConnectionTitle(props: {
           />
         )}
         <Text
-          className={cn(
-            "font-t3-bold",
-            status.syncing ? "text-primary-text" : "text-foreground-muted",
-          )}
+          className="font-mesh-medium text-foreground-muted"
           numberOfLines={1}
           style={{ flexShrink: 1, fontSize: (size === "pageTitle" ? 20 : 16) * scale }}
         >
           {status.label}
+        </Text>
+      </Pressable>
+    </StatusFadeIn>
+  );
+}
+
+/**
+ * The same status as one quiet line under a page's large title. The line keeps its height while
+ * there is nothing to say, so the list below never jumps.
+ */
+export function WorkspaceConnectionLine(props: {
+  /** The first chats are on their way, which it says at once. */
+  readonly loading: boolean;
+  readonly onPress: () => void;
+}) {
+  const status = use(ConnectionStatusContext);
+  const gt = useGT();
+  const height = useScaledTextRole("rowDetail").lineHeight * useTextScale();
+  const label = props.loading ? gt`Syncing…` : status?.label;
+  if (label === undefined) return <View style={{ height }} />;
+  // It clears by itself, so there is nothing to open.
+  const syncing = props.loading || status?.syncing === true;
+  return (
+    <StatusFadeIn animate={!props.loading && status?.fadeIn === true}>
+      <Pressable
+        accessibilityHint={syncing ? undefined : gt`Opens computer settings`}
+        accessibilityLabel={label}
+        accessibilityLiveRegion={syncing ? "polite" : undefined}
+        accessibilityRole={syncing ? "text" : "button"}
+        disabled={syncing}
+        hitSlop={12}
+        onPress={props.onPress}
+        className="min-w-0 shrink flex-row items-center gap-[8px] active:opacity-70"
+        style={{ height }}
+      >
+        <SymbolView
+          name={syncing || status?.showsProgress ? "arrow.triangle.2.circlepath" : "wifi.slash"}
+          size={15}
+          tintColorClassName="accent-foreground-muted"
+          type="monochrome"
+        />
+        <Text textRole="rowDetail" numberOfLines={1} className="shrink text-foreground-muted">
+          {label}
         </Text>
       </Pressable>
     </StatusFadeIn>

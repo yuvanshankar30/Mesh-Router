@@ -1,17 +1,21 @@
 import type { MarkedText } from "../errors/translatable.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
 import {
   resolveEnvironmentMachineKind,
   type ServerConfig,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
-import { AVAILABLE_CONNECTION_STATE, type SupervisorConnectionState } from "../connection/model.ts";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  isGateTarget,
+  type SupervisorConnectionState,
+} from "../connection/model.ts";
 import {
   connectionCatalogDisplayUrl,
   presentConnectionState,
@@ -262,6 +266,8 @@ export interface EnvironmentConnectionSummary {
   readonly environmentLabel: string;
   readonly displayUrl: string;
   readonly isRelayManaged: boolean;
+  /** Listed by the website. Absent for a computer the person added themselves. */
+  readonly isGate?: boolean;
   readonly isEnabled: boolean;
   readonly isPinned: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
@@ -286,6 +292,7 @@ export function projectEnvironmentConnectionSummary(
     environmentLabel: environment.entry.target.label,
     displayUrl: connectionCatalogDisplayUrl(environment.entry) ?? "",
     isRelayManaged: hasRelayRoute(environment.entry),
+    ...(isGateTarget(environment.entry.target) ? { isGate: true } : {}),
     isEnabled: environment.entry.enabled,
     isPinned: environment.entry.pinned === true,
     connectionState: environment.connection.phase,
@@ -357,6 +364,7 @@ export function createEnvironmentSummaryAtoms(input: {
         previous.environmentLabel === next.environmentLabel &&
         previous.displayUrl === next.displayUrl &&
         previous.isRelayManaged === next.isRelayManaged &&
+        previous.isGate === next.isGate &&
         previous.isEnabled === next.isEnabled &&
         previous.isPinned === next.isPinned &&
         previous.connectionState === next.connectionState &&

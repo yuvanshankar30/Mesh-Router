@@ -1,7 +1,7 @@
 import { Button } from "../../components/ui/Button";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
@@ -18,7 +18,7 @@ export function ComposerQueuedEditBanner(props: {
 }) {
   const gt = useGT();
   return (
-    <View className="flex-row items-center gap-2 px-4 pb-2">
+    <View className="flex-row items-center gap-2 px-[16px] pb-2">
       <SymbolView name="pencil" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         <T>Editing queued message</T>
@@ -87,7 +87,7 @@ function QueuedEditAttachmentChip(props: {
       className={
         duration !== null
           ? "flex-row items-center gap-2 pr-2"
-          : "max-w-[180px] flex-row items-center gap-2 rounded-xl border border-border bg-card py-1 pl-1 pr-2"
+          : "max-w-[180px] flex-row items-center gap-2 rounded-xl bg-secondary py-1 pl-1 pr-2"
       }
     >
       {duration !== null ? (

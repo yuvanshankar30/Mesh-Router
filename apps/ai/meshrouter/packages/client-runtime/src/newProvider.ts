@@ -1,8 +1,11 @@
-import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
-import type { ApiHarness } from "@t3tools/contracts/apiProvider";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
+import type { AcpRegistrySearchAgent } from "@meshrouter/contracts/acpRegistry";
+import type { ApiHarness } from "@meshrouter/contracts/apiProvider";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import {
+  isManagedSettingPath,
+  type ManagedPolicySummary,
+} from "@meshrouter/contracts/managedPolicy";
+import { MESHROUTER_USER_DOCS_URL } from "@meshrouter/contracts/meshrouterLinks";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -10,11 +13,11 @@ import {
   type ProviderInstanceEnvironmentVariable,
   ProviderInstanceId,
   type ProviderInstanceMutation,
-} from "@t3tools/contracts/providerInstance";
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
-import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+} from "@meshrouter/contracts/providerInstance";
+import { isProviderAvailable, type ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { containsSecretReference } from "@meshrouter/contracts/settingsSecretValue";
+import type { ProviderClientDefinition } from "@meshrouter/provider-core/client";
 import { type M, mSource, msg, type Msg } from "gt-i18n";
 
 import {
@@ -94,7 +97,7 @@ export interface NewProviderOption extends Pick<
 
 const CHATGPT_KEY = "chatgpt";
 
-/** Codex on a ChatGPT account, with a runtime T3 Code installs and signs in itself. */
+/** Codex on a ChatGPT account, with a runtime MeshRouter installs and signs in itself. */
 const CHATGPT_OPTION: NewProviderOption = {
   key: CHATGPT_KEY,
   driverKind: CODEX_DRIVER,
@@ -121,7 +124,7 @@ const ACP_OPTIONS: ReadonlyArray<NewProviderOption> = [
     key: ACP_MANUAL_KEY,
     driverKind: ProviderDriverKind.make(ACP_REGISTRY_DRIVER),
     label: msg("Enter manually"),
-    note: msg("A registry ID, or a command on the environment"),
+    note: msg("A registry ID, or a command on the computer"),
   },
 ];
 
@@ -456,7 +459,7 @@ function newProviderTargets(
     targets = targetsWith((environment) =>
       owners.has(environment.environmentId)
         ? lockOf(environment)
-        : msg("The details use a secret of another environment. Add the provider here separately."),
+        : msg("The details use a secret of another computer. Add the provider here separately."),
     );
   }
   const { listed } = targets;
@@ -1245,7 +1248,7 @@ export function newProviderEnvironmentNote(
 
 /**
  * What the sign-in step shows for an environment the provider was just added to: its account, if
- * T3 Code can sign it in, and how it is doing, if it can't or an agent failed its checks.
+ * MeshRouter can sign it in, and how it is doing, if it can't or an agent failed its checks.
  */
 export function newProviderSignIn(
   { providers }: Pick<ProvidersEnvironment, "providers">,

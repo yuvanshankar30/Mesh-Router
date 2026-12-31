@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
-import type { McpStartupFailure } from "@t3tools/contracts/server";
-import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { stableStringify } from "@t3tools/shared/relaySigning";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderApprovalPushHooks } from "@meshrouter/contracts/providerPolicy";
+import type { McpStartupFailure } from "@meshrouter/contracts/server";
+import type { HtmlRenderReference } from "@meshrouter/shared/htmlRender";
+import { stableStringify } from "@meshrouter/shared/relaySigning";
+import { resolveMeshMcpToolId } from "@meshrouter/shared/meshMcpToolPresentation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -48,8 +48,8 @@ interface KeptToolResult {
   readonly output: Record<string, unknown>;
 }
 
-/** What one of T3's own MCP tools is asking the person behind a thread to approve. */
-export interface T3ApprovalRequest {
+/** What one of MeshRouter's own MCP tools is asking the person behind a thread to approve. */
+export interface MeshApprovalRequest {
   /** The whole question, as the provider's client hands it on. */
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks | undefined;
@@ -57,8 +57,8 @@ export interface T3ApprovalRequest {
   readonly state?: string | undefined;
 }
 
-/** A request T3 is waiting on, and what the person answered once an adapter has shown it. */
-export interface KeptApprovalRequest extends T3ApprovalRequest {
+/** A request MeshRouter is waiting on, and what the person answered once an adapter has shown it. */
+export interface KeptApprovalRequest extends MeshApprovalRequest {
   readonly id: string;
   readonly approved?: boolean | undefined;
 }
@@ -146,24 +146,24 @@ export class McpProviderSessions extends Context.Service<
     ) => Effect.Effect<Record<string, unknown> | undefined>;
     readonly clearToolResults: (threadId: ThreadId) => Effect.Effect<void>;
     // The provider's client hands an adapter a server name and the message. This is how the
-    // adapter learns a request is T3's own, and what it names, from T3 itself: kept from when
-    // T3 asks until it has the answer. Recording returns the request's own id, and only that id
+    // adapter learns a request is MeshRouter's own, and what it names, from MeshRouter itself: kept from when
+    // MeshRouter asks until it has the answer. Recording returns the request's own id, and only that id
     // forgets it: two calls may ask the same thing at once, and one may outlive its session.
     readonly recordApprovalRequest: (
       threadId: ThreadId,
-      request: T3ApprovalRequest,
+      request: MeshApprovalRequest,
     ) => Effect.Effect<string>;
     readonly findApprovalRequest: (
       threadId: ThreadId,
       message: string,
     ) => Effect.Effect<KeptApprovalRequest | undefined>;
     readonly forgetApprovalRequest: (threadId: ThreadId, id: string) => Effect.Effect<void>;
-    // An adapter that shows T3's own requests says so for its provider instance and passes on
+    // An adapter that shows MeshRouter's own requests says so for its provider instance and passes on
     // each answer the person gave in the app. It is handed the message and no id, so the answer
     // counts for every request of the thread asking `message` that has none yet. For those
-    // instances that answer, not the client's reply, is what T3 goes by.
+    // instances that answer, not the client's reply, is what MeshRouter goes by.
     readonly showsApprovalRequests: (providerInstanceId: ProviderInstanceId) => Effect.Effect<void>;
-    // An adapter that recovers T3 tool results says so for its provider instance, so screenshot
+    // An adapter that recovers MeshRouter tool results says so for its provider instance, so screenshot
     // results are kept only where something will take them back out.
     readonly recoversToolResultImages: (
       providerInstanceId: ProviderInstanceId,
@@ -185,7 +185,7 @@ export class McpProviderSessions extends Context.Service<
       id: string,
     ) => Effect.Effect<KeptApprovalRequest | undefined>;
   }
->()("@t3tools/provider-core/server/McpProviderSessions") {}
+>()("@meshrouter/provider-core/server/McpProviderSessions") {}
 
 interface PageInput {
   readonly html?: unknown;
@@ -515,7 +515,7 @@ const make = Effect.gen(function* () {
     recordToolResult: Effect.fn("McpProviderSessions.recordToolResult")(
       function (threadId, toolName, input, output, options) {
         const providerSessionId = options?.providerSessionId;
-        const canonicalTool = resolveT3McpToolId(toolName) ?? toolName;
+        const canonicalTool = resolveMeshMcpToolId(toolName) ?? toolName;
         const entry: KeptToolResult = {
           toolName: canonicalTool,
           inputHash: hashToolInput(input),
@@ -547,7 +547,7 @@ const make = Effect.gen(function* () {
     ),
     takeToolResult: Effect.fn("McpProviderSessions.takeToolResult")(
       function (threadId, toolName, input, reported) {
-        const canonicalTool = resolveT3McpToolId(toolName) ?? toolName;
+        const canonicalTool = resolveMeshMcpToolId(toolName) ?? toolName;
         return Ref.modify(store, (current) => {
           const state = current.toolResultState;
           const kept = state.entries.get(threadId) ?? [];

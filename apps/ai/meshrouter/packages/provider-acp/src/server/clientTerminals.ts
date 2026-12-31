@@ -12,8 +12,9 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeBuffer from "node:buffer";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { gitForWindowsBash, SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { newEnvName } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { gitForWindowsBash, SpawnExecutableResolution } from "@meshrouter/shared/shell";
 
 const MAX_LIVE_TERMINALS = 16;
 const MAX_UNRELEASED_TERMINALS = 64;
@@ -258,8 +259,8 @@ export const makeAcpClientTerminals = Effect.fn("makeAcpClientTerminals")(functi
           const inheritedEnvironment = Object.fromEntries(
             Object.entries(options.environment ?? (yield* HostProcess.Environment)).filter(
               ([name]) =>
-                !name.toUpperCase().startsWith("T3_ACP_MCP_") &&
-                name.toUpperCase() !== "T3CODE_THREAD_ID",
+                !newEnvName(name.toUpperCase()).startsWith(newEnvName("MESH_ACP_MCP_")) &&
+                newEnvName(name.toUpperCase()) !== newEnvName("MESHROUTER_THREAD_ID"),
             ),
           );
           const sessionEnvironment = options.environmentForSession?.(request.sessionId);
@@ -299,7 +300,7 @@ export const makeAcpClientTerminals = Effect.fn("makeAcpClientTerminals")(functi
               ),
           ).pipe(Effect.onError(() => Scope.close(terminalScope, Exit.void)));
 
-          const terminalId = `t3-term-${nextTerminalNumber}`;
+          const terminalId = `mesh-term-${nextTerminalNumber}`;
           nextTerminalNumber += 1;
           const record: ManagedAcpTerminal = {
             terminalId,

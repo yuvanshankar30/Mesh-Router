@@ -1,12 +1,13 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ContextMenuSource } from "@t3tools/contracts/ipc";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ContextMenuSource } from "@meshrouter/contracts/ipc";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -15,7 +16,6 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
-import { computersPendingAtom } from "../state/shell";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
@@ -35,13 +35,13 @@ import {
   canSnooze,
   effectiveSnoozed,
   threadWokeAt,
-} from "@t3tools/client-runtime/state/thread-settled";
+} from "@meshrouter/client-runtime/state/thread-settled";
 import {
   asLaunchingThread,
   createInboxReturnTracker,
   inboxActiveOrder,
   isThreadWorking,
-} from "@t3tools/client-runtime/state/thread-inbox";
+} from "@meshrouter/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
@@ -52,13 +52,13 @@ import {
   searchThreadList,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
-} from "@t3tools/client-runtime/state/thread-list";
-import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+} from "@meshrouter/client-runtime/state/thread-list";
+import { activeSortKeys, sortSettledThreads } from "@meshrouter/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
   threadGroupDestinations,
   threadGroupPinTargets,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@meshrouter/client-runtime/state/thread-groups";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -67,20 +67,20 @@ import {
   threadSearchMatchKey,
   threadSearchSubject,
   type ShownOrder,
-} from "@t3tools/client-runtime/state/thread-search";
-import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/client-runtime/state/thread-search";
+import { foldSearchQuery, rankMessageMatches } from "@meshrouter/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/models";
+} from "@meshrouter/client-runtime/state/models";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
-import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/environment";
+import { resolveListedAncestorThreadRef } from "@meshrouter/client-runtime/state/threads";
 
 import { ChevronDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
 import {
@@ -104,7 +104,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { isElectron } from "../env";
 import { groupIconColor } from "../projectIconColors";
 import {
@@ -124,7 +124,7 @@ import {
   pickableProjectGroups,
   projectDisplayNamesByKey,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@meshrouter/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
@@ -163,6 +163,7 @@ import {
 import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
+  useAllEnvironmentShellsBootstrapped,
   useDelegatedChildren,
   useDelegatedUnderParent,
   useProjects,
@@ -186,7 +187,7 @@ import {
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { threadCanStartHandoff } from "@meshrouter/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import {
@@ -221,6 +222,8 @@ import {
   planSidebarGroupMove,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
+  resolveNextThreadNeedingYou,
+  selectThreadsNeedingYou,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -256,7 +259,7 @@ import {
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { threadChipCopyTarget } from "@meshrouter/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -318,6 +321,7 @@ import { SavedSessionRows } from "../gate/savedSessions/SavedSessionRows";
 import { UnseenComputers } from "../gate/UnseenComputers";
 import { SavedChatsNote } from "../gate/savedSessions/SavedChatsNote";
 import { useOfflineRows } from "../gate/savedSessions/store";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -327,7 +331,27 @@ declare module "@tanstack/react-router" {
 
 let nextFileDropNavigationId = 0;
 
-function sameSidebarProviderEntries(
+/** The parts of a model a row draws; a status refresh sends the whole catalog as new objects. */
+function sameSidebarModels(
+  left: SidebarProviderEntry["models"],
+  right: SidebarProviderEntry["models"],
+): boolean {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((model, index) => {
+        const other = right[index]!;
+        return (
+          model.slug === other.slug &&
+          model.name === other.name &&
+          model.shortName === other.shortName &&
+          model.subProvider === other.subProvider
+        );
+      }))
+  );
+}
+
+export function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
   right: ReadonlyMap<string, SidebarProviderEntry>,
 ): boolean {
@@ -343,7 +367,7 @@ function sameSidebarProviderEntries(
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
       other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
       other.apiProviderId !== entry.apiProviderId ||
-      other.models !== entry.models
+      !sameSidebarModels(other.models, entry.models)
     ) {
       return false;
     }
@@ -425,9 +449,9 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
-const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
-const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
-const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const SETTLED_SHELF_EXPANDED_KEY = `${OLD_KEY}:sidebar:settled-expanded` as const;
+const SNOOZED_SHELF_EXPANDED_KEY = `${OLD_KEY}:sidebar:snoozed-expanded` as const;
+const WORKING_SHELF_EXPANDED_KEY = `${OLD_KEY}:sidebar:working-expanded` as const;
 
 const inboxReturns = createInboxReturnTracker();
 const sortSettled = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
@@ -993,8 +1017,8 @@ function checkThreadOperations(
   if (canOperateThreads(threads, triage)) return true;
   toastManager.add({
     type: "error",
-    title: m(msg("Thread action unavailable")),
-    description: m(msg("This connection cannot change one or more selected threads.")),
+    title: m(msg("Chat action unavailable")),
+    description: m(msg("This connection cannot change one or more selected chats.")),
   });
   return false;
 }
@@ -1075,6 +1099,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const setThreadGroup = useOrchestrationCommand(threadEnvironment.setGroup, {
     reportFailure: false,
   });
+  const interruptThreadTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => {
       toastManager.add(
@@ -1107,7 +1134,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Failed to copy thread ID`,
+          title: gt`Failed to copy chat ID`,
           description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
         }),
       );
@@ -1356,7 +1383,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
   // navigation handler can make the write.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's widened project scope back to the persisted sidebar scope and clears selection
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- writes a route reveal's widened project scope back to the persisted sidebar scope and clears selection
   useEffect(() => {
     if (widenedProjectScopeKeys === null) return;
     clearSelection();
@@ -1434,7 +1461,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
-              { id: "new-thread", label: gt`New thread` },
+              { id: "new-thread", label: gt`New chat` },
               { id: "copy-path", label: gt`Copy path` },
               ...(canPinProject(group)
                 ? [
@@ -1537,6 +1564,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       settledThreads,
       loadedThreads: threads,
     });
+  const threadsNeedingYou = selectThreadsNeedingYou({ pinnedThreads, activeThreads });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -1574,6 +1602,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           thread,
           searchProjectTitleOf(thread),
           searchEnvironmentLabelOf?.(thread),
+          messages,
         )
       : undefined;
   };
@@ -1625,6 +1654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { environmentLabelOf: searchEnvironmentLabelOf }),
       // Keep the unvirtualized sidebar search list bounded when a query matches a large project name.
       titleLimit: 50,
+      resolve: messages,
     },
   );
   // Only rows listed for their messages show one, and open find on it.
@@ -1814,7 +1844,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   // The ref write stops the compiler memoizing this, and every row receives it.
-  const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
+  const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, stored: string) => {
+    const title = shownThreadTitle(stored, messages);
     if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
     setRenamingThreadRef(threadRef);
     setRenamingTitle(title);
@@ -1828,7 +1859,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const trimmed = title.trim();
       setRenamingThreadRef(null);
       if (trimmed.length === 0) {
-        toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
+        toastManager.add({ type: "warning", title: gt`Chat title cannot be empty` });
         return;
       }
       if (trimmed === originalTitle) return;
@@ -1841,7 +1872,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to rename thread`,
+            title: gt`Failed to rename chat`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -1972,7 +2003,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to settle thread`,
+              title: gt`Failed to settle chat`,
               description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
             }),
           );
@@ -1995,14 +2026,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     })();
   };
   const attemptSettleStable = useStableCallback(attemptSettle);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level settleAndAdvance registry
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers this sidebar's settle handler in the module-level settleAndAdvance registry
   useEffect(() => registerSettleAndAdvance(attemptSettleStable), [attemptSettleStable]);
   // Send-and-next stops at the end of the list (new thread) instead of wrapping to the top.
   const planNextThreadStable = useStableCallback(
     (threadRef: ScopedThreadRef) =>
       planForwardNavigation(scopedThreadKey(threadRef), undefined, false) ?? (() => {}),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this sidebar's list order in the module-level advanceToNextThread registry
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers this sidebar's list order in the module-level advanceToNextThread registry
   useEffect(() => registerAdvanceToNextThread(planNextThreadStable), [planNextThreadStable]);
   const settleThreads = (threadKeys: readonly string[]) => {
     const coSettlingKeys = new Set(threadKeys);
@@ -2020,7 +2051,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to un-settle thread`,
+            title: gt`Failed to un-settle chat`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -2035,7 +2066,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to wake thread`,
+            title: gt`Failed to wake chat`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -2202,7 +2233,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return false;
       }
       moveThreadContextDragGhost(point, {
-        title: folderMove.thread.title.trim() || gt`Thread`,
+        title: shownThreadTitle(folderMove.thread.title.trim(), messages) || gt`Chat`,
         count: 1,
       });
       return true;
@@ -2213,8 +2244,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const threadRef = parseScopedThreadKey(dragKey);
     const title =
       groupDragThreads(dragKey)[0]?.group?.name ||
-      (threadRef && readThreadShell(threadRef)?.title.trim()) ||
-      gt`Thread`;
+      shownThreadTitle((threadRef && readThreadShell(threadRef)?.title.trim()) || "", messages) ||
+      gt`Chat`;
     moveThreadContextDragGhost(point, { title, count: threads.length });
     return true;
   };
@@ -2245,7 +2276,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const dndSensors = useSensors(useSensor(SidebarPointerSensor, pointerSensorOptions));
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
@@ -2337,7 +2368,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to pin thread`,
+            title: gt`Failed to pin chat`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -2355,7 +2386,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to unpin thread`,
+            title: gt`Failed to unpin chat`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -2486,11 +2517,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
-  const computersPending = useAtomValue(computersPendingAtom);
+  // Until every computer's list has arrived, an empty list only means "not known yet".
+  const listsArrived = useAllEnvironmentShellsBootstrapped();
   const hasSavedRows = useOfflineRows((state) => state.rows.length > 0);
   const canShowEmptyState =
     showThreadList &&
-    !computersPending &&
+    listsArrived &&
     !(hasSavedRows && scopedProjectGroups.length === 0) &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
@@ -2599,7 +2631,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
     if (
       dragState !== null &&
@@ -2629,7 +2661,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showEmptyState,
   ].join(":");
   const previousShelfLayoutKeyRef = useRef(shelfLayoutKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records moved rows and updates list motion after each layout-affecting commit
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- records moved rows and updates list motion after each layout-affecting commit
   useLayoutEffect(() => {
     shiftGuardRef.current?.update();
     // Expanding a shelf or hiding the empty state shifts offsets even for stationary rows.
@@ -2851,7 +2883,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           settlingThreadKeysRef.current.add(activeKey);
           const navigateAfterSettle = planForwardNavigation(activeKey);
           if (navigateAfterSettle) departRouteThread(activeKey);
-          const settled = await run(settleThread(threadRef), gt`Failed to settle thread`).finally(
+          const settled = await run(settleThread(threadRef), gt`Failed to settle chat`).finally(
             () => settlingThreadKeysRef.current.delete(activeKey),
           );
           if (
@@ -2869,21 +2901,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         case "move-active":
-          if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin thread`)))
-            return;
+          if (plan.unpin && !(await run(unpinThread(threadRef), gt`Failed to unpin chat`))) return;
           if (
             plan.unsettle &&
-            !(await run(unsettleThread(threadRef), gt`Failed to un-settle thread`))
+            !(await run(unsettleThread(threadRef), gt`Failed to un-settle chat`))
           )
             return;
-          if (plan.unsnooze && !(await run(unsnoozeThread(threadRef), gt`Failed to wake thread`)))
+          if (plan.unsnooze && !(await run(unsnoozeThread(threadRef), gt`Failed to wake chat`)))
             return;
           break;
         case "pin":
           if (
             !(await run(
               pinThread(threadRef, plan.orderKey === undefined ? {} : { orderKey: plan.orderKey }),
-              gt`Failed to pin thread`,
+              gt`Failed to pin chat`,
             ))
           )
             return;
@@ -2907,8 +2938,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? pinThread(ref, { orderKey: assignment.orderKey })
                 : reorderPinnedThread(ref, assignment.orderKey),
             plan.kind === "move-active"
-              ? gt`Failed to reorder active threads`
-              : gt`Failed to reorder pinned threads`,
+              ? gt`Failed to reorder active chats`
+              : gt`Failed to reorder pinned chats`,
           ))
         )
           return;
@@ -2923,7 +2954,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               expectedGroup: activeThread.group ?? null,
             },
           }),
-          gt`Failed to update the thread group`,
+          gt`Failed to update the chat group`,
         );
       }
     })();
@@ -2975,7 +3006,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt`Failed to snooze thread`,
+              title: gt`Failed to snooze chat`,
               description: thrownErrorMessage(outcome.error, messages) ?? gt`An error occurred.`,
             }),
           );
@@ -2984,7 +3015,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       })();
     },
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this sidebar's snooze handler in the module-level snoozeAndAdvance registry
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers this sidebar's snooze handler in the module-level snoozeAndAdvance registry
   useEffect(() => registerSnoozeAndAdvance(attemptSnooze), [attemptSnooze]);
 
   const snoozeThreads = async (
@@ -3018,11 +3049,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ? gt`${plural(
                   { count: failures.length },
                   {
-                    one: part`Failed to snooze ${{ count: failures.length }} thread`,
-                    other: part`Failed to snooze ${{ count: failures.length }} threads`,
+                    one: part`Failed to snooze ${{ count: failures.length }} chat`,
+                    other: part`Failed to snooze ${{ count: failures.length }} chats`,
                   },
                 )}`
-              : gt`Failed to snooze threads`,
+              : gt`Failed to snooze chats`,
           description: thrownErrorMessage(firstError, messages) ?? gt`An error occurred.`,
         }),
       );
@@ -3269,11 +3300,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               gt`${plural(
                 { count },
                 {
-                  one: part`Delete ${{ count }} thread?`,
-                  other: part`Delete ${{ count }} threads?`,
+                  one: part`Delete ${{ count }} chat?`,
+                  other: part`Delete ${{ count }} chats?`,
                 },
               )}`,
-              gt`This permanently clears conversation history for these threads.`,
+              gt`This permanently clears chat history for these chats.`,
             ].join("\n"),
             { variant: "destructive" },
           ),
@@ -3306,7 +3337,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Failed to delete threads`,
+            title: gt`Failed to delete chats`,
             description: thrownErrorMessage(firstError, messages) ?? gt`An error occurred.`,
           }),
         );
@@ -3483,6 +3514,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "stop": {
+            const result = await interruptThreadTurn({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId },
+            });
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Failed to interrupt the current turn.`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -3514,14 +3562,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add({
                 type: "success",
                 title: gt`Project created`,
-                description: thread.title,
+                description: shownThreadTitle(thread.title, messages),
               });
             } else if (!isAtomCommandInterrupted(result)) {
               const error = squashAtomCommandFailure(result);
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Could not turn thread into a project`,
+                  title: gt`Could not turn chat into a project`,
                   description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
@@ -3563,7 +3611,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: gt`Path unavailable`,
-                  description: gt`This thread does not have a workspace path to copy.`,
+                  description: gt`This chat does not have a workspace path to copy.`,
                 }),
               );
               return;
@@ -3586,7 +3634,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "archive": {
             if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
+                api.dialogs.confirm(
+                  gt`Archive chat "${{ title: shownThreadTitle(thread.title, messages) }}"?`,
+                ),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
             }
@@ -3602,8 +3652,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: didArchive
-                    ? gt`Thread archived, but navigation failed`
-                    : gt`Failed to archive thread`,
+                    ? gt`Chat archived, but navigation failed`
+                    : gt`Failed to archive chat`,
                   description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
@@ -3616,8 +3666,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(
                   [
-                    gt`Delete thread "${{ title: thread.title }}"?`,
-                    gt`This permanently clears conversation history for this thread.`,
+                    gt`Delete chat "${{ title: shownThreadTitle(thread.title, messages) }}"?`,
+                    gt`This permanently clears chat history for this chat.`,
                   ].join("\n"),
                   { variant: "destructive" },
                 ),
@@ -3630,7 +3680,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               toastManager.add(
                 stackedThreadToast({
                   type: "error",
-                  title: gt`Failed to delete thread`,
+                  title: gt`Failed to delete chat`,
                   description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
@@ -3649,7 +3699,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       handleThreadContextMenu(threadRef, position, source, true),
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
       if (event.defaultPrevented || event.repeat || isCommandPaletteOpen() || isModelPickerOpen()) {
@@ -3836,6 +3886,30 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <div className="mt-1">
               <SidebarPageRows />
             </div>
+            {threadsNeedingYou.length > 0 ? (
+              <div className="mt-1 flex px-2">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="max-w-full"
+                  onClick={() => {
+                    const next = resolveNextThreadNeedingYou({
+                      threads: threadsNeedingYou,
+                      currentThreadKey: routeThreadKey,
+                    });
+                    if (next) navigateToThread(scopeThreadRef(next.environmentId, next.id));
+                  }}
+                >
+                  {gt`${plural(
+                    { count: threadsNeedingYou.length },
+                    {
+                      one: part`${{ count: threadsNeedingYou.length }} needs you`,
+                      other: part`${{ count: threadsNeedingYou.length }} need you`,
+                    },
+                  )}`}
+                </Button>
+              </div>
+            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger
@@ -3938,10 +4012,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
               >
                 {threadSearch.isPending
-                  ? gt`Searching thread messages…`
+                  ? gt`Searching chat messages…`
                   : threadSearch.failed
-                    ? gt`Couldn't search thread messages`
-                    : gt`No threads found`}
+                    ? gt`Couldn't search chat messages`
+                    : gt`No chats found`}
               </p>
             )
           ) : null}
@@ -3967,11 +4041,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <span>
                     {settledCount > 0
                       ? scopedProjectGroups.length > 1
-                        ? gt`No active threads in these projects`
-                        : gt`No active threads in ${{ project: scopedProjectGroups[0]!.displayName }}`
+                        ? gt`No active chats in these projects`
+                        : gt`No active chats in ${{ project: scopedProjectGroups[0]!.displayName }}`
                       : scopedProjectGroups.length > 1
-                        ? gt`No threads in these projects yet`
-                        : gt`No threads in ${{ project: scopedProjectGroups[0]!.displayName }} yet`}
+                        ? gt`No chats in these projects yet`
+                        : gt`No chats in ${{ project: scopedProjectGroups[0]!.displayName }} yet`}
                   </span>
                   <button
                     type="button"
@@ -3984,18 +4058,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ) : hasEnvironmentFilter ? (
                 <>
                   <span>
-                    <T>No threads in the selected environments</T>
+                    <T>No chats in the selected computers</T>
                   </span>
                   <button
                     type="button"
                     onClick={() => changeEnvironmentFilter(new Set())}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
                   >
-                    <T>Show all environments</T>
+                    <T>Show all computers</T>
                   </button>
                 </>
               ) : (
-                <T>No threads yet</T>
+                <T>No chats yet</T>
               )}
             </div>
           ) : null}
@@ -4567,7 +4641,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         {olderSettledShelf.loading
                           ? gt`Loading`
                           : olderSettledFailed
-                            ? gt`Could not load older threads. Retry`
+                            ? gt`Could not load older chats. Retry`
                             : gt`${plural(
                                 {
                                   count: Math.min(

@@ -61,7 +61,7 @@ export function SettingsLegalDocumentRouteScreen({
             weight="regular"
           />
           <View className="items-center gap-2">
-            <Text className="text-center font-t3-bold text-lg text-foreground">
+            <Text className="text-center font-mesh-medium text-lg text-foreground">
               {gt`Couldn't load the ${{ document: documentName.toLowerCase() }}`}
             </Text>
             <Text selectable className="text-center text-sm leading-normal text-foreground-muted">
@@ -83,7 +83,7 @@ export function SettingsLegalDocumentRouteScreen({
               onPress={() => openExternalUrl(documentUrl)}
               className="items-center rounded-xl px-4 py-3 active:bg-foreground/5"
             >
-              <Text className="font-t3-medium text-base text-foreground-muted">
+              <Text className="font-mesh-medium text-base text-foreground-muted">
                 <T>Open in Browser</T>
               </Text>
             </Pressable>
@@ -139,7 +139,9 @@ export function SettingsLegalDocumentRouteScreen({
         onHttpError={(event) => {
           if (!isLegalDocumentUrl(event.nativeEvent.url)) return;
           setLoadProgress(0);
-          setLoadError(gt`The server returned status ${{ status: event.nativeEvent.statusCode }}.`);
+          setLoadError(
+            gt`The computer returned status ${{ status: event.nativeEvent.statusCode }}.`,
+          );
         }}
         renderLoading={() => (
           <View className="absolute inset-0 items-center justify-center bg-sheet">

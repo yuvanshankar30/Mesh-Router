@@ -3,8 +3,8 @@ import {
   groupWorkflowRuns,
   withWorkflowRun,
   workflowResultLines,
-} from "@t3tools/client-runtime/workflows";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/workflows";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { ScrollView, View } from "react-native";
@@ -81,7 +81,7 @@ export function WorkflowStepSheet({ route }: StaticScreenProps<WorkflowStepParam
           nestedScrollEnabled
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-4 pt-2"
+          contentContainerClassName="px-[16px] pt-2"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
         >
           {quickSteps.length > 0 ? (
@@ -90,7 +90,7 @@ export function WorkflowStepSheet({ route }: StaticScreenProps<WorkflowStepParam
                 const lines = workflowResultLines(step.result);
                 return (
                   <View key={step.name} className="gap-1">
-                    <Text className="font-t3-medium text-sm text-foreground">{step.name}</Text>
+                    <Text className="font-mesh-medium text-sm text-foreground">{step.name}</Text>
                     <Facts
                       facts={lines.flatMap((line) =>
                         line.label === null ? [] : [{ label: line.label, value: line.value }],

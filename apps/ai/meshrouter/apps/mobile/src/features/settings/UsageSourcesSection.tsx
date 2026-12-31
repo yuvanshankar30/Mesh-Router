@@ -1,5 +1,5 @@
-import { settleFormSave, startFormSave } from "@t3tools/client-runtime/environment-form";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
+import { settleFormSave, startFormSave } from "@meshrouter/client-runtime/environment-form";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
 import {
   buildUsageSourceRows,
   hasUsageSourceInput,
@@ -13,7 +13,7 @@ import {
   type UsageSourceRow,
   usageSourceRowNote,
   usageSourceView,
-} from "@t3tools/client-runtime/usage-sources";
+} from "@meshrouter/client-runtime/usage-sources";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -201,7 +201,7 @@ export function UsageSourceSheet(props: {
             separated
             footer={
               http
-                ? gt`Reads an endpoint the environment can reach.`
+                ? gt`Reads an endpoint the computer can reach.`
                 : gt`Shows every account the hub pools.`
             }
           >
@@ -239,7 +239,7 @@ export function UsageSourceSheet(props: {
           title={http ? gt`Bearer token (optional)` : gt`Management key`}
           setting={{
             label: http ? gt`Bearer token (optional)` : gt`Management key`,
-            description: keyNote ?? gt`Stored on the environment and never returned to the app.`,
+            description: keyNote ?? gt`Stored on the computer and never returned to the app.`,
             placeholder: undefined,
             secret: true,
             stored: storedKey,

@@ -1,10 +1,10 @@
-import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { CommandId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2AccountOffer,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/contracts/orchestrationV2";
+import type * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

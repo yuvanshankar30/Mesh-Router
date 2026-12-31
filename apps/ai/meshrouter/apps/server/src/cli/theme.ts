@@ -8,10 +8,15 @@ import {
   EnvironmentThemeFile,
   EnvironmentThemeId,
   environmentThemeFileHasColors,
-} from "@t3tools/contracts/server";
-import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
-import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
-import { BUILT_IN_THEME_IDS, UNPUBLISHABLE_THEME_IDS } from "@t3tools/shared/themePalettes";
+} from "@meshrouter/contracts/server";
+import { fromJsonStringPretty, fromLenientJson } from "@meshrouter/shared/schemaJson";
+import { themeCssLoadsRemoteFiles } from "@meshrouter/shared/themeCss";
+import {
+  BUILT_IN_THEME_IDS,
+  savedThemeId,
+  shownThemeId,
+  UNPUBLISHABLE_THEME_IDS,
+} from "@meshrouter/shared/themePalettes";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
@@ -25,9 +30,9 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import { lock } from "proper-lockfile";
 
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import { resolveSymlinkTarget } from "@meshrouter/shared/symlink";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import {
   acquireThemePublishLock,
@@ -191,7 +196,7 @@ export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissi
   }
 }
 
-const envT3Home = Config.String("T3CODE_HOME").pipe(Config.option);
+const envMeshHome = Config.String("MESHROUTER_HOME").pipe(Config.option);
 const DEV_STATE_PLACEHOLDER_URL = new URL("http://localhost");
 
 const hasLiveServer = (statePath: string) =>
@@ -201,14 +206,14 @@ const hasLiveServer = (statePath: string) =>
   );
 
 export const resolveSettingsPaths = Effect.fn(function* (explicitBaseDir: Option.Option<string>) {
-  const envHome = Option.filter(yield* envT3Home, (value) => value.trim().length > 0);
+  const envHome = Option.filter(yield* envMeshHome, (value) => value.trim().length > 0);
   const configuredBaseDir = Option.orElse(explicitBaseDir, () => envHome);
   const baseDir = yield* resolveBaseDir(Option.getOrUndefined(configuredBaseDir));
   const userdataPaths = yield* ServerConfig.deriveServerPaths(baseDir, undefined, {
     baseDirIsExplicit: Option.isSome(configuredBaseDir),
   });
   // A dev server with an implicit home keeps its state in `dev`; follow it unless a
-  // `userdata` server is running too, the same order `t3 pair` checks.
+  // `userdata` server is running too, the same order `meshrouter pair` checks.
   let derivedPaths = userdataPaths;
   if (
     Option.isNone(configuredBaseDir) &&
@@ -536,12 +541,6 @@ const publishThemeFile = Effect.fn(function* (input: {
   return { themeId, revert, cleanup };
 });
 
-/** Web and desktop cannot resolve the mobile default, and mobile does not follow this setting. */
-const resolvableThemeIds = Effect.fn(function* (themesDir: string) {
-  const published = yield* readPublishedThemes(themesDir);
-  return [...BUILT_IN_THEME_IDS, ...published.map((theme) => theme.id)].toSorted();
-});
-
 const themeSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
   id: Flag.String("id").pipe(
@@ -605,11 +604,14 @@ const themeSetCommand = Command.make("set", {
       } else if (Option.isSome(flags.id)) {
         return yield* new ThemeIdFlagUnusedError({ themeId: target });
       } else if (isEnvironmentThemeId(target)) {
-        const known = yield* resolvableThemeIds(paths.themesDir);
-        if (!known.includes(target)) {
-          return yield* new ThemeIdUnknownError({ themeId: target, known });
+        const own = (yield* readPublishedThemes(paths.themesDir)).map((theme) => theme.id);
+        themeId = savedThemeId(target, own);
+        if (![...BUILT_IN_THEME_IDS, ...own].includes(themeId)) {
+          return yield* new ThemeIdUnknownError({
+            themeId: target,
+            known: [...BUILT_IN_THEME_IDS.map(shownThemeId), ...own].toSorted(),
+          });
         }
-        themeId = target;
       } else {
         return yield* new ThemeIdInvalidError({ themeId: target });
       }
@@ -621,7 +623,7 @@ const themeSetCommand = Command.make("set", {
       yield* Console.log(
         targetIsFile
           ? `Published ${target} as "${themeId}" and set it as the environment theme.\n`
-          : `Environment theme set to "${themeId}" in ${paths.settingsPath}.\n`,
+          : `Environment theme set to "${shownThemeId(themeId)}" in ${paths.settingsPath}.\n`,
       );
     }).pipe(Effect.scoped),
   ),
@@ -656,7 +658,7 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
       yield* Console.log(
         defaultTheme === null
           ? "Environment theme: not set.\n"
-          : `Environment theme: "${defaultTheme}".\n`,
+          : `Environment theme: "${shownThemeId(defaultTheme)}".\n`,
       );
       yield* Console.log(
         published.length === 0

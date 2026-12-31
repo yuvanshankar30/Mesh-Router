@@ -1,35 +1,35 @@
 import { ProviderSignInBanner } from "./ProviderSignInBanner";
-import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { leadingBoundary } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
+import type { ComposerTextPaste } from "../../native/MeshComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { isSkillReloadCommand } from "@meshrouter/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
-import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { clampFileAttachmentUploadBytes } from "@meshrouter/client-runtime/state/attachments";
+import { pastedTextDisposition, replaceTextSelection } from "@meshrouter/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, MessageId } from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts/chatAttachment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
-import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/chatAttachment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { UsageLimitsReport } from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerConfig as MeshServerConfig } from "@meshrouter/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,
   isUsageLimitsCommand,
-} from "@t3tools/shared/usageLimits";
-import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+} from "@meshrouter/shared/usageLimits";
+import { isForkComposerCommand } from "@meshrouter/shared/composerTrigger";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
@@ -38,6 +38,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -87,14 +88,14 @@ import { useProject, useProjects, useVisibleThreadShells } from "../../state/ent
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAddSecretSheet } from "./ComposerAddSecretSheet";
 import { useSecurePastedKeys } from "./useSecurePastedKeys";
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
+import { pastedSecretReferenceFiles } from "@meshrouter/client-runtime/secret-request";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
@@ -103,6 +104,7 @@ import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import {
   COMPOSER_BOTTOM_GUTTER,
+  COMPOSER_PILL_HEIGHT,
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
   INLINE_EDITOR_MIN_WIDTH,
@@ -111,7 +113,10 @@ import {
 } from "../../components/ComposerSurface";
 import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+import { COMPOSER_FADE_ABOVE, ComposerFade } from "./ComposerFade";
+import { type ComposerOverlay, composerOverlayKind } from "./composerLayering";
+import { FLOATING_WORKING_CONTROL_COVERAGE } from "./floating-working-control";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
@@ -133,7 +138,7 @@ import {
   FORK_UNAVAILABLE,
   type ActiveTurnComposerAction,
   type ForkLatest,
-} from "@t3tools/client-runtime/state/composer-dispatch";
+} from "@meshrouter/client-runtime/state/composer-dispatch";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import {
   resolveComposerSendPresentation,
@@ -144,9 +149,10 @@ import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { watchShownPage } from "./threadForkNavigation";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
-import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import type { ComposerEnvironmentCandidate } from "@meshrouter/client-runtime/composerThreadItems";
+import { offersLinkedEnvironments } from "@meshrouter/client-runtime/link-request";
 import {
   ComposerDictationButton,
   ComposerDictationError,
@@ -155,6 +161,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { useNewChatDictation } from "../voice-input/useNewChatDictation";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -167,13 +174,19 @@ import {
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
 
-export const COMPOSER_COLLAPSED_CHROME = 60;
+/** The resting composer: its pill, the space above it and its gutter. */
+export const COMPOSER_COLLAPSED_CHROME = {
+  regular: COMPOSER_PILL_HEIGHT.regular + 12,
+  large: COMPOSER_PILL_HEIGHT.large + 12,
+} as const;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  /** The new chat's id; see `claimNewChatIntent`. */
+  readonly newChatRequestId?: string | undefined;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
@@ -181,6 +194,10 @@ export interface ThreadComposerProps {
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
   readonly commandMenuStyle?: ComponentProps<typeof Animated.View>["style"];
+  /** The status pill floats over this composer, so the fade starts above it. */
+  readonly floatingStatusShown?: boolean;
+  /** What the composer now draws above itself, over its neighbors. */
+  readonly onOverlayChange?: (overlay: ComposerOverlay) => void;
   readonly bottomInset?: number;
   /** The editor row, and its height on the UI thread, which leads the row's layout while it animates. */
   readonly rowRef?: AnimatedRef<Animated.View>;
@@ -200,7 +217,7 @@ export interface ThreadComposerProps {
   readonly onFreshSession?: () => void;
   readonly onForkLatest?: ForkLatest | undefined;
   readonly offersSideChat?: boolean;
-  readonly serverConfig: T3ServerConfig | null;
+  readonly serverConfig: MeshServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
   /** Sending declines a pending approval and redirects the agent, so `/side` is plain text. */
@@ -598,7 +615,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               },
             })
         : null,
-    label: props.selectedThread.title || gt`Untitled thread`,
+    label: shownThreadTitle(props.selectedThread.title, messages) || gt`Untitled chat`,
     draftText: draftMessage,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
@@ -645,6 +662,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       { onDismiss: dismiss },
     );
   };
+  useNewChatDictation({
+    requestId: props.newChatRequestId,
+    draftKey: props.isDraft ? (props.draftKey ?? null) : null,
+    isAvailable: voiceInput.isAvailable,
+    start: startVoiceInput,
+  });
   const isEditorLocked = composerLocked || voiceInput.freezesEditor;
   const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
   const voicePresentation = resolveVoiceComposerPresentation(
@@ -668,7 +691,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
   const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
   const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
-  const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
+  const { usesLargeControls, borderRadius, paddingVertical, rowInset } = useComposerChrome();
   const showsCommandMenu =
     !isEditorLocked &&
     composerMenu.trigger !== null &&
@@ -686,6 +709,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ) : voiceInput.plainWordsNotice && !showsCommandMenu ? (
       <PlainWordsNote floating text={voiceInput.plainWordsNotice} />
     ) : null;
+  const overlay = composerOverlayKind(
+    showsCommandMenu,
+    showDictationLevel || dictationError !== null,
+  );
+  const { onOverlayChange } = props;
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tells the screen to move its pill and cards out of the way of what the composer floats
+  useLayoutEffect(() => {
+    onOverlayChange?.(overlay);
+    return () => onOverlayChange?.(null);
+  }, [onOverlayChange, overlay]);
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
   // Animate only while typing; a thread switch or restored draft lands in place.
@@ -722,12 +755,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
     messages,
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver does not announce live regions
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- VoiceOver does not announce live regions
   useEffect(() => {
     if (Platform.OS === "ios" && navigation.isFocused() && providerBanner)
       AccessibilityInfo.announceForAccessibilityWithOptions(providerBanner, { queue: true });
   }, [providerBanner, navigation]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver does not announce live regions
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- VoiceOver does not announce live regions
   useEffect(() => {
     if (Platform.OS === "ios" && navigation.isFocused() && attachmentBlockReason !== null)
       AccessibilityInfo.announceForAccessibilityWithOptions(attachmentBlockReason, { queue: true });
@@ -740,7 +773,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     attachmentBlockReason;
   // Dictation adds the content and lifts its own lock before the queued send runs.
   const canSendAfterDictation =
-    (props.canOperateThread || props.connectionState !== "connected") &&
+    // A message sent before the computer has said what this phone may do waits in the outbox.
+    (!operateDenied || props.connectionState !== "connected") &&
     !contextImports[composerDraftKey] &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&
@@ -752,7 +786,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     : canSend;
 
   // A pending sheet presentation or focus restore has no composer left to act on.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disposes the pending settings sheet presentation and focus restore on unmount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- disposes the pending settings sheet presentation and focus restore on unmount
   useEffect(() => () => disposeSettingsSheetPresentation(), []);
 
   const onPressPreview = (source: FilePreviewSource) => {
@@ -877,7 +911,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     // Arm after send so preference reads and native Activity startup do not delay tap-frame feedback.
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: props.environmentId,
-      threadTitle: props.selectedThread.title,
+      threadTitle: shownThreadTitle(props.selectedThread.title, messages),
       projectTitle: props.environmentLabel ?? "MeshRouter",
     });
   };
@@ -908,7 +942,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onDismissed();
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the native stack's finishTransitioning event to restore the keyboard after a sheet dismisses
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to the native stack's finishTransitioning event to restore the keyboard after a sheet dismisses
   useEffect(
     () =>
       // The native-stack patch exposes UIKit dismissal completion; restore the keyboard then.
@@ -1016,7 +1050,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
-      className="px-[12px]"
+      className="px-[16px] android:px-[12px]"
       style={{
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -1024,14 +1058,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
       }}
     >
-      {/* Use a plain View: Reanimated Animated.View drops experimental_backgroundImage on Android. */}
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+      <ComposerFade
+        // While the composer floats something, its fade is over the cards too, so it stays off them.
+        above={
+          overlay === null
+            ? COMPOSER_FADE_ABOVE +
+              (props.floatingStatusShown ? FLOATING_WORKING_CONTROL_COVERAGE : 0)
+            : 0
         }
-        pointerEvents="none"
+        bottomInset={(props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER}
       />
       <Animated.View
         className="relative w-full self-center"
@@ -1120,16 +1155,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerSurface
           animateLayout={false}
           style={{
-            borderRadius: usesLargeControls ? 31 : 27,
+            borderRadius,
             borderCurve: "circular",
             overflow: "hidden",
-            paddingVertical: surfacePaddingVertical,
+            paddingVertical,
           }}
         >
           {showsCommandMenu ? dictationError : null}
           {showAttachmentStrip ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
-            <View className="flex-row items-center gap-1.5 px-4 py-1.5">
+            <View className="flex-row items-center gap-1.5 px-[16px] py-1.5">
               <SymbolView
                 name="exclamationmark.triangle"
                 size={13}
@@ -1146,6 +1181,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             </View>
           ) : null}
           <View
+            style={{ marginHorizontal: rowInset }}
             onLayout={(event) => {
               compactEditor.onRowLayout(event);
               setCompactRowWidth(event.nativeEvent.layout.width);
@@ -1365,7 +1401,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   ))}
                   {stripAttachments.length > compactAttachmentLimit ? (
                     <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
-                      <Text className="text-foreground-muted text-2xs font-t3-bold">
+                      <Text className="text-foreground-muted text-2xs font-mesh-medium">
                         +{stripAttachments.length - compactAttachmentLimit}
                       </Text>
                     </View>
@@ -1402,14 +1438,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={gt`Stop agent`}
                     icon="stop.fill"
-                    variant="danger"
+                    variant="secondary"
                     disabled={!props.canOperateThread}
                     onPress={props.onStopThread}
                   />
                 ) : showResumeAction && !dictationOwnsSend ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}
-                    accessibilityLabel={gt`Resume thread`}
+                    accessibilityLabel={gt`Resume chat`}
                     icon="play"
                     disabled={!props.canOperateThread || resumingQueue}
                     onPress={() => void handleResumeQueue()}

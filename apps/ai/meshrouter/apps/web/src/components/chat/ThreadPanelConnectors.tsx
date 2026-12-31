@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { threadConnectors, type ThreadConnector } from "@t3tools/client-runtime/state/thread-panel";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  threadConnectors,
+  type ThreadConnector,
+} from "@meshrouter/client-runtime/state/thread-panel";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { getMessages, part, plural, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

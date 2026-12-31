@@ -44,7 +44,11 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var hold = false
     /// The text was already there when Cancel came.
     var missesCancel = false
+    var opened = 0
     var warmed = 0
+    /// The tones that work.
+    var tones = Tone.allCases
+    var toneObstacle: ToneObstacle?
     var writes: [Bool] = []
     var retones = 0
     var cancelled = 0
@@ -53,6 +57,7 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var phone: PhoneSpeech?
 
     init(store: DictationStore) { self.store = store }
+    func open() { opened += 1 }
     func warm() {
         warmed += 1
         if store.settings.speech == .phone { phone?.prepare() }
@@ -79,7 +84,8 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
         try await wait()
         if let problem { throw problem }
         if store.settings.speech == .phone, let phone { _ = try await phone.hear(audio, language: nil) }
-        store.save(text)
+        // As the engine: nothing to write saves nothing, and an earlier text stays.
+        if !text.isEmpty { store.save(text) }
         store.discardKept()
         return DictationResult(text: text, heard: heard, plainBecause: plain)
     }
@@ -215,14 +221,88 @@ final class Rig {
 // Opening.
 do {
     let rig = Rig()
-    check(rig.writer.warmed == 1 && rig.recorder.log == ["load"], "warm and load on opening")
+    check(rig.writer.opened == 1 && rig.recorder.log == ["load"], "the line and the recorder's page on opening")
+    check(rig.writer.warmed == 0, "no model for somebody who only types")
     check(rig.store.keyboardSeenAt != nil, "seen is marked with Full Access")
     check(rig.state.tone == .formal && rig.state.message == nil, "formal first")
     rig.model.touchDown()
-    check(rig.writer.warmed == 2, "warm at touch down")
+    check(rig.writer.warmed == 1, "warm at touch down")
     rig.model.handle(.setTone(.short))
     check(rig.state.tone == .short && rig.store.settings.tone == .short, "tone stays as chosen")
-    check(rig.writer.warmed == 3, "the writer hears of another tone")
+    check(rig.writer.opened == 2 && rig.writer.warmed == 1, "the writer hears of another tone, and loads nothing for it")
+}
+
+// Typing with speech on the iPhone: the model comes with the finger on the mic.
+do {
+    let rig = Rig(onPhone: true)
+    rig.model.typed()
+    rig.model.fieldChanged()
+    rig.model.handle(.setTone(.clean))
+    await rig.reach()
+    check(rig.phoneModel.loads == 0 && rig.writer.warmed == 0, "typing loads no model: \(rig.phoneModel.loads)")
+    rig.model.touchDown()
+    await rig.reach()
+    check(rig.phoneModel.loads == 1, "touching the mic does")
+}
+
+// Words that will be written without another touch on the mic: what writes them is readied all the same.
+do {
+    let rig = Rig()
+    rig.listen()
+    var warmed = rig.writer.warmed
+    rig.model.handle(.setTone(.casual))
+    check(rig.writer.warmed == warmed + 1, "another tone while it listens")
+    rig.model.disappear(rig.field)
+    rig.model.appear()
+    warmed = rig.writer.warmed
+    rig.model.handle(.retry(evenIfQuiet: false))
+    check(rig.writer.warmed == warmed + 1, "Write it")
+    await rig.settle()
+    check(rig.field.text == "Hello there.", "written: \(rig.field.text)")
+}
+
+// Only some tones work, as without a key.
+do {
+    let rig = Rig(key: .none, onPhone: true)
+    check(rig.state.hasTone && rig.state.tones == Tone.allCases && rig.state.tonesNote == nil, "all of them")
+    rig.writer.tones = [.formal, .clean, .exact]
+    rig.model.appear()
+    check(rig.state.hasTone && rig.state.tones == [.formal, .clean, .exact], "the writer says which, at each opening")
+    check(rig.state.toneInUse == .formal && rig.state.whyOff(.formal) == nil, "a tone that works")
+    check(rig.state.whyOff(.casual) == "Needs a Groq key or Apple Intelligence" && rig.state.whyOff(.short) == rig.state.whyOff(.casual), "why not")
+    check(rig.state.whyOff(.own) == "Needs a Groq key", "Apple's model never writes these")
+    check(rig.state.tonesNote?.hasPrefix("Casual and Short need") == true, "the note names them")
+    rig.store.settings.tone = .casual
+    rig.model.appear()
+    check(rig.state.tonesNote?.hasSuffix("Until then, Casual writes like Clean.") == true, "and says what happens to the saved one")
+    check(rig.state.tone == .casual && rig.state.toneInUse == .clean, "a saved tone that doesn't work writes as Clean")
+    check(rig.store.settings.tone == .casual, "and stays saved for when it does")
+
+    // The true reason: iOS stopped Apple's model, or it doesn't know the language.
+    rig.writer.toneObstacle = .language("Polish")
+    rig.model.appear()
+    check(rig.state.toneNote == "Casual needs a Groq key in Polish" && rig.state.whyOff(.own) == "Needs a Groq key", "an unknown language: \(rig.state.toneNote ?? "nothing")")
+    check(rig.state.tonesNote?.contains("Apple Intelligence") == false, "which Apple Intelligence can't change")
+    rig.writer.toneObstacle = .stopped
+    rig.model.appear()
+    check(rig.state.whyOff(.short) == "Off for a day: iOS stopped it twice", "stopped by iOS")
+    check(rig.state.toneNote == "Casual is off for a day: iOS stopped it twice", "in the settings too: \(rig.state.toneNote ?? "nothing")")
+    check(rig.state.tonesNote?.hasPrefix("Casual and Short are off for a day") == true, "and under the tones")
+
+    // Try tone again can bring one back.
+    rig.writer.plain = .cleanupFailed
+    await rig.dictate()
+    rig.writer.tones = [.formal, .clean, .casual, .short, .exact]
+    rig.writer.toneObstacle = nil
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    check(rig.state.toneInUse == .casual && rig.state.toneObstacle == nil, "it works again")
+    check(rig.state.tonesNote == "My own instructions need a Groq key.", "only one left")
+
+    rig.writer.tones = []
+    rig.model.appear()
+    check(rig.state.toneInUse == .casual && rig.state.whyOff(.casual) == "Needs a Groq key", "with Groq and no key nothing is written")
+    check(rig.state.tonesNote == "Tones need a Groq key.", "so all need one")
 }
 
 // Without Full Access.
@@ -230,12 +310,15 @@ do {
     let rig = Rig()
     rig.field.hasFullAccess = false
     rig.recorder.log = []
-    let warmed = rig.writer.warmed
+    let opened = rig.writer.opened
     rig.model.appear()
     rig.model.touchDown()
+    rig.model.handle(.setTone(.short))
+    check(rig.state.message == nil && !rig.model.isVoiceOpen && !rig.state.hasTone, "nothing in the way of typing")
     rig.model.handle(.dictate)
-    check(rig.state.message == .needsFullAccess && rig.state.phase == .idle, "asks for Full Access")
-    check(rig.recorder.log.isEmpty && rig.writer.warmed == warmed, "no web page or connection without it")
+    check(rig.state.message == .needsFullAccess && rig.state.phase == .idle, "asks for Full Access at the tap")
+    check(rig.model.isVoiceOpen, "in a card")
+    check(rig.recorder.log.isEmpty && rig.writer.opened == opened && rig.writer.warmed == 0, "no web page or connection without it")
 }
 
 // Start and done.
@@ -284,6 +367,86 @@ do {
     check(rig.field.text == "Note: " && !rig.state.canUndo, "undo removes only what was inserted")
 }
 
+// All of it taken back: nothing goes in, and Dictate is there again.
+do {
+    let rig = Rig()
+    rig.field.text = "Note: "
+    rig.writer.text = ""
+    rig.writer.heard = "buy milk. scratch that"
+    await rig.dictate()
+    check(rig.field.text == "Note: " && rig.state.phase == .idle && rig.store.kept == nil, "nothing inserted")
+    check(rig.store.last == nil && !rig.state.canInsertLast && !rig.state.canUndo, "nothing to undo or insert")
+    check(rig.model.notice == KeyboardNotice(text: "Nothing to write.", buttons: [], isNote: true), "said calmly")
+    check(rig.said.contains("Nothing to write.") && !rig.said.contains("Text inserted"), "and to VoiceOver")
+    rig.model.fieldChanged()
+    check(rig.state.canUsePlainWords, "the way back stays")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "Note: buy milk. scratch that", "plain words go where the text would have")
+    check(rig.state.canUndo && !rig.state.canUsePlainWords && rig.model.notice == nil, "and can be undone")
+}
+
+// Typing ends it, and the cursor elsewhere in the same text does too.
+for typed in [true, false] {
+    let rig = Rig()
+    rig.writer.text = ""
+    await rig.dictate()
+    rig.field.text = "Moved "
+    if typed { rig.model.typed() } else { rig.model.fieldChanged() }
+    check(rig.model.notice == nil && !rig.state.canUsePlainWords, "note gone, typed \(typed)")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "Moved ", "nothing pasted elsewhere")
+}
+
+// Nothing to write after the person moved on: an earlier text still waits, and what was said is in the history.
+do {
+    let rig = Rig()
+    rig.store.settings.keepsHistory = true
+    rig.store.save("Earlier.")
+    rig.model.appear()
+    rig.writer.text = ""
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.store.last?.text == "Earlier.", "the earlier text is untouched")
+    check(rig.state.message == .nothingToWrite && !rig.state.canUsePlainWords, "no plain words elsewhere")
+    check(rig.model.barOffersLast && !rig.said.contains(KeyboardNotice.waiting), "Insert last in the bar")
+    check(rig.store.history.map(\.text) == [rig.writer.heard, "Earlier."], "the words are not lost")
+}
+
+// Tone again may find that all was taken back.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.retoned = ""
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.state.message == .nothingToWrite, "the plain words go")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "hello there", "and can come back")
+}
+
+// The same while iOS still shows the text just deleted, and then no longer.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.retoned = ""
+    rig.field.stale = rig.field.text
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    rig.model.fieldChanged()
+    rig.field.stale = nil
+    rig.model.fieldChanged()
+    check(rig.state.message == .nothingToWrite && rig.state.canUsePlainWords, "a late field keeps the way back")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "hello there", "and it works")
+}
+
 // Lines, and a field where Return may send.
 do {
     let list = "Buy:\n- Milk\n- Eggs"
@@ -318,6 +481,45 @@ do {
         await rig.dictate()
         check(rig.field.text == "I live in " + saved, "typed exactly: \(rig.field.text)")
     }
+}
+
+// A finished text never splits the word being typed.
+do {
+    func written() async -> Rig {
+        let rig = Rig()
+        rig.listen()
+        rig.model.handle(.done)
+        rig.field.text = "so hel"
+        rig.model.typed(inWord: true)
+        await rig.reach()
+        return rig
+    }
+    let rig = await written()
+    check(rig.field.text == "so hel", "it waits: \(rig.field.text)")
+    rig.field.text = "so help "
+    rig.model.typedBefore = { "so help " }
+    rig.model.typed()
+    await rig.settle()
+    check(rig.field.text == "so help Hello there.", "for the end of the word: \(rig.field.text)")
+    let paused = await written()
+    paused.pass(1.1)
+    await paused.settle()
+    check(paused.field.text == "so hel Hello there.", "or a pause: \(paused.field.text)")
+    let left = await written()
+    left.model.disappear(left.field)
+    await left.settle()
+    check(left.field.text == "so hel" && left.state.phase == .idle, "and never keeps a closed keyboard busy")
+    let cancelled = await written()
+    cancelled.model.handle(.cancel)
+    await cancelled.settle()
+    check(cancelled.field.text == "so hel", "nor a cancelled one")
+    // The field shows an older text.
+    let late = Rig()
+    late.field.text = "so help"
+    late.field.stale = "so "
+    late.model.typedBefore = { "so help" }
+    await late.dictate()
+    check(late.field.text == "so help Hello there.", "a space after what was typed last: \(late.field.text)")
 }
 
 // Undo goes as soon as anything else happens.
@@ -587,7 +789,7 @@ do {
     rig.model.handle(.insertLast)
     check(rig.field.text == "Earlier text." && rig.store.last == nil, "the waiting text is in")
     check(rig.state.message == .cutOff(seconds: 45) && rig.titles == ["Discard", "Write it"], "the recording still asks")
-    check(rig.model.notice?.isNote == false && !rig.model.barOffersLast, "in a card, so without Dictate")
+    check(rig.model.notice?.isNote == false && !rig.model.barOffersLast, "in a card")
     rig.model.handle(.retry(evenIfQuiet: false))
     await rig.settle()
     check(rig.field.text.hasSuffix("Hello there.") && rig.store.kept == nil, "and can be written")
@@ -598,14 +800,13 @@ do {
     let rig = Rig()
     rig.store.save("Dictated in the app.")
     rig.model.appear()
-    check(rig.model.notice == KeyboardNotice(
-        text: "Your last text is waiting.", buttons: [KeyboardButton(title: "Insert last", action: .insertLast)],
-        isNote: true), "a note says a text waits")
+    check(rig.model.notice == nil && rig.model.barOffersLast && !rig.model.isVoiceOpen, "the bar offers what waits")
     rig.model.handle(.dictate)
+    check(!rig.model.barOffersLast, "not while the mic starts")
     rig.pass(3.1)
     check(rig.titles == ["Insert last", "Try again"] && !rig.model.barOffersLast, "the way out has its button")
     rig.model.handle(.insertLast)
-    check(rig.state.message == nil && rig.model.notice == nil, "Dictate is back")
+    check(rig.state.message == nil && rig.model.notice == nil && !rig.model.isVoiceOpen, "the keys are back")
 }
 
 // A failure the person was told of is not sent again by opening the keyboard.
@@ -626,6 +827,7 @@ for problem in [DictationProblem.limit(seconds: 600), .heardNothing, .badKey, .l
     if case .limit = problem { told = .limit(seconds: nil) }
     check(next.store.kept != nil && next.state.message == .problem(told), "\(problem): a new process says it too")
     check(next.titles == rig.titles, "\(problem): with the same buttons")
+    next.model.handle(.discard)
     next.model.handle(.dictate)
     next.recorder.send(.started)
     next.recorder.seconds = 45
@@ -650,25 +852,141 @@ do {
     check(rig.writer.writes.count == 2 && rig.state.canInsertLast && rig.store.kept == nil, "finished later")
 }
 
-// What can't work is said on opening, not after a tap.
+// What can't work is said at the tap, and never covers the keys by itself.
 do {
     let none = Rig(key: .none)
-    check(none.state.message == .problem(.noKey) && none.titles.isEmpty, "no key, said at once")
+    check(none.state.message == nil && none.model.notice == nil && !none.model.isVoiceOpen, "no key, no word of it")
+    none.model.handle(.dictate)
+    check(none.state.message == .problem(.noKey) && none.titles.isEmpty, "but at the tap")
+    check(none.model.isVoiceOpen && !none.recorder.log.contains("start"), "in a card, and nothing is recorded")
     let locked = Rig()
     locked.blocker = .lockdownMode
-    locked.model.becameBlocked()
-    check(locked.state.message == .microphone(.lockdownMode), "Lockdown Mode, once the page knows")
+    check(locked.state.message == nil, "nor of Lockdown Mode")
+    locked.model.handle(.dictate)
+    check(locked.state.message == .microphone(.lockdownMode) && locked.model.isVoiceOpen, "before the tap")
     let old = Rig()
     old.blocker = .oldSystem
     old.store.save("Dictated in the app.")
     old.model.appear()
-    check(old.state.message == .microphone(.oldSystem) && old.titles == ["Insert last"], "old system and the way out")
+    check(old.state.message == nil && old.model.barOffersLast, "old system: the way out is in the bar")
+    old.model.handle(.dictate)
+    check(old.state.message == .microphone(.oldSystem) && old.titles == ["Insert last"], "and in the card")
+    check(!old.model.barOffersLast, "only once")
     old.model.handle(.insertLast)
-    check(old.state.message == .microphone(.oldSystem), "Dictate doesn't come back where it can't work")
+    check(old.state.message == nil && !old.model.isVoiceOpen && old.field.text == "Dictated in the app.", "then typing goes on")
+    old.model.handle(.dictate)
+    check(old.state.message == .microphone(.oldSystem), "and the next tap says it again")
     let call = Rig()
     call.blocker = .inCall
     call.model.appear()
     check(call.state.message == nil, "a call ends, so it is said only at the tap")
+    call.model.handle(.dictate)
+    check(call.state.message == .microphone(.inCall) && call.model.isVoiceOpen, "at the tap")
+}
+
+// What lies over the keys: the work and the cards, each until it is done or put away.
+do {
+    let rig = Rig()
+    check(!rig.model.isVoiceOpen, "nothing at opening")
+    rig.model.openVoice()
+    check(!rig.model.isVoiceOpen, "nothing to open")
+    var shown: [String] = []
+    rig.model.onChange = { shown.append("\(rig.state.phase) \(rig.model.isVoiceOpen)") }
+    rig.model.handle(.dictate)
+    check(rig.model.isVoiceOpen, "starting covers them")
+    rig.model.closeVoice()
+    check(rig.model.isVoiceOpen, "and stays")
+    rig.recorder.send(.started)
+    rig.model.closeVoice()
+    check(rig.model.isVoiceOpen, "listening too")
+    check(!shown.contains("starting false") && !shown.contains("listening false"), "at no moment uncovered: \(shown)")
+    rig.clock.time += 2
+    rig.writer.hold = true
+    rig.model.handle(.done)
+    await rig.reach()
+    check(rig.model.isVoiceOpen, "Done keeps it")
+    rig.model.closeVoice()
+    check(!rig.model.isVoiceOpen && rig.state.phase == .writing(slow: false), "writing goes on behind the keys")
+    rig.model.openVoice()
+    check(rig.model.isVoiceOpen, "and can be looked at again")
+    rig.model.closeVoice()
+    rig.field.text += "ab"
+    rig.model.typed()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text == "ab Hello there.", "still in at the cursor: \(rig.field.text)")
+    check(!rig.model.isVoiceOpen, "and closed")
+    await rig.dictate()
+    check(!rig.model.isVoiceOpen && rig.state.canUndo, "the text in, the keys are back")
+}
+
+// A failure stays where the work was, and a kept recording is reached by a tap on the mic.
+do {
+    let rig = Rig()
+    rig.writer.problem = .offline
+    await rig.dictate()
+    check(rig.model.isVoiceOpen, "a card over the keys")
+    rig.model.closeVoice()
+    check(rig.state.message == .problem(.offline) && !rig.model.isVoiceOpen, "put away, still there")
+    let sound = try? Data(contentsOf: rig.store.keptSound)
+    rig.recorder.log = []
+    rig.model.handle(.dictate)
+    check(rig.model.isVoiceOpen && rig.titles == ["Discard", "Retry"], "the mic brings it back")
+    check(rig.recorder.log.isEmpty && (try? Data(contentsOf: rig.store.keptSound)) == sound, "and records and deletes nothing")
+    rig.model.disappear(rig.field)
+    rig.model.appear()
+    check(!rig.model.isVoiceOpen && rig.model.notice?.isNote == false, "closed at the next opening")
+    rig.model.openVoice()
+    check(rig.model.isVoiceOpen, "but in reach")
+    rig.writer.hold = true
+    rig.model.handle(.retry(evenIfQuiet: false))
+    await rig.reach()
+    rig.model.closeVoice()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.state.message == .problem(.offline) && !rig.model.isVoiceOpen, "failed behind the keys: it stays there")
+    rig.model.openVoice()
+    rig.model.handle(.discard)
+    check(rig.store.kept == nil && rig.model.notice == nil && !rig.model.isVoiceOpen, "discarded")
+}
+
+// A card without a recording is gone once it is put away.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    rig.pass(3.1)
+    check(rig.state.message == .microphone(.noSound) && rig.model.isVoiceOpen, "no sound")
+    rig.model.closeVoice()
+    check(rig.state.message == nil && !rig.model.isVoiceOpen, "nothing is left of it")
+    rig.model.handle(.dictate)
+    rig.model.handle(.cancel)
+    check(!rig.model.isVoiceOpen, "Cancel goes back to the keys")
+}
+
+// The tone tried again, looked at and done.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.hold = true
+    rig.model.handle(.tryToneAgain)
+    await rig.reach()
+    check(!rig.model.isVoiceOpen, "it covers nothing")
+    rig.model.openVoice()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text == "Good day." && !rig.model.isVoiceOpen, "and leaves nothing open")
+}
+
+// Typing hears of each change dictation makes to the text.
+do {
+    let rig = Rig()
+    var told: [String] = []
+    rig.model.onEdit = { told.append("+\($0) -\($1)") }
+    await rig.dictate()
+    rig.model.handle(.usePlainWords)
+    rig.model.handle(.undo)
+    check(told == ["+Hello there. -0", "+ -12", "+hello there -0", "+ -11"], "\(told)")
 }
 
 // Every card has a way on, unless only the settings help.
@@ -740,7 +1058,7 @@ do {
     check(rig.field.text.isEmpty && rig.state.canInsertLast && rig.store.last?.text == "Hello there.", "Insert last")
 }
 
-// A basic key while writing doesn't count as moving away.
+// Typing while writing doesn't count as moving away.
 do {
     let rig = Rig()
     rig.writer.hold = true
@@ -799,7 +1117,7 @@ for keepsHistory in [false, true] {
     rig.model.appear()
     await rig.dictate()
     check(rig.field.text == "Hello there." && rig.store.last?.text == "Earlier.", "the earlier text still waits")
-    check(rig.state.canInsertLast && rig.model.notice?.text == KeyboardNotice.waiting, "and shows")
+    check(rig.state.canInsertLast && rig.model.barOffersLast, "and shows")
     check(rig.state.canUndo, "beside Undo")
     // Now one that has to wait too.
     rig.writer.text = "Second."
@@ -900,7 +1218,7 @@ do {
     check(rig.field.text.isEmpty && rig.state.canInsertLast, "nil is not the known field")
 }
 
-// A basic key in another field doesn't bring the text along.
+// Typing in another field doesn't bring the text along.
 for noticed in [false, true] {
     let rig = Rig()
     rig.field.text = "field A "
@@ -924,33 +1242,35 @@ for noticed in [false, true] {
     check(rig.field.text.hasSuffix(",") && rig.state.canInsertLast, "Insert last, noticed \(noticed)")
 }
 
-// A dictation that can't start keeps the older recording.
+// The mic never starts over an older recording: it opens its card, or says what stands in the way.
 for problem in [RecorderProblem.inCall, .lockdownMode, .oldSystem, .noSound, .notAllowed] {
     let rig = Rig()
     rig.writer.problem = .offline
     await rig.dictate()
     let sound = Data(repeating: 7, count: 100)
     try? sound.write(to: rig.store.keptSound)
-    let early = problem == .inCall || problem == .lockdownMode || problem == .oldSystem
-    if early { rig.blocker = problem }
+    let lasting = problem == .lockdownMode || problem == .oldSystem
+    if lasting || problem == .inCall { rig.blocker = problem }
     rig.recorder.log = []
     rig.model.handle(.dictate)
-    if problem == .noSound { rig.pass(3.1) }
-    if problem == .notAllowed { rig.recorder.send(.failed(problem)) }
-    check(!early || !rig.recorder.log.contains("start"), "\(problem): not even started")
-    check(rig.state.message == .microphone(problem), "\(problem): says why")
+    check(!rig.recorder.log.contains("start"), "\(problem): not even started")
+    check(rig.state.message == (lasting ? .microphone(problem) : .problem(.offline)), "\(problem): says why")
+    check(rig.model.isVoiceOpen, "\(problem): in a card")
     check(rig.store.kept != nil && (try? Data(contentsOf: rig.store.keptSound)) == sound, "\(problem): recording kept")
     check(rig.titles == ["Discard", "Retry"], "\(problem): and reachable")
+    rig.model.closeVoice()
+    rig.model.openVoice()
+    check(rig.titles == ["Discard", "Retry"], "\(problem): also once put away")
 }
 
-// Cancel or close before any sound keeps it too.
+// Nor do Cancel and closing touch it.
 do {
     let rig = Rig()
     rig.writer.problem = .offline
     await rig.dictate()
     rig.model.handle(.dictate)
     rig.model.handle(.cancel)
-    check(rig.store.kept != nil && rig.state.message == .problem(.offline), "cancel brings the message back")
+    check(rig.store.kept != nil && rig.state.message == .problem(.offline), "its card stays")
     rig.model.handle(.dictate)
     rig.model.disappear(rig.field)
     check(rig.store.kept != nil, "closing keeps it")
@@ -1009,7 +1329,7 @@ do {
     rig.writer.hold = false
     await rig.settle()
     check(rig.said == ["Starting", "Your last text is waiting."], "says where the text is: \(rig.said)")
-    check(rig.model.notice?.text == "Your last text is waiting.", "and shows it")
+    check(rig.model.barOffersLast, "and shows it")
 }
 
 // The status line.
@@ -1110,10 +1430,12 @@ do {
 // Speech on the iPhone.
 do {
     let rig = Rig(key: .none, onPhone: true)
-    check(rig.state.message == nil && !rig.state.hasTone, "no key is no obstacle, and there is no tone to choose")
+    check(rig.state.message == nil && rig.state.hasTone, "no key is no obstacle, and the tone button is there")
     await rig.dictate()
     check(rig.field.text == "Hello there.", "written without a key: \(rig.field.text)")
-    check(Rig(key: .none).state.message == .problem(.noKey), "with Groq a key is still needed")
+    let groq = Rig(key: .none)
+    groq.model.handle(.dictate)
+    check(groq.state.message == .problem(.noKey), "with Groq a key is still needed")
     check(Rig(key: .none).state.hasTone && Rig(onPhone: true).state.hasTone, "the tone button stays otherwise")
 
     let locked = Rig(key: .unreadable, onPhone: true)
@@ -1126,8 +1448,9 @@ do {
     let rig = Rig(onPhone: true)
     try? FileManager.default.removeItem(at: rig.store.phoneModelFolder)
     let missing = rig.reopened()
-    check(missing.state.message == .problem(.modelMissing) && missing.titles.isEmpty, "says where to get the model")
+    check(missing.state.message == nil, "nothing at opening")
     missing.model.handle(.dictate)
+    check(missing.state.message == .problem(.modelMissing) && missing.titles.isEmpty, "says where to get the model")
     check(missing.state.phase == .idle && !missing.recorder.log.contains("start"), "and records nothing")
 }
 
@@ -1136,25 +1459,33 @@ do {
     var settings = rig.store.settings
     settings.language = "ja"
     rig.store.settings = settings
-    check(rig.reopened().state.message == .problem(.languageNotOnPhone), "a language it doesn't know")
+    let other = rig.reopened()
+    other.model.handle(.dictate)
+    check(other.state.message == .problem(.languageNotOnPhone), "a language it doesn't know")
     settings.speech = .groq
     rig.store.settings = settings
-    check(rig.reopened().state.message == nil, "which Groq does")
+    let groq = rig.reopened()
+    groq.model.handle(.dictate)
+    check(groq.state.message == nil && groq.state.phase == .starting, "which Groq does")
 }
 
 do {
     let small = Rig(onPhone: true, megabytes: 130)
+    small.model.handle(.dictate)
     check(small.state.message == .problem(.keyboardTooSmall), "130 MB is too little")
     check(small.phoneModel.loads == 0 && small.titles.isEmpty, "so nothing is loaded")
     small.store.save("From the app.")
     let after = small.reopened(megabytes: 130)
+    after.model.handle(.dictate)
     check(after.titles == ["Insert last"], "the way out: \(after.titles)")
     after.model.handle(.insertLast)
     check(after.field.text == "From the app.", "works")
     let enough = small.reopened(megabytes: 131)
-    check(enough.state.message == nil, "131 MB is enough")
+    enough.model.handle(.dictate)
+    check(enough.state.phase == .starting, "131 MB is enough")
     let groq = Rig(megabytes: 77)
-    check(groq.state.message == nil && groq.store.keyboardRoom == 77 * 1_048_576, "measured with Groq too, for the app")
+    groq.model.handle(.dictate)
+    check(groq.state.phase == .starting && groq.store.keyboardRoom == 77 * 1_048_576, "measured with Groq too, for the app")
 }
 
 do {

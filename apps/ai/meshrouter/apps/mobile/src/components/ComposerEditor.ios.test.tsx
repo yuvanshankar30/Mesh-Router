@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { OLD_CONTEXT_FRAGMENT, OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -24,8 +25,9 @@ interface NativeProps {
   readonly onComposerChange: (event: { readonly nativeEvent: NativeEvent }) => void;
 }
 
-// Mirrors the iOS editor's revision and reset bookkeeping (T3ComposerEditorView.setControlledDocumentJson).
+// Mirrors the iOS editor's revision and reset bookkeeping (MeshComposerEditorView.setControlledDocumentJson).
 const native = vi.hoisted(() => ({
+  clipboardNames: [] as ReadonlyArray<string>,
   text: "",
   eventCount: 0,
   resetGeneration: 0,
@@ -99,9 +101,16 @@ function emit(value: string, resetGeneration = native.resetGeneration) {
   });
 }
 
-vi.mock("expo", () => ({ requireNativeView: () => NativeView }));
+vi.mock("expo", () => ({
+  requireNativeModule: () => ({
+    setClipboardNames: (...names: ReadonlyArray<string>) => {
+      native.clipboardNames = names;
+    },
+  }),
+  requireNativeView: () => NativeView,
+}));
 // Vite resolves the platform-neutral module; the race lives in the iOS editor.
-vi.mock("../native/T3ComposerEditor", () => import("../native/T3ComposerEditor.ios"));
+vi.mock("../native/MeshComposerEditor", () => import("../native/MeshComposerEditor.ios"));
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("expo-file-system", () => ({
   Directory: class {
@@ -145,7 +154,7 @@ vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../state/assets", () => ({ assetEnvironment: {} }));
 vi.mock("../state/attachments", () => ({ attachmentEnvironment: {} }));
 vi.mock("../state/session", () => ({ environmentSession: {} }));
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   createEnvironmentRpcCommand: () => Symbol("rpc-command"),
   settlePromise: vi.fn(),
   squashAtomCommandFailure: vi.fn(),
@@ -158,9 +167,13 @@ import {
   useComposerDraft,
 } from "../state/use-composer-drafts";
 import { ComposerEditor } from "./ComposerEditor";
-import type { ComposerEditorHandle } from "../native/T3ComposerEditor.types";
+import type { ComposerEditorHandle } from "../native/MeshComposerEditor.types";
 
 const DRAFT_KEY = "environment:thread";
+
+it("tells the editor the names other devices and earlier versions copy with", () => {
+  expect(native.clipboardNames).toEqual([`data-${OLD_CONTEXT_FRAGMENT}`, OLD_THREAD_LINK]);
+});
 
 function ThreadComposer({
   draftKey = DRAFT_KEY,

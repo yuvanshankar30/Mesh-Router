@@ -3,8 +3,11 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@t3tools/contracts/preview";
-import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@t3tools/shared/previewViewport";
+} from "@meshrouter/contracts/preview";
+import {
+  PREVIEW_VIEWPORT_PRESETS,
+  resolvePreviewViewport,
+} from "@meshrouter/shared/previewViewport";
 
 export type SizedViewport = Exclude<PreviewViewportSetting, { readonly _tag: "fill" }>;
 

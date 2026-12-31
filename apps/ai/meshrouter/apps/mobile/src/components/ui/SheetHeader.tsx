@@ -5,6 +5,7 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
 import { SymbolView } from "./AppSymbol";
+import { GlassSurface } from "./GlassSurface";
 import { IconButton } from "./IconButton";
 import { Toolbar } from "./Toolbar";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
@@ -90,7 +91,7 @@ function NativeSheetHeader(props: SheetHeaderProps) {
           {confirmation?.loading ? (
             <Toolbar.Custom>
               <View
-                className="size-11 items-center justify-center"
+                className="size-[44px] items-center justify-center"
                 accessible
                 accessibilityLabel={confirmation.label}
                 accessibilityState={{ busy: true }}
@@ -133,8 +134,8 @@ function InlineConfirmation({
       onPress={confirmation.onPress}
       className={
         confirmDisabled
-          ? "size-11 items-center justify-center rounded-full bg-subtle-strong"
-          : "size-11 items-center justify-center rounded-full bg-prominent-action"
+          ? "size-[44px] items-center justify-center rounded-full bg-subtle-strong"
+          : "size-[44px] items-center justify-center rounded-full bg-prominent-action"
       }
     >
       {confirmation.loading ? (
@@ -154,11 +155,13 @@ function InlineConfirmation({
 
 function InlineSheetHeader(props: SheetHeaderProps) {
   const close = (
-    <SheetCloseButton
-      {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
-      accessibilityLabel={props.accessibilityLabel}
-      disabled={props.dismissDisabled}
-    />
+    <GlassSurface className="size-[44px] items-center justify-center" style={{ borderRadius: 22 }}>
+      <SheetCloseButton
+        {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
+        accessibilityLabel={props.accessibilityLabel}
+        disabled={props.dismissDisabled}
+      />
+    </GlassSurface>
   );
   const confirm = props.confirm ? <InlineConfirmation confirmation={props.confirm} /> : null;
   const trailing =
@@ -176,20 +179,28 @@ function InlineSheetHeader(props: SheetHeaderProps) {
         {props.trailing}
         {confirm}
       </View>
-    ) : undefined;
+    ) : (
+      // Mirrors the close button, so the title stays centred.
+      <View className="size-[44px]" />
+    );
 
   return (
-    <View className="flex-row items-center gap-3 px-4 pt-3 pb-3">
+    <View className="flex-row items-center gap-[12px] px-[16px] py-[12px]">
       {close}
-      <View className="min-w-0 flex-1 gap-1">
-        <AppText numberOfLines={1} className="text-base font-t3-bold text-foreground">
+      <View className="min-w-0 flex-1 gap-0.5">
+        <AppText
+          textRole="rowTitle"
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="text-center font-mesh-semibold text-foreground"
+        >
           {props.title}
         </AppText>
         {props.subtitle ? (
           <AppText
             numberOfLines={1}
             ellipsizeMode="middle"
-            className="text-xs text-foreground-muted"
+            className="text-center text-xs text-foreground-muted"
           >
             {props.subtitle}
           </AppText>

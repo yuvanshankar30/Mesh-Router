@@ -1,4 +1,4 @@
-import { RelayProtectedError } from "@t3tools/contracts/relay";
+import { RelayProtectedError } from "@meshrouter/contracts/relay";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -72,7 +72,7 @@ function recoveryHint(error: RelayProtectedError): string {
     case "RelayEnvironmentLinkLimitExceededError":
       return "Unlink an unused environment in MeshRouter Connect, then restart MeshRouter on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `t3 connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `t3 connect logout`, then run `t3 connect` again. Restart MeshRouter after signing in.";
+      return "Run `meshrouter connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `meshrouter connect logout`, then run `meshrouter connect` again. Restart MeshRouter after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
         return "MeshRouter Connect already has this environment linked with a different key. Unlink it in MeshRouter Connect, then restart MeshRouter on this machine.";

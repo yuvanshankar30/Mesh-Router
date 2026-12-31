@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
 

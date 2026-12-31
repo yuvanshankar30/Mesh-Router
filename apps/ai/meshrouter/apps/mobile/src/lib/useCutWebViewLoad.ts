@@ -17,7 +17,7 @@ import {
  */
 export function useCutWebViewLoad(onCut: (url: string) => void) {
   const load = useRef(newCutLoad());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the pending timer when the web view goes away
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- clears the pending timer when the web view goes away
   useEffect(() => () => clearCutLoad(load.current), []);
   return {
     handleLoadStart: () => startCutLoad(load.current),

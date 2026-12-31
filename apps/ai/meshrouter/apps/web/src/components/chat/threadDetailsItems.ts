@@ -1,10 +1,10 @@
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { ClientSettings } from "@meshrouter/contracts/settings";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment"), defaultVisible: true },
+  { id: "environment", label: msg("Computer"), defaultVisible: true },
   { id: "folders", label: msg("Folders"), defaultVisible: true },
   { id: "workspace", label: msg("Current checkout or worktree"), defaultVisible: true },
   { id: "branch", label: msg("Branch"), defaultVisible: true },
@@ -40,7 +40,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "usage", label: msg("Usage limits"), defaultVisible: false },
   {
     id: "machineLoad",
-    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
+    label: msg({ context: "thread details item: CPU, memory and disk use" })`Computer load`,
     defaultVisible: false,
   },
 ] as const;
@@ -102,7 +102,7 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
-  { id: "environment", group: "environment", label: msg("Environment") },
+  { id: "environment", group: "environment", label: msg("Computer") },
   { id: "folders", group: "environment", label: msg("Folders") },
   { id: "workspace", group: "environment", label: msg("Current checkout or worktree") },
   { id: "branch", group: "environment", label: msg("Branch") },
@@ -129,7 +129,7 @@ export const THREAD_DETAILS_BLOCKS = [
   {
     id: "machineLoad",
     group: null,
-    label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
+    label: msg({ context: "thread details item: CPU, memory and disk use" })`Computer load`,
   },
 ] as const;
 

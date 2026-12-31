@@ -8,12 +8,12 @@ import {
   pullRequestReactionTooltip,
   retainPendingPullRequestReactions,
   togglePullRequestReaction,
-} from "@t3tools/client-runtime/pull-request-reactions";
+} from "@meshrouter/client-runtime/pull-request-reactions";
 import type {
   PullRequestComment,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -29,7 +29,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { usePullRequestPermissions } from "./usePullRequestPermissions";
 
-const PILL = "min-h-8 flex-row items-center gap-1 rounded-full border px-2.5 active:opacity-70";
+const PILL = "min-h-8 flex-row items-center gap-1 rounded-full px-2.5 active:opacity-70";
 
 /** Reaction pills for any subject; `onReact` resolves false when the host refused the change. */
 export function ReactionPills(props: {
@@ -63,15 +63,17 @@ export function ReactionPills(props: {
           accessibilityState={{ selected: reaction.viewerHasReacted, disabled: !props.canReact }}
           disabled={!props.canReact}
           onPress={() => void toggle(reaction.content, !reaction.viewerHasReacted)}
-          className={cn(
-            PILL,
-            reaction.viewerHasReacted
-              ? "border-primary bg-primary/10"
-              : "border-border-subtle bg-grouped-card",
-          )}
+          className={cn(PILL, reaction.viewerHasReacted ? "bg-primary" : "bg-grouped-card")}
         >
           <Text className="text-sm">{pullRequestReactionEmoji(reaction.content)}</Text>
-          <Text className="text-xs font-t3-medium text-foreground-muted">{reaction.count}</Text>
+          <Text
+            className={cn(
+              "text-xs font-mesh-medium",
+              reaction.viewerHasReacted ? "text-primary-foreground" : "text-foreground-muted",
+            )}
+          >
+            {reaction.count}
+          </Text>
         </Pressable>
       ))}
       {props.canReact ? (
@@ -95,7 +97,7 @@ export function ReactionPills(props: {
             void toggle(content, !reacted);
           }}
         >
-          <View className={cn(PILL, "border-border-subtle")}>
+          <View className={cn(PILL, "bg-grouped-card")}>
             <SymbolView name="face.smiling" size={15} tintColorClassName="accent-icon-muted" />
           </View>
         </Menu>
@@ -194,10 +196,10 @@ export function PullRequestCommentFooter(props: {
               },
             });
           }}
-          className={cn(PILL, "ml-auto border-transparent")}
+          className={cn(PILL, "ml-auto")}
         >
           <SymbolView name="pencil" size={13} tintColorClassName="accent-icon-muted" />
-          <Text className="text-xs font-t3-medium text-foreground-muted">
+          <Text className="text-xs font-mesh-medium text-foreground-muted">
             <T context="verb, edit a comment">Edit</T>
           </Text>
         </Pressable>

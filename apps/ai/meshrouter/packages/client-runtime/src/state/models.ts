@@ -1,7 +1,7 @@
 import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import type {
   EnvironmentId,
@@ -10,17 +10,20 @@ import type {
   ProjectId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import type {
   OrchestrationV2ProviderGoal,
   OrchestrationV2RunStatus,
   OrchestrationV2ProviderFailureClass,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ThreadLinkedPullRequest } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ThreadLinkedPullRequest } from "@meshrouter/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -251,6 +254,10 @@ export interface EnvironmentThreadShell {
   readonly runningSubagentCount?: number;
   /** Tokens in the running chat's context. Null when nothing runs or the server is older. */
   readonly activityTokensUsed?: number | null;
+  /** The agent's last words in the running turn. Null when nothing runs or the server is older. */
+  readonly activityLine?: string | null;
+  /** Lines this thread's turns changed. Null when none did or the server is older. */
+  readonly changes?: OrchestrationV2ThreadShell["changes"];
   readonly providerInstanceHistory: ReadonlyArray<ProviderInstanceId>;
   readonly goal: OrchestrationV2ProviderGoal | null;
   readonly itemCount: number;
@@ -264,7 +271,7 @@ export interface EnvironmentThreadShell {
   readonly snoozedUntil: string | null;
   readonly snoozedAt: string | null;
   readonly limitRecovery?:
-    | import("@t3tools/contracts/orchestrationV2").OrchestrationV2LimitRecovery
+    | import("@meshrouter/contracts/orchestrationV2").OrchestrationV2LimitRecovery
     | null;
   readonly pinnedAt: string | null;
   readonly autoSettleDisabledAt?: string | null;
@@ -273,12 +280,12 @@ export interface EnvironmentThreadShell {
   readonly activeOrderAt?: string | null;
   readonly group?: OrchestrationV2ThreadShell["group"];
   readonly pullRequests: ReadonlyArray<
-    import("@t3tools/contracts/threadPullRequest").ThreadPullRequestLink
+    import("@meshrouter/contracts/threadPullRequest").ThreadPullRequestLink
   >;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
   readonly branchPullRequest?: ThreadLinkedPullRequest | null;
   /** Absent from rows built before issue linking; the server sends an empty list. */
-  readonly issues?: ReadonlyArray<import("@t3tools/contracts/issue").ThreadIssueLink>;
+  readonly issues?: ReadonlyArray<import("@meshrouter/contracts/issue").ThreadIssueLink>;
   /**
    * Server-tracked visited watermark. `undefined` means the environment's
    * server predates visited tracking and clients should fall back to any
@@ -286,7 +293,9 @@ export interface EnvironmentThreadShell {
    */
   readonly lastVisitedAt?: string | null;
   /** Server-tracked open history for search ranking. */
-  readonly opens?: import("@t3tools/contracts/orchestrationV2").OrchestrationV2ThreadOpens | null;
+  readonly opens?:
+    | import("@meshrouter/contracts/orchestrationV2").OrchestrationV2ThreadOpens
+    | null;
   readonly titleRegeneration?: { readonly requestId: string; readonly startedAt: string } | null;
   readonly deletedAt: string | null;
   readonly source: OrchestrationV2ThreadShell;
@@ -445,6 +454,8 @@ export function presentThreadShell(
       thread.runningSubagentCount ??
       (thread.pendingBackgroundTasks ?? []).filter((task) => task.kind === "subagent").length,
     activityTokensUsed: thread.activityTokensUsed ?? null,
+    activityLine: thread.activityLine ?? null,
+    changes: thread.changes ?? null,
     providerInstanceHistory: thread.providerInstanceHistory ?? [],
     goal: thread.goal ?? null,
     itemCount: thread.itemCount,

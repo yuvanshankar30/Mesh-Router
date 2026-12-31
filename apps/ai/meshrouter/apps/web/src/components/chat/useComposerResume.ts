@@ -1,14 +1,14 @@
 import { useMessages, msg } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
-import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId, RunId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { useState } from "react";
 import { newMessageId } from "~/lib/utils";
 import type { ComposerHandleRef } from "../../composerHandleContext";
@@ -146,10 +146,7 @@ export function useComposerResume(input: ComposerResumeInput) {
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
-        setThreadError(
-          threadId,
-          thrownErrorMessage(error, m) ?? m(msg("Could not resume thread.")),
-        );
+        setThreadError(threadId, thrownErrorMessage(error, m) ?? m(msg("Could not resume chat.")));
       }
     } else {
       clearUsageLimitsFor(routeThreadKey);

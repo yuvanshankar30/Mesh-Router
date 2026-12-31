@@ -1,37 +1,38 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
-import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { workEntryIconName } from "@meshrouter/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
   getQuestionAnswerHistory,
   getQuestionTextPreview,
   userInputRequestQuestions,
-} from "@t3tools/client-runtime/work-log/user-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/work-log/user-input";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { splitThreadNames } from "@t3tools/client-runtime/thread-origin";
+} from "@meshrouter/contracts/orchestrationV2";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { splitThreadNames } from "@meshrouter/client-runtime/thread-origin";
 import { useSyncLayout } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
-import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+import { notificationChildThreadId } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
   toolGroupAction,
   workEntryViewedImageDimensions,
   workEntryViewedImagePath,
-} from "@t3tools/client-runtime/work-log/presentation";
-import { t3ToolResultIndicatesFailure } from "@t3tools/client-runtime/t3ToolSummary";
+} from "@meshrouter/client-runtime/work-log/presentation";
+import { meshToolResultIndicatesFailure } from "@meshrouter/client-runtime/meshToolSummary";
 import {
   threadActionReference,
   threadReadTarget,
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
-} from "@t3tools/client-runtime/work-log/item-detail";
-import { claudeSkillInvocation, commandNotificationLabel } from "@t3tools/shared/toolActivity";
+} from "@meshrouter/client-runtime/work-log/item-detail";
+import { claudeSkillInvocation, commandNotificationLabel } from "@meshrouter/shared/toolActivity";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -56,7 +57,7 @@ import {
   XIcon,
   RotateCcwIcon,
 } from "lucide-react";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import type { SideThreadOpenIntent } from "@meshrouter/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -105,6 +106,7 @@ export function useThreadReadTarget(
   sourceEnvironmentId: EnvironmentId,
   canNavigate: boolean,
 ) {
+  const m = useMessages();
   const target = threadReadTarget(entry.structuredPayload, sourceEnvironmentId);
   const ref = target?.ref ?? null;
   const remote = ref !== null && ref.environmentId !== sourceEnvironmentId;
@@ -118,7 +120,7 @@ export function useThreadReadTarget(
   const knownTitle = useThreadTitle(canNavigate ? ref : null, sourceEnvironmentId);
   if (target === null) return null;
   const { environmentId, threadId } = target.ref;
-  const title = knownTitle || target.title;
+  const title = knownTitle || shownThreadTitle(target.title ?? "", m);
   if (!title) return null;
   return {
     environmentId,
@@ -141,7 +143,7 @@ function threadReadStatus(
 ): ThreadReadStatus | null {
   const payload = entry.structuredPayload;
   if (payload?.type !== "dynamic_tool") return null;
-  if (t3ToolResultIndicatesFailure(payload.output)) return "failed";
+  if (meshToolResultIndicatesFailure(payload.output)) return "failed";
   for (const resolver of [resolve, undefined]) {
     for (const status of THREAD_READ_STATUSES) {
       const presentation = resolveWorkEntryToolPresentation(
@@ -170,12 +172,12 @@ export function threadReadLabel(
       msg`${select(
         { status },
         {
-          inProgress: part`Reading thread “${{ title: target.title }}”`,
-          completed: part`Read thread “${{ title: target.title }}”`,
-          failed: part`Failed to read thread “${{ title: target.title }}”`,
-          declined: part`Declined to read thread “${{ title: target.title }}”`,
-          stopped: part`Stopped reading thread “${{ title: target.title }}”`,
-          other: part`Reading thread “${{ title: target.title }}”`,
+          inProgress: part`Reading chat “${{ title: target.title }}”`,
+          completed: part`Read chat “${{ title: target.title }}”`,
+          failed: part`Failed to read chat “${{ title: target.title }}”`,
+          declined: part`Declined to read chat “${{ title: target.title }}”`,
+          stopped: part`Stopped reading chat “${{ title: target.title }}”`,
+          other: part`Reading chat “${{ title: target.title }}”`,
         },
       )}`,
     ),
@@ -227,31 +229,31 @@ export function ThreadReadLabel({
     <span className="flex min-w-0">
       {label.status === "completed" ? (
         <T>
-          <span className="shrink-0">Read thread “</span>
+          <span className="shrink-0">Read chat “</span>
           <Var>{title}</Var>
           <span className="shrink-0">”</span>
         </T>
       ) : label.status === "failed" ? (
         <T>
-          <span className="shrink-0">Failed to read thread “</span>
+          <span className="shrink-0">Failed to read chat “</span>
           <Var>{title}</Var>
           <span className="shrink-0">”</span>
         </T>
       ) : label.status === "declined" ? (
         <T>
-          <span className="shrink-0">Declined to read thread “</span>
+          <span className="shrink-0">Declined to read chat “</span>
           <Var>{title}</Var>
           <span className="shrink-0">”</span>
         </T>
       ) : label.status === "stopped" ? (
         <T>
-          <span className="shrink-0">Stopped reading thread “</span>
+          <span className="shrink-0">Stopped reading chat “</span>
           <Var>{title}</Var>
           <span className="shrink-0">”</span>
         </T>
       ) : (
         <T>
-          <span className="shrink-0">Reading thread “</span>
+          <span className="shrink-0">Reading chat “</span>
           <Var>{title}</Var>
           <span className="shrink-0">”</span>
         </T>
@@ -465,7 +467,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
   const opensFileName = expanded && item?.type === "file_change";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the label fits on one line
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- only layout knows whether the label fits on one line
   useLayoutEffect(() => {
     const label = labelRef.current;
     const measures = labelOnly ? !expanded : opensFileName && !labelCutOff;
@@ -883,8 +885,8 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               className="shrink-0 rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={
                 createdThread.title != null
-                  ? gt`Open ${{ title: createdThread.title }}`
-                  : gt`Open created thread`
+                  ? gt`Open ${{ title: shownThreadTitle(createdThread.title, m) }}`
+                  : gt`Open created chat`
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -1000,7 +1002,7 @@ function QuestionAnswerHistory({
   hidden,
   revealRef,
 }: {
-  answer: import("@t3tools/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
+  answer: import("@meshrouter/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   questions: ReturnType<typeof userInputRequestQuestions>;
   hidden: boolean;
   revealRef: ReturnType<typeof findRevealRef>;
@@ -1078,7 +1080,7 @@ function NotifiedSubagentOpenButton(props: {
   const handlers = trigger((intent) => props.onOpenThread(props.threadId, undefined, intent));
   return (
     <InlineButton
-      aria-label={gt`Open subagent thread`}
+      aria-label={gt`Open subagent chat`}
       {...handlers}
       onClick={(event) => {
         event.stopPropagation();

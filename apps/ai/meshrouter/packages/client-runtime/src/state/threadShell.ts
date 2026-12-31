@@ -1,16 +1,16 @@
 import { mSource, msg, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
-} from "@t3tools/contracts/orchestrationV2";
-import { requestOutlivesRun } from "@t3tools/shared/agentAwareness";
-import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/contracts/orchestrationV2";
+import { requestOutlivesRun } from "@meshrouter/shared/agentAwareness";
+import { backgroundWorkNeedsUserAction } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -351,9 +351,9 @@ export function childThreadInputsTitle(
         other: part`${select(
           { need },
           {
-            input: part`${{ count: String(count) }} threads need input`,
-            approval: part`${{ count: String(count) }} threads need approval`,
-            other: part`${{ count: String(count) }} threads need you`,
+            input: part`${{ count: String(count) }} chats need input`,
+            approval: part`${{ count: String(count) }} chats need approval`,
+            other: part`${{ count: String(count) }} chats need you`,
           },
         )}`,
       },
@@ -362,9 +362,9 @@ export function childThreadInputsTitle(
 }
 
 // Quiet shells hold through recorded opens (which only rank search, read from live
-// shells) and, while a run streams, through timestamps, item counts and latest message.
-// Only the zero crossing of the counts says whether a running thread has started. Once
-// the run stops every other field counts again, so snooze wakes and failure times update.
+// shells) and, while a run streams, through timestamps, item counts, the activity line and
+// latest message. Only the zero crossing of the counts says whether a running thread has
+// started. A stopped run counts every other field, so snooze wakes and failure times update.
 function sameQuietThreadShell(
   previous: EnvironmentThreadShell,
   next: EnvironmentThreadShell,
@@ -440,6 +440,7 @@ const QUIET_IDLE_IGNORED_KEYS: ReadonlySet<string> = new Set(["opens"]);
 const QUIET_RUNNING_IGNORED_KEYS: ReadonlySet<string> = new Set([
   "opens",
   "updatedAt",
+  "activityLine",
   "itemCount",
   "visibleItemCount",
   "latestVisibleMessage",
@@ -1312,8 +1313,8 @@ export function createEnvironmentThreadShellAtoms(input: {
 
   /**
    * Chats that a chat started, by the parent's scoped key and oldest first, for lists that nest
-   * them: tasks on a linked computer, and T3's own on this one. A provider's built-in subagents
-   * are left to the agents panel. T3 settles a finished one by itself, so settled ones stay in.
+   * them: tasks on a linked computer, and MeshRouter's own on this one. A provider's built-in subagents
+   * are left to the agents panel. MeshRouter settles a finished one by itself, so settled ones stay in.
    */
   const childrenByParentAtom = (withProviderOwn: boolean, label: string) =>
     Atom.make((get): ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>> => {

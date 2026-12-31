@@ -5,7 +5,7 @@ For App Store Connect, App Privacy. Definitions: [Apple's privacy details](https
 
 **Do you collect data?** Yes. **Is any data used for tracking?** No.
 
-These answers hold only if your computers run with usage reporting off (see the last section).
+These answers hold as long as nobody sets an address for usage reports on a computer (see the last section).
 
 ## Declare these
 
@@ -29,8 +29,8 @@ whether that counts. If Groq zero data retention is on, Audio Data may not need 
 | Apple data type | Why not | Proof |
 |---|---|---|
 | Crash Data, Performance Data, Other Diagnostic Data | No relay address is built in, so crash sending is off. The crash tool's own address is `observe.invalid` | [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts), [observe.ts](../../apps/ai/meshrouter/apps/mobile/src/features/observability/observe.ts) |
-| Product Interaction, Other Usage Data | The phone app has no traces address. Usage events come only from the computer server, turned off below | [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts) |
-| Device ID | The phone gives your computer a hashed random ID. It leaves the computer only if usage reporting is on. No push token is registered | [remote.ts](../../apps/ai/meshrouter/packages/client-runtime/src/authorization/remote.ts), [remoteRegistration.ts](../../apps/ai/meshrouter/apps/mobile/src/features/agent-awareness/remoteRegistration.ts) |
+| Product Interaction, Other Usage Data | The phone app has no traces address. Usage events come only from the computer server, which sends none (see the last section) | [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts) |
+| Device ID | The phone gives your computer a hashed random ID. It leaves the computer only if usage reports are set up there. No push token is registered | [remote.ts](../../apps/ai/meshrouter/packages/client-runtime/src/authorization/remote.ts), [remoteRegistration.ts](../../apps/ai/meshrouter/apps/mobile/src/features/agent-awareness/remoteRegistration.ts) |
 | Location, Contacts, Health, Financial, Purchases, Browsing and Search History | No code for them was found in the gate. The whole phone app was not audited for these | [gate core.ts](../../apps/ai/gate/src/core.ts) |
 
 The gate's own logs keep error names only, and request logging is off
@@ -50,13 +50,11 @@ requests to show content and not data we or a partner keep. That is a judgement,
 
 ## Check this before you submit
 
-**The computer server reports usage by default.** The default level is `minimal`
-([settings.ts](../../apps/ai/meshrouter/packages/contracts/src/settings.ts)) and it sends to the original
-project's ingest server ([AnalyticsService.ts](../../apps/ai/meshrouter/apps/server/src/telemetry/AnalyticsService.ts),
-[what it sends](../../apps/ai/meshrouter/docs/user/telemetry.md)).
+**The computer server sends no usage reports.** The level starts at `off`
+([settings.ts](../../apps/ai/meshrouter/packages/contracts/src/settings.ts)), and no address to send to is built in
+([AnalyticsService.ts](../../apps/ai/meshrouter/apps/server/src/telemetry/AnalyticsService.ts),
+[what it says](../../apps/ai/meshrouter/docs/user/telemetry.md)). Without an address the level stays off, whatever
+is saved.
 
-The background services in `ops` turn it off
-([Mac](../../apps/ai/ops/mac/com.example.meshrouter.server.plist.template),
-[Windows](../../apps/ai/ops/windows/supervise.ps1)). Starting with `pnpm start` as in the
-[setup guide](../guides/meshrouter-setup.md) does not. Set `DO_NOT_TRACK=1` on every computer.
-If any stays on, also declare Device ID, Product Interaction and Other Diagnostic Data.
+Only someone who runs their own report service and sets `MESHROUTER_TELEMETRY_HOST` on a computer can turn reports on.
+If you do that on any computer, also declare Device ID, Product Interaction and Other Diagnostic Data.

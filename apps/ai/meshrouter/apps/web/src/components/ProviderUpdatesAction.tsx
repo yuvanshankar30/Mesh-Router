@@ -1,15 +1,13 @@
 import { useAtomSet } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
 import {
   isAtomCommandInterrupted,
-  settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { useRef, useState } from "react";
-import { useMessages, T, useGT } from "gt-react";
+} from "@meshrouter/client-runtime/state/runtime";
+import { useRef } from "react";
+import { useMessages, useGT } from "gt-react";
 
 import { useEnvironments, useProviderUpdateCandidates } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
@@ -19,10 +17,8 @@ import {
   getProviderUpdateRunToastView,
   type ProviderUpdateRun,
   updateProvidersOn,
-} from "@t3tools/client-runtime/provider-update-all";
-import { Button } from "./ui/button";
+} from "@meshrouter/client-runtime/provider-update-all";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export const providerUpdateCheckFailedAtom = Atom.make(false).pipe(
   Atom.keepAlive,
@@ -128,45 +124,4 @@ export function useProviderUpdates() {
   };
 
   return { machines, updateAll };
-}
-
-export function ProviderUpdatesAction() {
-  const { machines, updateAll } = useProviderUpdates();
-  const pending = useRef(false);
-  const [isPending, setIsPending] = useState(false);
-  if (machines.length === 0 && !isPending) {
-    return null;
-  }
-
-  const handleUpdate = async () => {
-    if (pending.current) return;
-    pending.current = true;
-    setIsPending(true);
-    await settlePromise(() => updateAll());
-    pending.current = false;
-    setIsPending(false);
-  };
-
-  return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          size="xs"
-          variant="ghost-muted"
-          disabled={isPending}
-          onClick={() => void handleUpdate()}
-        >
-          {isPending ? <T>Updating…</T> : <T>Update all</T>}
-        </Button>
-      }
-      label={machines.map((machine) => (
-        <div key={machine.environmentId}>
-          {machine.label}:{" "}
-          {machine.candidates
-            .map((candidate) => PROVIDER_DISPLAY_NAMES[candidate.driver] ?? candidate.driver)
-            .join(", ")}
-        </div>
-      ))}
-    />
-  );
 }

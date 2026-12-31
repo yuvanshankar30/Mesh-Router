@@ -4,7 +4,7 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in MeshRouter with yo
 
 ## Set up Kiro
 
-1. Install the Kiro CLI on the server machine:
+1. Install the Kiro CLI on that computer:
    - macOS / Linux: `curl -fsSL https://cli.kiro.dev/install | bash`
    - Windows 11 (PowerShell): `irm 'https://cli.kiro.dev/install.ps1' | iex`
 2. Open **Settings → Providers**, enable **Kiro**, and refresh. Set **Command** if `kiro-cli` (typically `~/.local/bin`) isn't on `PATH`.
@@ -13,7 +13,7 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in MeshRouter with yo
 ## Models and custom agents
 
 - **Models**: Listed from your signed-in Kiro account (defaults to `auto` unless your account/org sets another). Supported models expose a **Reasoning** effort selector.
-- **Custom agents**: Pick built-in agents (e.g. Spec, Plan) or user agents from `~/.kiro/agents` in the **Agent** selector next to the model (refresh provider after adding/removing agents). Project `.kiro/agents` are not listed yet. The thread's model takes precedence over an agent's `model` field.
+- **Custom agents**: Pick built-in agents (e.g. Spec, Plan) or user agents from `~/.kiro/agents` in the **Agent** selector next to the model (refresh provider after adding/removing agents). Project `.kiro/agents` are not listed yet. The chat's model takes precedence over an agent's `model` field.
 
 ## Permission modes
 
@@ -25,9 +25,9 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in MeshRouter with yo
 ## Steering, forks, and compaction
 
 - **Steering**: Text follow-ups join the running turn after the current step; messages with images restart the turn.
-- **Forking**: Uses Kiro's native conversation copy up to the selected message.
+- **Forking**: Uses Kiro's native chat copy up to the selected message.
 - **Compaction**: Supports `/compact` as well as Kiro's automatic compaction.
 
 ## Limitations
 
-- **Not supported**: MeshRouter text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.
+- **Not supported**: MeshRouter text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those under **Text generation model** in the phone app's settings.

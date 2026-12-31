@@ -1,24 +1,24 @@
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
-} from "@t3tools/client-runtime/queued-run-edit";
-import { composerModelMentionsToPlainText } from "@t3tools/client-runtime/composer-model-mentions";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/queued-run-edit";
+import { composerModelMentionsToPlainText } from "@meshrouter/client-runtime/composer-model-mentions";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@meshrouter/client-runtime/state/runtime";
+import { queuedRunMoves } from "@meshrouter/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
   withoutVoiceReferences,
-} from "@t3tools/client-runtime/user-message";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/client-runtime/user-message";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
 import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -64,6 +64,7 @@ import {
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
 } from "./threadQueueControlPresentation";
+import { shownThreadTitle } from "./shownThreadTitle";
 
 const REMOVE_ACTION_WIDTH = 76;
 const THUMBNAIL_LIMIT = 3;
@@ -94,6 +95,7 @@ function QueuedRunSender(props: {
   readonly message: QueuedRunMessage;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { attribution, scheduledTaskId } = resolveUserMessagePresentation(props.message);
   const senderThreadId = attribution === "agent" ? props.message.senderThreadId : undefined;
   // A linked environment's agent sent it from a thread there.
@@ -116,9 +118,11 @@ function QueuedRunSender(props: {
       : attribution === "agent"
         ? {
             icon: "bubble.left.and.bubble.right" as const,
-            label: senderShell?.title.trim() || linkedSender?.title.trim() || gt`Agent`,
+            label:
+              shownThreadTitle(senderShell?.title.trim() || linkedSender?.title.trim() || "", m) ||
+              gt`Agent`,
           }
-        : attribution === "t3code"
+        : attribution === "meshrouter"
           ? { icon: null, label: gt`Sent by MeshRouter` }
           : null;
   if (sender === null) return null;
@@ -135,7 +139,7 @@ function QueuedRunSender(props: {
       ) : null}
       <Text
         numberOfLines={1}
-        className="min-w-0 shrink font-t3-medium text-2xs text-foreground-muted"
+        className="min-w-0 shrink font-mesh-medium text-2xs text-foreground-muted"
       >
         {sender.label}
       </Text>
@@ -184,7 +188,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const movesFor = (index: number) => (canOperate ? queuedRunMoves(queuedRuns, index, m) : []);
 
   const hadQueuedRuns = useRef(queuedRuns.length > 0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pops the navigator once the server-side queue empties after it had runs
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pops the navigator once the server-side queue empties after it had runs
   useEffect(() => {
     if (queuedRuns.length > 0) {
       hadQueuedRuns.current = true;
@@ -276,7 +280,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
       {workflow?.isHeld && queuedRuns.length > 0 ? (
-        <View className="gap-2 px-5 py-3">
+        <View className="gap-2 px-[20px] py-3">
           <Text className="text-sm text-foreground-muted">
             <T>Queue paused</T>
           </Text>
@@ -306,7 +310,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               }
               armAgentAwarenessLiveActivityForLocalWork({
                 environmentId: target.environmentId,
-                threadTitle: threadShell?.title ?? "",
+                threadTitle: shownThreadTitle(threadShell?.title ?? "", m),
                 projectTitle:
                   appAtomRegistry.get(environmentServerConfigsAtom).get(target.environmentId)
                     ?.environment.label ?? "MeshRouter",
@@ -316,10 +320,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         </View>
       ) : null}
       {editBlockedReason !== null && queuedRuns.length > 0 ? (
-        <Text className="px-5 py-3 text-sm text-foreground-muted">{editBlockedReason}</Text>
+        <Text className="px-[20px] py-3 text-sm text-foreground-muted">{editBlockedReason}</Text>
       ) : null}
       {queuedRuns.length === 0 ? (
-        <Text className="px-5 pt-6 text-center text-sm text-foreground-muted">
+        <Text className="px-[20px] pt-6 text-center text-sm text-foreground-muted">
           <T>No messages waiting in this queue.</T>
         </Text>
       ) : null}
@@ -350,7 +354,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               background={theme["--color-sheet"]}
               onRemove={() => void act(run.id, "remove")}
             >
-              <View className="mx-5 flex-row items-center border-b border-border">
+              <View className="mx-[20px] flex-row items-center">
                 <Menu
                   accessibilityLabel={gt`Actions for queued message ${{ number: index + 1 }}`}
                   shouldOpenOnLongPress
@@ -420,7 +424,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                         numberOfLines={1}
                       >
                         {context?.guest === undefined ? null : (
-                          <Text className="font-t3-medium text-adaptive-fuchsia-600-300">
+                          <Text className="font-mesh-medium text-foreground-muted">
                             {`${context.guest.name}  `}
                           </Text>
                         )}
@@ -428,10 +432,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       </Text>
                     </View>
                     {controls.isEditing ? (
-                      <Text className="shrink-0 text-2xs tracking-wide text-primary">
+                      <Text className="shrink-0 text-2xs text-foreground-muted">
                         {gt({
                           context: "status badge on the queued message being edited",
-                        })`Editing`.toUpperCase()}
+                        })`Editing`}
                       </Text>
                     ) : null}
                   </Pressable>
@@ -451,7 +455,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                         size={13}
                         tintColorClassName="accent-primary-foreground"
                       />
-                      <Text className="font-t3-medium text-sm text-primary-foreground">
+                      <Text className="font-mesh-medium text-sm text-primary-foreground">
                         <T>Send now</T>
                       </Text>
                     </View>
@@ -518,7 +522,7 @@ function QueueRowSwipeable(props: {
           style={{ width: REMOVE_ACTION_WIDTH }}
         >
           <SymbolView name="trash" size={16} tintColorClassName="accent-danger-foreground" />
-          <Text className="pt-1 text-2xs font-t3-medium text-danger-foreground">
+          <Text className="pt-1 text-2xs font-mesh-medium text-danger-foreground">
             {gt({ context: "verb, menu action" })`Remove`}
           </Text>
         </Pressable>

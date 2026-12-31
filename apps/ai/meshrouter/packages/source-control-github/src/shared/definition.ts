@@ -1,5 +1,5 @@
-import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { makeProviderSettingsSchema } from "@meshrouter/contracts/settings";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import {
   buildCommitUrl,
   changeRequestUrlBelow,
@@ -14,11 +14,12 @@ import {
   projectChangeRequestHost,
   remoteWebOrigin,
   type SourceControlAppSignIn,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/shared/definition";
 
 import { gitHubMediaUrl, gitHubRawFileUrl } from "./gitHubMedia.ts";
 import { icon } from "./icon.ts";
 import { gitHubReferenceAutolinks } from "./referenceAutolinks.ts";
+import { PARTNER_GITHUB_APP } from "@meshrouter/contracts/legacyNames";
 
 const CHECKOUT_COMMAND = /^gh\s+(?:pr\s+(?:checkout|co)|co)\s+(.+)$/i;
 const CHANGE_REQUEST_REFERENCE =
@@ -51,11 +52,11 @@ function isRepositoryPath(repository: string): boolean {
   );
 }
 
-/** Signing in through the T3 Code for GitHub app lifts the per-user API rate limit to the app's. */
+/** Signing in through the GitHub app lifts the per-user API rate limit to the app's. */
 export const APP_SIGN_IN: SourceControlAppSignIn = {
-  appName: "T3 Code for GitHub",
+  appName: "GitHub app",
   hosts: ["github.com"],
-  installUrl: "https://github.com/apps/t3-code-for-github/installations/new",
+  installUrl: PARTNER_GITHUB_APP,
   revokeUrl: "https://github.com/settings/apps/authorizations",
 };
 

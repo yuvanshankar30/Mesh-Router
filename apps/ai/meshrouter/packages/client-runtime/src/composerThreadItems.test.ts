@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -136,11 +136,11 @@ it("also offers threads on linked machines, naming the machine, but no other mac
     now: Date.parse("2026-10-23T00:00:00.000Z"),
   });
   expect(items.map(({ thread, label, description }) => ({ thread, label, description }))).toEqual([
-    { thread: { environmentId, threadId: "here" }, label: "Deploy script", description: "Thread" },
+    { thread: { environmentId, threadId: "here" }, label: "Deploy script", description: "Chat" },
     {
       thread: { environmentId: vps, threadId: "there" },
       label: "Deploy script",
-      description: "Thread on Hetzner VPS",
+      description: "Chat on Hetzner VPS",
     },
   ]);
 
@@ -159,7 +159,7 @@ it("also offers threads on linked machines, naming the machine, but no other mac
   expect(sameIdItems.map(({ thread, description }) => ({ thread, description }))).toEqual([
     {
       thread: { environmentId: vps, threadId: "same" },
-      description: "Thread on Hetzner VPS",
+      description: "Chat on Hetzner VPS",
     },
   ]);
 });
@@ -186,7 +186,7 @@ describe("matchComposerEnvironmentItems", () => {
         environmentId: "env-vps",
         machine: "cloud",
         label: "Hetzner VPS",
-        description: "Machine",
+        description: "Computer",
       },
     ]);
     expect(
@@ -217,4 +217,17 @@ describe("matchComposerEnvironmentItems", () => {
     expect(labelsFor("Ada’s MacBook Pro", "ada's")).toEqual(["Ada’s MacBook Pro"]);
     expect(labelsFor("Café Mac", "cafe")).toEqual(["Café Mac"]);
   });
+});
+
+it("offers a chat without a title as a new chat", () => {
+  const items = matchComposerThreadItems({
+    threadOpens: makeThreadOpenLedger(),
+    shells: [shell("untitled", "New thread")],
+    environmentId,
+    linkedEnvironments: new Map(),
+    excludeThreadId: null,
+    query: "new chat",
+    now: Date.parse("2026-10-23T00:00:00.000Z"),
+  });
+  expect(items.map((item) => item.label)).toEqual(["New chat"]);
 });

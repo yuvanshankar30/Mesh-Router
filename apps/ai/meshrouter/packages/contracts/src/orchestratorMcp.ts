@@ -58,6 +58,7 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { ServerProviderUsageWindow } from "./providerUsageLimits.ts";
+import { OLD_THREAD_LINK } from "./legacyNames.ts";
 
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
@@ -213,7 +214,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
     Schema.Array(OrchestratorMcpTaskCheck).check(Schema.isMaxLength(10)),
   ).annotate({
     description:
-      "Shell commands that must exit 0, such as a test command. The child runs them under its own permissions; the result's `verification` says what T3 saw. No secrets.",
+      "Shell commands that must exit 0, such as a test command. The child runs them under its own permissions; the result's `verification` says what MeshRouter saw. No secrets.",
   }),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
@@ -251,14 +252,14 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
 
-/** Why `t3_thread_send` refused a thread whose turn waits on these live questions. */
+/** Why `mesh_thread_send` refused a thread whose turn waits on these live questions. */
 export const orchestratorMcpQuestionBlocksSend = (
   threadId: string,
   requestIds: ReadonlyArray<string>,
 ): string =>
-  `Nothing was sent: thread ${threadId} is waiting on a question, and a message cannot reach it. Read the question with t3_pending_request action read, threadId ${threadId}, and requestId ${requestIds.join(" or ")}. Answer it with action respond only when the answer follows from the user's instructions; otherwise ask the user. Never guess an answer.`;
+  `Nothing was sent: thread ${threadId} is waiting on a question, and a message cannot reach it. Read the question with mesh_pending_request action read, threadId ${threadId}, and requestId ${requestIds.join(" or ")}. Answer it with action respond only when the answer follows from the user's instructions; otherwise ask the user. Never guess an answer.`;
 
-/** Why `t3_thread_send` refused a subagent its provider runs. Nothing was sent or claimed. */
+/** Why `mesh_thread_send` refused a subagent its provider runs. Nothing was sent or claimed. */
 export const orchestratorMcpReadOnlySubagentSend = (input: {
   readonly threadId: string;
   readonly parentThreadId: string | null;
@@ -269,12 +270,12 @@ export const orchestratorMcpReadOnlySubagentSend = (input: {
     : input.parentThreadId === null
       ? ""
       : ` To change its work, message its parent thread ${input.parentThreadId}.`;
-  return `Nothing was sent: thread ${input.threadId} is a subagent its provider runs, so it is read-only. Do not send to it again. t3_thread_read shows its work.${next}`;
+  return `Nothing was sent: thread ${input.threadId} is a subagent its provider runs, so it is read-only. Do not send to it again. mesh_thread_read shows its work.${next}`;
 };
 
 const OrchestratorMcpThreadReadOnly = Schema.optional(Schema.Literal(true)).annotate({
   description:
-    "A subagent its provider runs. Read it, but t3_thread_send refuses it; to change its work, message its parent thread. Absent when the thread takes messages.",
+    "A subagent its provider runs. Read it, but mesh_thread_send refuses it; to change its work, message its parent thread. Absent when the thread takes messages.",
 });
 
 /** `readOnly` for a list or read result: set only on provider-run subagents. */
@@ -322,7 +323,7 @@ const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
 export const OrchestratorMcpTaskVerification = Schema.Struct({
   state: Schema.Literals(["verified", "unverified", "failed"]).annotate({
     description:
-      "verified: the task completed and T3 saw every check pass. failed: a check or the task failed. unverified: anything else, including no checks; not a failure, but do not treat the work as proven.",
+      "verified: the task completed and MeshRouter saw every check pass. failed: a check or the task failed. unverified: anything else, including no checks; not a failure, but do not treat the work as proven.",
   }),
   checks: Schema.Array(
     Schema.Struct({
@@ -331,7 +332,7 @@ export const OrchestratorMcpTaskVerification = Schema.Struct({
       exitCode: Schema.optional(Schema.Int),
       /** Why the outcome is `not_checked`. */
       reason: Schema.optional(Schema.String),
-      /** The child's command item, for `t3_thread_read`. */
+      /** The child's command item, for `mesh_thread_read`. */
       itemId: Schema.optional(TurnItemId),
     }),
   ),
@@ -388,7 +389,7 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:
-      "A question blocks the child and ends a wait. Answer via `t3_pending_request` on `childThreadId`, or the user does.",
+      "A question blocks the child and ends a wait. Answer via `mesh_pending_request` on `childThreadId`, or the user does.",
   }),
   pendingApproval: Schema.NullOr(
     Schema.Struct({ requestId: RuntimeRequestId, kind: ProviderRequestKind, runId: RunId }),
@@ -593,7 +594,7 @@ export type OrchestratorMcpThreadListItem = typeof OrchestratorMcpThreadListItem
 /**
  * A listed thread. Clients outside a thread (the CLI, linked environments on other versions) get
  * every `OrchestratorMcpThreadListItem` field. An agent's rows leave out most unset and default ones,
- * a `projectId` the list already names, and `latestRunId`, which `t3_thread_read` returns. They
+ * a `projectId` the list already names, and `latestRunId`, which `mesh_thread_read` returns. They
  * always have `settledAt` and `snoozedUntil`, null when it is neither, so not the matching booleans.
  */
 export const OrchestratorMcpThreadListRow = OrchestratorMcpThreadListItem.mapFields(
@@ -626,7 +627,7 @@ export type OrchestratorMcpThreadListResult = typeof OrchestratorMcpThreadListRe
 export const OrchestratorMcpThreadReadInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId.annotate({
-    description: "Thread id (last segment of `t3-thread://v2/<envId>/<threadId>`).",
+    description: `Thread id (last segment of \`${OLD_THREAD_LINK}://v2/<envId>/<threadId>\`).`,
   }),
   itemId: Schema.optional(TurnItemId),
   textOffset: Schema.optional(NonNegativeInt),
@@ -673,7 +674,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   runCount: NonNegativeInt,
   itemCount: NonNegativeInt,
   pendingRequestCount: NonNegativeInt,
-  /** Live questions the active turn waits on; answer them with `t3_pending_request`. Absent when none. */
+  /** Live questions the active turn waits on; answer them with `mesh_pending_request`. Absent when none. */
   pendingQuestionRequestIds: Schema.optional(Schema.Array(RuntimeRequestId)),
   archived: Schema.Boolean,
   settled: Schema.Boolean,
@@ -766,7 +767,7 @@ export const OrchestratorMcpThreadReadItem = OrchestratorMcpThreadTimelineItem.m
 export type OrchestratorMcpThreadReadItem = typeof OrchestratorMcpThreadReadItem.Type;
 
 /**
- * What `t3_thread_read` returns. Clients outside a thread (the CLI, linked environments on other
+ * What `mesh_thread_read` returns. Clients outside a thread (the CLI, linked environments on other
  * versions) get every `OrchestratorMcpThreadReadResult` field. An agent's items are short, and its
  * later pages only identify the thread.
  */
@@ -794,7 +795,7 @@ export const OrchestratorMcpThreadSendInput = Schema.Struct({
   outputSchema: Schema.optional(
     Schema.Record(Schema.String, Schema.Json).annotate({
       description:
-        "JSON Schema for a result the turn must return as data, read back as `output` from `t3_thread_wait`. Never steers.",
+        "JSON Schema for a result the turn must return as data, read back as `output` from `mesh_thread_wait`. Never steers.",
     }),
   ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -865,10 +866,27 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
    * Sent by a linked environment's "Stop whole job": stop every thread here that
    * works for that job. `threadId` is then the job's lead, which runs there.
    */
-  job: Schema.optional(Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId })),
+  job: Schema.optional(
+    Schema.Struct({
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      /**
+       * The environments that already passed this stop on, so it never goes back to one. Sent by
+       * an environment that is not the job's own, and then only what its link started is stopped.
+       */
+      via: Schema.optional(Schema.Array(EnvironmentId).check(Schema.isMaxLength(8))),
+    }),
+  ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;
+
+/** A computer that a job's stop could not be told to. The id is missing when even the links could not be read. */
+export const OrchestratorMcpUnreachedComputer = Schema.Struct({
+  environmentId: Schema.optional(EnvironmentId),
+  label: Schema.String,
+});
+export type OrchestratorMcpUnreachedComputer = typeof OrchestratorMcpUnreachedComputer.Type;
 
 export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   threadId: ThreadId,
@@ -878,6 +896,8 @@ export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
     Schema.Literal("no_active_run"),
     Schema.Literals(["completed", "failed", "cancelled", "interrupted", "rolled_back"]),
   ]),
+  /** For a job's stop: the computers it was passed on to that could not be told. */
+  unreached: Schema.optional(Schema.Array(OrchestratorMcpUnreachedComputer)),
 });
 export type OrchestratorMcpThreadInterruptResult = typeof OrchestratorMcpThreadInterruptResult.Type;
 
@@ -998,7 +1018,7 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
   worktreePath: Schema.optional(TrimmedNonEmptyString),
   branch: Schema.optional(GitRefName),
   /**
-   * The thread's git work, uploaded with t3_attachment_prepare_upload: a
+   * The thread's git work, uploaded with mesh_attachment_prepare_upload: a
    * bundle of its branch and working tree. It lands in a new worktree here,
    * which the thread then works in; worktreePath must then be omitted.
    */
@@ -1172,7 +1192,7 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   lastRunQueued: ScheduledTask.fields.lastRunQueued,
   webhookUrl: Schema.optional(Schema.String).annotate({
     description:
-      "Webhook bearer URL, returned only on task creation to callers allowed to run it. Lists and updates omit it; the user can copy it from Settings. Creation may omit it without T3 Connect remote access or run permission.",
+      "Webhook bearer URL, returned only on task creation to callers allowed to run it. Lists and updates omit it; the user can copy it from Settings. Creation may omit it without MeshRouter Connect remote access or run permission.",
   }),
   webhookSignature: Schema.optional(Schema.Literals(["none", "set"])),
   blockedByPolicy: Schema.optional(Schema.String).annotate({
@@ -1343,7 +1363,7 @@ export const OrchestratorMcpEnvironmentLinkResult = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("linked"),
     environmentId: EnvironmentId.annotate({
-      description: "Pass it as environmentId to act there; t3_environment_links lists it.",
+      description: "Pass it as environmentId to act there; mesh_environment_links lists it.",
     }),
     label: Schema.String,
     access: AuthMcpClientAccess.annotate({ description: "The access the user chose." }),
@@ -1365,7 +1385,7 @@ export type OrchestratorMcpEnvironmentLinkResult = typeof OrchestratorMcpEnviron
 
 export const OrchestratorMcpEnvironmentUnlinkInput = Schema.Struct({
   environmentId: EnvironmentId.annotate({
-    description: "The linked environment to forget, from t3_environment_links.",
+    description: "The linked environment to forget, from mesh_environment_links.",
   }),
 });
 export type OrchestratorMcpEnvironmentUnlinkInput =

@@ -1,16 +1,16 @@
-import { AgentToolsList } from "@t3tools/contracts/agentTools";
+import { AgentToolsList } from "@meshrouter/contracts/agentTools";
 import {
   McpGatewayServers,
   McpServerIcons,
   ProviderMcpSignInCompleteResult,
-} from "@t3tools/contracts/provider";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/provider";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   HostResourcesSnapshot,
   ResourceTelemetryHistory,
   ResourceTelemetryHistoryInput,
-} from "@t3tools/contracts/resourceTelemetry";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/resourceTelemetry";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import {
   ServerProcessResourceHistoryInput,
   ServerProcessResourceHistoryResult,
@@ -19,9 +19,9 @@ import {
   type ServerConfig,
   type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerSelfUpdateOutcome,
-} from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@meshrouter/contracts/settings";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -510,6 +510,36 @@ describe("Spec: Server Config Cache and Provider Catalog Digests", () => {
     );
   });
 
+  it.effect("keeps the hubs' last limits for the next launch", () => {
+    const host = Server.host("env-config-hubs", {
+      label: "Hub Host",
+      httpBaseUrl: "https://hub-cache.example.test",
+      serverConfig: { providers: providersFor("d1") },
+    });
+    return Story.make({ name: "config-cache-keeps-hubs", hosts: [host] })(
+      Server.connect(host, { atomOptions: { usageLimitSources: true } }),
+      Server.pushConfigSnapshot(host, (current) => ({
+        ...current,
+        usageLimitSources: [
+          {
+            id: UsageLimitSourceId.make("hub"),
+            kind: "cliproxy",
+            label: "Hub",
+            checkedAt: "2026-01-01T00:00:00.000Z",
+            accounts: [],
+          },
+        ],
+      })),
+      Server.expectConfig(host, "the hub arrived", () => {}, {
+        awaitPredicate: (config) => config.usageLimitSources?.length === 1,
+      }),
+      Story.advance("10 seconds"),
+      Server.expectConfigCache(host, {
+        check: (cached) => expect(cached?.usageLimitSources?.[0]?.id).toBe("hub"),
+      }),
+    );
+  });
+
   it.effect(
     "caches provider machine catalogs by digest across reconnects and buffers newer digests until config advances",
     () => {
@@ -902,11 +932,30 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
           [WS_METHODS.mcpServerIcons]: 1,
         }),
 
+        // A server's rescan that found a change refetches only toolsList: the skills themselves are
+        // not in the config of a server that sends snapshots on demand.
+        Server.pushConfigSnapshot(host, (current) => ({
+          ...current,
+          providers: current.providers.map((provider) => ({
+            ...provider,
+            workspaceRescannedAt: "2026-01-01T00:02:00.000Z",
+          })),
+        })),
+        Server.expectConfig(host, "rescan applied", () => {}, {
+          awaitPredicate: (cfg) => cfg.providers[0]?.workspaceRescannedAt !== undefined,
+        }),
+        Server.expectAtom(host, "toolsList"),
+        Server.expectRpc(host, {
+          [WS_METHODS.toolsList]: 2,
+          [WS_METHODS.mcpGatewayServers]: 1,
+          [WS_METHODS.mcpServerIcons]: 1,
+        }),
+
         // Skill toggle refetches only toolsList.
         Server.pushSettings(host, skillToggled),
         Server.expectAtom(host, "toolsList"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 2,
+          [WS_METHODS.toolsList]: 3,
           [WS_METHODS.mcpGatewayServers]: 1,
           [WS_METHODS.mcpServerIcons]: 1,
         }),
@@ -917,7 +966,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectAtom(host, "toolsList"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 2,
           [WS_METHODS.mcpServerIcons]: 2,
         }),
@@ -930,7 +979,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpGatewayServers"),
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 3,
           [WS_METHODS.mcpServerIcons]: 3,
         }),
@@ -939,7 +988,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpGatewayServers"),
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 4,
           [WS_METHODS.mcpServerIcons]: 4,
         }),

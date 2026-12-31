@@ -1,6 +1,6 @@
-import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+import { trimAsciiWhitespace } from "@meshrouter/contracts/baseSchemas";
+import { resolveCheckoutBranch } from "@meshrouter/client-runtime/checkout-branch";
+import { sanitizeNewRefName } from "@meshrouter/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -170,7 +170,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           const disabled = disabledExistingBranches.has(branch.name);
           const subtitle = branch.worktreePath
             ? isThisCheckout(branch)
-              ? gt`Checked out in this thread`
+              ? gt`Checked out in this chat`
               : gt`Checked out in another worktree`
             : branch.isDefault
               ? gt`Default branch`

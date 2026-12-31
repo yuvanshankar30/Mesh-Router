@@ -6,6 +6,7 @@ import {
   hedgeIdempotentRequest,
   makeEnvironmentHttpApiGroupClient,
 } from "../rpc/http.ts";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 const DEFAULT_REMOTE_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -19,7 +20,7 @@ export const fetchRemoteEnvironmentDescriptor = Effect.fn(
   const client = yield* makeEnvironmentHttpApiGroupClient(input.httpBaseUrl, "metadata");
   const request = client.descriptor();
   return yield* executeEnvironmentHttpRequest(
-    environmentEndpointUrl(input.httpBaseUrl, "/.well-known/t3/environment"),
+    environmentEndpointUrl(input.httpBaseUrl, `${OLD_WELL_KNOWN}environment`),
     input.timeoutMs ?? DEFAULT_REMOTE_REQUEST_TIMEOUT_MS,
     input.hedge === false ? request : hedgeIdempotentRequest(request),
   );

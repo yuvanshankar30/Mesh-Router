@@ -1,8 +1,8 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { groupIconFallbacks } from "@meshrouter/client-runtime/state/project-grouping";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useReducer, useState } from "react";
@@ -99,16 +99,16 @@ export function SidebarProjectScopeMenu({
   const filtered = selected.length < environments.length;
   const showEnvironmentFilter = environments.length > 1 || filtered;
   const environmentLabel = !filtered
-    ? gt`All environments`
+    ? gt`All computers`
     : selected.length === 0
-      ? gt`No environments`
+      ? gt`No computers`
       : selected.length === 1
         ? selected[0]!.label
         : gt`${plural(
             { count: selected.length },
             {
-              one: part`${{ count: selected.length }} environments`,
-              other: part`${{ count: selected.length }} environments`,
+              one: part`${{ count: selected.length }} computers`,
+              other: part`${{ count: selected.length }} computers`,
             },
           )}`;
 

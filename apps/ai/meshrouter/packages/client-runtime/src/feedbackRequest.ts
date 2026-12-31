@@ -1,7 +1,7 @@
 import { mSource, msg, plural, part as gtPart, select } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { AgentFeedbackPreview } from "@t3tools/contracts/agentFeedback";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { AgentFeedbackPreview } from "@meshrouter/contracts/agentFeedback";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
 
 export type FeedbackRequestItem = Extract<
   OrchestrationV2TurnItem,
@@ -23,7 +23,7 @@ export function feedbackRequestDisplay(
     case "pending":
       return visibility === "local"
         ? { kind: "pending" }
-        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original thread")) };
+        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original chat")) };
     case "sent":
       return { kind: "answered", outcome: "sent", label: resolve(msg("Sent")) };
     case "declined":

@@ -1,11 +1,14 @@
-import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
-import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
+import * as OtelEnvironment from "@meshrouter/shared/otelEnvironment";
+import { DEFAULT_SIGNAL_EXPORT } from "@meshrouter/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
-import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ResponseStreamingMode } from "@t3tools/contracts/settings";
+import type { ManagedPolicyDocument } from "@meshrouter/contracts/managedPolicy";
+import type { ProviderReplayTranscript } from "@meshrouter/contracts/orchestrationV2";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ResponseStreamingMode } from "@meshrouter/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -17,10 +20,10 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type * as Migrator from "effect/sql/Migrator";
 import type * as SqlError from "effect/sql/SqlError";
 
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as TestSourceControlHost from "@meshrouter/source-control-testing/TestSourceControlHost";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as McpSessionRegistryTestkit from "../src/mcp/McpSessionRegistry.testkit.ts";
@@ -62,10 +65,12 @@ import {
 import {
   makeProviderReplayGate,
   type ProviderReplayGate,
-} from "@t3tools/provider-testing/replayGate";
+} from "@meshrouter/provider-testing/replayGate";
 
 export function makeReplayServerConfig(
   scenario: string,
+  /** The data folder, such as one a restart keeps. By default a temporary one. */
+  home?: string,
 ): Effect.Effect<
   ServerConfig.ServerConfig["Service"],
   PlatformError.PlatformError,
@@ -75,9 +80,11 @@ export function makeReplayServerConfig(
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({
-      prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
-    });
+    const baseDir =
+      home ??
+      (yield* fs.makeTempDirectoryScoped({
+        prefix: `mesh-orchestration-v2-replay-${safeScenario}-`,
+      }));
     const stateDir = path.join(baseDir, "userdata");
     const logsDir = path.join(stateDir, "logs");
     const providerLogsDir = path.join(logsDir, "provider");
@@ -190,6 +197,8 @@ export const enabledInstanceSettings = (variant: {
 });
 
 export interface ProviderReplayLayerOptions {
+  /** The server's data folder, for a test that starts it again. By default a new one. */
+  readonly home?: string;
   readonly databaseLayer?: Layer.Layer<
     SqlClient.SqlClient,
     Migrator.MigrationError | PlatformError.PlatformError | SqlError.SqlError
@@ -292,7 +301,7 @@ export function layerWithRegistry<Error>(
 ) {
   const layerServerConfig = Layer.effect(
     ServerConfig.ServerConfig,
-    makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
+    makeReplayServerConfig(scenario.name, options.home).pipe(Effect.orDie),
   ).pipe(Layer.provide(NodeServices.layer));
   // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
   // would run git against the checkout running the tests and race its other users.
@@ -342,7 +351,7 @@ export function layerWithRegistry<Error>(
           ProjectionStore.ProjectionStoreV2,
           Effect.map(ProjectionStore.ProjectionStoreV2, wrapProjectionStore),
         ).pipe(Layer.provide(ProjectionStore.layer));
-  // Replays were recorded without T3's MCP server, so no provider session is handed one.
+  // Replays were recorded without MeshRouter's MCP server, so no provider session is handed one.
   const layerMcpProviderSessions = Layer.effect(
     McpProviderSessions.McpProviderSessions,
     Effect.map(McpProviderSessions.McpProviderSessions, (sessions) => ({

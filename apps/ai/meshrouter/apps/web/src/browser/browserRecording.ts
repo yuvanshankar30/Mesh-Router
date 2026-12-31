@@ -1,10 +1,10 @@
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@meshrouter/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
   type DesktopPreviewRecordingArtifact,
-} from "@t3tools/contracts/ipc";
-import { PreviewCaptureFailure } from "@t3tools/contracts/previewCapture";
+} from "@meshrouter/contracts/ipc";
+import { PreviewCaptureFailure } from "@meshrouter/contracts/previewCapture";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
@@ -105,7 +105,7 @@ export class BrowserRecordingOperationError extends Schema.TaggedError<BrowserRe
       captureCause.name === "NotReadableError"
     ) {
       return (
-        "Unable to start the preview video source. Make sure the capture host is unlocked " +
+        "Unable to start the preview video source. Make sure the capturing computer is unlocked " +
         "and its display is on, then retry. " +
         `${captureCause.name}: ${captureCause.message}`
       );

@@ -1,12 +1,12 @@
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import type { ModelCapabilities } from "@t3tools/contracts/model";
-import type { ServerProviderResetCredits } from "@t3tools/contracts/providerUsageLimits";
+import { resolveProviderProbeTimeoutMs } from "@meshrouter/provider-core/server/snapshotProbe";
+import type { ModelCapabilities } from "@meshrouter/contracts/model";
+import type { ServerProviderResetCredits } from "@meshrouter/contracts/providerUsageLimits";
 import type {
   ServerProvider,
   ServerProviderModel,
   ServerProviderSlashCommand,
-} from "@t3tools/contracts/server";
-import type { ClaudeSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/server";
+import type { ClaudeSettings } from "@meshrouter/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -22,13 +22,15 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { parseCliArgs } from "@t3tools/shared/cliArgs";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { createModelCapabilities } from "@meshrouter/shared/model";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { parseCliArgs } from "@meshrouter/shared/cliArgs";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { isLauncherExecutable } from "./localBinaryProbe.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { resolveCommandPath, resolveSpawnCommand } from "@meshrouter/shared/shell";
 import type {
   ModelInfo as ClaudeModelInfo,
   Options as ClaudeQueryOptions,
@@ -49,7 +51,7 @@ import {
   providerProbeEnvironment,
   spawnAndCollect,
   type ServerProviderDraft,
-} from "@t3tools/provider-core/server/snapshotProbe";
+} from "@meshrouter/provider-core/server/snapshotProbe";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
@@ -64,8 +66,8 @@ import {
   readClaudeSettingsEnv,
   SkillOverrides,
 } from "./Drivers/ClaudeSkills.ts";
-import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
-import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
+import type { ProviderWorkspaceSnapshot } from "@meshrouter/provider-core/server/driver";
+import { makeUnavailableUsageLimits } from "@meshrouter/provider-core/server/usageLimits";
 import {
   type ClaudeScopedLimitNames,
   claudeUsageResponseToLimits,
@@ -637,7 +639,7 @@ const probeClaudeCapabilities = (
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       settingsFile = path.join(
-        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-probe-" }),
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-claude-probe-" }),
         "settings.json",
       );
       yield* fileSystem.writeFileString(
@@ -788,6 +790,44 @@ export const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   return yield* spawnAndCollect(claudeSettings.binaryPath, command);
 });
 
+// `claude --version` answers alike for every account that runs the same file.
+const probeClaudeVersion = Effect.fnUntraced(function* (
+  claudeSettings: ClaudeSettings,
+  environment: NodeJS.ProcessEnv,
+  cwd: string | undefined,
+) {
+  const probe = runClaudeCommand(claudeSettings, ["--version"], environment, cwd).pipe(
+    Effect.timeoutOption(
+      resolveProviderProbeTimeoutMs("claude", CLAUDE_VERSION_CHECK_TIMEOUT_MS, environment),
+    ),
+  );
+  const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
+  if (Option.isNone(upkeep)) return yield* probe;
+  const env = yield* makeClaudeEnvironment(claudeSettings, environment);
+  const file = yield* resolveCommandPath(claudeSettings.binaryPath, { env });
+  const path = yield* Path.Path;
+  if (file === null || !path.isAbsolute(file)) return yield* probe;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const found = yield* Effect.option(
+    Effect.all([fileSystem.realPath(file), fileSystem.stat(file)]),
+  );
+  if (Option.isNone(found)) return yield* probe;
+  const [realPath, info] = found.value;
+  // A launcher stays the same file when the Claude behind it is updated.
+  const platform = yield* HostProcess.Platform;
+  if (
+    yield* isLauncherExecutable({ realExecutablePath: realPath, platform, fs: fileSystem, path })
+  ) {
+    return yield* probe;
+  }
+  const changedAt = Option.getOrUndefined(info.mtime)?.getTime();
+  return yield* upkeep.value.shared(
+    `${realPath}\0${changedAt}\0${info.size}`,
+    (answer) => Option.isSome(answer) && answer.value.code === 0,
+    probe,
+  );
+});
+
 export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnapshot")(function* (
   claudeSettings: ClaudeSettings,
   machineSnapshot: ServerProvider,
@@ -870,15 +910,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ? yield* resolveCapabilities(claudeSettings).pipe(Effect.result, Effect.forkScoped)
     : undefined;
 
-  const versionProbe = yield* runClaudeCommand(
+  const versionProbe = yield* probeClaudeVersion(
     claudeSettings,
-    ["--version"],
     providerProbeEnvironment(resolvedEnvironment),
     cwd,
   ).pipe(
-    Effect.timeoutOption(
-      resolveProviderProbeTimeoutMs("claude", CLAUDE_VERSION_CHECK_TIMEOUT_MS, resolvedEnvironment),
-    ),
     // Node can throw ENOEXEC synchronously before the launcher produces any stderr.
     Effect.catchDefect((cause) =>
       isExecFormatError(cause)

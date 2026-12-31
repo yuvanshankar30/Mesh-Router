@@ -1,6 +1,7 @@
-import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopeThreadRef, scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import { effectiveSnoozed } from "@meshrouter/client-runtime/state/thread-settled";
+import { isListedThreadLineage } from "@meshrouter/contracts/orchestrationV2";
 import type { AnyRouter } from "@tanstack/react-router";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
@@ -51,7 +52,7 @@ export function startBackgroundThreadAnnouncements(
       if (!liveEnvironmentIds.has(thread.environmentId)) continue;
       snapshots.push({
         key: scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
-        title: thread.title,
+        title: shownThreadTitle(thread.title, m),
         ...resolveBackgroundThreadRequest(thread),
         runId: thread.latestRun?.runId ?? null,
         runStatus: resolveBackgroundThreadRunStatus(thread),

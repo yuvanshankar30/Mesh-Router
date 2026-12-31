@@ -1,24 +1,29 @@
-import { type ProjectId, type ThreadId, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import {
+  type ProjectId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@meshrouter/contracts/baseSchemas";
 import {
   GitCommandError,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
-} from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/git";
 import {
   managedPolicyDeniedMessage,
   managedRuntimeModeDenial,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   linkOriginIsFenced,
   type OrchestrationV2LinkOrigin,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProjectTrackedFolder } from "@t3tools/contracts/project";
+} from "@meshrouter/contracts/orchestrationV2";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import type { ProjectTrackedFolder } from "@meshrouter/contracts/project";
 import {
   isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
-} from "@t3tools/contracts/providerPolicy";
-import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
+} from "@meshrouter/contracts/providerPolicy";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
 import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   TaskFolderError,
@@ -26,18 +31,18 @@ import {
   type TaskFolderRepository,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-} from "@t3tools/contracts/workspaceFolders";
-import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@t3tools/shared/path";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@meshrouter/contracts/workspaceFolders";
+import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@meshrouter/shared/path";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
 import {
   flattenTemporaryWorktreeBranchName,
   isTemporaryWorktreeBranch,
   resolveBranchNameSuffix,
-} from "@t3tools/shared/git";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+} from "@meshrouter/shared/git";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { parseMeshProjectFile } from "@meshrouter/shared/meshProjectFile";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -71,6 +76,7 @@ import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import { projectFolders, parseGitmodulesPaths } from "./WorkspaceFolders.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
+import { readProjectFile } from "../project/MeshProjectFileLoader.ts";
 
 // Each worktree is a checkout: enough at once to finish four repositories together, few enough
 // to leave Git's server-wide process slots to running threads.
@@ -287,12 +293,12 @@ export class TaskFolders extends Context.Service<
       readonly branch: string;
       readonly recreate: (checkout: TaskFolderCheckout) => Effect.Effect<void, E>;
     }) => Effect.Effect<void, TaskFolderError | TaskFolderCheckoutBlockedError | E>;
-    /** The project's layout commands as its `t3.json` holds them now, and whether each is approved. */
+    /** The project's layout commands as its `meshrouter.json` holds them now, and whether each is approved. */
     readonly layoutCommands: (
       projectId: ProjectId,
     ) => Effect.Effect<WorkspaceLayoutCommandsResult, TaskFolderError>;
   }
->()("t3/workspace/TaskFolders") {}
+>()("meshrouter/workspace/TaskFolders") {}
 
 const isTaskFolderError = Schema.is(TaskFolderError);
 
@@ -324,7 +330,7 @@ export type ProjectCommands = "permitted" | "request-not-permitted" | "agent-bel
 export type ProjectCommandsNow = ProjectCommands | Effect.Effect<ProjectCommands>;
 
 /**
- * A layout command is the project owner's own code. A link paired below full access grants T3's
+ * A layout command is the project owner's own code. A link paired below full access grants MeshRouter's
  * tools only (see `mcp/linkOrigin.ts`), so work it started never runs one.
  */
 export const projectCommandsForLink = (
@@ -356,7 +362,7 @@ export const projectCommandsForAgent = (
 };
 
 /** Only `layoutCommand` makes one, so nothing runs that was not checked there. */
-const cleared: unique symbol = Symbol("t3/workspace/TaskFolders/cleared");
+const cleared: unique symbol = Symbol("meshrouter/workspace/TaskFolders/cleared");
 interface ClearedLayoutCommand {
   readonly [cleared]: true;
   readonly text: string;
@@ -367,7 +373,7 @@ interface ClearedLayoutCommand {
 }
 
 const layoutRefusedDetail = (refusal: string) =>
-  `This project lays out its worktrees with its own command (worktreeLayout in ${T3_PROJECT_FILE_NAME}), ${refusal}`;
+  `This project lays out its worktrees with its own command (worktreeLayout in ${MESH_PROJECT_FILE_NAME}), ${refusal}`;
 
 /**
  * The bindings whose path is `worktreePath` or inside it, as written or once both sides are
@@ -525,10 +531,10 @@ const make = Effect.gen(function* () {
     (cause: unknown): TaskFolderError =>
       new TaskFolderError({ operation, detail: `${prefix}: ${failureDetail(cause)}`, cause });
 
-  // A project that lays its own thread folder out says so in its `t3.json`.
+  // A project that lays its own thread folder out says so in its `meshrouter.json`.
   const projectFile = (projectRoot: string) =>
-    fileSystem.readFileString(path.join(projectRoot, T3_PROJECT_FILE_NAME)).pipe(
-      Effect.map(parseT3ProjectFile),
+    readProjectFile((name) => fileSystem.readFileString(path.join(projectRoot, name))).pipe(
+      Effect.map(parseMeshProjectFile),
       Effect.orElseSucceed(() => null),
     );
   const worktreeLayout = (projectRoot: string) =>
@@ -632,12 +638,14 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
-              T3_PROJECT_ROOT: taskFolder.projectRoot,
-              T3_WORKTREE_ROOT: taskFolder.root,
-              T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
-              T3_WORKTREE_BRANCH: branch,
-              T3_WORKTREE_BASE: baseBranch ?? "",
-              T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              ...withBothEnvNames({
+                MESH_PROJECT_ROOT: taskFolder.projectRoot,
+                MESH_WORKTREE_ROOT: taskFolder.root,
+                MESH_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+                MESH_WORKTREE_BRANCH: branch,
+                MESH_WORKTREE_BASE: baseBranch ?? "",
+                MESH_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              }),
             },
             timeoutMs: LAYOUT_COMMAND_TIMEOUT_MS,
           })

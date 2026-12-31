@@ -1,5 +1,5 @@
-import { CustomModelSetting } from "@t3tools/contracts/model";
-import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@t3tools/contracts/settings";
+import { CustomModelSetting } from "@meshrouter/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@meshrouter/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

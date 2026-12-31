@@ -1,14 +1,15 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { memo, useId } from "react";
+import { memo, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { ScopedTheme, ScopedVariables } from "uniwind";
 
-import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared/themePreview";
+import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@meshrouter/shared/themePreview";
 
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
+  DEFAULT_MOBILE_THEME_ID,
   getMobileThemePreviewColors,
   MOBILE_THEME_OPTIONS,
   type MobileThemeAppearance,
@@ -36,7 +37,7 @@ function themeName(
   return name === undefined ? theme.label : resolve(name);
 }
 
-const APPEARANCE_MODES: ReadonlyArray<{
+export const APPEARANCE_MODES: ReadonlyArray<{
   readonly id: MobileThemeMode;
   readonly label: string | Msg;
 }> = [
@@ -71,13 +72,7 @@ const PreviewOrb = memo(function PreviewOrb(props: {
     Math.max(spec.action.center[1], 1 - spec.action.center[1]),
   );
   return (
-    <View
-      className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full border`}
-      style={{
-        borderColor:
-          props.appearance === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)",
-      }}
-    >
+    <View className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full`}>
       <Svg accessibilityElementsHidden height="100%" viewBox="0 0 64 64" width="100%">
         <Defs>
           <RadialGradient
@@ -155,15 +150,15 @@ function ThemeCard(props: {
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, selected }}
       className={cn(
-        "size-[66px] items-center justify-center rounded-full border-[3px] active:scale-[0.94]",
-        selected ? "border-primary" : "border-transparent",
+        "size-[66px] items-center justify-center rounded-full border-2 active:scale-[0.94]",
+        selected ? "border-foreground" : "border-transparent",
       )}
       disabled={props.disabled}
       onPress={() => props.onSelect(appearance)}
     >
       <PreviewOrb appearance={appearance} compact themeId={props.themeId} />
       {selected ? (
-        <View className="absolute -bottom-0.5 -right-0.5 size-5 items-center justify-center rounded-full border border-border bg-card">
+        <View className="absolute -bottom-0.5 -right-0.5 size-5 items-center justify-center rounded-full bg-secondary">
           <SymbolView
             name={appearance === "light" ? "sun.max" : "moon"}
             size={12}
@@ -177,7 +172,7 @@ function ThemeCard(props: {
   );
 
   return (
-    <View className="min-w-36 flex-1 basis-[47%] gap-3 rounded-[24px] border border-border bg-grouped-card px-2 py-4">
+    <View className="min-w-36 flex-1 basis-[47%] gap-3 rounded-[24px] bg-grouped-card px-2 py-4">
       <Pressable
         accessibilityHint={gt`Sets both light and dark appearances`}
         accessibilityLabel={gt`${{ theme: props.label }} theme`}
@@ -195,7 +190,9 @@ function ThemeCard(props: {
         {choice("dark", props.darkSelected)}
       </View>
       <Text
-        className="min-w-0 flex-1 px-1 text-lg font-t3-medium"
+        className="min-w-0 flex-1 px-1 text-lg font-mesh-medium"
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
         numberOfLines={1}
         pointerEvents="none"
       >
@@ -285,10 +282,8 @@ function ModeCard(props: {
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
       className={cn(
-        "min-w-0 flex-1 gap-2 rounded-[24px] p-2 active:scale-[0.97]",
-        props.selected
-          ? "border-2 border-primary bg-subtle"
-          : "border border-border bg-grouped-card",
+        "min-w-0 flex-1 gap-2 rounded-[24px] border-2 p-2 active:scale-[0.97]",
+        props.selected ? "border-foreground bg-subtle" : "border-transparent bg-grouped-card",
       )}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -297,9 +292,12 @@ function ModeCard(props: {
       <Text
         className={
           props.selected
-            ? "text-center text-base font-t3-bold text-foreground"
+            ? "text-center text-base font-mesh-medium text-foreground"
             : "text-center text-base text-foreground-muted"
         }
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}
+        numberOfLines={1}
       >
         {props.label}
       </Text>
@@ -308,7 +306,15 @@ function ModeCard(props: {
 }
 
 function SectionLabel({ children }: { readonly children: string }) {
-  return <Text className="px-2 text-sm font-t3-medium text-foreground-muted">{children}</Text>;
+  return (
+    <Text
+      textRole="rowDetail"
+      accessibilityRole="header"
+      className="px-[8px] text-foreground-muted"
+    >
+      {children}
+    </Text>
+  );
 }
 
 export function ThemeAppearanceSection() {
@@ -323,6 +329,18 @@ export function ThemeAppearanceSection() {
     themeMode,
     systemColorsAvailable,
   } = useAppearancePreferences();
+  // Folded away until asked for, unless a coloured theme is already in use.
+  const coloured =
+    themeIds.light !== DEFAULT_MOBILE_THEME_ID || themeIds.dark !== DEFAULT_MOBILE_THEME_ID;
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const open = opened ?? (isReady && coloured);
+  const themeLabel = [themeIds.light, themeIds.dark]
+    .filter((id, index, ids) => ids.indexOf(id) === index)
+    .map((id) => {
+      const theme = MOBILE_THEME_OPTIONS.find((option) => option.id === id);
+      return theme ? themeName(theme, m) : id;
+    })
+    .join(" · ");
 
   return (
     <View className="gap-6">
@@ -344,23 +362,43 @@ export function ThemeAppearanceSection() {
       </View>
 
       <View className="gap-3">
-        <SectionLabel>{gt`Themes`}</SectionLabel>
-        <View className="flex-row flex-wrap gap-3">
-          {MOBILE_THEME_OPTIONS.filter(
-            (theme) => theme.id !== "material-you" || systemColorsAvailable,
-          ).map((theme) => (
-            <ThemeCard
-              disabled={!isReady}
-              key={theme.id}
-              label={themeName(theme, m)}
-              darkSelected={theme.id === themeIds.dark}
-              lightSelected={theme.id === themeIds.light}
-              onSelect={(appearance) => setThemeIdForAppearance(appearance, theme.id)}
-              onSelectBoth={() => setThemeIdForBothAppearances(theme.id)}
-              themeId={theme.id}
-            />
-          ))}
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[gt`Theme`, themeLabel].join(", ")}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpened(!open)}
+          className="min-h-[48px] flex-row items-center gap-3 rounded-[24px] border-continuous bg-grouped-card px-4 py-3 active:opacity-70"
+        >
+          <Text textRole="rowTitle" className="flex-1">
+            {gt`Theme`}
+          </Text>
+          <Text textRole="rowDetail" className="shrink text-right text-foreground-muted">
+            {themeLabel}
+          </Text>
+          <SymbolView
+            name={open ? "chevron.down" : "chevron.right"}
+            size={12}
+            tintColorClassName="accent-icon-muted"
+          />
+        </Pressable>
+        {open ? (
+          <View className="flex-row flex-wrap gap-3">
+            {MOBILE_THEME_OPTIONS.filter(
+              (theme) => theme.id !== "material-you" || systemColorsAvailable,
+            ).map((theme) => (
+              <ThemeCard
+                disabled={!isReady}
+                key={theme.id}
+                label={themeName(theme, m)}
+                darkSelected={theme.id === themeIds.dark}
+                lightSelected={theme.id === themeIds.light}
+                onSelect={(appearance) => setThemeIdForAppearance(appearance, theme.id)}
+                onSelectBoth={() => setThemeIdForBothAppearances(theme.id)}
+                themeId={theme.id}
+              />
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );

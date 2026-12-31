@@ -1,5 +1,5 @@
-import type { ProviderAuthMethod, ProviderAuthState } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderAuthMethod, ProviderAuthState } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { type M, mSource, type Msg, msg } from "gt-i18n";
 
 import { getProviderClient } from "./providerClients.ts";
@@ -55,7 +55,7 @@ export const isDiscoveringSignInMethods = (
   !isProviderSignInActive(auth) &&
   !isProviderSignedIn(provider, auth);
 
-/** Whether T3 Code has no way to sign this provider in, so that takes the provider's own tools. */
+/** Whether MeshRouter has no way to sign this provider in, so that takes the provider's own tools. */
 export const signsInOutsideApp = (
   provider: Pick<ServerProvider, "driver" | "auth" | "setup">,
   auth: Pick<ProviderAuthState, "phase" | "methods"> | null,
@@ -67,7 +67,7 @@ export const signsInOutsideApp = (
 
 /**
  * Whether a provider's page has anything to say or do about its account. Not for an agent that
- * works and that T3 Code can't sign in, such as a local one without accounts.
+ * works and that MeshRouter can't sign in, such as a local one without accounts.
  */
 export const providerAccountHasContent = (
   provider: ServerProvider,
@@ -132,7 +132,7 @@ export function providerAccountStatus(
   );
 }
 
-/** What signing out reaches beyond T3 Code, for a login the provider shares with its own CLI. */
+/** What signing out reaches beyond MeshRouter, for a login the provider shares with its own CLI. */
 export const providerSignOutNote = (
   provider: Pick<ServerProvider, "driver">,
   environment: string,
@@ -142,7 +142,7 @@ export const providerSignOutNote = (
     : null;
 
 /**
- * Why an account the provider borrows from another program can't be signed out. T3 Code ignores
+ * Why an account the provider borrows from another program can't be signed out. MeshRouter ignores
  * inherited GitHub tokens and an instance's own token can't sign in here, so a login that isn't
  * Copilot's to remove is the GitHub CLI's.
  */

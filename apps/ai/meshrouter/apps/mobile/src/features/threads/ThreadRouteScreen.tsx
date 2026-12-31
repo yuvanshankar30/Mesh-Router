@@ -1,21 +1,22 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
+import { type EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useWorktreeSetup } from "./use-worktree-setup";
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+import { worktreeSetupAgentStarted } from "@meshrouter/client-runtime/worktree-setup";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
 import {
   backgroundWorkRefusedRunId,
   isBackgroundWorkRefusal,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
+} from "@meshrouter/client-runtime/state/thread-execution";
+import { resolveThreadRequest } from "@meshrouter/client-runtime/state/thread-status";
+import { threadHandoffClosesComposer } from "@meshrouter/client-runtime/state/peerLinks";
 import {
   StackActions,
   useIsFocused,
@@ -42,12 +43,12 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, MessageId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
-import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
-import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, MessageId, ThreadId, type RunId } from "@meshrouter/contracts/baseSchemas";
+import { isProviderNativeSubagentThread } from "@meshrouter/contracts/orchestrationV2";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
+import { resolveProjectScripts } from "@meshrouter/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
@@ -67,7 +68,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import { useQuietThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
@@ -80,7 +81,7 @@ import { uuidv4 } from "../../lib/uuid";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
   useQuietVisibleTurnItemsValue,
@@ -112,18 +113,18 @@ import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
-} from "@t3tools/client-runtime/state/models";
-import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
-import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
-import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
+} from "@meshrouter/client-runtime/state/models";
+import { resolveMergeBackTargetThreadId } from "@meshrouter/client-runtime/state/thread-relationships";
+import { resolveProjectDisplayTitle } from "@meshrouter/client-runtime/state/project-grouping";
+import { scratchProjectDefaultLabel } from "@meshrouter/client-runtime/state/scratch-project-title";
 import {
   type EnvironmentProject,
   SYNCING_SHOW_DELAY_MS,
-} from "@t3tools/client-runtime/state/shell";
-import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@meshrouter/client-runtime/state/shell";
+import { resolveLatestMergeBackRun } from "@meshrouter/client-runtime/state/thread-workflows";
 import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
-import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
-import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
+import { threadErrorText, type ThreadSyncError } from "@meshrouter/client-runtime/state/threads";
+import { workspacePreparationRetryRunIds } from "@meshrouter/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
@@ -149,7 +150,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
-import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
+import { resumeThread } from "@meshrouter/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,
@@ -213,7 +214,7 @@ function ThreadRouteFallbackLayout(props: {
       header={
         inspectorHeaderShown ? undefined : (
           <AppBar
-            title={gt`Thread`}
+            title={gt`Chat`}
             {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
             onBackToList={goBack}
             hideBottomBorder
@@ -230,7 +231,7 @@ function OpeningThreadLoadingScreen() {
   const gt = useGT();
   return (
     <ThreadRouteFallbackLayout>
-      <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" embedded />
+      <LoadingScreen message={gt`Opening chat…`} messagePlacement="above-spinner" embedded />
     </ThreadRouteFallbackLayout>
   );
 }
@@ -273,7 +274,7 @@ function ThreadRouteMessage(props: {
         {/* One fixed width for every message, so the buttons are the same size on each screen. The
         bottom margin lifts the block a little above center, where it reads as centered. */}
         <View className="mb-24 w-[256px] max-w-full items-center">
-          <Text textRole="title" className="text-center font-t3-bold text-foreground">
+          <Text textRole="title" className="text-center font-mesh-medium text-foreground">
             {props.title}
           </Text>
           <Text
@@ -305,7 +306,7 @@ function ThreadRouteButton(props: {
       onPress={props.onPress}
       className={cn(
         "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
-        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        props.tone === "primary" ? "bg-primary" : "bg-secondary",
         busy && "opacity-55",
       )}
     >
@@ -317,7 +318,7 @@ function ThreadRouteButton(props: {
         adjustsFontSizeToFit
         minimumFontScale={0.7}
         className={cn(
-          "shrink font-t3-bold",
+          "shrink font-mesh-medium",
           props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
         )}
       >
@@ -339,20 +340,18 @@ function ThreadUnavailableScreen(props: {
   if (props.reason === "unknown-environment") {
     return (
       <ThreadRouteMessage
-        title={isGateApp ? gt`Environment unavailable` : gt`Environment not added`}
+        title={isGateApp ? gt`Computer unavailable` : gt`Computer not added`}
         detail={
           isGateApp
-            ? gt`This thread's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.`
-            : gt`Add it to open this thread.`
+            ? gt`This chat's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.`
+            : gt`Add it to open this chat.`
         }
       >
-        {isGateApp ? null : (
-          <ThreadRouteButton
-            tone="primary"
-            label={gt`Add environment`}
-            onPress={props.onAddEnvironment}
-          />
-        )}
+        <ThreadRouteButton
+          tone="primary"
+          label={gt`Add computer`}
+          onPress={props.onAddEnvironment}
+        />
       </ThreadRouteMessage>
     );
   }
@@ -361,7 +360,7 @@ function ThreadUnavailableScreen(props: {
     return (
       <ThreadRouteMessage
         title={gt`Client not supported`}
-        detail={gt`Use compatible versions of the app and server to connect.`}
+        detail={gt`Use compatible versions of the app and MeshRouter on the computer to connect.`}
         subtitle={environment}
       >
         <ThreadRouteButton
@@ -375,10 +374,10 @@ function ThreadUnavailableScreen(props: {
   const switchedOff = props.reason === "switched-off";
   return (
     <ThreadRouteMessage
-      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Thread not found`}
+      title={switchedOff ? gt`${{ environment }} is switched off` : gt`Chat not found`}
       detail={
         switchedOff
-          ? gt`Turn it on to open this thread.`
+          ? gt`Turn it on to open this chat.`
           : gt`It may be deleted or not on ${{ environment }}.`
       }
       subtitle={environment}
@@ -411,7 +410,7 @@ function ThreadConnectionWaitScreen(props: {
           ? gt`Connecting to ${{ environment: props.environment }}`
           : gt`Can't reach ${{ environment: props.environment }}`
       }
-      detail={gt`The thread opens once it connects.`}
+      detail={gt`The chat opens once it connects.`}
       subtitle={props.environment}
     >
       <ThreadRouteButton
@@ -451,7 +450,7 @@ function UnavailableThreadDraftRedirect(props: { readonly environmentId: Environ
     );
   });
   // A route under another screen waits until it is shown again: replace acts on the focused route.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- replaces this route with a new draft thread route once it is focused
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- replaces this route with a new draft thread route once it is focused
   useEffect(() => {
     if (isFocused) openDraft();
   }, [isFocused]);
@@ -471,7 +470,7 @@ function ReopenedThreadClose(props: {
     forgetWorkspaceThread(props.environmentId, props.threadId);
     goBack();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaves this route for the list on mount: the workspace reopened the chat by itself and it is gone
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- leaves this route for the list on mount: the workspace reopened the chat by itself and it is gone
   useEffect(() => {
     close();
   }, []);
@@ -495,6 +494,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
+  const m = useMessages();
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
   const { selectedThread, selectedThreadListed } = useThreadSelection();
@@ -592,7 +592,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt`Thread`}
+          title={selectedThread ? shownThreadTitle(selectedThread.title, m) : gt`Chat`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -786,7 +786,7 @@ function ThreadRouteContent(
     // A preview beside its host names its thread, so the two threads' statuses can't be confused.
     subject:
       props.inspectorPresentation !== undefined && "onMaximize" in props.inspectorPresentation
-        ? (selectedThread?.title ?? null)
+        ? selectedThread && shownThreadTitle(selectedThread.title, m)
         : null,
     approvalRequestId: requests.activePendingApproval?.requestId ?? null,
     userInputRequestId: requests.activePendingUserInput?.requestId ?? null,
@@ -918,7 +918,7 @@ function ThreadRouteContent(
     return mode === "files" && selectedThreadCwd === null ? null : mode;
   })();
   const revealPreview = useEffectEvent(() => showInspector());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- opens the workspace navigator's inspector pane when route params bring a preview target
   useEffect(() => {
     if (previewTarget) revealPreview();
   }, [previewTarget]);
@@ -950,7 +950,7 @@ function ThreadRouteContent(
   // A linked environment's delegated task names its parent; other linked work its origin.
   const headerOriginLabel =
     delegatedFrom !== null
-      ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
+      ? gt`Subagent of ${{ title: shownThreadTitle(delegatedFromThread?.title ?? delegatedFrom.title, m) }}`
       : selectedThread?.linkOrigin
         ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
         : null;
@@ -1178,13 +1178,13 @@ function ThreadRouteContent(
         if (isBackgroundWorkRefusal(error)) {
           setActivity({ thread: routeThreadIdentity, kind: "background" });
         }
-        Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+        Dialog.alert(gt`Could not resume chat`, errorDisplayMessage(error, m) ?? gt`Try again.`);
       }
       return;
     }
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
-      threadTitle: selectedThread.title,
+      threadTitle: shownThreadTitle(selectedThread.title, m),
       projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "MeshRouter",
     });
   };
@@ -1362,7 +1362,7 @@ function ThreadRouteContent(
     }
     Dialog.confirm({
       title: gt`Stop agent?`,
-      message: gt`Stop ${{ label: selectedThread.title }}?`,
+      message: gt`Stop ${{ label: shownThreadTitle(selectedThread.title, m) }}?`,
       confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
       onConfirm: () => void stopConfirmedRun(stopTarget),
@@ -1411,7 +1411,7 @@ function ThreadRouteContent(
     if (launched._tag !== "Success") return;
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
-      threadTitle: selectedThread.title,
+      threadTitle: shownThreadTitle(selectedThread.title, m),
       projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "MeshRouter",
     });
     navigation.dispatch(
@@ -1580,7 +1580,7 @@ function ThreadRouteContent(
     : null;
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      title={selectedThread?.title ?? gt`Thread`}
+      title={selectedThread ? shownThreadTitle(selectedThread.title, m) : gt`Chat`}
       subtitle={threadStatusLabel ?? undefined}
       activityMenu={activityMenu}
       {...props.inspectorPresentation}
@@ -1625,7 +1625,7 @@ function ThreadRouteContent(
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
-              title={selectedThread.title}
+              title={shownThreadTitle(selectedThread.title, m)}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}
@@ -1655,7 +1655,6 @@ function ThreadRouteContent(
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}
-        syncing={syncingMessages}
         screenTone={connectionTone(
           routeConnectionState,
           routeEnvironmentRuntime?.connectionAwaitingApproval === true,

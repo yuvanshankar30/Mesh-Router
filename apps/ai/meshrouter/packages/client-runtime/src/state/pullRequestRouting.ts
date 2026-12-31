@@ -1,6 +1,6 @@
 import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
-import { ProjectId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProjectId, type EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PullRequestRef,
   PullRequestInvalidateInput,
@@ -8,8 +8,8 @@ import {
   PullRequestUnavailableError,
   type PullRequestRoutingResult,
   type PullRequestRoutingIdentityResult,
-} from "@t3tools/contracts/pullRequest";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/pullRequest";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -77,7 +77,7 @@ const readTimeout = (environmentId: EnvironmentId, onTimeout?: () => void) =>
       return Effect.fail(
         new EnvironmentRpcUnavailableError({
           environmentId,
-          ...translatableMessage(msg("The environment did not respond to the PR request.")),
+          ...translatableMessage(msg("The computer did not respond to the PR request.")),
         }),
       );
     },
@@ -484,7 +484,7 @@ export function createPullRequestRouter(options?: PullRequestRouterOptions) {
           isUnregistered(error)
             ? new EnvironmentRpcUnavailableError({
                 environmentId: id,
-                ...translatableMessage(msg("The environment was removed.")),
+                ...translatableMessage(msg("The computer was removed.")),
               })
             : error,
         ),

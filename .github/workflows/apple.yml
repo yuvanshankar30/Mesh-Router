@@ -1,6 +1,7 @@
 name: Apple builds
 
-# The Mac, iPhone and Watch apps, on GitHub's Macs, which are free for this public repo. Like
+# The Mac, iPhone and Watch apps, on GitHub's Macs, which are free for this public repo. At most
+# five run at once, for all branches together. Like
 # checks.yml this must stay `pull_request`, read-only and without secrets.
 on:
   pull_request:
@@ -31,8 +32,7 @@ jobs:
       - id: areas
         uses: ./.github/actions/changed-areas
 
-  # The Mac app and every Swift and C++ test script, in one job, so that a run holds one of
-  # GitHub's few Macs at a time.
+  # The Mac app, the Mac installer and every Swift and C++ test script.
   mac:
     name: Mac app and Swift tests
     needs: changes
@@ -48,13 +48,17 @@ jobs:
           persist-credentials: false
       - if: needs.changes.outputs.mac == 'true'
         run: apps/mac/test.sh && apps/mac/build.sh
+      # With stand-in tools and their own home folder, so nothing is installed here.
+      - name: Mac install scripts
+        if: ${{ !cancelled() && needs.changes.outputs.mac == 'true' }}
+        run: python3 ../ops/test/voice-key.test.py && python3 ../ops/install-iphone.test.py && ../ops/test/install.test.sh && ../ops/test/linux-install.test.sh
       # Found by name, so a new script runs without an edit here.
       - name: Swift test scripts
         if: ${{ !cancelled() }}
         run: |
           shopt -s nullglob
           failed=0 ran=0
-          for script in apps/*/test.sh apps/mobile/modules/*/test.sh apps/mobile/modules/*/tests/run*.sh; do
+          for script in apps/*/test.sh apps/mobile/modules/*/test.sh apps/mobile/modules/*/tests/run*.sh apps/mobile/modules/*/tests/*/test.sh; do
             [[ $script == apps/mac/test.sh || $script == *android* ]] && continue
             ran=$((ran + 1))
             echo "::group::$script"
@@ -64,52 +68,109 @@ jobs:
           echo "Ran $ran test scripts"
           exit $failed
 
-  # Builds the iPhone app with the Watch app inside, and proves that both open.
-  iphone:
-    name: iPhone and Watch app
-    needs: [changes, mac]
-    if: ${{ !cancelled() && needs.changes.outputs.iphone == 'true' }}
+  # Builds the iPhone app, with the Watch app inside, once for every job below.
+  iphone-build:
+    name: Build the iPhone and Watch app
+    needs: changes
+    if: needs.changes.outputs.iphone == 'true'
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 75
+    outputs:
+      key: ${{ steps.inputs.outputs.key }}
     env:
       EXPO_NO_GIT_STATUS: "1"
-      LANG: en_US.UTF-8 # CocoaPods stops where the locale is not UTF-8.
-      SHOTS: ${{ github.workspace }}/screenshots
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # A build takes half an hour, so it is kept and used again while nothing that goes into it
-      # has changed: every file of the app except the web app, the server and the Mac app.
+      # has changed: every file of the app except the web app, the server, the Mac app and the tests' own scripts.
       - id: inputs
         run: |
           files=$(git ls-tree -r HEAD apps/ai/meshrouter tsconfig.base.json .github/apple/build.sh .github/actions/setup-app |
-            grep -vE $'\tapps/ai/meshrouter/(apps/(web|server|mac)|docs)/')
+            grep -vE $'\tapps/ai/meshrouter/(apps/(web|server|mac)|docs|scripts/(metrics|phone-tests))/'
+            git ls-tree HEAD apps/ai/meshrouter/apps/server/src/device/deviceToolVersions.json)
           echo "key=iphone-app-$( (xcodebuild -version; echo "$files") | shasum -a 256 | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - id: built
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: built
           key: ${{ steps.inputs.outputs.key }}
+          lookup-only: true
       - if: steps.built.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-app
       - if: steps.built.outputs.cache-hit != 'true'
         run: .github/apple/build.sh
-      # Saved here, so that a failed test run keeps the build.
       - if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: built
           key: ${{ steps.inputs.outputs.key }}
-      - name: Run the iPhone app
-        run: .github/apple/smoke.sh phone "$GITHUB_WORKSPACE/built/MeshRouter.app"
-      - name: Run the Watch app
-        if: ${{ !cancelled() && hashFiles('built/MeshRouter.app/Info.plist') != '' }}
-        run: .github/apple/smoke.sh watch "$GITHUB_WORKSPACE/built/MeshRouter.app/Watch/MeshRouterWatch.app"
+      # Saving can fail without failing the step above, and the jobs below need it.
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built
+          key: ${{ steps.inputs.outputs.key }}
+          lookup-only: true
+          fail-on-cache-miss: true
+
+  # Uses the app as a person does, against a real server with made-up chats.
+  iphone:
+    name: iPhone, ${{ matrix.title }}
+    needs: iphone-build
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: use, title: tap through }
+          - { part: looks, title: "light, dark and largest text" }
+          - { part: small, title: small screen }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built
+          key: ${{ needs.iphone-build.outputs.key }}
+          fail-on-cache-miss: true
+      - run: .github/apple/phone-tests.sh ${{ matrix.part }} built/MeshRouter.app
+        env:
+          SHOTS: ${{ github.workspace }}/screenshots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: simulator-screenshots
+          name: iphone-${{ matrix.part }}
+          path: screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Proves that the Watch app opens and shows its first screen.
+  watch:
+    name: Watch app
+    needs: iphone-build
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      SHOTS: ${{ github.workspace }}/screenshots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built
+          key: ${{ needs.iphone-build.outputs.key }}
+          fail-on-cache-miss: true
+      - run: .github/apple/watch-smoke.sh built/MeshRouter.app/Watch/MeshRouterWatch.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: watch
           path: screenshots/
           retention-days: 14
           if-no-files-found: ignore
@@ -117,7 +178,7 @@ jobs:
   apple-passed:
     name: Apple builds passed
     if: always()
-    needs: [changes, mac, iphone]
+    needs: [changes, mac, iphone-build, iphone, watch]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -125,5 +186,13 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' \
-            <<< "$NEEDS" > /dev/null
+          # A job may be skipped only when the changes say that nothing needs it.
+          jq -e '
+            def passed: .result == "success";
+            .changes.outputs as {$mac, $iphone}
+            | (.changes | passed)
+              and all($mac, $iphone; . == "true" or . == "false")
+              and all(.[]; passed or .result == "skipped")
+              and (($mac == "false" and $iphone == "false") or (.mac | passed))
+              and ($iphone == "false" or all(.["iphone-build"], .iphone, .watch; passed))
+          ' <<< "$NEEDS" > /dev/null

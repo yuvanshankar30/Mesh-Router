@@ -1,12 +1,13 @@
 import {
   createBrowserAnnotationLink,
   type BrowserAnnotationLink,
-} from "@t3tools/client-runtime/preview/browser-annotation";
-import { ELEMENT_COLOR } from "@t3tools/client-runtime/preview/page-marks";
-import type { PreviewStreamInput } from "@t3tools/client-runtime/preview/server-browser-stream";
+} from "@meshrouter/client-runtime/preview/browser-annotation";
+import { ELEMENT_COLOR } from "@meshrouter/client-runtime/preview/page-marks";
+import type { PreviewStreamInput } from "@meshrouter/client-runtime/preview/server-browser-stream";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { type AnnotateMessage, createStreamMarks } from "./preview-stream-marks";
+import { previewStreamDocument, VIEWER_BACKGROUND } from "./preview-stream-document";
 
 const BOX = { x: 10, y: 20, width: 100, height: 30 };
 let pageScale = 1;
@@ -154,4 +155,40 @@ it("offers drawing but no Inspect on a server that cannot read the page", () => 
   expect(container.querySelector("path")?.getAttribute("d")).toBe("M 40 50 H 90 V 90 H 40 Z");
   marks.command({ do: "stop" });
   expect(container.querySelector("svg")).toBeNull();
+});
+
+it("keeps drawn marks and document HTML intact when switching between light and dark themes", () => {
+  const { container, last, marks, pointer } = startMarks({ supported: false });
+  marks.command({ do: "tool", tool: "box" });
+  pointer("pointerdown", 20, 30);
+  pointer("pointermove", 80, 90);
+  pointer("pointerup", 80, 90);
+  expect(last()).toMatchObject({ hasMarks: true });
+  const beforePath = container.querySelector("path")?.getAttribute("d");
+  expect(beforePath).toBe("M 20 30 H 80 V 90 H 20 Z");
+
+  // Switching theme updates --viewer-background in place without reloading the WebView document.
+  const config = JSON.stringify({
+    access: { url: "https://example.com/stream", token: "tok" },
+    threadId: "t1",
+    tabId: "tab1",
+    interactive: true,
+    background: "#ffffff",
+    labels: {
+      page: "Browser page",
+      pageInput: "Browser page input",
+      pictureInPictureNotReady: "Wait",
+      pictureInPictureUnavailable: "Unavailable",
+    },
+  });
+  const docBefore = previewStreamDocument(config, "/* script */", "stopped");
+  document.body.style.setProperty(VIEWER_BACKGROUND, "#0f1115");
+  document.body.style.setProperty(VIEWER_BACKGROUND, "#ffffff");
+  const docAfter = previewStreamDocument(config, "/* script */", "stopped");
+
+  expect(docAfter).toBe(docBefore);
+  expect(document.body.style.getPropertyValue(VIEWER_BACKGROUND)).toBe("#ffffff");
+  expect(container.querySelector("svg.marks")).not.toBeNull();
+  expect(container.querySelector("path")?.getAttribute("d")).toBe(beforePath);
+  expect(last()).toMatchObject({ hasMarks: true });
 });

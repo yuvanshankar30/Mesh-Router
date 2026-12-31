@@ -35,6 +35,8 @@ const encodeOlderPage = Schema.encodeSync(
 const decodeOlderPage = Schema.decodeUnknownSync(
   Schema.toCodecJson(OrchestrationV2OlderSettledThreadsPage),
 );
+const encodeThread = Schema.encodeSync(Schema.toCodecJson(OrchestrationV2ThreadShell));
+const decodeThread = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ThreadShell));
 const decodePatch = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ThreadShellPatch));
 const decodeArchivedInput = Schema.decodeUnknownSync(OrchestrationV2GetArchivedShellSnapshotInput);
 
@@ -98,6 +100,8 @@ function makeFullThreadShell(
     activityRunStartedAt: null,
     activityRunStatus: null,
     activityTokensUsed: null,
+    activityLine: null,
+    changes: null,
     blockedOnThreadWait: false,
     status: "idle",
     lastError: null,
@@ -153,9 +157,9 @@ describe("compact shell wire codec", () => {
       pullRequests: [
         {
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "acme/meshrouter",
           number: 42,
-          url: "https://github.com/pingdotgg/t3code/pull/42",
+          url: "https://github.com/acme/meshrouter/pull/42",
           source: "agent",
           linkedAt: "2026-10-02T00:00:00.000Z",
           snapshot: null,
@@ -173,6 +177,8 @@ describe("compact shell wire codec", () => {
       activityRunStatus: "running",
       activityRunStartedAt: t1,
       activityTokensUsed: 43_005,
+      activityLine: "Checking the reconnect path",
+      changes: { additions: 31, deletions: 4 },
       latestRunStopRequested: true,
       blockedOnThreadWait: true,
       pendingGuestMessageCount: 2,
@@ -459,6 +465,33 @@ describe("compact shell wire codec", () => {
     ]);
   });
 
+  it("keeps line changes and the activity line optional between old and new builds", () => {
+    const row = {
+      ...makeFullThreadShell("thread:summary"),
+      activityLine: "Reading the store",
+      changes: { additions: 1_204, deletions: 0 },
+    };
+    const wire = encodeThread(row);
+    expect(decodeThread(wire)).toEqual(row);
+
+    // An older server sends neither key; an older client knows neither.
+    const {
+      activityLine: _line,
+      changes: _changes,
+      ...olderFields
+    } = OrchestrationV2ThreadShell.fields;
+    const older = Schema.toCodecJson(Schema.Struct(olderFields));
+    const olderRow = Schema.decodeSync(older)(wire);
+    expect(olderRow).not.toHaveProperty("changes");
+    expect(olderRow).not.toHaveProperty("activityLine");
+    expect(decodeThread(Schema.encodeSync(older)(olderRow))).toEqual(olderRow);
+
+    expect(decodePatch({ changes: null, activityLine: null })).toEqual({
+      changes: null,
+      activityLine: null,
+    });
+  });
+
   it("preserves optional lineage flags and rejects unknown compactShell versions or non-string ids", () => {
     const sideChatThread = makeFullThreadShell("thread:side-chat", {
       lineage: {
@@ -561,9 +594,9 @@ describe("compact shell wire codec", () => {
       pullRequests: [
         {
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "acme/meshrouter",
           number: 48467,
-          url: "https://github.com/pingdotgg/t3code/pull/48467",
+          url: "https://github.com/acme/meshrouter/pull/48467",
           source: "agent",
           linkedAt: "2026-10-02T00:00:00.000Z",
           snapshot: null,

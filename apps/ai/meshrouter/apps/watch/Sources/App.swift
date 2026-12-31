@@ -7,8 +7,12 @@ struct MeshRouterWatchApp: App {
     @Environment(\.scenePhase) private var scene
 
     init() {
-        // The iPhone coming into reach is a chance to get or change the key.
-        PhoneLink.shared.whenReachable = { Task { await Dictation.shared.sync() } }
+        // The iPhone coming into reach is a chance to get or change the key and the computers.
+        PhoneLink.shared.whenReachable = { [model] in
+            Task { await Dictation.shared.sync() }
+            Task { await model.syncComputers() }
+        }
+        PhoneLink.shared.whenComputersChange = { [model] ids in Task { await model.computersChanged(ids) } }
         PhoneLink.shared.activate()
     }
 
@@ -16,9 +20,9 @@ struct MeshRouterWatchApp: App {
         WindowGroup {
             Group {
                 switch model.phase {
-                case .loading: ProgressView()
+                case .loading: LateSpinner(label: "Loading")
                 case .signedOut: SignInView()
-                case .ready: HomeView()
+                case .ready: HomeView().id(model.screen)
                 }
             }
             .environment(model)
@@ -27,6 +31,10 @@ struct MeshRouterWatchApp: App {
             .task(id: scene) {
                 guard scene == .active else { return }
                 await dictation.sync()
+            }
+            .task(id: scene) {
+                guard scene == .active else { return }
+                await model.syncComputers()
             }
             .task(id: scene) {
                 guard scene == .active else { return }
@@ -40,6 +48,36 @@ struct MeshRouterWatchApp: App {
     }
 }
 
+/// Shows only when the wait is long enough to notice, so a quick answer does not flash.
+struct LateSpinner: View {
+    var label: LocalizedStringKey
+    @State private var isLate = false
+
+    var body: some View {
+        ProgressView()
+            .accessibilityLabel(label)
+            .opacity(isLate ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .milliseconds(300))
+                isLate = true
+            }
+    }
+}
+
+struct SignInButton: View {
+    @Environment(Model.self) private var model
+
+    var body: some View {
+        Button {
+            Task { await model.signIn(asked: true) }
+        } label: {
+            if model.signingIn { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in with iPhone") }
+        }
+        .disabled(model.signingIn)
+    }
+}
+
+/// The first screen while no computer is known.
 struct SignInView: View {
     @Environment(Model.self) private var model
 
@@ -47,19 +85,18 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 10) {
                 Text("MeshRouter").font(.headline)
-                Text("Open MeshRouter on your iPhone to sign in here.")
+                Text(model.hasWebsite
+                    ? "Open MeshRouter on your iPhone to sign in here."
+                    : "Add a computer in MeshRouter on your iPhone. It shows here by itself.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button {
-                    Task { await model.signIn(asked: true) }
-                } label: {
-                    if model.signingIn { ProgressView() } else { Text("Sign in with iPhone") }
+                if model.hasWebsite {
+                    SignInButton()
+                        .buttonStyle(.borderedProminent)
+                        .tint(.white)
+                        .foregroundStyle(.black)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
-                .disabled(model.signingIn)
                 if let problem = model.signInProblem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }

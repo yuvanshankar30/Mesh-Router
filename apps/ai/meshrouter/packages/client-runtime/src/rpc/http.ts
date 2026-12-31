@@ -1,6 +1,6 @@
 import { MarkedText, markedTextEnglish, translatableMessage } from "../errors/translatable.ts";
 import { msg, type Msg } from "gt-i18n";
-import type { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
+import type { EnvironmentScopeRequiredError } from "@meshrouter/contracts/environmentConnectHttp";
 import {
   EnvironmentHttpApi,
   EnvironmentHttpCommonError,
@@ -10,9 +10,9 @@ import {
   type EnvironmentOperationForbiddenError,
   type EnvironmentRequestInvalidError,
   type EnvironmentResourceNotFoundError,
-} from "@t3tools/contracts/environmentHttp";
-import { gateMountPath } from "@t3tools/shared/remote";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+} from "@meshrouter/contracts/environmentHttp";
+import { gateMountPath } from "@meshrouter/shared/remote";
+import * as HttpObservability from "@meshrouter/shared/httpObservability";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -57,7 +57,7 @@ export class RemoteEnvironmentAuthUndeclaredStatusError extends Schema.TaggedErr
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Remote environment endpoint ${{ url: this.requestUrl }} returned undeclared status ${{ status: String(this.status) }}.`,
+      msg`Remote computer endpoint ${{ url: this.requestUrl }} returned undeclared status ${{ status: String(this.status) }}.`,
     ];
   }
 }
@@ -75,7 +75,7 @@ export class RemoteEnvironmentAuthTimeoutError extends Schema.TaggedError<Remote
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Remote environment endpoint ${{ url: this.requestUrl }} timed out after ${{ timeoutMs: String(this.timeoutMs) }}ms.`,
+      msg`Remote computer endpoint ${{ url: this.requestUrl }} timed out after ${{ timeoutMs: String(this.timeoutMs) }}ms.`,
     ];
   }
 }
@@ -198,7 +198,7 @@ const failRemoteRequest = (
     return Effect.fail(
       new RemoteEnvironmentAuthInvalidJsonError({
         ...translatableMessage(
-          msg`Remote environment endpoint returned an invalid response from ${{ url: requestUrl }}.`,
+          msg`Remote computer endpoint returned an invalid response from ${{ url: requestUrl }}.`,
         ),
         cause,
       }),
@@ -214,7 +214,7 @@ const failRemoteRequest = (
     return Effect.fail(
       new RemoteEnvironmentAuthInvalidJsonError({
         ...translatableMessage(
-          msg`Remote environment endpoint returned an invalid response from ${{ url: requestUrl }}.`,
+          msg`Remote computer endpoint returned an invalid response from ${{ url: requestUrl }}.`,
         ),
         cause,
       }),
@@ -223,7 +223,7 @@ const failRemoteRequest = (
   return Effect.fail(
     new RemoteEnvironmentAuthFetchError({
       ...translatableMessage(
-        msg`Failed to fetch remote environment endpoint ${{ url: requestUrl }} (${{ cause: String(cause) }}).`,
+        msg`Failed to fetch remote computer endpoint ${{ url: requestUrl }} (${{ cause: String(cause) }}).`,
       ),
       cause,
     }),

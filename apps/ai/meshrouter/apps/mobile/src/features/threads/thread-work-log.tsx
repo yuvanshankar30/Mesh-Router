@@ -19,11 +19,13 @@ import {
 import {
   getQuestionAnswerHistory,
   userInputRequestQuestions,
-} from "@t3tools/client-runtime/work-log/user-input";
+} from "@meshrouter/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { Image } from "expo-image";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
+import { DiffCounts } from "../../components/ui/DiffCounts";
+import { knownLineChanges } from "@meshrouter/client-runtime/state/thread-line-changes";
 import { MaskedView } from "@expo/ui/community/masked-view";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -49,39 +51,42 @@ import {
   View,
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import type { AssetImageDimensions } from "@t3tools/contracts/assets";
+import type { AssetImageDimensions } from "@meshrouter/contracts/assets";
 import {
   type EnvironmentId,
   type RunId,
   type ThreadId,
   type TurnItemId,
   MessageId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@t3tools/contracts/orchestrationV2";
-import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import {
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2ThreadChanges,
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ToolActivityIcon } from "@meshrouter/contracts/providerRuntime";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { workspacePreparationRetryRunIds } from "@meshrouter/client-runtime/state/turn-item-presentation";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
-import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { commandNotificationLabel } from "@meshrouter/shared/toolActivity";
+import { toolActivityFaviconUrl } from "@meshrouter/shared/favicon";
+import { isAgentMcpServerOff } from "@meshrouter/shared/agentTools";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
 import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
-} from "@t3tools/client-runtime/work-log/command-label";
+} from "@meshrouter/client-runtime/work-log/command-label";
 
 import { AppText as Text, type AppTextProps } from "../../components/ui/AppText";
-import { T3Wordmark } from "../../components/T3Wordmark";
+import { MeshWordmark } from "../../components/MeshWordmark";
 import { BrowserAppIcon } from "./BrowserAppIcon";
 import { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 import { cn } from "../../lib/cn";
@@ -94,7 +99,7 @@ import {
   type ThreadFeedStreamingTextSource,
   type WorkRowCopyRequest,
   workEntryRowLabel,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@meshrouter/client-runtime/work-log/thread-feed";
 import {
   isJsonToolText,
   threadReadTarget,
@@ -102,20 +107,21 @@ import {
   toolCallLines,
   turnItemOutputImages,
   turnItemOutputText,
-} from "@t3tools/client-runtime/work-log/item-detail";
+} from "@meshrouter/client-runtime/work-log/item-detail";
 import { useTurnItemDetail } from "../../state/queries";
 import {
   resolveThreadWorkGroupInitialScroll,
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
+import { shownThreadTitle } from "./shownThreadTitle";
 import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
   type ToolGroupSummaryKind,
   workEntryViewedImageDimensions,
   workEntryViewedImagePath,
-} from "@t3tools/client-runtime/work-log/presentation";
-import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/client-runtime/work-log/presentation";
+import { notificationChildThreadId } from "@meshrouter/client-runtime/state/thread-execution";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { ThreadMarkdownImage } from "./ThreadMarkdownImage";
@@ -141,7 +147,7 @@ import { startShimmerSteps } from "./work-shimmer-steps";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 
 const SHIMMER_WIDTH = 72;
-const SHIMMER_ICON_AND_GAP_WIDTH = 30;
+const SHIMMER_ICON_AND_GAP_WIDTH = 24;
 export const THREAD_DISCLOSURE_TRANSITION_MS = 180;
 const WORK_LOG_LAYOUT_TRANSITION = LinearTransition.duration(THREAD_DISCLOSURE_TRANSITION_MS);
 const WORK_LOG_DETAIL_ENTER_TRANSITION = FadeIn.duration(140);
@@ -151,7 +157,7 @@ type WorkContentIcon =
   | "browser"
   | "computer"
   | "device"
-  | "t3-code"
+  | "meshrouter"
   | "pull-request";
 
 function WorkLogIcon(props: {
@@ -161,15 +167,18 @@ function WorkLogIcon(props: {
   readonly highlighted?: boolean;
 }) {
   const colorClassName = props.highlighted ? "accent-foreground" : props.colorClassName;
-  if (props.icon === "t3-code") {
+  if (props.icon === "meshrouter") {
     return (
-      <T3Wordmark height={10} {...(colorClassName ? { colorClassName } : { color: props.color })} />
+      <MeshWordmark
+        height={11}
+        {...(colorClassName ? { colorClassName } : { color: props.color })}
+      />
     );
   }
   if (props.icon === "computer") {
     return (
       <BrowserAppIcon
-        size={14}
+        size={16}
         {...(colorClassName ? { colorClassName } : { color: props.color })}
       />
     );
@@ -185,8 +194,7 @@ function WorkLogIcon(props: {
               ? { ios: "iphone", android: "smartphone" }
               : props.icon
       }
-      size={14}
-      weight="medium"
+      size={16}
       {...(colorClassName ? { tintColorClassName: colorClassName } : { tintColor: props.color })}
       type="monochrome"
     />
@@ -202,7 +210,7 @@ export function ThreadDisclosureChevron(props: {
   const expandedAngle = props.collapsedDirection === "right" ? 90 : 180;
   const rotation = useSharedValue(props.expanded ? expandedAngle : 0);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the chevron's Reanimated rotation value when the expanded state changes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- drives the chevron's Reanimated rotation value when the expanded state changes
   useLayoutEffect(() => {
     rotation.set(
       withTiming(props.expanded ? expandedAngle : 0, {
@@ -251,7 +259,7 @@ function ShimmerWorkContent(props: {
   return (
     <View className="flex-row items-center gap-1.5">
       {props.showIcon ? (
-        <View className="h-6 w-6 shrink-0 items-center justify-center">
+        <View className="-ml-[2.5px] h-6 w-6 shrink-0 items-center justify-center">
           {props.iconNode !== undefined ? (
             props.iconNode
           ) : props.toolIcon && props.environmentId ? (
@@ -274,7 +282,7 @@ function ShimmerWorkContent(props: {
       <Text
         className={cn(
           "min-w-0 shrink",
-          props.compact ? "text-xs" : "text-sm",
+          props.compact ? "text-xs" : "text-row-detail",
           props.highlighted ? "text-foreground" : "text-foreground-muted",
           props.textClassName,
         )}
@@ -316,7 +324,7 @@ export function ShimmeringWorkContent(props: {
   // Uses a native Animated value instead of Reanimated, whose per-frame commits
   // starve React's while commit pausing is disabled (package.json). See
   // docs/internals/16_performance-regressions.md.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- steps the native shimmer value on timers while visible and active, and stops them on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- steps the native shimmer value on timers while visible and active, and stops them on cleanup
   useEffect(() => {
     progress.setValue(0);
     if (contentWidth <= 0 || reducedMotion || !appIsActive || !screenIsFocused) return;
@@ -831,7 +839,7 @@ function ThreadWorkGroupList(props: {
   const initialScrollIndex = resolveThreadWorkGroupInitialScroll(props.activities, initialPosition);
   const listRef = useRef<LegendListRef>(null);
   const previousTextSize = useRef(props.rowSizing.textSizeKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the list's cached row sizes when the text size changes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- clears the list's cached row sizes when the text size changes
   useLayoutEffect(() => {
     if (previousTextSize.current === props.rowSizing.textSizeKey) return;
     previousTextSize.current = props.rowSizing.textSizeKey;
@@ -891,7 +899,7 @@ function ThreadWorkGroupList(props: {
     for (const row of props.activities) props.expandedRowHeights.delete(row.id);
     handleMetricsChange();
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the list these rows are measured now, or it drops their heights on the next change
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tells the list these rows are measured now, or it drops their heights on the next change
   useLayoutEffect(() => {
     if (heightsFixed) return;
     for (const [id, height] of initialHeights) {
@@ -899,7 +907,7 @@ function ThreadWorkGroupList(props: {
       listRef.current?.setItemSize(id, { width: 0, height: known });
     }
   }, [heightsFixed, initialHeights]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to LegendList's totalSize state to report content height in the same commit
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to LegendList's totalSize state to report content height in the same commit
   useLayoutEffect(() => {
     const state = listRef.current?.getState();
     if (!state) return;
@@ -933,7 +941,7 @@ function ThreadWorkGroupList(props: {
 
   return (
     <View style={{ height, overflow: "hidden" }}>
-      {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- Nested in a fixed-height card inside the thread feed, which owns the header's scroll view. */}
+      {/* oxlint-disable-next-line meshrouter/require-registered-list-scroll -- Nested in a fixed-height card inside the thread feed, which owns the header's scroll view. */}
       <AnimatedLegendList
         ref={listRef}
         data={props.activities}
@@ -1140,7 +1148,7 @@ function ThreadReadWorkLogLink(props: {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={gt`Open thread ${{ title: props.title }}`}
+      accessibilityLabel={gt`Open chat ${{ title: props.title }}`}
       hitSlop={6}
       className="size-7 shrink-0 items-center justify-center rounded-md active:bg-subtle"
       onPress={() => {
@@ -1209,10 +1217,11 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       : null,
   );
   const lookedUpTitle = readRef ? readTitleLookup.data?.[readRef.threadId] : undefined;
-  const readTitle =
+  const storedReadTitle =
     readShellTitle ||
     (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") ||
     readTarget?.title;
+  const readTitle = storedReadTitle && shownThreadTitle(storedReadTitle, messages);
 
   const canSignInToMcp = useAtomValue(
     threadEnvironment.mcpSignInStart.permissionAtom(props.environmentId),
@@ -1296,20 +1305,20 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               <WorkLogIcon
                 icon="exclamationmark.circle"
                 color={props.iconSubtleColor}
-                colorClassName={warning ? "accent-warning-foreground" : "accent-danger-foreground"}
+                colorClassName={warning ? "accent-status-waiting" : "accent-status-failed"}
               />
             </WorkLogIconSlot>
             <Text
               className={
                 warning
-                  ? "max-w-[85%] grow font-t3-medium text-sm text-warning-foreground"
-                  : "max-w-[85%] grow font-t3-medium text-sm text-adaptive-rose-600-400"
+                  ? "max-w-[85%] grow text-row-detail text-status-waiting"
+                  : "max-w-[85%] grow text-row-detail text-status-failed"
               }
             >
               {label}
             </Text>
             {props.copied ? (
-              <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
+              <Text className="pr-1 font-mesh-medium text-3xs text-status-done">
                 <T>Copied</T>
               </Text>
             ) : null}
@@ -1326,7 +1335,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             </Text>
           </View>
           {!warning ? (
-            <Text selectable className="ml-7 text-sm text-foreground">
+            <Text selectable className="ml-7 text-row-detail text-foreground">
               {failureItem.failure.message}
             </Text>
           ) : null}
@@ -1461,9 +1470,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const displayText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, messages);
   const expandedRetry = expanded && notice.type === "error" && notice.retry !== undefined;
-  const accessiblePreview = [previewText, expandedRetry ? displayText : answerPreview]
-    .filter(Boolean)
-    .join(": ");
+  const lineCounts = knownLineChanges(
+    // A proposed or declined edit can carry counts too, but its lines never changed.
+    notice.type === "file_change" && notice.status === "completed" ? notice : null,
+  );
+  const accessiblePreview =
+    [previewText, expandedRetry ? displayText : answerPreview].filter(Boolean).join(": ") +
+    spokenLineCounts(lineCounts);
   const commandNotice =
     notice.type === "notification" && notice.summary === displayText
       ? commandNotificationLabel(notice)
@@ -1478,6 +1491,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const failed = row.status === "failure";
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon ?? serverIcon;
   const icon = reasoning ? "brain" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
+
+  const hasOutput = Boolean(reasoning || call || fullDetail || fetchedOutput || streamsOutput);
 
   // The nested list repositions its siblings as soon as the row changes size.
   const layout = row.groupedToolDetail ? undefined : WORK_LOG_LAYOUT_TRANSITION;
@@ -1529,7 +1544,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
-            ? gt`Opens this agent's thread. Long press to copy.`
+            ? gt`Opens this agent's chat. Long press to copy.`
             : opensMcpSignIn
               ? gt`Opens the sign-in. Long press to copy.`
               : canExpand
@@ -1573,6 +1588,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       >
         {row.live && !expanded ? (
           <ShimmeringWorkContent
+            className="flex-initial"
             environmentId={props.environmentId}
             icon={icon}
             iconSubtleColor={props.iconSubtleColor}
@@ -1598,34 +1614,32 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                   color={props.iconSubtleColor}
                   colorClassName={
                     isUsageLimit
-                      ? "accent-warning-foreground"
-                      : iconIsDestructive
-                        ? "accent-adaptive-rose-600-400"
-                        : failed
-                          ? "accent-danger-foreground/40"
-                          : undefined
+                      ? "accent-status-waiting"
+                      : iconIsDestructive || failed
+                        ? "accent-status-failed"
+                        : undefined
                   }
                 />
               )}
             </WorkLogIconSlot>
             {commandNotice ? (
-              <View className="min-w-0 flex-1 flex-row items-baseline">
-                <Text numberOfLines={1} className="shrink text-sm text-foreground-muted">
+              <View className="min-w-0 shrink flex-row items-baseline">
+                <Text numberOfLines={1} className="shrink text-row-detail text-foreground-muted">
                   {commandNotice.label}
                 </Text>
-                <Text numberOfLines={1} className="text-sm text-foreground-muted">
+                <Text numberOfLines={1} className="text-row-detail text-foreground-muted">
                   {commandNotice.suffix}
                 </Text>
               </View>
             ) : answerPreview ? (
-              <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
-                <Text numberOfLines={1} className="shrink text-sm text-foreground-muted">
+              <View className="min-w-0 shrink flex-row items-baseline gap-1.5">
+                <Text numberOfLines={1} className="shrink text-row-detail text-foreground-muted">
                   {displayText}
                 </Text>
                 <Text
                   numberOfLines={1}
                   className={cn(
-                    "max-w-[50%] text-sm",
+                    "max-w-[50%] text-row-detail",
                     expanded ? "text-foreground-muted" : "text-foreground",
                   )}
                 >
@@ -1636,6 +1650,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               <WorkLogLabel
                 tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
                 wrap={expandedRetry}
+                ellipsize={isRead || notice.type === "file_change" ? "middle" : "tail"}
               >
                 {displayText}
               </WorkLogLabel>
@@ -1643,17 +1658,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           </>
         )}
 
-        <View className="shrink-0 flex-row items-center gap-px">
+        <View className="shrink-0 flex-row items-center gap-1">
           {props.copied ? (
-            <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
+            <Text className="pr-1 font-mesh-medium text-3xs text-status-done">
               <T>Copied</T>
             </Text>
           ) : mcpSignInTarget !== null ? (
             <Text
               className={cn(
-                "pr-1 font-t3-medium text-sm",
+                "pr-1 font-mesh-medium text-row-detail",
                 mcpSignedIn
-                  ? "text-adaptive-emerald-600-400"
+                  ? "text-status-done"
                   : mcpTurnedOff
                     ? "text-foreground-muted"
                     : "text-primary",
@@ -1670,18 +1685,19 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             >
               <SymbolView
                 name="xmark"
-                size={11}
-                tintColorClassName="accent-danger-foreground/40"
+                size={12}
+                tintColorClassName="accent-status-failed"
                 type="monochrome"
               />
             </View>
           ) : null}
+          {lineCounts ? <DiffCounts {...lineCounts} /> : null}
           <View className="h-4 w-4 items-center justify-center">
             {canExpand ? (
               <ThreadDisclosureChevron
                 expanded={expanded}
                 collapsedDirection="down"
-                size={11}
+                size={12}
                 tintColor={props.iconSubtleColor}
               />
             ) : null}
@@ -1738,132 +1754,157 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               </View>
             ))}
           </FilePreviewGallery>
-          <ScrollView
-            nestedScrollEnabled
-            directionalLockEnabled
-            showsVerticalScrollIndicator
-            className="max-h-60"
-            contentContainerStyle={{ paddingRight: 8 }}
-          >
-            {reasoningText !== null ? (
-              <>
-                {reasoningText ? props.renderReasoning(reasoningText) : null}
-                {reasoningStatus ? (
-                  <Text className="mt-1 font-mono text-2xs leading-normal text-foreground-muted">
-                    {reasoningStatus}
-                  </Text>
-                ) : null}
-              </>
-            ) : call ? (
-              [
-                call.command ? (
-                  <CommandCodeText
-                    key="command"
-                    command={call.command}
-                    theme={props.themeAppearance}
-                  />
-                ) : null,
-                ...(call.args ?? []).map((argument) => {
-                  const { key, text, inlineJson } = argument;
-                  const language = toolArgumentLanguage(
-                    argument,
-                    shownItem.type === "dynamic_tool" ? shownItem : undefined,
-                  );
-                  const value = language ? (
-                    <ToolCodeText code={text} language={language} theme={props.themeAppearance} />
-                  ) : (
-                    text
-                  );
-                  return language && !inlineJson ? (
-                    <View key={key}>
-                      <Text className="font-mono text-2xs leading-normal text-foreground-muted">
-                        {key}
+          {hasOutput ? (
+            <View
+              className={reasoning ? undefined : "rounded-[12px] bg-md-code-bg px-[12px] py-[8px]"}
+            >
+              <ScrollView
+                nestedScrollEnabled
+                directionalLockEnabled
+                showsVerticalScrollIndicator
+                className="max-h-60"
+                contentContainerStyle={{ paddingRight: 8 }}
+              >
+                {reasoningText !== null ? (
+                  <>
+                    {reasoningText ? props.renderReasoning(reasoningText) : null}
+                    {reasoningStatus ? (
+                      <Text className="mt-1 font-mono text-2xs leading-normal text-foreground-muted">
+                        {reasoningStatus}
                       </Text>
-                      {value}
-                    </View>
-                  ) : (
-                    <Text
-                      key={key}
-                      selectable
-                      className="font-mono text-2xs leading-normal text-foreground"
-                    >
-                      {key} {value}
-                    </Text>
-                  );
-                }),
-                call.argsText,
-              ]
-                .filter((line) => Boolean(line))
-                .map(
-                  (line, index) =>
-                    /* oxlint-disable react/no-array-index-key -- Log lines are stateless positions within this output. */ typeof line ===
-                    "string" ? (
-                      <Text
-                        key={`${index}:${line}`}
-                        selectable
-                        className="font-mono text-2xs leading-normal text-foreground"
-                      >
-                        {isJsonToolText(line) ? (
-                          <ToolCodeText code={line} language="json" theme={props.themeAppearance} />
+                    ) : null}
+                  </>
+                ) : call ? (
+                  [
+                    call.command ? (
+                      <CommandCodeText
+                        key="command"
+                        command={call.command}
+                        theme={props.themeAppearance}
+                      />
+                    ) : null,
+                    ...(call.args ?? []).map((argument) => {
+                      const { key, text, inlineJson } = argument;
+                      const language = toolArgumentLanguage(
+                        argument,
+                        shownItem.type === "dynamic_tool" ? shownItem : undefined,
+                      );
+                      const value = language ? (
+                        <ToolCodeText
+                          code={text}
+                          language={language}
+                          theme={props.themeAppearance}
+                        />
+                      ) : (
+                        text
+                      );
+                      return language && !inlineJson ? (
+                        <View key={key}>
+                          <Text className="font-mono text-2xs leading-normal text-foreground-muted">
+                            {key}
+                          </Text>
+                          {value}
+                        </View>
+                      ) : (
+                        <Text
+                          key={key}
+                          selectable
+                          className="font-mono text-2xs leading-normal text-foreground"
+                        >
+                          {key} {value}
+                        </Text>
+                      );
+                    }),
+                    call.argsText,
+                  ]
+                    .filter((line) => Boolean(line))
+                    .map(
+                      (line, index) =>
+                        /* oxlint-disable react/no-array-index-key -- Log lines are stateless positions within this output. */ typeof line ===
+                        "string" ? (
+                          <Text
+                            key={`${index}:${line}`}
+                            selectable
+                            className="font-mono text-2xs leading-normal text-foreground"
+                          >
+                            {isJsonToolText(line) ? (
+                              <ToolCodeText
+                                code={line}
+                                language="json"
+                                theme={props.themeAppearance}
+                              />
+                            ) : (
+                              line
+                            )}
+                          </Text>
                         ) : (
                           line
-                        )}
-                      </Text>
+                        ) /* oxlint-enable react/no-array-index-key */,
+                    )
+                ) : fullDetail ? (
+                  <Text
+                    selectable
+                    className="font-mono text-2xs leading-normal text-foreground-muted"
+                  >
+                    {isJsonToolText(fullDetail) ? (
+                      <ToolCodeText
+                        code={fullDetail}
+                        language="json"
+                        theme={props.themeAppearance}
+                      />
                     ) : (
-                      line
-                    ) /* oxlint-enable react/no-array-index-key */,
-                )
-            ) : fullDetail ? (
-              <Text selectable className="font-mono text-2xs leading-normal text-foreground-muted">
-                {isJsonToolText(fullDetail) ? (
-                  <ToolCodeText code={fullDetail} language="json" theme={props.themeAppearance} />
-                ) : (
-                  fullDetail
-                )}
-              </Text>
-            ) : null}
-            {fetchedOutput ? (
-              <Text
-                selectable
-                className={cn(
-                  "font-mono text-2xs leading-normal text-foreground-muted",
-                  (!call || call.command || call.args || call.argsText) && "mt-1.5",
-                )}
-              >
-                {isJsonToolText(fetchedOutput) ? (
-                  <ToolCodeText
-                    code={fetchedOutput}
-                    language="json"
-                    theme={props.themeAppearance}
+                      fullDetail
+                    )}
+                  </Text>
+                ) : null}
+                {fetchedOutput ? (
+                  <Text
+                    selectable
+                    className={cn(
+                      "font-mono text-2xs leading-normal text-foreground-muted",
+                      (!call || call.command || call.args || call.argsText) && "mt-1.5",
+                    )}
+                  >
+                    {isJsonToolText(fetchedOutput) ? (
+                      <ToolCodeText
+                        code={fetchedOutput}
+                        language="json"
+                        theme={props.themeAppearance}
+                      />
+                    ) : (
+                      fetchedOutput
+                    )}
+                  </Text>
+                ) : null}
+                {streamsOutput ? null : exitLine}
+              </ScrollView>
+              {!streamsOutput &&
+              shownItem.type === "command_execution" &&
+              shownItem.savedOutputPath !== undefined ? (
+                <CommandOutputNotice path={shownItem.savedOutputPath} />
+              ) : null}
+              {streamsOutput ? (
+                <>
+                  <ThreadCommandOutput
+                    environmentId={props.environmentId}
+                    threadId={row.projectedItem.sourceThreadId}
+                    itemId={row.projectedItem.sourceItemId}
+                    themeAppearance={props.themeAppearance}
                   />
-                ) : (
-                  fetchedOutput
-                )}
-              </Text>
-            ) : null}
-            {streamsOutput ? null : exitLine}
-          </ScrollView>
-          {!streamsOutput &&
-          shownItem.type === "command_execution" &&
-          shownItem.savedOutputPath !== undefined ? (
-            <CommandOutputNotice path={shownItem.savedOutputPath} />
-          ) : null}
-          {streamsOutput ? (
-            <>
-              <ThreadCommandOutput
-                environmentId={props.environmentId}
-                threadId={row.projectedItem.sourceThreadId}
-                itemId={row.projectedItem.sourceItemId}
-                themeAppearance={props.themeAppearance}
-              />
-              {exitLine}
-            </>
+                  {exitLine}
+                </>
+              ) : null}
+            </View>
           ) : null}
         </Animated.View>
       ) : null}
     </Animated.View>
   );
 };
+
+function spokenLineCounts(lines: OrchestrationV2ThreadChanges | null | undefined) {
+  return lines ? `, +${lines.additions} −${lines.deletions}` : "";
+}
 
 export function ThreadWorkGroupToggle(props: {
   readonly detailRef?: ScopedThreadRef | null | undefined;
@@ -1874,11 +1915,12 @@ export function ThreadWorkGroupToggle(props: {
   readonly iconSubtleColor: import("react-native").ColorValue;
   readonly summary: string;
   readonly summaryKind: ToolGroupSummaryKind;
-  readonly summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request" | "brain";
+  readonly lineChanges?: OrchestrationV2ThreadChanges | undefined;
+  readonly summaryToolIcon?: "browser" | "device" | "meshrouter" | "pull-request" | "brain";
   readonly themeAppearance: "light" | "dark";
-  readonly toolSurface?: import("@t3tools/contracts/providerRuntime").ToolActivitySurface;
+  readonly toolSurface?: import("@meshrouter/contracts/providerRuntime").ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
-  /** The group's tool source, for an icon T3 found that the provider didn't send. */
+  /** The group's tool source, for an icon MeshRouter found that the provider didn't send. */
   readonly toolSourceKey?: string | undefined;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;
@@ -1901,7 +1943,8 @@ export function ThreadWorkGroupToggle(props: {
   const statusLabel = props.hasFailure
     ? gt`${{ preview: props.summary }}, tool call failed`
     : props.summary;
-  const accessibilityLabel = thought ? `${thought} ${statusLabel}` : statusLabel;
+  const accessibilityLabel =
+    (thought ? `${thought} ${statusLabel}` : statusLabel) + spokenLineCounts(props.lineChanges);
   const icon =
     props.summaryToolIcon ??
     (props.toolSurface
@@ -1914,7 +1957,7 @@ export function ThreadWorkGroupToggle(props: {
         <Pressable
           accessible={false}
           onPress={props.onToggle}
-          className="flex-row items-start gap-1.5 rounded-md px-0.5 active:bg-subtle"
+          className="flex-row items-start gap-1.5 rounded-md active:bg-subtle"
         >
           <WorkLogIconSlot>
             <WorkLogIcon icon="brain" color={props.iconSubtleColor} />
@@ -1923,7 +1966,7 @@ export function ThreadWorkGroupToggle(props: {
             selectable={false}
             numberOfLines={4}
             ellipsizeMode="tail"
-            className="min-w-0 flex-1 py-0.5 text-sm text-foreground-muted"
+            className="min-w-0 flex-1 py-0.5 text-row-detail text-foreground-muted"
           >
             {thought}
           </Text>
@@ -1960,6 +2003,7 @@ export function ThreadWorkGroupToggle(props: {
           >
             {props.shimmer ? (
               <ShimmeringWorkContent
+                className="flex-initial"
                 environmentId={props.environmentId}
                 icon={icon}
                 iconSubtleColor={props.iconSubtleColor}
@@ -1982,10 +2026,11 @@ export function ThreadWorkGroupToggle(props: {
                 <WorkLogLabel>{props.summary}</WorkLogLabel>
               </>
             )}
+            {props.lineChanges ? <DiffCounts {...props.lineChanges} /> : null}
             <ThreadDisclosureChevron
               expanded={props.expanded}
               collapsedDirection="down"
-              size={11}
+              size={12}
               tintColor={props.iconSubtleColor}
             />
           </WorkLogPressable>
@@ -2027,7 +2072,7 @@ export function ThreadThinkingRow(props: {
     <View
       accessible
       accessibilityLabel={label}
-      className="-mx-1 min-h-8 flex-row items-center px-1.5 py-0"
+      className="min-h-8 flex-row items-center"
       style={{ minHeight: props.rowSizing.estimatedRowHeight }}
     >
       <ShimmeringWorkContent
@@ -2039,7 +2084,7 @@ export function ThreadThinkingRow(props: {
                 provider={driver}
                 apiProviderId={props.providerStartingApiProviderId}
                 displayName={props.providerStartingName}
-                size={14}
+                size={16}
               />
             </View>
           )

@@ -1,13 +1,12 @@
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../connection/catalog";
+import { refreshEnvironmentLimits } from "../features/usage/usageLimitsRefresh";
 import { isAppActive, subscribeAppState } from "../lib/appState";
 import { appAtomRegistry } from "../state/atom-registry";
 import { environmentPresentations } from "../state/presentation";
-import { serverEnvironment } from "../state/server";
 import { environmentShell } from "../state/shell";
 import { installGatedSubscriptionUsageRefresh } from "./subscriptionUsageWidgetGate";
 import { subscriptionUsageWidgetPresence } from "./subscriptionUsageWidgetPresence";
@@ -43,13 +42,9 @@ export function installSubscriptionUsageRefresh(): () => void {
     isAppActive,
     isCatalogReady: () => appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady,
     getRefreshableEnvironments: () => appAtomRegistry.get(refreshableEnvironmentsAtom),
+    // Shared with the Usage page's own refresh: one at a time, and throttled.
     refreshEnvironment: (environmentId: EnvironmentId) =>
-      runAtomCommand(
-        appAtomRegistry,
-        serverEnvironment.refreshProviders,
-        { environmentId, input: { limitsOnly: true } },
-        { label: serverEnvironment.refreshProviders.label, reportFailure: false },
-      ),
+      refreshEnvironmentLimits(appAtomRegistry, environmentId, "timer"),
     subscribeCatalog: (onChange) =>
       appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, onChange),
     subscribeEnvironments: (onChange) =>

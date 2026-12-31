@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -69,13 +69,13 @@ vi.mock("../state/server", () => ({
   serverEnvironment: { refreshProviders: { label: "Refresh providers" } },
 }));
 
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   runAtomCommand: (
     _registry: unknown,
     _command: unknown,
     input: { readonly environmentId: string; readonly input?: { readonly limitsOnly?: boolean } },
   ) => {
-    expect(input.input).toEqual({ limitsOnly: true });
+    expect(input.input).toStrictEqual({ limitsOnly: true });
     fixture.refreshed.push(input.environmentId);
     return Promise.resolve();
   },
@@ -106,6 +106,12 @@ const connecting = EnvironmentId.make("env-connecting");
 const syncing = EnvironmentId.make("env-syncing");
 const failed = EnvironmentId.make("env-failed");
 
+/** The refresh goes through the shared throttle, which starts it a few promise steps later. */
+const settle = () =>
+  Promise.resolve()
+    .then(() => {})
+    .then(() => {});
+
 describe("installSubscriptionUsageRefresh", () => {
   it("refreshes connected environments once the catalog is ready and the app is active", async () => {
     fixture.appState = "background";
@@ -132,11 +138,20 @@ describe("installSubscriptionUsageRefresh", () => {
 
     fixture.appState = "active";
     for (const listener of fixture.appStateListeners) listener();
-    await Promise.resolve();
+    await settle();
     expect(fixture.refreshed).toEqual([connected, failed]);
 
     // The refresh waits for the thread list, so it never competes with it on a cold start.
     registry.set(shellAtom(syncing), { status: "live", error: Option.none() });
+    await settle();
+    expect(fixture.refreshed).toEqual([connected, failed, syncing]);
+
+    // Coming back right away does not ask the providers again.
+    fixture.appState = "background";
+    for (const listener of fixture.appStateListeners) listener();
+    fixture.appState = "active";
+    for (const listener of fixture.appStateListeners) listener();
+    await settle();
     expect(fixture.refreshed).toEqual([connected, failed, syncing]);
 
     dispose();
@@ -153,14 +168,14 @@ describe("installSubscriptionUsageRefresh", () => {
     registry.set(shellAtom(connected), { status: "live", error: Option.none() });
 
     const dispose = installSubscriptionUsageRefresh();
-    await Promise.resolve();
+    await settle();
     expect(fixture.refreshed).toEqual([]);
 
     fixture.appState = "background";
     for (const listener of fixture.appStateListeners) listener();
     fixture.appState = "active";
     for (const listener of fixture.appStateListeners) listener();
-    await Promise.resolve();
+    await settle();
     expect(fixture.refreshed).toEqual([]);
 
     dispose();

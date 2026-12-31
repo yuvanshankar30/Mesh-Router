@@ -7,8 +7,8 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
@@ -28,10 +28,10 @@ const write = (path: string, contents: string) => {
   NodeFS.writeFileSync(path, contents);
 };
 
-it.effect("`t3 backup` then `t3 restore` carries every account's chats", () =>
+it.effect("`meshrouter backup` then `meshrouter restore` carries every account's chats", () =>
   Effect.gen(function* () {
     const root = NodeFS.realpathSync(
-      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-backup-cli-")),
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-backup-cli-")),
     );
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => NodeFS.rmSync(root, { recursive: true, force: true })),
@@ -56,6 +56,9 @@ it.effect("`t3 backup` then `t3 restore` carries every account's chats", () =>
     write(NodePath.join(home, ".codex", "sessions", "rollout-b.jsonl"), "{}\n");
     write(NodePath.join(root, "work", "projects", "p", "c.jsonl"), "{}\n");
     write(NodePath.join(stateDir, "api-accounts", "api1", "projects", "p", "d.jsonl"), "{}\n");
+    // An API account on Pi keeps its chats in a folder of Pi's own.
+    const piChat = "api-accounts/api1/pi/sessions/--work--/2026-12-30T10-00-00-000Z_0199.jsonl";
+    write(NodePath.join(stateDir, piChat), "{}\n");
 
     const run = (args: ReadonlyArray<string>) =>
       runCliWith(args).pipe(
@@ -79,6 +82,7 @@ it.effect("`t3 backup` then `t3 restore` carries every account's chats", () =>
       "userdata/keybindings.json",
       "userdata/themes/night.json",
       "userdata/api-accounts/api1/projects/p/d.jsonl",
+      `userdata/${piChat}`,
       "accounts/claude/claudeAgent/projects/p/a.jsonl",
       "accounts/claude/work/projects/p/c.jsonl",
       "accounts/codex/codex/sessions/rollout-b.jsonl",

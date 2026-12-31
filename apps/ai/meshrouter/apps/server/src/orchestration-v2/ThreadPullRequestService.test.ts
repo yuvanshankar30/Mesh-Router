@@ -1,3 +1,4 @@
+import { OLD_REFS } from "@meshrouter/contracts/legacyNames";
 import {
   CheckpointId,
   CheckpointRef,
@@ -8,17 +9,17 @@ import {
   ProjectId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2CheckpointScope,
   OrchestrationV2Run,
   OrchestrationV2DomainEvent,
   OrchestrationV2ServerCommand,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -118,7 +119,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       parentCheckpointId: null,
       ordinalWithinScope: 1,
       appRunOrdinal: 1,
-      ref: CheckpointRef.make("refs/t3/checkpoints/1"),
+      ref: CheckpointRef.make(`${OLD_REFS}checkpoints/1`),
       status,
       files: [],
       capturedAt: NOW,

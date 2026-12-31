@@ -10,17 +10,17 @@ import {
   type RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import { GitCommandError } from "@t3tools/contracts/git";
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
-import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS, ServerSettingsPatch } from "@t3tools/contracts/settings";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@meshrouter/contracts/baseSchemas";
+import { GitCommandError } from "@meshrouter/contracts/git";
+import type { OrchestrationV2DomainEvent } from "@meshrouter/contracts/orchestrationV2";
+import type { TurnTokenUsage } from "@meshrouter/contracts/providerRuntime";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, ServerSettingsPatch } from "@meshrouter/contracts/settings";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -122,6 +122,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly persisted?: {
     readonly cwd: string;
     readonly database: string;
+    readonly home?: string;
     readonly reopen?: boolean;
   };
 }) {
@@ -204,10 +205,11 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     Layer.provide(DocumentText.layer),
     Layer.provideMerge(
       McpToolkitSupport.makeMcpTestBaseLayer({
-        prefix: "t3-helper-places-",
+        prefix: "mesh-helper-places-",
         name: "helper-places",
         adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
         settings: limits,
+        ...(limits.persisted?.home === undefined ? {} : { home: limits.persisted.home }),
         ...(wakes === undefined ? {} : { continuationRequests: wakes }),
         ...(limits.persisted === undefined
           ? {}
@@ -1203,7 +1205,7 @@ describe("helper limits", () => {
       for (const [tool, args] of [
         ["delegate_task", server.task("too-deep")],
         ["create_threads", { threads: [{ title: "Too deep" }], clientRequestId: "too-deep" }],
-        ["t3_thread_launch", { projectId, title: "Too deep", clientRequestId: "too-deep" }],
+        ["mesh_thread_launch", { projectId, title: "Too deep", clientRequestId: "too-deep" }],
       ] as const) {
         const refused = yield* server.refusal(tool, args, agentIn(grandchild.threadId));
         assert.match(refused, DEPTH, tool);
@@ -1233,7 +1235,7 @@ describe("helper limits", () => {
       });
       const idle = yield* server.delegate(lead, "idle");
       yield* server.endTurn(idle.threadId);
-      yield* server.ok("t3_thread_launch", launch("launched"));
+      yield* server.ok("mesh_thread_launch", launch("launched"));
       const threads = yield* server.threadCount;
 
       // One place is left, so a batch of two creates neither.
@@ -1247,9 +1249,9 @@ describe("helper limits", () => {
       assert.strictEqual(yield* server.threadCount, threads);
 
       yield* server.ok("create_threads", batch("a"));
-      assert.match(yield* server.refusal("t3_thread_launch", launch("one-more")), RUNNING);
+      assert.match(yield* server.refusal("mesh_thread_launch", launch("one-more")), RUNNING);
       const send = { threadId: idle.threadId, message: "Go on", clientRequestId: "go-on" };
-      assert.match(yield* server.refusal("t3_thread_send", send), RUNNING);
+      assert.match(yield* server.refusal("mesh_thread_send", send), RUNNING);
 
       // A thread with no message starts nothing, so it needs no place until it is sent one.
       const empty = yield* server.ok("create_threads", {
@@ -1257,7 +1259,7 @@ describe("helper limits", () => {
         clientRequestId: "later",
       });
       assert.match(
-        yield* server.refusal("t3_thread_send", {
+        yield* server.refusal("mesh_thread_send", {
           threadId: empty.threads[0].threadId,
           message: "Start",
           clientRequestId: "start-later",
@@ -1266,13 +1268,13 @@ describe("helper limits", () => {
       );
 
       // A fork an agent makes is its helper too.
-      const fork = yield* server.ok("t3_thread_transfer", {
+      const fork = yield* server.ok("mesh_thread_transfer", {
         threadId: idle.threadId,
         action: "fork",
         title: "Fork",
       });
       assert.match(
-        yield* server.refusal("t3_thread_send", {
+        yield* server.refusal("mesh_thread_send", {
           threadId: fork.targetThreadId,
           message: "Start",
           clientRequestId: "start-fork",
@@ -1383,22 +1385,22 @@ describe("helper limits", () => {
         clientRequestId: key,
       });
       // Two different threads there, both of one job.
-      yield* server.ok("t3_thread_launch", launch("far-1"), linked("far-lead", 0));
-      yield* server.ok("t3_thread_launch", launch("far-2"), linked("far-helper", 1));
+      yield* server.ok("mesh_thread_launch", launch("far-1"), linked("far-lead", 0));
+      yield* server.ok("mesh_thread_launch", launch("far-2"), linked("far-helper", 1));
       assert.match(
-        yield* server.refusal("t3_thread_launch", launch("far-3"), linked("far-lead", 0)),
+        yield* server.refusal("mesh_thread_launch", launch("far-3"), linked("far-lead", 0)),
         RUNNING,
       );
       assert.match(
-        yield* server.refusal("t3_thread_launch", launch("far-deep"), linked("far-deep", 3)),
+        yield* server.refusal("mesh_thread_launch", launch("far-deep"), linked("far-deep", 3)),
         DEPTH,
       );
       // An older environment names only the thread, whose job is taken to start there.
-      yield* server.ok("t3_thread_launch", launch("old-1"), linked("old-lead"));
+      yield* server.ok("mesh_thread_launch", launch("old-1"), linked("old-lead"));
 
       // A job that began here comes back through a link as itself.
       const back = linked("far-helper");
-      yield* server.ok("t3_thread_launch", launch("back"), {
+      yield* server.ok("mesh_thread_launch", launch("back"), {
         ...back,
         client: { ...back.client, senderJob: { environmentId, threadId: lead, depth: 1 } },
       });
@@ -1429,7 +1431,7 @@ describe("helper limits", () => {
         },
       } satisfies McpInvocationContext.McpInvocationScope;
       const launched = yield* server.ok(
-        "t3_thread_launch",
+        "mesh_thread_launch",
         { projectId, title: "Far work", message: "Go", clientRequestId: "far" },
         fromFar,
       );
@@ -1449,14 +1451,171 @@ describe("helper limits", () => {
         clientRequestId: "stop-far-job",
       };
       // An agent here cannot use it.
-      yield* server.refusal("t3_thread_interrupt", stop);
-      yield* server.ok("t3_thread_interrupt", stop, fromFar);
+      yield* server.refusal("mesh_thread_interrupt", stop);
+      yield* server.ok("mesh_thread_interrupt", stop, fromFar);
       yield* server.worker.drain();
       assert.notStrictEqual(yield* working(threadId), "running");
       assert.strictEqual(yield* working(local.threadId), "running");
       const { turnItems } = yield* server.orchestrator.getThreadProjection(threadId);
       assert.isTrue(turnItems.some((item) => item.type === "run_interrupt_request"));
     }).pipe(Effect.scoped),
+  );
+
+  /** A call over a link below full access, whose headers name the thread and job it is made for. */
+  const overFencedLink = (
+    sessionId: string,
+    senderJob: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+    depth = 0,
+  ) =>
+    ({
+      ...agentIn(lead),
+      requestNamespace: `client:${sessionId}`,
+      thread: undefined,
+      client: {
+        sessionId,
+        label: sessionId,
+        access: "auto",
+        linked: true,
+        senderThread: {
+          environmentId: farEnvironmentId,
+          threadId: ThreadId.make("far-lead"),
+          title: "Far",
+        },
+        senderJob: { ...senderJob, depth },
+      },
+    }) satisfies McpInvocationContext.McpInvocationScope;
+
+  it.effect("a fenced link stops only its own part of a linked job", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const job = { environmentId: farEnvironmentId, threadId: ThreadId.make("far-lead") };
+      const launched = yield* server.ok(
+        "mesh_thread_launch",
+        { projectId, title: "Far work", message: "Go", clientRequestId: "far" },
+        overFencedLink("link-a", job),
+      );
+      const threadId = ThreadId.make(launched.threadId);
+      yield* server.prepared(threadId);
+      yield* server.started(threadId);
+      const { helperPlaces } = server.orchestrator;
+      const begin = helperPlaces.beginJobStop;
+      let begun = 0;
+      Object.assign(helperPlaces, {
+        beginJobStop: (...args: Parameters<typeof begin>) => {
+          begun += 1;
+          return begin(...args);
+        },
+      });
+      const stop = { threadId: job.threadId, job, clientRequestId: "stop-far-job" };
+
+      // A refused caller never begins the stop, which would refuse the job new helpers.
+      yield* server.refusal("mesh_thread_interrupt", stop);
+      assert.strictEqual(begun, 0);
+
+      yield* server.refusal("mesh_thread_interrupt", stop, overFencedLink("link-b", job));
+      yield* server.worker.drain();
+      assert.isFalse(server.interrupted.has(threadId));
+
+      yield* server.ok("mesh_thread_interrupt", stop, overFencedLink("link-a", job));
+      yield* server.worker.drain();
+      assert.isTrue(server.interrupted.has(threadId));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a computer passing a job's stop on stops only what its own link started", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const job = { environmentId: farEnvironmentId, threadId: ThreadId.make("far-lead") };
+      /** A full-access link from `environment`, whose thread works for the far lead's job. */
+      const linkFrom = (sessionId: string, environment: EnvironmentId) => {
+        const scope = overFencedLink(sessionId, job);
+        return {
+          ...scope,
+          client: {
+            ...scope.client,
+            access: "full-access",
+            senderThread: { ...scope.client.senderThread, environmentId: environment },
+          },
+        } satisfies McpInvocationContext.McpInvocationScope;
+      };
+      const passer = linkFrom("passer", EnvironmentId.make("environment:passer"));
+      const launch = Effect.fnUntraced(function* (key: string, scope: typeof passer) {
+        const launched = yield* server.ok(
+          "mesh_thread_launch",
+          { projectId, title: key, message: `Do ${key}`, clientRequestId: key },
+          scope,
+        );
+        const threadId = ThreadId.make(launched.threadId);
+        yield* server.prepared(threadId);
+        yield* server.started(threadId);
+        return threadId;
+      });
+      const direct = yield* launch("direct", linkFrom("lead-link", farEnvironmentId));
+      const passed = yield* launch("passed", passer);
+      const stop = { threadId: job.threadId, job, clientRequestId: "stop-far-job" };
+
+      // A link with nothing of the job here changes nothing.
+      const nothing = yield* server.ok(
+        "mesh_thread_interrupt",
+        stop,
+        linkFrom("stranger", EnvironmentId.make("environment:stranger")),
+      );
+      yield* server.worker.drain();
+      assert.propertyVal(nothing, "status", "no_active_run");
+      assert.strictEqual(server.interrupted.size, 0);
+
+      const answer = yield* server.ok("mesh_thread_interrupt", stop, passer);
+      yield* server.worker.drain();
+      assert.propertyVal(answer, "status", "interrupt_requested");
+      assert.isTrue(server.interrupted.has(passed));
+      assert.isFalse(server.interrupted.has(direct));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a fenced link joins a job here only once that job started work elsewhere", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 2 });
+      const launch = (key: string) =>
+        server.ok(
+          "mesh_thread_launch",
+          { projectId, title: key, message: `Do ${key}`, clientRequestId: key },
+          overFencedLink("link-a", { environmentId, threadId: lead }, 1),
+        );
+      const { helperPlaces } = server.orchestrator;
+      const stray = yield* launch("stray");
+      assert.notStrictEqual(
+        (yield* helperPlaces.jobOf(ThreadId.make(stray.threadId))).threadId,
+        lead,
+      );
+
+      yield* server.delegate(lead, "local");
+      yield* yield* helperPlaces.hold("sent", lead);
+      const back = yield* launch("back");
+      assert.deepEqual(yield* helperPlaces.jobOf(ThreadId.make(back.threadId)), {
+        threadId: lead,
+        depth: 2,
+      });
+      assert.match(yield* server.refusal("delegate_task", server.task("one-more")), RUNNING);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a job that sent work elsewhere is still known after a restart", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* checkpointWorkspace("sent-job-restart");
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "sent-job-home-" });
+      const persisted = { cwd, home, database: path.join(home, "state.sqlite") };
+      yield* Effect.gen(function* () {
+        const { helperPlaces } = (yield* makeServer({ persisted })).orchestrator;
+        assert.isFalse(yield* helperPlaces.startedElsewhere(lead));
+        yield* yield* helperPlaces.hold("sent", lead);
+      }).pipe(Effect.scoped);
+      const { helperPlaces } = (yield* makeServer({ persisted: { ...persisted, reopen: true } }))
+        .orchestrator;
+      assert.isTrue(yield* helperPlaces.startedElsewhere(lead));
+      assert.isFalse(yield* helperPlaces.startedElsewhere(ThreadId.make("thread:other")));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("Stop whole job stops the lead and its helpers, and nothing of another job", () =>

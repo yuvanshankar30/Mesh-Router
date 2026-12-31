@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { environmentIdsKey } from "@t3tools/client-runtime/state/usage";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { environmentIdsKey } from "@meshrouter/client-runtime/state/usage";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -39,7 +39,11 @@ vi.mock("../../state/server", async () => {
   };
 });
 
-import { limitsRefreshFailuresAtom, refreshEnvironmentLimits } from "./usageLimitsRefresh";
+import {
+  limitsAutoRefreshSetAtom,
+  limitsRefreshFailuresAtom,
+  refreshEnvironmentLimits,
+} from "./usageLimitsRefresh";
 
 const success: RefreshResult = AsyncResult.success(undefined);
 const failure: RefreshResult = AsyncResult.failure(Cause.fail("offline"));
@@ -64,10 +68,22 @@ it("skips an automatic refresh inside the throttle window without touching the o
   await refreshEnvironmentLimits(registry, a);
   expect(failures([a])).toEqual([a]);
   state.refresh = () => Promise.resolve(success);
-  await refreshEnvironmentLimits(registry, a, { automatic: true });
+  await refreshEnvironmentLimits(registry, a, "opened");
   expect(failures([a])).toEqual([a]);
   await refreshEnvironmentLimits(registry, a);
   expect(failures([a])).toEqual([]);
   // Only the user's refreshes reached the server, and each asked providers to read again.
   expect(state.fresh).toEqual([true, true]);
+});
+
+it("tells the computer's timer apart from a person who opened the limits", async () => {
+  state.fresh = [];
+  const a = EnvironmentId.make("mobile-limits-timer");
+  const { registry } = setup(() => Promise.resolve(success));
+  await refreshEnvironmentLimits(registry, a, "timer");
+  expect(state.fresh).toEqual([undefined]);
+  // Home's usage button, which stays mounted while the limits open, just read them.
+  registry.mount(limitsAutoRefreshSetAtom.timer(environmentIdsKey([a])));
+  registry.mount(limitsAutoRefreshSetAtom.opened(environmentIdsKey([a])));
+  await vi.waitFor(() => expect(state.fresh).toEqual([undefined, false]));
 });

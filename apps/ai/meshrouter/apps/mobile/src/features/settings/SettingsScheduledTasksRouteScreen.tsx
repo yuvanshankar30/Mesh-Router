@@ -1,15 +1,15 @@
 import { getMessages, msg, T, useGT, useLocale, useMessages, Var } from "gt-react-native";
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
+import { managedCapabilityDenial } from "@meshrouter/client-runtime/contract-labels";
+import { weekdayShortLabel } from "@meshrouter/client-runtime/weekday-label";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
 import {
   type EnvironmentId,
   type ProjectId,
   trimAsciiWhitespace,
-} from "@t3tools/contracts/baseSchemas";
-import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@meshrouter/contracts/managedPolicy";
 import {
   type ScheduledTask,
   type ScheduledTaskThreadMode,
@@ -17,12 +17,12 @@ import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
   scheduledTaskThreadMode,
-} from "@t3tools/contracts/scheduledTask";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import {
   resolveProjectProviderInstanceEnabled,
   resolveReportedProviderEnabled,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
@@ -30,8 +30,8 @@ import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/runtime";
+import { resolvePastedPath } from "@meshrouter/shared/path";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -42,17 +42,17 @@ import {
   webhookFilterDraftsChanged,
   type WebhookFilterDraft,
   cannotInheritWebhookSettings,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
-import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
+} from "@meshrouter/client-runtime/scheduled-task-webhook";
+import { scheduledTaskDefaultModel } from "@meshrouter/client-runtime/scheduled-task-model";
 import {
   SCHEDULED_TASK_TEMPLATES,
   type ScheduledTaskTemplate,
-} from "@t3tools/client-runtime/scheduled-task-templates";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
+} from "@meshrouter/client-runtime/scheduled-task-templates";
+import { scheduledTaskWorktreeBaseRef } from "@meshrouter/client-runtime/scheduled-task-worktree";
 import {
   nextLocalHour,
   scheduleTimeZoneLabel,
-} from "@t3tools/client-runtime/scheduled-task-time-zone";
+} from "@meshrouter/client-runtime/scheduled-task-time-zone";
 import type { MessageResolver } from "../../i18n/messages";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFocusEffect, useNavigation, usePreventRemove } from "@react-navigation/native";
@@ -72,11 +72,11 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
-import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
+import { webhookAddress } from "@meshrouter/client-runtime/webhook-address";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
-} from "@t3tools/client-runtime/scheduled-task-send-mode";
+} from "@meshrouter/client-runtime/scheduled-task-send-mode";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { usePreparedConnection } from "../../state/session";
 import { buildModelOptions } from "../../lib/modelOptions";
@@ -129,9 +129,9 @@ type ScheduledTaskRoutes = {
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
-  new_thread: msg("New thread each run"),
-  continue: msg("One thread, same conversation"),
-  fresh_session: msg("One thread, fresh session"),
+  new_thread: msg("New chat each run"),
+  continue: msg("One chat, same history"),
+  fresh_session: msg("One chat, fresh session"),
 };
 
 function describeSchedule(
@@ -218,14 +218,9 @@ function FormField(props: {
   readonly keyboardType?: "decimal-pad" | "number-pad";
   readonly disabled?: boolean;
   readonly placeholder?: string;
-  readonly borderTop?: boolean;
 }) {
   return (
-    <View
-      className={
-        props.borderTop ? "gap-2 border-t border-border-subtle px-4 py-3" : "gap-2 px-4 py-3"
-      }
-    >
+    <View className="gap-2 px-4 py-3">
       <Text className="text-sm text-foreground-muted">{props.label}</Text>
       <RNTextInput
         accessibilityLabel={props.label}
@@ -259,7 +254,7 @@ function WebhookFilterRows(props: {
     <>
       {props.filters.map((filter, index) => (
         <View key={filter.id}>
-          <View className="flex-row items-center gap-3 border-t border-border-subtle px-4 pt-3">
+          <View className="flex-row items-center gap-3 px-4 pt-3">
             <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
               <T>
                 Filter <Var>{index + 1}</Var>
@@ -302,7 +297,7 @@ function WebhookFilterRows(props: {
             <FormField
               label={filter.op === "in" ? gt`Values, comma-separated` : gt`Value`}
               value={filter.value}
-              // oxlint-disable-next-line t3code/no-untranslated-copy -- webhook action values
+              // oxlint-disable-next-line meshrouter/no-untranslated-copy -- webhook action values
               placeholder={filter.op === "in" ? "opened, reopened" : "opened"}
               disabled={props.disabled}
               onChange={(value) => update(filter.id, { value })}
@@ -321,7 +316,7 @@ function WebhookFilterRows(props: {
                 : filters,
             )
           }
-          className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+          className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
         >
           <Text textRole="body" className="min-w-0 flex-1 text-foreground">
             <T>Add filter</T>
@@ -346,7 +341,6 @@ function PickerRow(props: {
   readonly value: string;
   readonly onPress: () => void;
   readonly disabled?: boolean;
-  readonly borderTop?: boolean;
 }) {
   const gt = useGT();
   return (
@@ -356,11 +350,7 @@ function PickerRow(props: {
       accessibilityState={{ disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
-      className={
-        props.borderTop
-          ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70 disabled:opacity-50"
-          : "min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70 disabled:opacity-50"
-      }
+      className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70 disabled:opacity-50"
     >
       <Text textRole="body" className="text-foreground">
         {props.label}
@@ -434,7 +424,7 @@ export function SettingsScheduledTasksRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-5 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {visibleEnvironments.length > 0 ? (
@@ -479,8 +469,8 @@ export function SettingsScheduledTasksRouteScreen() {
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt`Connect an environment to view and create scheduled tasks.`
-              : gt`No environments match these filters. Change the filter above.`}
+              ? gt`Connect a computer to view and create scheduled tasks.`
+              : gt`No computers match these filters. Change the filter above.`}
           </Text>
         )}
       </ScrollView>
@@ -555,7 +545,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
     disabled: saving,
   });
   const discardDictation = voiceInput.discard;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the shared recorder must release this draft when its editor closes or changes environments
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the shared recorder must release this draft when its editor closes or changes environments
   useEffect(() => discardDictation, [discardDictation]);
   const preventRemove = hasChanges || saving || voiceInput.isBusy;
   usePreventRemove(preventRemove, ({ data }) => {
@@ -597,7 +587,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-5 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {editor ? (
@@ -663,8 +653,8 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         ) : (
           <Text className="px-2 text-base text-foreground-muted">
             {availableTargets.length === 0
-              ? gt`Connect an environment to create a scheduled task.`
-              : gt`No environments match the current filters. Change the filters to create a task.`}
+              ? gt`Connect a computer to create a scheduled task.`
+              : gt`No computers match the current filters. Change the filters to create a task.`}
           </Text>
         )}
       </ScrollView>
@@ -819,7 +809,7 @@ function TaskForm({
     if (draft.schedule.mode === "once" && !offersOnce) {
       Dialog.alert(
         gt`Once is not available here`,
-        gt`This environment runs an older ${{ product: "MeshRouter" }}. Update it to schedule a one-time task, or pick another schedule.`,
+        gt`This computer runs an older ${{ product: "MeshRouter" }}. Update it to schedule a one-time task, or pick another schedule.`,
       );
       return;
     }
@@ -856,7 +846,7 @@ function TaskForm({
       return;
     }
     if (!projects.some((project) => project.id === draft.projectId)) {
-      Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
+      Dialog.alert(gt`Project unavailable`, gt`Choose a project on this computer.`);
       return;
     }
     const input: ScheduledTaskUpsertInput = {
@@ -916,7 +906,7 @@ function TaskForm({
 
         {environmentUnavailable ? (
           <Text className="px-1 text-base text-danger-foreground">
-            <T>This environment is disconnected. Reconnect before saving.</T>
+            <T>This computer is disconnected. Reconnect before saving.</T>
           </Text>
         ) : null}
         <SettingsSection>
@@ -949,7 +939,10 @@ function TaskForm({
             }}
           />
         </SettingsSection>
-        <SettingsSection title={gt({ context: "section heading for a scheduled task" })`Task`}>
+        <SettingsSection
+          title={gt({ context: "section heading for a scheduled task" })`Task`}
+          separated
+        >
           <FormField
             label={gt`Name`}
             disabled={saving}
@@ -960,7 +953,10 @@ function TaskForm({
           {promptField}
         </SettingsSection>
 
-        <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
+        <SettingsSection
+          title={gt({ context: "section heading: project and model" })`Context`}
+          separated
+        >
           <SettingsSelectRow
             label={gt`Project`}
             value={
@@ -1006,7 +1002,6 @@ function TaskForm({
           />
           <PickerRow
             label={gt`Model`}
-            borderTop
             value={
               modelOptions.find(
                 (option) =>
@@ -1026,17 +1021,18 @@ function TaskForm({
 
         {offersThreadModes || draft.threadMode !== "new_thread" ? (
           <SettingsSection
+            separated
             title={gt`Destination`}
             footer={
               draft.threadMode === "new_thread"
-                ? gt`Each run starts a new thread.`
+                ? gt`Each run starts a new chat.`
                 : draft.threadMode === "continue"
                   ? draft.threadId === null
-                    ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs continue one conversation. Deleting it also deletes this task.`
+                    ? gt`Runs continue one chat. The first run starts it. Deleting it also deletes this task.`
+                    : gt`Runs continue one chat. Deleting it also deletes this task.`
                   : draft.threadId === null
-                    ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
+                    ? gt`Runs share one chat, each in a fresh session without earlier runs' context. The first run starts the chat. Deleting it also deletes this task.`
+                    : gt`Runs share one chat, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
             }
           >
             {offersThreadModes ? (
@@ -1060,8 +1056,7 @@ function TaskForm({
             ) : null}
             {draft.threadMode !== "new_thread" ? (
               <PickerRow
-                label={gt`Thread`}
-                borderTop={offersThreadModes}
+                label={gt`Chat`}
                 value={destinationLabel}
                 onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
                 // Without thread modes there is no way back to a new thread each run, so stay read-only.
@@ -1080,7 +1075,7 @@ function TaskForm({
         {draft.threadMode === "continue" &&
         config?.environment.capabilities.scheduledTaskSendMode === true ? (
           <SettingsSection
-            title={gt`Thread`}
+            title={gt`Chat`}
             footer={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
           >
             <SettingsSelectRow
@@ -1103,7 +1098,7 @@ function TaskForm({
           </SettingsSection>
         ) : null}
 
-        <SettingsSection title={gt`Workspace`}>
+        <SettingsSection title={gt`Workspace`} separated>
           <SettingsSelectRow
             label={gt`Run in`}
             value={
@@ -1146,7 +1141,6 @@ function TaskForm({
                 },
                 m,
               )}
-              borderTop
               disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}
               onPress={() => navigation.navigate("SettingsScheduledTaskBranch")}
             />
@@ -1156,7 +1150,6 @@ function TaskForm({
               label={gt`Checkout path`}
               disabled={saving}
               value={draft.checkoutPath}
-              borderTop
               onChange={(checkoutPath) =>
                 setEnvironmentDraft((current) => ({
                   ...current,
@@ -1167,7 +1160,7 @@ function TaskForm({
           ) : null}
         </SettingsSection>
 
-        <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
+        <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`} separated>
           <View className="px-4 py-3">
             <SegmentedControl
               variant="card"
@@ -1219,7 +1212,7 @@ function TaskForm({
                     : gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }}`
                 }
                 onPress={() => setTimePickerOpen((open) => !open)}
-                className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+                className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
               >
                 <Text textRole="body" className="text-foreground">
                   {gt({ context: "time of day" })`Time`}
@@ -1257,7 +1250,6 @@ function TaskForm({
               <SettingsSelectRow
                 label={gt({ context: "noun, which days a task repeats on" })`Repeat`}
                 value={repeatLabel(draft.schedule.weekdays, m, locale)}
-                borderTop
                 actions={[
                   {
                     id: "every_day",
@@ -1298,7 +1290,7 @@ function TaskForm({
               />
             </>
           ) : draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
-            <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
+            <Text className="px-4 py-3 text-sm text-foreground-muted">
               {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
             </Text>
           ) : draft.schedule.mode === "once" ? (
@@ -1313,7 +1305,7 @@ function TaskForm({
                       field === "date" ? gt`Date, ${{ date: label }}` : gt`Time, ${{ time: label }}`
                     }
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
-                    className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+                    className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
                   >
                     <Text textRole="body" className="text-foreground">
                       {field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
@@ -1369,7 +1361,6 @@ function TaskForm({
                 placeholder={gt`Run every request`}
                 keyboardType="number-pad"
                 disabled={saving}
-                borderTop
                 onChange={(maxDeliveryAgeMinutes) =>
                   setDraft((current) => ({
                     ...current,
@@ -1392,7 +1383,6 @@ function TaskForm({
                 value={draft.schedule.replayKey}
                 placeholder="{{headers.delivery-id}}"
                 disabled={saving}
-                borderTop
                 onChange={(replayKey) =>
                   setDraft((current) => ({
                     ...current,
@@ -1408,7 +1398,6 @@ function TaskForm({
                 value={draft.schedule.coalesceKey}
                 placeholder="{{body.id}}"
                 disabled={saving}
-                borderTop
                 onChange={(coalesceKey) =>
                   setDraft((current) => ({
                     ...current,
@@ -1422,7 +1411,6 @@ function TaskForm({
                 placeholder="120"
                 keyboardType="number-pad"
                 disabled={saving}
-                borderTop
                 onChange={(coalesceWindowSeconds) =>
                   setDraft((current) => ({
                     ...current,
@@ -1444,7 +1432,6 @@ function TaskForm({
                 value={draft.schedule.intervalMinutes}
                 keyboardType="decimal-pad"
                 disabled={saving}
-                borderTop
                 onChange={(intervalMinutes) =>
                   setDraft((current) => ({
                     ...current,
@@ -1472,10 +1459,9 @@ function TaskForm({
               <FormField
                 label={gt`Gate script (optional)`}
                 value={draft.gateScript}
-                // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
+                // oxlint-disable-next-line meshrouter/no-untranslated-copy -- example shell command
                 placeholder='test -n "$(git status --porcelain)"'
                 disabled={saving}
-                borderTop
                 onChange={(gateScript) => setDraft((current) => ({ ...current, gateScript }))}
               />
               <Text className="px-4 pb-3 text-sm text-foreground-muted">
@@ -1483,7 +1469,7 @@ function TaskForm({
               </Text>
             </>
           ) : null}
-          <View className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+          <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
             <Text textRole="body" className="min-w-0 flex-1 text-foreground">
               {gt({ context: "switch label, whether the task runs" })`Enabled`}
             </Text>
@@ -1496,7 +1482,7 @@ function TaskForm({
         </SettingsSection>
         {draft.schedule.mode === "fixed_time" ? (
           <Text className="px-2 text-sm text-foreground-muted">
-            <T>Time uses the environment's time zone, which may differ from your phone's.</T>
+            <T>Time uses the computer's time zone, which may differ from your phone's.</T>
           </Text>
         ) : null}
       </View>
@@ -1544,7 +1530,7 @@ function WebhookScheduleDetails({
   const webhook = task?.schedule.type === "webhook" ? task.webhook : undefined;
   const resolved = webhook ? webhookAddress(webhook, httpBaseUrl, m) : null;
   return (
-    <View className="gap-2 border-t border-border-subtle px-4 py-3">
+    <View className="gap-2 px-4 py-3">
       <Text className="text-sm text-foreground-muted">
         {gt`The prompt can use ${{ body: "{{body.a.b}}" }}, ${{ headers: "{{headers.name}}" }}, ${{ query: "{{query.name}}" }}, ${{ wholeBody: "{{body}}" }} and ${{ request: "{{request}}" }}. The filled-in prompt is all the agent sees.`}
       </Text>
@@ -1677,6 +1663,7 @@ function EnvironmentTasks({
 
   return (
     <SettingsSection
+      separated
       title={environment.label}
       titleIcon={
         <EnvironmentMachineSymbol
@@ -1704,15 +1691,8 @@ function EnvironmentTasks({
           ) : null}
         </>
       ) : (
-        visibleTasks?.map((task, index) => (
-          <View
-            key={task.id}
-            className={
-              index === 0
-                ? "flex-row items-start gap-1 px-4 py-3"
-                : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
-            }
-          >
+        visibleTasks?.map((task) => (
+          <View key={task.id} className="flex-row items-start gap-1 px-4 py-3">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Edit ${{ title: task.title }}`}
@@ -1748,7 +1728,7 @@ function EnvironmentTasks({
               actions={[
                 { id: "edit", title: gt`Edit` },
                 ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                  ? [{ id: "thread", title: gt`Open thread` }]
+                  ? [{ id: "thread", title: gt`Open chat` }]
                   : []),
                 {
                   id: "toggle",
@@ -1818,19 +1798,12 @@ function ScheduledTaskTemplates({
   const gt = useGT();
   const m = useMessages();
   return (
-    <View className="border-t border-border-subtle">
-      <Text className="px-4 pt-3 text-sm font-t3-medium text-foreground-muted">
+    <View>
+      <Text className="px-4 pt-3 text-sm font-mesh-medium text-foreground-muted">
         <T>Start from an example</T>
       </Text>
-      {SCHEDULED_TASK_TEMPLATES.map((template, index) => (
-        <View
-          key={template.id}
-          className={
-            index === 0
-              ? "flex-row items-center gap-2 px-4 py-3"
-              : "flex-row items-center gap-2 border-t border-border-subtle px-4 py-3"
-          }
-        >
+      {SCHEDULED_TASK_TEMPLATES.map((template) => (
+        <View key={template.id} className="flex-row items-center gap-2 px-4 py-3">
           <View className="min-w-0 flex-1 gap-1">
             <Text textRole="body" className="text-foreground" numberOfLines={1}>
               {m(template.title)}

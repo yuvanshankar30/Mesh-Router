@@ -1,9 +1,9 @@
-import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationSearchThreadsResult } from "@t3tools/contracts/threadSearch";
+import { AuthFilesystemReadScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationSearchThreadsResult } from "@meshrouter/contracts/threadSearch";
 import { RegistryContext } from "@effect/atom-react";
-import { nextShownOrder, type ShownOrder } from "@t3tools/client-runtime/state/thread-search";
-import type { VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
+import { nextShownOrder, type ShownOrder } from "@meshrouter/client-runtime/state/thread-search";
+import type { VcsRefTarget } from "@meshrouter/client-runtime/state/vcs";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

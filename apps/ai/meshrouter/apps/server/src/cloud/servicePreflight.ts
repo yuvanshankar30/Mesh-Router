@@ -1,6 +1,9 @@
-import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
+import { COMMAND } from "@meshrouter/contracts/names";
+import { updatingTroubleshootingUrl } from "@meshrouter/contracts/server";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsPowerShellPath } from "@meshrouter/shared/windowsSystem";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,7 +18,7 @@ import {
   checkMigrationHistory,
   LATEST_DEADLINE_BREAKING_MIGRATION_ID,
 } from "../persistence/Migrations.ts";
-import { NO_CLI_RELEASES_MESSAGE } from "@t3tools/shared/cliRelease";
+import { NO_CLI_RELEASES_MESSAGE } from "@meshrouter/shared/cliRelease";
 import * as ProcessRunner from "../processRunner.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
 import {
@@ -67,16 +70,16 @@ export type ServicePreflightResult =
     };
 
 /** What a trial risks under a launcher that may have a fixed deadline. Absent for a local
-    `t3 update` and under a launcher that says it waits for migrations. */
+    `meshrouter update` and under a launcher that says it waits for migrations. */
 export interface ServicePreflightTrial {
-  /** Updates the same T3 home from a shell on the host. */
+  /** Updates the same MeshRouter home from a shell on the host. */
   readonly updateCommand: string;
-  /** Restarts the service of that T3 home. */
+  /** Restarts the service of that MeshRouter home. */
   readonly restartCommand?: string | undefined;
   /** The launcher process that would run the trial: null when it cannot be identified, undefined
       when no server asked, as for a local update from a shell with a server's context. */
   readonly runningLauncherVersion?: string | null | undefined;
-  /** The launcher a service restart would start, when the service runs this T3 home. */
+  /** The launcher a service restart would start, when the service runs this MeshRouter home. */
   readonly nextLauncherVersion?: string | undefined;
   /** The runtime a protocol-3 launcher was installed from. */
   readonly launcherVersion?: string | undefined;
@@ -107,7 +110,7 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but meshrouter@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
         NO_CLI_RELEASES_MESSAGE,
       ].join(" "),
     };
@@ -136,7 +139,7 @@ export function runServicePreflight(input: {
       reason: [
         running === null
           ? "Could not verify that the running service launcher can update safely."
-          : `The running t3@${running} service launcher cannot update safely.`,
+          : `The running meshrouter@${running} service launcher cannot update safely.`,
         "Update manually on the server; nothing was changed.",
         moreInfo,
       ].join(" "),
@@ -148,7 +151,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm meshrouter@${version} supports it.`,
     };
   }
   if ("message" in recorded) return { status: "blocked", version, reason: recorded.message };
@@ -175,8 +178,8 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `The background service still runs the service launcher from t3@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
-        `t3@${version} has database migrations to run, and they can take longer than that.`,
+        `The background service still runs the service launcher from meshrouter@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
+        `meshrouter@${version} has database migrations to run, and they can take longer than that.`,
         ...runLocally,
       ].join(" "),
     };
@@ -187,7 +190,7 @@ export function runServicePreflight(input: {
       version,
       reason: [
         "The last update from the app was rolled back because the server was not ready in time.",
-        `The background service's launcher does not confirm that it waits for a long database upgrade, so t3@${version} could be rolled back the same way.`,
+        `The background service's launcher does not confirm that it waits for a long database upgrade, so meshrouter@${version} could be rolled back the same way.`,
         ...runLocally,
       ].join(" "),
     };
@@ -202,7 +205,7 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to t3@${version} is likely to take more than 30 minutes.`,
+        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to meshrouter@${version} is likely to take more than 30 minutes.`,
         "The background service's launcher does not confirm that it waits that long, so the update could be rolled back.",
         ...runLocally,
       ].join(" "),
@@ -212,15 +215,34 @@ export function runServicePreflight(input: {
   return { status: "ready", version, launcherProtocol };
 }
 
+// A service installed before the program was renamed keeps running under its old name.
+const PROGRAM = `(?:${COMMAND}|${OLD_COMMAND})`;
+const VERSIONED_PROGRAM = new RegExp(
+  String.raw`[\\/]versions[\\/]([^\\/]+)[\\/]${PROGRAM}(?:\.exe)?(?: \(deleted\))?$`,
+  "i",
+);
+const INSTALLED_PROGRAM = new RegExp(`/runtime/(?:versions/[^/]+|launcher)/${PROGRAM}$`);
+const LAUNCHER_COPY = new RegExp(`/runtime/launcher/${PROGRAM}$`);
+const VERSION_ANSWER = new RegExp(`^(?:MeshRouter|${PROGRAM}) v`);
+
+/** The version a program's place in the data folder names, null when it names none. */
+export const versionOfProgram = (program: string | undefined): string | null =>
+  program?.match(VERSIONED_PROGRAM)?.[1] ?? null;
+
+/** Whether a file is an installed MeshRouter program, a version's own or the launcher's copy. */
+export const isInstalledProgram = (file: string): boolean => INSTALLED_PROGRAM.test(file);
+
+/** The version in what `--version` prints. */
+export const versionInAnswer = (answer: string): string =>
+  answer.trim().replace(VERSION_ANSWER, "");
+
 /** The version of the launcher process whose server runs this command: undefined when the caller is
-    not a server, as for a local `t3 update`, and null when it is one whose launcher cannot be told.
+    not a server, as for a local `meshrouter update`, and null when it is one whose launcher cannot be told.
     A committed update repoints the unit while the old launcher keeps running. */
 export const runningLauncherVersion = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const platform = yield* HostProcess.Platform;
   const fs = yield* FileSystem.FileSystem;
-  const versionOf = (program: string | undefined) =>
-    program?.match(/[\\/]versions[\\/]([^\\/]+)[\\/]t3(?:\.exe)?(?: \(deleted\))?$/i)?.[1] ?? null;
   const parentPid = process.ppid;
   if (platform === "linux") {
     // Linux servers can spawn preflight through their long-lived process launcher.
@@ -228,7 +250,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
     for (let fromServer = false; ; fromServer = true) {
       const command = (yield* fs.readFileString(`/proc/${pid}/cmdline`)).split("\0")[1];
       if (command === "__service-launcher") {
-        return versionOf(yield* fs.readLink(`/proc/${pid}/exe`));
+        return versionOfProgram(yield* fs.readLink(`/proc/${pid}/exe`));
       }
       if (command !== "__process-launcher" && command !== "serve") {
         return fromServer ? null : undefined;
@@ -253,7 +275,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
       timeout: Duration.seconds(20),
     });
     const program = result.stdout.trim();
-    return program === "other" ? undefined : versionOf(program);
+    return program === "other" ? undefined : versionOfProgram(program);
   }
   const ps = (...args: ReadonlyArray<string>) =>
     runner
@@ -277,9 +299,9 @@ export const runningLauncherVersion = Effect.gen(function* () {
   const image = images.stdout
     .split(/^f/m)
     .map((file) => ({ ino: /^i(\d+)$/m.exec(file)?.[1], name: /^n(.*)$/m.exec(file)?.[1] }))
-    .find(({ name }) => name && /\/runtime\/(?:versions\/[^/]+|launcher)\/t3$/.test(name));
+    .find(({ name }) => name && isInstalledProgram(name));
   const program = image?.name ?? launchedAs;
-  if (!program.endsWith("/runtime/launcher/t3")) return versionOf(program);
+  if (!LAUNCHER_COPY.test(program)) return versionOfProgram(program);
 
   const probe = yield* runner.run({
     command: program,
@@ -289,7 +311,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
   });
   const { ino } = yield* fs.stat(program);
   if (probe.code === 0 && Option.isSome(ino) && image?.ino === String(ino.value)) {
-    return probe.stdout.trim().replace(/^(?:MeshRouter|t3) v/, "");
+    return versionInAnswer(probe.stdout);
   }
   // An update replaced the file under the running launcher, as every remote update does. Its own
   // PATH normally names the runtime it was installed from, and remote updates only move forward.
@@ -297,7 +319,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
   // but refusing here would also refuse the next remote update of a normal service.
   const launched = yield* ps("-E", "-ww", "-o", "command=", "-p", pid);
   const path = / PATH=(.*?)(?= [A-Za-z_][A-Za-z0-9_]*=|$)/.exec(launched)?.[1]?.split(":") ?? [];
-  const versions = yield* fs.realPath(program.replace(/launcher\/t3$/, "versions"));
+  const versions = yield* fs.realPath(program.replace(/launcher\/[^/]+$/, "versions"));
   const installed = new Set<string>();
   for (const directory of path) {
     const [, parent, version] = /^(.*\/versions)\/([^/]+)\/?$/.exec(directory) ?? [];
@@ -397,7 +419,7 @@ export const runStagedServicePreflight = Effect.fn("cloud.service_preflight.run_
         // A shell inside the service inherits its launcher's context, but a local install is no
         // trial under that launcher.
         ...(input.launcherProtocol === undefined
-          ? { env: { [SERVICE_LAUNCHER_CONTEXT_ENV]: "" } }
+          ? { env: withBothEnvNames({ [SERVICE_LAUNCHER_CONTEXT_ENV]: "" }) }
           : {}),
         args: [
           ...command.args,

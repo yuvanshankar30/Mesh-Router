@@ -1,22 +1,22 @@
 import { useAtomMount } from "@effect/atom-react";
-import { errorDisplayMessage, gitCommandErrorDetail } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@meshrouter/client-runtime/errors";
 
-import { EnvironmentProject, EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import { EnvironmentProject, EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import type { AtomCommandResult } from "@meshrouter/client-runtime/state/runtime";
 import {
   createVcsStatusRevalidationAtomFamily,
   type GitActionRequestInput,
   type RunVcsStackedActionInput,
   type VcsActionOperation,
   type VcsRef,
-} from "@t3tools/client-runtime/state/vcs";
+} from "@meshrouter/client-runtime/state/vcs";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
-} from "@t3tools/contracts/auth";
-import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+} from "@meshrouter/contracts/auth";
+import type { GitRunStackedActionResult } from "@meshrouter/contracts/git";
+import { sanitizeNewRefName } from "@meshrouter/shared/git";
 import * as Cause from "effect/Cause";
 import { type M, useMessages, msg } from "gt-react-native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -127,7 +127,7 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
         Cause.fail(
           new EnvironmentAuthorizationError({
             requiredScope: AuthOrchestrationOperateScope,
-            message: m(msg("This connection cannot update the thread's branch.")),
+            message: m(msg("This connection cannot update the chat's branch.")),
           }),
         ),
       );

@@ -1,13 +1,13 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ServerProviderUsageLimits,
   UsageLimitSourceSnapshot,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import { describe, expect, it } from "vite-plus/test";
 
-import { poolSources, resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
+import { resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
 
 const now = Date.parse("2026-10-30T12:00:00.000Z");
 const checkedAt = "2026-10-30T11:59:00.000Z";
@@ -101,12 +101,13 @@ function shown(
   if (resolved?.kind !== "pool") return resolved;
   return {
     kind: resolved.kind,
-    rows: resolved.windows.map((window) => ({
-      label: window.label,
-      left: window.remainingPercent,
-      accounts: window.members.length,
-      from: poolSources(window),
-    })),
+    rows: resolved.sections.flatMap((section) =>
+      section.accounts.map((row) => ({
+        provider: section.label,
+        name: row.name,
+        left: row.windows.map((window) => [window.label, window.remaining]),
+      })),
+    ),
   };
 }
 
@@ -120,7 +121,46 @@ describe("resolveThreadDetailsLimits", () => {
     ];
     expect(shown(unsupported, sources, "gpt-5.6-sol[1m]")).toEqual({
       kind: "pool",
-      rows: [{ label: "5-hour", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
+      rows: [
+        {
+          provider: "Codex",
+          name: "c",
+          left: [
+            ["5-hour", 70],
+            ["Weekly", null],
+          ],
+        },
+      ],
+    });
+  });
+
+  it("gives each account behind a hub its own row, never an average", () => {
+    const sources = [
+      hub("Hub", [
+        { id: "kim.json", limits: limitsAt(8) },
+        { id: "alex.json", limits: limitsAt(60) },
+      ]),
+    ];
+    expect(shown(unsupported, sources, null)).toEqual({
+      kind: "pool",
+      rows: [
+        {
+          provider: "Claude",
+          name: "alex",
+          left: [
+            ["5-hour", 40],
+            ["Weekly", null],
+          ],
+        },
+        {
+          provider: "Claude",
+          name: "kim",
+          left: [
+            ["5-hour", 92],
+            ["Weekly", null],
+          ],
+        },
+      ],
     });
   });
 });

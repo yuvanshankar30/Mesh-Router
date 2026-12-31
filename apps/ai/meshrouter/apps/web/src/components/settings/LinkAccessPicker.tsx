@@ -1,4 +1,4 @@
-import { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
 import { T, useMessages } from "gt-react";
 import { useId } from "react";
 
@@ -66,8 +66,7 @@ export function LinkAccessPicker({
         {m(selected.description)}{" "}
         <T>
           An agent never gets more access there than its own mode here. Below full access, it can
-          change only threads this link started, not that machine's own threads, projects or
-          settings.
+          change only chats this link started, not that computer's own chats, projects or settings.
         </T>
       </p>
     </div>

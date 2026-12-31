@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@meshrouter/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,
@@ -9,7 +9,7 @@ import {
   UNAVAILABLE_CONTEXT_CHIP_PRESENTATION,
 } from "./composerChipPresentation";
 import type { MessageResolver } from "../i18n/messages";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
+import { formatComposerModelMention } from "@meshrouter/client-runtime/composer-model-mentions";
 import type {
   SelectableMarkdownModel,
   SelectableMarkdownSkill,
@@ -17,9 +17,10 @@ import type {
 import {
   formatComposerContextHref,
   parseComposerContextHref,
-} from "@t3tools/shared/composerContextReferences";
-import { hasThreadLinks, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { INLINE_CODE_FILE_LINK_REGEX } from "@t3tools/shared/markdownLinks";
+} from "@meshrouter/shared/composerContextReferences";
+import { OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
+import { hasThreadLinks, parseThreadLinkHref } from "@meshrouter/shared/threadLinks";
+import { INLINE_CODE_FILE_LINK_REGEX } from "@meshrouter/shared/markdownLinks";
 
 export function enrichedContextLinkPresentation(
   href: string,
@@ -54,6 +55,8 @@ export function enrichedThreadLinkPresentation(
   };
 }
 
+const THREAD_LINK = new RegExp(`\\]\\(<?(${OLD_THREAD_LINK}://v[12]/[^\\s>)]+)>?\\)`, "g");
+
 export interface ThreadChipTarget {
   readonly href: string;
   readonly environmentId: EnvironmentId;
@@ -68,7 +71,7 @@ export function threadChipTargets(
 ): ReadonlyArray<ThreadChipTarget> {
   const targets = new Map<string, ThreadChipTarget>();
   if (hasThreadLinks(markdown)) {
-    for (const [, href = ""] of markdown.matchAll(/\]\(<?(t3-thread:\/\/v[12]\/[^\s>)]+)>?\)/g)) {
+    for (const [, href = ""] of markdown.matchAll(THREAD_LINK)) {
       const link = parseThreadLinkHref(href);
       if (link) {
         targets.set(href, {

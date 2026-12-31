@@ -1,18 +1,19 @@
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import "~/index.css";
 
 import { RegistryContext } from "@effect/atom-react";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   type AuthSessionState,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { VcsRef } from "@t3tools/contracts/git";
-import { ThreadIssueLink } from "@t3tools/contracts/issue";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { VcsRef } from "@meshrouter/contracts/git";
+import { ThreadIssueLink } from "@meshrouter/contracts/issue";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -22,7 +23,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
-const SCRATCH_ROOT = "/home/user/.t3/scratch";
+const SCRATCH_ROOT = "/home/user/.meshrouter/scratch";
 
 const state = vi.hoisted(() => ({
   workspaceRoot: "",
@@ -37,8 +38,9 @@ const state = vi.hoisted(() => ({
   commitHook: Promise.withResolvers<{ createdBranch?: string }>(),
 }));
 
-// The read of t3.json is a cache: a re-read is the only way to see what is on disk now.
-const t3File = vi.hoisted(() => ({
+vi.mock("./rightPanelSurfacePreload", { spy: true });
+// The read of meshrouter.json is a cache: a re-read is the only way to see what is on disk now.
+const meshFile = vi.hoisted(() => ({
   /** Other files the folder has, by name. */
   others: [] as string[],
   disk: "",
@@ -54,19 +56,19 @@ vi.mock(import("~/components/files/projectFilesQueryState"), async (importOrigin
     useProjectFileQuery: ((_environmentId: unknown, _cwd: string, relativePath: string | null) => {
       const contents = useSyncExternalStore(
         (listener) => {
-          t3File.listeners.add(listener);
-          return () => t3File.listeners.delete(listener);
+          meshFile.listeners.add(listener);
+          return () => meshFile.listeners.delete(listener);
         },
-        () => t3File.cached,
+        () => meshFile.cached,
       );
       const refresh = () => {
-        t3File.cached = t3File.disk;
-        for (const listener of t3File.listeners) listener();
+        meshFile.cached = meshFile.disk;
+        for (const listener of meshFile.listeners) listener();
       };
       const data =
-        relativePath === "t3.json" && contents !== ""
+        relativePath === "meshrouter.json" && contents !== ""
           ? { relativePath, contents, byteLength: contents.length, truncated: false }
-          : relativePath !== null && t3File.others.includes(relativePath)
+          : relativePath !== null && meshFile.others.includes(relativePath)
             ? { relativePath, contents: "#", byteLength: 1, truncated: false }
             : null;
       return {
@@ -133,7 +135,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
 const toolsListInputs = vi.hoisted((): unknown[] => []);
 vi.mock(import("~/state/server"), async (importOriginal) => {
   const actual = await importOriginal();
-  const { DEFAULT_SERVER_SETTINGS } = await import("@t3tools/contracts/settings");
+  const { DEFAULT_SERVER_SETTINGS } = await import("@meshrouter/contracts/settings");
   const settingsAtom = Atom.make(DEFAULT_SERVER_SETTINGS);
   const toolsAtom = Atom.make(
     AsyncResult.success({
@@ -168,7 +170,7 @@ vi.mock(import("~/state/session"), async (importOriginal) => {
         policy: "remote-reachable",
         bootstrapMethods: ["one-time-token"],
         sessionMethods: ["bearer-access-token"],
-        sessionCookieName: "t3_session",
+        sessionCookieName: OLD_SESSION_COOKIE,
       },
     } as const satisfies AuthSessionState),
   );
@@ -253,6 +255,7 @@ import { PopoverCreateHandle } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import { preloadRightPanelSurface } from "./rightPanelSurfacePreload";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
 import { ThreadPanelModelRow } from "./ThreadPanelEnvironmentRows";
 import { ThreadDetailsContext } from "./ThreadDetailsUsage";
@@ -359,12 +362,14 @@ function Panel({
   draftEnvMode,
   worktreePath,
   isGitRepo = false,
+  gitUnknown = false,
   offersWorkspaceModes = false,
   forceNewWorktree = false,
   onMachines = false,
   withScripts = false,
   threadId = threadRef.threadId,
   pendingBackgroundTasks = [],
+  onOpenChanges,
 }: {
   fixture: ReturnType<typeof setup>;
   draftId?: DraftId;
@@ -372,12 +377,15 @@ function Panel({
   draftEnvMode?: "local" | "worktree";
   worktreePath?: string | null;
   isGitRepo?: boolean;
+  /** The moment before the folder's first Git answer. */
+  gitUnknown?: boolean;
   offersWorkspaceModes?: boolean;
   forceNewWorktree?: boolean;
   onMachines?: boolean;
   withScripts?: boolean;
   threadId?: ThreadId;
   pendingBackgroundTasks?: ComponentProps<typeof ThreadDetailsPanel>["pendingBackgroundTasks"];
+  onOpenChanges?: () => void;
 }) {
   const noop = () => {};
   const scriptResult = async () => ({ ok: true }) as never;
@@ -419,7 +427,7 @@ function Panel({
           openInShortcutEnabled={false}
           gitCwd={state.folder}
           workspaceMutationId={null}
-          isGitRepo={isGitRepo}
+          isGitRepo={gitUnknown ? undefined : isGitRepo}
           offersWorkspaceModes={offersWorkspaceModes}
           forceNewWorktree={forceNewWorktree}
           envLocked={draftEnvMode === undefined}
@@ -442,6 +450,7 @@ function Panel({
           onOpenOutput={noop}
           pendingBackgroundTasks={pendingBackgroundTasks}
           replyRuns={false}
+          {...(onOpenChanges ? { onOpenChanges } : {})}
         />
       </ChatCanvasContext>
     </RegistryContext.Provider>
@@ -449,16 +458,16 @@ function Panel({
 }
 
 it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
-  const worktreePath = "/work/repo/.t3/worktrees/prev";
+  const worktreePath = "/work/repo/.meshrouter/worktrees/prev";
   const draftId = DraftId.make("multi-model-draft");
   using fixture = setup({
     workspaceRoot: "/work/repo",
     folder: worktreePath,
     hasServerThread: false,
     repo: {
-      currentBranch: "t3/previous",
+      currentBranch: "meshrouter/previous",
       refs: [
-        { name: "t3/previous", current: true, isDefault: false, worktreePath },
+        { name: "meshrouter/previous", current: true, isDefault: false, worktreePath },
         { name: "feature", current: false, isDefault: false, worktreePath: null },
         { name: "main", current: false, isDefault: true, worktreePath: "/work/repo" },
       ],
@@ -471,7 +480,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     draftId,
   );
   store.setDraftThreadContext(draftId, {
-    branch: "t3/previous",
+    branch: "meshrouter/previous",
     worktreePath,
     envMode: "worktree",
   });
@@ -489,7 +498,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
   );
 
   const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
-  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous");
+  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From meshrouter/previous");
   await branchTrigger.click();
   await page.getByRole("option", { name: "feature", exact: true }).click();
 
@@ -516,6 +525,45 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /additions/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("loads the Changes panel's code while the pointer or the keyboard is on its row", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    repo: {
+      currentBranch: "feature",
+      refs: [{ name: "feature", current: true, isDefault: false, worktreePath: "/work/repo" }],
+    },
+    workingTree: { insertions: 84, deletions: 2 },
+  });
+  await using _screen = await render(
+    <Panel fixture={fixture} isGitRepo onOpenChanges={() => {}} />,
+  );
+  const changes = page.getByRole("button", { name: /additions/ });
+  await expect.element(changes).toBeEnabled();
+  vi.mocked(preloadRightPanelSurface).mockClear();
+
+  await changes.hover();
+  expect(preloadRightPanelSurface).toHaveBeenCalledExactlyOnceWith("diff");
+  (changes.element() as HTMLElement).focus();
+  expect(preloadRightPanelSurface).toHaveBeenCalledTimes(2);
+});
+
+it("draws no Git row that a folder without Git would take away again", async () => {
+  using fixture = setup({ workspaceRoot: "/work/notes", folder: "/work/notes" });
+  state.statusAtom = Atom.make(AsyncResult.initial());
+  const gitActions = page.getByRole("button", { name: "Git action options" });
+  const initializeGit = page.getByRole("button", { name: "Initialize Git" });
+
+  await using screen = await render(<Panel fixture={fixture} gitUnknown />);
+  await expect.element(gitActions).not.toBeInTheDocument();
+  await expect.element(initializeGit).not.toBeInTheDocument();
+
+  // Remembered from the last visit, while Git has still not answered.
+  await screen.rerender(<Panel fixture={fixture} isGitRepo={false} />);
+  await expect.element(initializeGit).toBeInTheDocument();
+  await expect.element(gitActions).not.toBeInTheDocument();
 });
 
 it("keeps the message and left-out files of a commit that fails after you left the folder", async () => {
@@ -581,7 +629,7 @@ it("shows a new chat its environment, instructions, connectors and changes, in t
     workingTree: { insertions: 3, deletions: 1 },
     draftId,
   });
-  t3File.others = ["AGENTS.md"];
+  meshFile.others = ["AGENTS.md"];
   toolsListInputs.length = 0;
   await using _screen = await render(
     <Panel fixture={fixture} draftId={draftId} draftEnvMode="local" isGitRepo />,
@@ -590,7 +638,7 @@ it("shows a new chat its environment, instructions, connectors and changes, in t
   await expect.element(page.getByRole("button", { name: "Connectors" })).toBeInTheDocument();
   const headings = page.getByRole("heading", { level: 3 }).elements();
   expect(headings.map((heading) => heading.textContent)).toEqual([
-    "Environment",
+    "Computer",
     "Connectors",
     "Changes",
   ]);
@@ -601,7 +649,7 @@ it("shows a new chat its environment, instructions, connectors and changes, in t
   expect(useRightPanelStore.getState().byThreadKey["environment:thread"]?.surfaces).toMatchObject([
     { kind: "file", relativePath: "AGENTS.md" },
   ]);
-  t3File.others = [];
+  meshFile.others = [];
 });
 
 it("drops the Stop all question when the view moves to another chat", async () => {

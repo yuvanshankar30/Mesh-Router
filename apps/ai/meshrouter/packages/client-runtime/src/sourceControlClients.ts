@@ -1,18 +1,18 @@
-import { builtInSourceControlDefinitions } from "@t3tools/source-control-definitions/registry";
+import { builtInSourceControlDefinitions } from "@meshrouter/source-control-definitions/registry";
 import {
   HostCredentialSettings,
   readSourceControlHostSettings,
   type SourceControlAppSignIn,
   type SourceControlDefinition,
-} from "@t3tools/source-control-core/shared/definition";
-import { PullRequestUnavailableError } from "@t3tools/contracts/pullRequest";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/source-control-core/shared/definition";
+import { PullRequestUnavailableError } from "@meshrouter/contracts/pullRequest";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import type {
   SourceControlAppAccessInput,
   SourceControlProviderDiscoveryItem,
   SourceControlProviderKind,
-} from "@t3tools/contracts/sourceControl";
-import { parseGitRemoteRepository } from "@t3tools/shared/git";
+} from "@meshrouter/contracts/sourceControl";
+import { parseGitRemoteRepository } from "@meshrouter/shared/git";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
@@ -33,7 +33,7 @@ export {
   type SourceControlDefinition,
   type SourceControlHostCredentials,
   type SourceControlIcon,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/shared/definition";
 
 export const sourceControlClients = builtInSourceControlDefinitions;
 
@@ -102,7 +102,7 @@ export function sourceControlProviderSummary(
 ): string {
   const installHint = sourceControlInstallHintText(item.installHint, resolve);
   if (item.status !== "available")
-    return resolve(msg`Not available on this server: ${{ hint: installHint }}`);
+    return resolve(msg`Not available on this computer: ${{ hint: installHint }}`);
   const { auth } = item;
   const detail = Option.getOrNull(auth.detail);
   if (auth.status === "authenticated") {
@@ -117,7 +117,7 @@ export function sourceControlProviderSummary(
     if (auth.accounts?.some((entry) => entry.authenticated))
       return detail ?? resolve(msg`Every ${{ provider: item.label }} host is turned off.`);
     return resolve(
-      msg`Not authenticated on this server. Sign in with the ${{ tool: item.executable }} tool on the server host, or save a token here.`,
+      msg`Not authenticated on this computer. Sign in with the ${{ tool: item.executable }} tool on that computer, or save a token here.`,
     );
   }
   return resolve(

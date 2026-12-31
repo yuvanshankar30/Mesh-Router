@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
+import { SavedViewIdentity } from "@meshrouter/client-runtime/saved-views";
 
 import type { SavedView, SavedViewsKind } from "../SavedViewsMenu";
 import {
@@ -9,6 +9,7 @@ import {
   type PullRequestListPreferencePatch,
   type PullRequestListPreferences,
 } from "./pullRequestListPreferences";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
 
 function pullRequestViewMatches(
   view: SavedView<typeof PullRequestListPreferencesSchema.Type>,
@@ -25,7 +26,7 @@ function pullRequestViewMatches(
 }
 
 export const PULL_REQUEST_SAVED_VIEWS = {
-  storageKey: "t3.pullRequests.savedViews",
+  storageKey: `${OLD_SHORT_KEY}.pullRequests.savedViews`,
   schema: Schema.Array(
     Schema.Struct({ ...SavedViewIdentity.fields, preferences: PullRequestListPreferencesSchema }),
   ),

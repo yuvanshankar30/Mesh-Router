@@ -1,8 +1,11 @@
-import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import {
+  hasSignInTerminal,
+  withSignInSetup,
+} from "@meshrouter/provider-core/server/terminalSignIn";
 import { fxSignsIn, makeFxSignIn } from "./auth.ts";
-import { TextGenerationError } from "@t3tools/contracts/git";
+import { TextGenerationError } from "@meshrouter/contracts/git";
 import { FxSettings } from "../settings.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,39 +14,39 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import { makeLazyProviderAdapter } from "@t3tools/provider-core/server/lazyAdapter";
-import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import * as ProviderLatestVersions from "@meshrouter/provider-core/server/ProviderLatestVersions";
+import { makeLazyProviderAdapter } from "@meshrouter/provider-core/server/lazyAdapter";
+import { acpSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
 import type { FxAdapterDriverEnv } from "./adapter.ts";
-import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
+import { ProviderDriverError } from "@meshrouter/provider-core/server/errors";
 import {
   buildInitialFxProviderSnapshot,
   checkFxProviderStatus,
   readFxDefaultChoice,
 } from "./status.ts";
-import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { makeManagedServerProvider } from "@meshrouter/provider-core/server/managedProvider";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+} from "@meshrouter/provider-core/server/driver";
+import { withInstanceIdentity } from "@meshrouter/provider-core/server/instanceIdentity";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
 import { discoverFxSkills } from "./skills.ts";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
   makeCachedProviderMaintenanceResolution,
   resolveProviderMaintenanceCapabilitiesEffect,
-} from "@t3tools/provider-core/server/maintenanceResolver";
+} from "@meshrouter/provider-core/server/maintenanceResolver";
 import { fetchLatestFxVersion, makeFxMaintenance } from "./maintenance.ts";
 import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
   type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
+} from "@meshrouter/provider-core/server/snapshotSettings";
+import type { ProviderTextGeneration } from "@meshrouter/provider-core/server/textGeneration";
 import { FX_DRIVER_KIND, FxProviderCapabilities } from "./constants.ts";
 
 const decodeFxSettings = Schema.decodeSync(FxSettings);

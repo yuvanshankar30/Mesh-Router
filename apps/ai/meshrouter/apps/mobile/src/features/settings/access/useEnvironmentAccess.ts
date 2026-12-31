@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { managedCapabilityDenial } from "@meshrouter/client-runtime/contract-labels";
 import {
   accessUnavailableMessage,
   connectedPairingEndpoints,
   environmentAccessLists,
   pairingShareOptions,
   type PairingShareOption,
-} from "@t3tools/client-runtime/environment-access";
-import { AuthAccessReadScope, AuthAccessWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/environment-access";
+import { AuthAccessReadScope, AuthAccessWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages } from "gt-react-native";

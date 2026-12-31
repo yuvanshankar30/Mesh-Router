@@ -1,15 +1,16 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   foldSearchQuery,
   isMessageWordMatch,
   rankSearchItems,
   scoreThreadSearch,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import { threadKey as threadEntityKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import type { M } from "gt-i18n";
 import type { OlderSettledScope } from "./olderSettledThreads.ts";
 import {
   isThreadWorking,
@@ -462,6 +463,8 @@ export interface ThreadListSearchOptions<T> {
   readonly projectTitleOf?: (thread: T) => string | null | undefined;
   readonly environmentLabelOf?: (thread: T) => string | null | undefined;
   readonly titleLimit?: number;
+  /** The language of the titles on screen. */
+  readonly resolve?: M;
 }
 
 /**
@@ -492,6 +495,7 @@ export function searchThreadList<
         thread,
         searchOptions?.projectTitleOf?.(thread) ?? null,
         searchOptions?.environmentLabelOf?.(thread),
+        searchOptions?.resolve,
       ),
       now,
       {

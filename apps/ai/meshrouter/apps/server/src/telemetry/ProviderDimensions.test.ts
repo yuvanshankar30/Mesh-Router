@@ -1,6 +1,6 @@
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { expect, it } from "@effect/vitest";
 
 import { projectEvent } from "./eventProjection.ts";
@@ -51,7 +51,7 @@ const thread = (
 it("reports custom models as custom:<driver> and never instance names", () => {
   expect(
     agentToolProperties({
-      tool: "t3_thread_send",
+      tool: "mesh_thread_send",
       providers,
       caller: thread("claudeAgent", "my-private-finetune"),
       targets: [thread("opencode", "ollama/acme-internal"), thread("removed-instance", "gpt-5.5")],
@@ -192,7 +192,7 @@ it("reports only identifier-shaped failure codes and known delivery values", () 
   expect(
     toolOutcome({
       isError: true,
-      structuredContent: { code: "ENOENT: no such file '/Users/julius/secret'" },
+      structuredContent: { code: "ENOENT: no such file '/Users/jordan/secret'" },
     }),
   ).toEqual({ outcome: "error", errorCode: "unknown" });
   // A declared failure's result is its message alone, so the handler's code names it.
@@ -212,8 +212,8 @@ it("reports only identifier-shaped failure codes and known delivery values", () 
     outcome: "error",
     errorCode: "exception",
   });
-  expect(handoffSettings("t3_thread_send", {}, { delivery: "queued" })).toEqual({
+  expect(handoffSettings("mesh_thread_send", {}, { delivery: "queued" })).toEqual({
     delivery: "queued",
   });
-  expect(handoffSettings("t3_thread_send", {}, { delivery: "/Users/julius" })).toEqual({});
+  expect(handoffSettings("mesh_thread_send", {}, { delivery: "/Users/jordan" })).toEqual({});
 });

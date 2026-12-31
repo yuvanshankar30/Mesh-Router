@@ -17,7 +17,7 @@ import {
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   type AuthGrantScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -28,8 +28,8 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
 }> = [
   {
     scope: AuthOrchestrationReadScope,
-    title: msg("View environment"),
-    description: msg("Read threads, status, checkpoints, and configuration."),
+    title: msg("View computer"),
+    description: msg("Read chats, status, checkpoints, and configuration."),
   },
   {
     scope: AuthOrchestrationOperateScope,
@@ -38,8 +38,8 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthSettingsWriteScope,
-    title: msg("Change environment settings"),
-    description: msg("Edit environment preferences and keybindings."),
+    title: msg("Change computer settings"),
+    description: msg("Edit computer preferences and keybindings."),
   },
   {
     scope: AuthProvidersManageScope,
@@ -48,13 +48,13 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   },
   {
     scope: AuthEnvironmentMaintainScope,
-    title: msg("Maintain environment"),
-    description: msg("Update the server and control environment processes."),
+    title: msg("Maintain computer"),
+    description: msg("Update MeshRouter and control processes on the computer."),
   },
   {
     scope: AuthPreviewOperateScope,
     title: msg("Control previews"),
-    description: msg("Open browser previews and host browser automation."),
+    description: msg("Open browser previews and browser automation on the computer."),
   },
   {
     scope: AuthDiagnosticsReadScope,
@@ -79,7 +79,7 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
   {
     scope: AuthFilesystemReadScope,
     title: msg("Read files"),
-    description: msg("Browse host files, search workspaces, and inspect local changes."),
+    description: msg("Browse the computer's files, search workspaces, and inspect local changes."),
   },
   {
     scope: AuthFilesystemWriteScope,
@@ -127,9 +127,9 @@ export function sessionPermissionsUnavailableMessage(
   resolve: M = mSource,
 ): string {
   if (!input.connected)
-    return resolve(msg("Connect to this environment to view this session’s permissions."));
+    return resolve(msg("Connect to this computer to view this session’s permissions."));
   if (input.rejected)
-    return resolve(msg("This environment did not accept your session. Reconnect to try again."));
+    return resolve(msg("This computer did not accept your session. Reconnect to try again."));
   return input.failed
     ? resolve(msg("Could not verify your permissions. Retrying automatically."))
     : resolve(msg("Checking permissions…"));

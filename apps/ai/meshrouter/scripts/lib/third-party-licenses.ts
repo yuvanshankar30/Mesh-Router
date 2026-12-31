@@ -8,6 +8,8 @@ import * as NodeModule from "node:module";
 import type { Plugin } from "vite-plus";
 
 const THIRD_PARTY_LICENSES_FILE_NAME = "third-party-licenses.json";
+// The same notices as text, for a browser: the web app links to it.
+const THIRD_PARTY_NOTICES_FILE_NAME = "third-party-notices.txt";
 const SPDX_LICENSE_LIST_VERSION = "v3.28.0";
 const SPDX_LICENSE_LIST_REVISION = "c4a7237ec8f4654e867546f9f409749300f1bf4c";
 const SPDX_TEMPLATE_DIRECTORY = "third-party-licenses/spdx";
@@ -130,7 +132,7 @@ const NOTICE_TEXT_EXTENSIONS = new Set([
   ".txt",
   ".unlicense",
 ]);
-const FIRST_PARTY_PACKAGE_PREFIX = "@t3tools/";
+const FIRST_PARTY_PACKAGE_PREFIX = "@meshrouter/";
 
 function isNoticeTextFile(fileName: string): boolean {
   return (
@@ -1048,13 +1050,23 @@ function serializeManifest(manifest: ThirdPartyLicenseManifest): string {
   return `${JSON.stringify(manifest)}\n`;
 }
 
+function noticesText(manifest: ThirdPartyLicenseManifest): string {
+  const notices = manifest.entries.map(
+    (entry) =>
+      `${entry.name}${entry.version ? ` ${entry.version}` : ""} (${entry.license})\n\n${entry.noticeText}`,
+  );
+  return `${notices.join("\n\n----\n\n")}\n`;
+}
+
 export function thirdPartyLicensesPlugin(options: ThirdPartyLicensesPluginOptions): Plugin {
   return {
-    name: "t3code:third-party-licenses",
+    name: "meshrouter:third-party-licenses",
     configureServer(server) {
       let manifestPromise: Promise<ThirdPartyLicenseManifest> | null = null;
       server.middlewares.use((request, response, next) => {
-        if (request.url?.split("?", 1)[0] !== `/${THIRD_PARTY_LICENSES_FILE_NAME}`) {
+        const path = request.url?.split("?", 1)[0];
+        const asText = path === `/${THIRD_PARTY_NOTICES_FILE_NAME}`;
+        if (!asText && path !== `/${THIRD_PARTY_LICENSES_FILE_NAME}`) {
           next();
           return;
         }
@@ -1069,9 +1081,12 @@ export function thirdPartyLicensesPlugin(options: ThirdPartyLicensesPluginOption
         void manifestPromise.then(
           (manifest) => {
             response.statusCode = 200;
-            response.setHeader("Content-Type", "application/json; charset=utf-8");
+            response.setHeader(
+              "Content-Type",
+              `${asText ? "text/plain" : "application/json"}; charset=utf-8`,
+            );
             response.setHeader("Cache-Control", "no-store");
-            response.end(serializeManifest(manifest));
+            response.end(asText ? noticesText(manifest) : serializeManifest(manifest));
           },
           (error: unknown) => {
             next(error instanceof Error ? error : new Error(String(error)));
@@ -1090,6 +1105,11 @@ export function thirdPartyLicensesPlugin(options: ThirdPartyLicensesPluginOption
         type: "asset",
         fileName: THIRD_PARTY_LICENSES_FILE_NAME,
         source: serializeManifest(manifest),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: THIRD_PARTY_NOTICES_FILE_NAME,
+        source: noticesText(manifest),
       });
     },
   };

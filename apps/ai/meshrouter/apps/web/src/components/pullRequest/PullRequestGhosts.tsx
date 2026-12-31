@@ -1,5 +1,5 @@
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PullRequestListEntry, PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { PullRequestListEntry, PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import { textDirection } from "~/textDirection";
 import {
   ArrowLeftIcon,
@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -179,7 +179,7 @@ export function PullRequestDetailGhost({
                 variant="ghost-muted"
                 className="-ml-1.5"
                 onClick={onBack}
-                aria-label={gt`Back to this thread's pull requests`}
+                aria-label={gt`Back to this chat's pull requests`}
               >
                 <ArrowLeftIcon aria-hidden className="size-3.5" />
               </Button>

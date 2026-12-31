@@ -29,7 +29,7 @@ const CORNER = 6;
 /** Offsets a 1pt line so its center, not its edge, lands on the mark's center. */
 const HALF_STROKE = 0.5;
 const MARK_CENTER = MARK / 2 - HALF_STROKE;
-const TITLE_CLASS = "font-t3-medium";
+const TITLE_CLASS = "font-mesh-medium";
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 
 export const TREE_PAD_X = PAD_X;
@@ -39,10 +39,8 @@ export const TREE_DISCLOSURE_SIZE = DISCLOSURE_SIZE;
 /** Where row text starts, for content under a row that aligns with its title. */
 export const TREE_TEXT_INSET = PAD_X + MARK + MARK_GAP;
 
-const lineFill = (active: boolean) =>
-  active ? "bg-adaptive-sky-500-a25-400-a25" : "bg-dot-separator";
-const lineBorder = (active: boolean) =>
-  active ? "border-adaptive-sky-500-a25-400-a25" : "border-dot-separator";
+const lineFill = (active: boolean) => (active ? "bg-border" : "bg-separator");
+const lineBorder = (active: boolean) => (active ? "border-border" : "border-separator");
 
 const indentOf = (level: number) =>
   PAD_X + Math.min(level, WIDE_LEVELS) * INDENT + Math.max(level - WIDE_LEVELS, 0) * DEEP_INDENT;

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { BUILT_IN_SESSION_TYPES } from "@t3tools/contracts/sessionType";
+import { BUILT_IN_SESSION_TYPES } from "@meshrouter/contracts/sessionType";
 
-import { stripT3PromptInstructions } from "./orchestrationInstructions.ts";
+import { stripMeshPromptInstructions } from "./orchestrationInstructions.ts";
 import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS, sessionTypeSections } from "./sessionTypes.ts";
 
@@ -49,6 +49,6 @@ describe("session types", () => {
     };
     const text = runtime(type);
     assert.equal(text.split("</session_type>").length, 2);
-    assert.equal(stripT3PromptInstructions(`Hello\n\n${text}`).trim(), "Hello");
+    assert.equal(stripMeshPromptInstructions(`Hello\n\n${text}`).trim(), "Hello");
   });
 });

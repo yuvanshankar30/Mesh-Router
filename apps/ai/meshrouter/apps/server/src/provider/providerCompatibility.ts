@@ -1,13 +1,17 @@
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
+import { TrimmedNonEmptyString } from "@meshrouter/contracts/baseSchemas";
+import { OLD_VERSION_RANGE_KEY } from "@meshrouter/contracts/legacyNames";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import { ProviderSetupError } from "@meshrouter/contracts/providerSetup";
 import {
   ServerProviderCompatibilityStatus,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@t3tools/contracts/server";
-import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
-import { satisfiesSemverRange } from "@t3tools/shared/semver";
+} from "@meshrouter/contracts/server";
+import { brokenVersionDetail } from "@meshrouter/provider-core/server/compatibility";
+import { satisfiesSemverRange } from "@meshrouter/shared/semver";
 import * as Schema from "effect/Schema";
 import packageJson from "../../package.json" with { type: "json" };
 
@@ -33,7 +37,7 @@ const compilePattern = (pattern: string) => {
 };
 const Policy = Schema.Struct({
   driver: TrimmedNonEmptyString,
-  t3CodeRange: VersionRange,
+  meshRouterRange: VersionRange,
   /** Matches a reported version that is not plain `X.Y.Z`; its first group is the version to rate. */
   versionPattern: Schema.optionalKey(
     TrimmedNonEmptyString.pipe(
@@ -66,6 +70,7 @@ export const ProviderCompatibilityPolicy = Policy.pipe(
       { expected: "a recommended version in a supported range" },
     ),
   ),
+  Schema.encodeKeys({ meshRouterRange: OLD_VERSION_RANGE_KEY }),
 );
 export type ProviderCompatibilityPolicy = typeof ProviderCompatibilityPolicy.Type;
 
@@ -73,10 +78,11 @@ export function resolveProviderCompatibility(
   policies: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
   driver: ProviderDriverKind,
   version: string | null,
-  t3CodeVersion = packageJson.version,
+  meshRouterVersion = packageJson.version,
 ): ServerProviderCompatibilityAdvisory | undefined {
   const policy = policies?.find(
-    (entry) => entry.driver === driver && satisfiesSemverRange(t3CodeVersion, entry.t3CodeRange),
+    (entry) =>
+      entry.driver === driver && satisfiesSemverRange(meshRouterVersion, entry.meshRouterRange),
   );
   if (!policy) return undefined;
   const unprefixed = version?.replace(/^v/, "");

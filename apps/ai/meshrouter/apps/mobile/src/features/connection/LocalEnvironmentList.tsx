@@ -1,5 +1,5 @@
 import { T } from "gt-react-native";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 
@@ -37,7 +37,7 @@ export function LocalEnvironmentList({
     return (
       <View
         collapsable={false}
-        className="items-center gap-3 rounded-[24px] bg-grouped-card px-6 py-8"
+        className="items-center gap-3 rounded-[24px] border-continuous bg-grouped-card px-6 py-8"
       >
         <View className="h-12 w-12 items-center justify-center rounded-[16px] bg-subtle">
           <SymbolView
@@ -48,13 +48,13 @@ export function LocalEnvironmentList({
           />
         </View>
         <Text className="text-center text-sm leading-normal text-foreground-muted">
-          <T>No environments connected yet.</T>
+          <T>No computers connected yet.</T>
           {"\n"}
           {isGateApp ? (
             noComputers
           ) : (
             <T>
-              Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
+              Tap <Text className="font-mesh-medium text-foreground">+</Text> to add one.
             </T>
           )}
         </Text>
@@ -63,7 +63,10 @@ export function LocalEnvironmentList({
   }
 
   return (
-    <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+    <View
+      collapsable={false}
+      className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
+    >
       {environments.map((environment) => (
         <View key={environment.environmentId} collapsable={false}>
           <ConnectionEnvironmentRow

@@ -1,4 +1,4 @@
-import type { ProviderAuthMethod, ProviderAuthState } from "@t3tools/contracts/providerSetup";
+import type { ProviderAuthMethod, ProviderAuthState } from "@meshrouter/contracts/providerSetup";
 import { type Msg, msg } from "gt-i18n";
 
 export const CHATGPT_METHOD = "chatgpt";

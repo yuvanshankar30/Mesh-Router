@@ -1,0 +1,9 @@
+<!-- Phase tints shared with the iOS Live Activity. -->
+<resources>
+    <color name="agent_activity_working">#666666</color>
+    <color name="agent_activity_attention">#8A5200</color>
+    <color name="agent_activity_input">#8A5200</color>
+    <color name="agent_activity_waiting">#666666</color>
+    <color name="agent_activity_done">#1C1C1C</color>
+    <color name="agent_activity_failed">#B42318</color>
+</resources>

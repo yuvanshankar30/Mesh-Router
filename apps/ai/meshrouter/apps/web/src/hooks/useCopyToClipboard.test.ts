@@ -1,8 +1,9 @@
+import { OLD_CONTEXT_FRAGMENT } from "@meshrouter/contracts/legacyNames";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@t3tools/shared/composerContextClipboard";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
+import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@meshrouter/shared/composerContextClipboard";
 
 import { toastManager } from "../components/ui/toast";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
@@ -36,7 +37,7 @@ describe("writeTextToClipboard", () => {
     const items = write.mock.calls[0]![0] as Array<{ data: Record<string, Blob> }>;
     const html = await items[0]!.data["text/html"]!.text();
     expect(html).toContain(rich);
-    expect(html).toContain("data-t3-context-fragment=");
+    expect(html).toContain(`data-${OLD_CONTEXT_FRAGMENT}=`);
   });
 });
 
@@ -78,9 +79,9 @@ describe("resolveActiveReferenceCopyTarget", () => {
   };
   const linkedPr: ThreadPullRequestLink = {
     host: "github.com",
-    repository: "pingdotgg/t3code",
+    repository: "acme/meshrouter",
     number: 99,
-    url: "https://github.com/pingdotgg/t3code/pull/99",
+    url: "https://github.com/acme/meshrouter/pull/99",
     source: "manual",
     linkedAt: "2026-01-01T00:00:00.000Z",
     snapshot: null,
@@ -112,8 +113,8 @@ describe("resolveActiveReferenceCopyTarget", () => {
     ).toMatchObject({
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-1/thread-1",
-      paletteTitle: "Copy thread",
-      successTitle: "Thread copied",
+      paletteTitle: "Copy chat",
+      successTitle: "Chat copied",
     });
   });
 
@@ -141,10 +142,10 @@ describe("resolveActiveReferenceCopyTarget", () => {
     expect(
       resolveActiveReferenceCopyTarget({
         activeSurface: {
-          id: "pull-request:github.com:pingdotgg/t3code#14",
+          id: "pull-request:github.com:acme/meshrouter#14",
           kind: "pull-request",
           projectId: "proj-1",
-          repository: "pingdotgg/t3code",
+          repository: "acme/meshrouter",
           number: 14,
         },
         pullRequestUrl: null,
@@ -284,7 +285,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-1/side-1",
       description: "Side investigation",
-      successTitle: "Thread copied",
+      successTitle: "Chat copied",
     });
 
     expect(
@@ -304,7 +305,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-2/remote-1",
       description: "Remote thread",
-      successTitle: "Thread copied",
+      successTitle: "Chat copied",
     });
   });
 

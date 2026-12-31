@@ -9,13 +9,13 @@ export interface OfflineRow extends SavedSession {
 
 export const useOfflineRows = create<{
   readonly rows: ReadonlyArray<OfflineRow>;
-  /** The page has no Firebase user to read them as. The Mac app never has one. */
+  /** The gate could not return the saved list. */
   readonly unreadable: boolean;
 }>(() => ({ rows: [], unreadable: false }));
 
 let started = false;
 
-/** Loads Firebase and starts saving, once per page. Never breaks the app. */
+/** Starts saving through the gate, once per page. Never breaks the app. */
 export function startSavedSessions(): void {
   if (started) return;
   started = true;

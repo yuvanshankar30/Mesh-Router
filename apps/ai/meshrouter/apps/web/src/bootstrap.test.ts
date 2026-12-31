@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({ showBootError: vi.fn().mockName("showBootError") }));
@@ -59,7 +60,9 @@ describe("bootstrap", () => {
 
   it("shows the boot error when the main chunk fails again after the reload", async () => {
     const { reload, showBootError } = await bootWithFailingMainChunk(
-      createStorageStub({ "t3code:chunk-load-reloaded": import.meta.env.APP_VERSION }),
+      createStorageStub({
+        [`${OLD_KEY}:chunk-load-reloaded` as const]: import.meta.env.APP_VERSION,
+      }),
     );
 
     expect(reload).not.toHaveBeenCalled();

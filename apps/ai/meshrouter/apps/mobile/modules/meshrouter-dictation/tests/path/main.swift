@@ -20,6 +20,7 @@ func steps(_ change: [String: Any], _ base: [String: Any]) -> [String: Any] { ba
 func normal() async {
     await groq.plan(["speech": [hears], "chat": [cleans]])
     let phone = Phone(voice, key: .none)
+    phone.model.handle(.dictate)
     check(phone.model.state.message == .problem(.noKey), "says that a key is missing")
     check(try! await phone.engine.saveKey("gsk_wrong") == .refused, "a wrong key is refused")
     check(try! await phone.engine.saveKey("xai-\(testKey)") == .notGroq, "a Grok key is not sent")
@@ -104,6 +105,12 @@ func badCleanUp() async {
         check(tries == most, "\(name): \(tries) tries")
         check(phone.store.kept == nil, "\(name): nothing to retry")
     }
+    // All of it taken back: nothing is typed, and nothing went wrong.
+    await groq.plan(["speech": [["text": "Send the report to Sam tonight. Never mind, scratch that."]], "chat": [["text": "EMPTY"]]])
+    let nothing = Phone(voice)
+    await nothing.dictate()
+    check(nothing.field.text.isEmpty && nothing.store.last == nil && nothing.store.kept == nil, "nothing typed or left: \(nothing.field.text)")
+    check(nothing.model.state.message != .plainWords(.cleanupFailed), "no complaint: \(String(describing: nothing.model.state.message))")
     await groq.plan(["speech": [hears], "chat": [["status": 500], cleans]])
     let phone = Phone(voice)
     await phone.dictate()

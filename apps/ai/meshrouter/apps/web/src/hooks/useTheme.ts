@@ -1,6 +1,6 @@
 import * as Function from "effect/Function";
-import type { DesktopBridge } from "@t3tools/contracts/ipc";
-import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
+import type { DesktopBridge } from "@meshrouter/contracts/ipc";
+import { safeErrorLogAttributes } from "@meshrouter/client-runtime/errors";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import {
@@ -25,6 +25,7 @@ import {
   type ThemeHalves,
   type ThemePreferenceMode,
 } from "../themePalette";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 type Theme = ThemePreference;
 type ThemeSnapshot = {
@@ -38,7 +39,7 @@ type ThemeSnapshot = {
 
 type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
-const STORAGE_KEY = "t3code:theme";
+const STORAGE_KEY = `${OLD_KEY}:theme` as const;
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
   theme: "system",

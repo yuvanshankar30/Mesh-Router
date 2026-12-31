@@ -1,17 +1,18 @@
+import { OLD_PHONE_ATTACHMENTS } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentNotRegisteredError } from "@t3tools/client-runtime/connection";
-import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
-import { EnvironmentRpcUnavailableError } from "@t3tools/client-runtime/rpc";
-import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
+import { EnvironmentNotRegisteredError } from "@meshrouter/client-runtime/connection";
+import { isTransportConnectionErrorMessage } from "@meshrouter/client-runtime/errors";
+import { EnvironmentRpcUnavailableError } from "@meshrouter/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@meshrouter/contracts/auth";
 import {
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@meshrouter/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { mSource } from "gt-react-native";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
@@ -446,7 +447,7 @@ describe("thread outbox", () => {
       serverConfig: { maxFileUploadBytes: undefined },
     });
     expect(unsupported.step === "restore" && unsupported.reason(mSource)).toBe(
-      "This server does not support file attachments.",
+      "This computer does not support file attachments.",
     );
     const oversized = resolveThreadOutboxDispatchStep({
       deliveryAction: "send",
@@ -521,6 +522,21 @@ describe("thread outbox", () => {
         environmentConnected: false,
       }),
     ).toBe("wait");
+  });
+
+  it("sends a creation it never sent as soon as it is connected", () => {
+    const created = {
+      isCreation: true,
+      neverSent: true,
+      threadExists: false,
+      shellStatus: "synchronizing",
+    } as const;
+    expect(resolveThreadOutboxDeliveryAction({ ...created, environmentConnected: true })).toBe(
+      "send",
+    );
+    expect(resolveThreadOutboxDeliveryAction({ ...created, environmentConnected: false })).toBe(
+      "wait",
+    );
   });
 
   it("sends queued creations once connected and live, removing already-created ones", () => {
@@ -624,8 +640,8 @@ describe("thread outbox", () => {
             name: "photo.png",
             mimeType: "image/png",
             sizeBytes: 3,
-            fileUri: "file:///documents/t3-composer-attachments/photo.png",
-            previewUri: "file:///documents/t3-composer-attachments/photo.png",
+            fileUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/photo.png`,
+            previewUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/photo.png`,
             uploadedAttachmentId: "pending-photo-png",
             uploadEnvironmentId: EnvironmentId.make("environment-1"),
           },

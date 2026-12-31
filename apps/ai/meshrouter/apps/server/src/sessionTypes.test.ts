@@ -1,5 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,7 +21,7 @@ const seed = Effect.fn("test.seed")(function* () {
   const project = yield* fs.makeTempDirectoryScoped();
   const outside = yield* fs.makeTempDirectoryScoped();
   const computerDir = path.join(baseDir, "session-types");
-  const projectDir = path.join(project, ".t3", "session-types");
+  const projectDir = path.join(project, FOLDER, "session-types");
   yield* fs.makeDirectory(computerDir, { recursive: true });
   yield* fs.makeDirectory(projectDir, { recursive: true });
   return {
@@ -37,6 +39,24 @@ const seed = Effect.fn("test.seed")(function* () {
 });
 
 it.layer(layerTest)("session type files", (it) => {
+  it.effect("reads a project's old folder too, and the new one wins for the same file", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const files = yield* seed();
+      const older = path.join(files.project, OLD_FOLDER, "session-types");
+      yield* fs.makeDirectory(older, { recursive: true });
+      yield* fs.writeFileString(path.join(older, "review.md"), "---\nname: Old\n---\nOld.");
+      yield* fs.writeFileString(path.join(older, "plan.md"), "---\nname: Plan\n---\nPlan.");
+      yield* files.writeProject("review.md", "---\nname: New\n---\nNew.");
+      const listed = yield* SessionTypes.listCustomSessionTypes(files.project);
+      assert.sameMembers(
+        listed.types.filter(({ source }) => source === "project").map(({ name }) => name),
+        ["New", "Plan"],
+      );
+    }),
+  );
+
   it.effect(
     "lists a person's files from the computer and the project, and names the bad ones",
     () =>

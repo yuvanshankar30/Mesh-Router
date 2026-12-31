@@ -1,13 +1,13 @@
 #!/bin/bash
 # Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request (.github/workflows).
 #
-#   ./checks.sh all            every part below, except scripts
+#   ./checks.sh all            every part below
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
-#   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
-#   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
-#   ./checks.sh scripts        T3 Code's scripts. Known to fail: they import folders this repo leaves out
+#   ./checks.sh install        the Mac and Linux install scripts, with stand-in tools. Needs a Mac
+#   ./checks.sh apple          dictation, modules, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
+#   ./checks.sh scripts        type check, lint and test the app scripts
 #
 # Prints one PASS or FAIL line per part and exits with 1 if any part failed or could not run.
 # Parts run side by side while their memory fits, at most CHECKS_MAX_PARTS (4) at once.
@@ -20,8 +20,8 @@ app=$root/apps/ai/meshrouter
 
 types='types-server types-web types-phone types-shared'
 translations='translations-phone translations-web'
-apple='dictation watch mac iphone'
-all="$types $translations gate install shared phone web server $apple"
+apple='dictation modules watch mac iphone'
+all="$types $translations gate install scripts shared phone web server $apple"
 
 part_app-packages() { pnpm install --frozen-lockfile; }
 
@@ -30,7 +30,7 @@ part_types-server() { pnpm run check --no-fmt apps/server; }
 part_types-web() { pnpm run check --no-fmt apps/web; }
 part_types-phone() { pnpm run check --no-fmt apps/mobile; }
 part_types-shared() {
-  pnpm run check --no-fmt packages oxlint-plugin-t3code native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
+  pnpm run check --no-fmt packages oxlint-plugin-meshrouter native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
 }
 
 part_translations-phone() { node scripts/i18n-check.ts apps/mobile; }
@@ -49,7 +49,7 @@ part_server() {
 # Each package starts its own test workers, so only two packages run at once.
 part_shared() {
   pnpm exec vp run --no-cache --fail-if-no-match --parallel --concurrency-limit 2 \
-    --filter './packages/*' --filter ./oxlint-plugin-t3code test
+    --filter './packages/*' --filter ./oxlint-plugin-meshrouter test
 }
 part_phone() {
   cd apps/mobile
@@ -64,8 +64,15 @@ part_gate() {
   pnpm typecheck
   pnpm test
 }
-# Uses its own temporary HOME, so nothing on this computer is installed or stopped.
-part_install() { "$root/apps/ai/ops/test/install.test.sh"; }
+# Each uses its own temporary HOME, so nothing on this computer is installed or stopped.
+part_install() {
+  python3 "$root/apps/ai/ops/test/voice-key.test.py"
+  node --test "$root/apps/ai/ops/compare-copies.test.mjs"
+  # Its stand-ins still use the Mac's own tools.
+  [[ $(uname) != Darwin ]] || python3 "$root/apps/ai/ops/install-iphone.test.py"
+  "$root/apps/ai/ops/test/install.test.sh"
+  "$root/apps/ai/ops/test/linux-install.test.sh"
+}
 part_scripts() {
   local failed=0
   pnpm run check --no-fmt scripts || failed=1
@@ -78,6 +85,13 @@ part_dictation() {
   apps/mobile/modules/meshrouter-dictation/test.sh
   apps/mobile/modules/meshrouter-dictation/tests/path/test.sh
   apps/keyboard/test.sh
+  apps/local-speech/test.sh
+}
+# The phone's own native views and its text converter.
+part_modules() {
+  apps/mobile/modules/mesh-highlights/tests/run.sh
+  apps/mobile/modules/mesh-composer-editor/tests/run-ios.sh
+  apps/mobile/modules/mesh-review-diff/tests/run-ios.sh
 }
 part_watch() { apps/watch/test.sh; }
 part_mac() { apps/mac/test.sh; }
@@ -126,7 +140,7 @@ wrong_tools() {
 # Prints why a part cannot run here, or nothing.
 missing_for() {
   case $1 in
-    dictation | watch | mac | iphone)
+    dictation | modules | watch | mac | iphone)
       if [ "$(uname)" != Darwin ] || ! xcodebuild -version >/dev/null 2>&1; then
         echo 'needs a Mac with Xcode'
         return
@@ -139,7 +153,7 @@ missing_for() {
       command -v node >/dev/null || echo 'needs Node'
       return
       ;;
-    dictation | watch | mac) return ;;
+    dictation | modules | watch | mac) return ;;
     iphone) command -v pod >/dev/null || { echo 'needs CocoaPods'; return; } ;;
   esac
   echo "$tools_problem"
@@ -159,9 +173,9 @@ for name; do
     translations) add $translations ;;
     apple) add $apple ;;
     *)
-      case " $all scripts " in
+      case " $all " in
         *" $name "*) add "$name" ;;
-        *) echo "Unknown part: $name. Parts: all types translations apple $all scripts" >&2; exit 2 ;;
+        *) echo "Unknown part: $name. Parts: all types translations apple $all" >&2; exit 2 ;;
       esac
       ;;
   esac
@@ -269,7 +283,7 @@ for part in "${parts[@]}"; do
     continue
   fi
   waiting+=("$part")
-  case $part in gate | install | dictation | watch | mac) ;; *) packages=needed ;; esac
+  case $part in gate | install | dictation | modules | watch | mac) ;; *) packages=needed ;; esac
 done
 
 echo "Logs: $logs"
@@ -281,7 +295,7 @@ if [ -n "$packages" ]; then
     kept=()
     for part in "${waiting[@]}"; do
       case $part in
-        gate | install | dictation | watch | mac) kept+=("$part") ;;
+        gate | install | dictation | modules | watch | mac) kept+=("$part") ;;
         *) fail "$part" 'did not run: the packages were not installed' ;;
       esac
     done

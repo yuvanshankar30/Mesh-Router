@@ -2,7 +2,7 @@ import {
   environmentFormProblem,
   settleFormSave,
   startFormSave,
-} from "@t3tools/client-runtime/environment-form";
+} from "@meshrouter/client-runtime/environment-form";
 import {
   addProviderTo,
   applyNewProviderInstance,
@@ -36,24 +36,25 @@ import {
   updateNewProvider,
   updateNewProviderSecret,
   updateNewProviderText,
-} from "@t3tools/client-runtime/new-provider";
+} from "@meshrouter/client-runtime/new-provider";
 import {
   apiAccountProblems,
   apiAccountsAllowed,
+  apiAccountsRunOnPi,
   newApiAccountId,
   newApiAccountInstance,
   suggestedApiAccountName,
-} from "@t3tools/client-runtime/api-accounts";
-import { providerInstanceFailureText } from "@t3tools/client-runtime/provider-instance-settings";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { type ProviderSecretSetting } from "@t3tools/client-runtime/provider-secret-forms";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { managedPolicyKeepsAccountFolder } from "@t3tools/contracts/managedPolicy";
-import { acpAgentChoices, acpAgentSearchKey } from "@t3tools/client-runtime/acp-agents";
-import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
+} from "@meshrouter/client-runtime/api-accounts";
+import { providerInstanceFailureText } from "@meshrouter/client-runtime/provider-instance-settings";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
+import { type ProviderSecretSetting } from "@meshrouter/client-runtime/provider-secret-forms";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
+import { normalizeProviderAccentColor } from "@meshrouter/client-runtime/state/provider-instance-display";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { managedPolicyKeepsAccountFolder } from "@meshrouter/contracts/managedPolicy";
+import { acpAgentChoices, acpAgentSearchKey } from "@meshrouter/client-runtime/acp-agents";
+import type { AcpRegistrySearchAgent } from "@meshrouter/contracts/acpRegistry";
 import { useAtomValue } from "@effect/atom-react";
 import { useDebouncedValue } from "../../state/queries";
 import { acpAgentSearchAtom } from "./providers";
@@ -202,7 +203,7 @@ export function AddProviderSheet(props: {
     const [first] = apiEnvironments;
     if (first === undefined) return;
     checker.reset();
-    setApi(newApiAccountForm(providerId, first.environmentId));
+    setApi(newApiAccountForm(providerId, first.environmentId, apiAccountsRunOnPi(first.config)));
   };
   const apiEnvironment = apiEnvironments.find(
     ({ environmentId }) => environmentId === api?.environmentId,
@@ -661,7 +662,7 @@ function AgentChoices(props: {
             dimmed
             title={
               online.length === 0
-                ? gt`None of these environments is connected. What you entered is kept.`
+                ? gt`None of these computers is connected. What you entered is kept.`
                 : pending
                   ? gt`Searching the registry...`
                   : gt`No compatible agents found`
@@ -714,8 +715,8 @@ function ProviderDetails(props: {
       <SheetFormScrollView>
         <Text className="px-2 text-base text-foreground-muted">
           {several
-            ? gt`None of these environments is connected. What you entered is kept.`
-            : gt`The environment is not connected. Reconnect it and try again.`}
+            ? gt`None of these computers is connected. What you entered is kept.`
+            : gt`The computer is not connected. Reconnect it and try again.`}
         </Text>
       </SheetFormScrollView>
     );
@@ -750,7 +751,7 @@ function ProviderDetails(props: {
       ? undefined
       : view.picked.length === 1
         ? gt`Adding it downloads the agent onto ${{ environment: view.picked[0]!.label }}, which can take a few minutes.`
-        : gt`Adding it downloads the agent onto each environment you chose, which can take a few minutes.`,
+        : gt`Adding it downloads the agent onto each computer you chose, which can take a few minutes.`,
   ].filter((note) => note !== undefined);
   return (
     <SheetFormScrollView ref={(next) => scroller.attach(next)}>

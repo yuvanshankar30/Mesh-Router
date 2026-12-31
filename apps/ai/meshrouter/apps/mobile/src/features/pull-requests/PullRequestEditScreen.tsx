@@ -1,10 +1,10 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import type { PullRequestComment } from "@t3tools/contracts/pullRequest";
+import type { PullRequestComment } from "@meshrouter/contracts/pullRequest";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, useGT, select } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -80,7 +80,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
       : !permissions.connected
         ? gt`Reconnect to save changes.`
         : !canWrite
-          ? gt`This device isn't allowed to change source control on this environment.`
+          ? gt`This device isn't allowed to change source control on this computer.`
           : params.field === "comment"
             ? gt`You can't edit this comment.`
             : gt`You can't edit this ${select(

@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 import {
   accountFavoriteChanges,

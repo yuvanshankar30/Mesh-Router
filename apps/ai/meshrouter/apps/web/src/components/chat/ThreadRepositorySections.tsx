@@ -7,14 +7,14 @@ import {
   threadRepositorySections,
   type ThreadRepositorySection,
   type ThreadRepositorySections as RepositorySections,
-} from "@t3tools/client-runtime/state/thread-repositories";
+} from "@meshrouter/client-runtime/state/thread-repositories";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { TaskFolder } from "@meshrouter/contracts/workspaceFolders";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ChevronDownIcon,
@@ -207,7 +207,7 @@ const RepositorySection = memo(function RepositorySection(props: {
             >
               <PinOffIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
               <span className={THREAD_DETAILS_PANEL_LABEL_CLASS}>
-                <T>Remove from this thread</T>
+                <T>Remove from this chat</T>
               </span>
             </ThreadDetailsControl>
           ) : null}
@@ -356,8 +356,8 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
       {sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked ? (
         <p className="px-2.5 py-2 text-xs/5 text-muted-foreground">
           {taskFolder === null
-            ? gt`Repositories appear here once this thread changes them.`
-            : gt`This thread has no repository worktrees yet.`}
+            ? gt`Repositories appear here once this chat changes them.`
+            : gt`This chat has no repository worktrees yet.`}
         </p>
       ) : null}
       {sections.visible.map(renderSection)}

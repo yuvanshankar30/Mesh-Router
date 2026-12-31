@@ -1,19 +1,22 @@
 import * as Function from "effect/Function";
-import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ownAccountsFirst } from "@meshrouter/shared/apiProviders";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   defaultInstanceIdForDriver,
   ProviderInstanceId,
   type ProviderDriverKind,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import type {
   ServerProvider,
   ServerProviderModel,
   ServerProviderState,
-} from "@t3tools/contracts/server";
-import { resolveReportedProviderEnabled, type ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/server";
+import {
+  resolveReportedProviderEnabled,
+  type ServerSettings,
+} from "@meshrouter/contracts/settings";
 import {
   isProviderSnapshotHealthy,
   isProviderSnapshotPickerReady,
@@ -21,13 +24,13 @@ import {
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
 
 export { normalizeProviderAccentColor, resolveProviderInstanceInitials, shouldShowInstanceBadge };
 
 /** Placeholder for untargetable drafts. Never persist or dispatch it; disable send until replaced. */
 export const NO_PROVIDER_MODEL_SELECTION: ModelSelection = {
-  instanceId: ProviderInstanceId.make("t3code_no_provider"),
+  instanceId: ProviderInstanceId.make("meshrouter_no_provider"),
   model: "",
 };
 

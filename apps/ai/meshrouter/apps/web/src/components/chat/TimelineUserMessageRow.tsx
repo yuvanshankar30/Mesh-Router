@@ -1,8 +1,9 @@
-import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import type { ProviderMentionSkill } from "@meshrouter/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { filePreviewKind } from "@meshrouter/shared/filePreview";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
@@ -11,24 +12,27 @@ import {
   type MessageId,
   type ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import type { OrchestrationV2LinkedSender } from "@t3tools/contracts/orchestrationV2";
-import { isThreadMoveMessage } from "@t3tools/contracts/orchestratorMcp";
-import { messageSenderReference, threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
+} from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import type { OrchestrationV2LinkedSender } from "@meshrouter/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@meshrouter/contracts/orchestratorMcp";
+import {
+  messageSenderReference,
+  threadReferenceRef,
+} from "@meshrouter/client-runtime/thread-origin";
 import {
   resolveUserMessageDelivery,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
-} from "@t3tools/client-runtime/user-message";
+} from "@meshrouter/client-runtime/user-message";
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
 import { useThreadTitle } from "../../state/threadTitles";
 import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { replaceComposerContextReferences } from "@meshrouter/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@meshrouter/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
@@ -82,13 +86,13 @@ import {
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard";
+} from "@meshrouter/shared/composerContextClipboard";
+import { chatMarkdownClipboardPayload } from "@meshrouter/shared/markdownClipboard";
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
@@ -103,8 +107,8 @@ import {
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
-import { loneVideoFrame } from "@t3tools/client-runtime/lone-video-frame";
-import { linkPastedSecretReferences } from "@t3tools/client-runtime/secret-request";
+import { loneVideoFrame } from "@meshrouter/client-runtime/lone-video-frame";
+import { linkPastedSecretReferences } from "@meshrouter/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {
@@ -496,10 +500,10 @@ function ThreadMovedRow(props: {
     <TimelineSystemDivider
       icon={MonitorUpIcon}
       // A read-only view has no environment of its own to name as the destination.
-      label={fromLabel !== null && !showDestination ? gt`Thread moved from` : gt`Thread moved`}
+      label={fromLabel !== null && !showDestination ? gt`Chat moved from` : gt`Chat moved`}
       detail={
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-          {fromLabel === null ? gt`from another machine` : endpoint(fromMachine, fromLabel)}
+          {fromLabel === null ? gt`from another computer` : endpoint(fromMachine, fromLabel)}
           {showDestination ? (
             <>
               <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
@@ -510,7 +514,7 @@ function ThreadMovedRow(props: {
       }
       {...(from !== null && canOpen
         ? {
-            actionLabel: gt`Open original thread`,
+            actionLabel: gt`Open original chat`,
             onAction: () => props.onOpenThread(from.threadId, from.environmentId),
           }
         : {})}
@@ -684,7 +688,7 @@ export function FoldedMessageHeader(props: {
             dir={labelDirection}
           />
         }
-        label={gt`Open thread ${{ title: props.label }}`}
+        label={gt`Open chat ${{ title: props.label }}`}
       >
         {props.label}
       </SharedTooltipTrigger>
@@ -737,7 +741,7 @@ function UserTimelineRow({
   const userMessage = resolveUserMessagePresentation(row.message);
   const ownerAuthor =
     use(OwnerMessageAuthorContext) ?? gt({ context: "author of the user's own message" })`You`;
-  const author = userMessage.attribution === "t3code" ? "MeshRouter" : ownerAuthor;
+  const author = userMessage.attribution === "meshrouter" ? "MeshRouter" : ownerAuthor;
   // Messages from other agents fold to one line so the user's own messages stay easy to find.
   const folded = userMessage.attribution === "agent";
   const [expanded, setExpanded] = useState(false);
@@ -745,7 +749,7 @@ function UserTimelineRow({
   const canOpenThreads = use(SideThreadsOpenContext);
   const senderTitle =
     useThreadTitle(folded && canOpenThreads ? senderRef : null, ctx.activeThreadEnvironmentId) ||
-    sender?.title?.trim();
+    shownThreadTitle(sender?.title?.trim() ?? "", m);
   const senderLabel =
     senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
   const resolvedContext = resolveUserMessageContext({ ...row.message, text: userMessage.text });
@@ -1182,10 +1186,10 @@ function UserTimelineRow({
       className="group @container flex flex-col items-end gap-1"
       data-user-message-attribution={folded ? "agent" : undefined}
     >
-      {userMessage.attribution === "t3code" ? (
+      {userMessage.attribution === "meshrouter" ? (
         <p
           className="me-1 text-2xs text-muted-foreground/70"
-          data-user-message-attribution="t3code"
+          data-user-message-attribution="meshrouter"
         >
           <T>Sent by MeshRouter</T>
         </p>

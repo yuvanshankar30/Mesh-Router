@@ -11,19 +11,19 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { AppState, Platform } from "react-native";
 import { getMessages, msg } from "gt-react-native";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type RelayDeviceRegistrationRequest,
   type RelayAgentActivitySnapshotResponse,
   type RelayLiveActivityRegistrationRequest,
-} from "@t3tools/contracts/relay";
-import { findErrorTraceId } from "@t3tools/client-runtime/errors";
-import { ManagedRelay } from "@t3tools/client-runtime/relay";
+} from "@meshrouter/contracts/relay";
+import { findErrorTraceId } from "@meshrouter/client-runtime/errors";
+import { ManagedRelay } from "@meshrouter/client-runtime/relay";
 import {
   isAtomCommandInterrupted,
   settleAsyncResult,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 
 import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -765,7 +765,7 @@ const registerDevice = Effect.fn("remoteRegistration.registerDevice")(function* 
           deviceId,
           label:
             Constants.deviceName?.trim() ||
-            // oxlint-disable-next-line t3code/no-untranslated-copy -- device label stored on the relay and shown to every client
+            // oxlint-disable-next-line meshrouter/no-untranslated-copy -- device label stored on the relay and shown to every client
             (Platform.OS === "android" ? "Android device" : "iOS device"),
           ...(Platform.OS === "android"
             ? {

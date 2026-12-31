@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSettingsPatch, UsageModelPriceOverride } from "@t3tools/contracts/settings";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSettingsPatch, UsageModelPriceOverride } from "@meshrouter/contracts/settings";
 import { getMessages, msg } from "gt-react";
 
 export interface UsagePriceTarget {
@@ -43,7 +43,7 @@ export async function writeUsagePrices(input: {
       if (target.unavailable !== null) {
         result = { status: "failed", error: target.unavailable };
       } else if (aliases.length > 0 && target.aliases === null) {
-        result = { status: "failed", error: m(msg("Update server to map models")) };
+        result = { status: "failed", error: m(msg("Update MeshRouter to map models")) };
       } else {
         try {
           const saved =

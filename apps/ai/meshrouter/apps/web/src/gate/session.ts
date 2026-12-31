@@ -1,16 +1,18 @@
 // The page's side of the gate sign-in. The session is an HttpOnly cookie the page never reads.
-import { SESSION_ENDED_KEY, wipeBrowserData, within } from "./wipe";
+import { SESSION_ENDED_KEY, wipeBrowserData, wipeLeftovers, within } from "./wipe";
 
 const RELOAD_GUARD_MS = 30_000;
 const CHANNEL = "meshrouter:session-end";
 // Which sign-in the stored data belongs to, by its start time. Cleared with the rest.
 const SESSION_KEY = "meshrouter:gate-session:v2";
+const OWNER_KEY = "meshrouter:gate-owner";
 // Held a time limit, so an old value cannot be compared with a start time.
 const LEGACY_SESSION_KEY = "meshrouter:gate-session";
 // Together with the wipe's own limit, a sign-out reloads within about three seconds.
 const REQUEST_TIMEOUT_MS = 1_500;
 const FIREBASE_TIMEOUT_MS = 300;
 const ASK_TIMEOUT_MS = 10_000;
+const ASK_AGAIN_AFTER_MS = [500, 2_000];
 // Well inside the gate's 8 idle hours.
 const ACTIVE_REPORT_MS = 5 * 60_000;
 const WARN_BEFORE_MS = 10 * 60_000;
@@ -73,52 +75,97 @@ export async function reloadSignedOut(): Promise<void> {
   window.location.reload();
 }
 
+/** Asks a few times. Without an answer nothing stored here may show: it can be someone else's. */
+async function askSession(): Promise<Response> {
+  for (let tries = 0; ; tries++) {
+    try {
+      const response = await globalThis.fetch("/gate/session", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+      });
+      if (response.status < 500) return response;
+      throw new Error(`The gate answered ${response.status}.`);
+    } catch (cause) {
+      const wait = ASK_AGAIN_AFTER_MS[tries];
+      if (wait === undefined) {
+        // The start screen knows it by this name.
+        throw Object.assign(new Error("The gate did not answer.", { cause }), {
+          name: "GateUnreachable",
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
+let checked: { readonly email: string; readonly endsAt: string | null } | null = null;
+
+/** What the check at startup read about the session, so that the page need not ask it again. */
+export const checkedSession = () => checked;
+
+export function forgetCheckedSession(): void {
+  checked = null;
+}
+
+const sessionEnd = (answer: { readonly endsAt?: unknown; readonly expiresAt?: unknown }) => {
+  const end = answer.endsAt ?? answer.expiresAt;
+  return typeof end === "string" ? end : null;
+};
+
 /**
  * A session can end with no tab open, and then nothing above runs. The next load sees that the
  * data belongs to an earlier sign-in and clears it. A refused request takes the guard's path.
  */
-export async function clearEarlierSession(): Promise<void> {
-  const clearForNewSession = async () => {
+export async function clearEarlierSession(): Promise<boolean> {
+  if (ending) return false;
+  const response = await askSession();
+  if (response.status === 401) {
+    await reloadSignedOut();
+    return false;
+  }
+  if (!response.ok) throw new Error("Could not verify the gate session.");
+  const answer = (await response.json()) as {
+    email?: unknown;
+    createdAt?: unknown;
+    endsAt?: unknown;
+    expiresAt?: unknown;
+  };
+  const { email, createdAt, expiresAt } = answer;
+  if (ending) return false;
+  const start = typeof createdAt === "string" ? createdAt : null;
+  const end = typeof expiresAt === "string" ? expiresAt : null;
+  const session = start ?? end;
+  if (!session || typeof email !== "string" || !email) throw new Error("Invalid gate session.");
+
+  const local = window.localStorage;
+  const tab = window.sessionStorage;
+  const previous = local.getItem(SESSION_KEY);
+  const legacy = local.getItem(LEGACY_SESSION_KEY);
+  const owner = local.getItem(OWNER_KEY);
+  const visit = JSON.stringify([email, session]);
+  const tabVisit = tab.getItem(OWNER_KEY);
+  if (
+    (owner !== null && owner !== email) ||
+    (previous !== null ? previous !== start : legacy !== null && legacy !== end)
+  ) {
     ending = true;
     tellOtherTabs();
-    // The Firebase user is the one who just signed in.
     await wipeBrowserData({ keepSignIn: true });
     window.location.reload();
-  };
-  try {
-    const response = await globalThis.fetch("/gate/session");
-    if (!response.ok) return;
-    const info = (await response.json()) as { createdAt?: unknown; expiresAt?: unknown };
-    if (ending) return;
-    // Fixed at sign-in, so it differs for every session and names no one.
-    const createdAt = typeof info.createdAt === "string" ? info.createdAt : null;
-    const expiresAt = typeof info.expiresAt === "string" ? info.expiresAt : null;
-    if (createdAt !== null) {
-      const previous = window.localStorage.getItem(SESSION_KEY);
-      if (previous === createdAt) {
-        window.localStorage.removeItem(LEGACY_SESSION_KEY);
-        return;
-      }
-      if (previous !== null) return await clearForNewSession();
-      const legacy = window.localStorage.getItem(LEGACY_SESSION_KEY);
-      if (legacy !== null && (expiresAt === null || legacy !== expiresAt))
-        return await clearForNewSession();
-      window.localStorage.setItem(SESSION_KEY, createdAt);
-      window.localStorage.removeItem(LEGACY_SESSION_KEY);
-      return;
-    }
-    // An older gate sends no start time, so compare the old key with the end it sent then.
-    if (expiresAt === null) return;
-    const previous = window.localStorage.getItem(LEGACY_SESSION_KEY);
-    if (previous === expiresAt) return;
-    if (previous === null) {
-      window.localStorage.setItem(LEGACY_SESSION_KEY, expiresAt);
-      return;
-    }
-    return await clearForNewSession();
-  } catch {
-    // Offline or blocked storage: the next load asks again.
+    return false;
   }
+  // A tab the browser put to sleep or reopened keeps its own storage from an earlier sign-in. The
+  // rest is this sign-in's, with drafts other tabs are writing.
+  if (tabVisit !== null && tabVisit !== visit) tab.clear();
+  // A missing marker is not proof that this browser has no cached data.
+  if (previous === null && legacy === null) await wipeLeftovers(true);
+  if (ending) return false;
+  local.setItem(OWNER_KEY, email);
+  tab.setItem(OWNER_KEY, visit);
+  local.setItem(start ? SESSION_KEY : LEGACY_SESSION_KEY, session);
+  if (start) local.removeItem(LEGACY_SESSION_KEY);
+  checked = { email, endsAt: sessionEnd(answer) };
+  return true;
 }
 
 /**
@@ -129,12 +176,7 @@ export async function readSessionEnd(): Promise<string | null> {
   try {
     const response = await globalThis.fetch("/gate/session");
     if (!response.ok) return null;
-    const { endsAt, expiresAt } = (await response.json()) as {
-      endsAt?: unknown;
-      expiresAt?: unknown;
-    };
-    const end = endsAt ?? expiresAt;
-    return typeof end === "string" ? end : null;
+    return sessionEnd((await response.json()) as { endsAt?: unknown; expiresAt?: unknown });
   } catch {
     return null;
   }
@@ -246,7 +288,12 @@ export function installGateGuards(): void {
     }
   };
   reportActivity();
-  void clearEarlierSession();
+  // A sign-in page can clear local storage while an older tab is still open.
+  window.addEventListener("storage", (event) => {
+    if (event.key === OWNER_KEY && event.oldValue !== null && event.newValue !== event.oldValue) {
+      void reloadSignedOut();
+    }
+  });
 }
 
 async function signOutFirebase(): Promise<void> {
@@ -282,5 +329,5 @@ async function endSession(path: "/gate/signout" | "/gate/signout-all"): Promise<
 
 export const signOut = () => endSession("/gate/signout");
 
-/** Ends every session on every device, for both allowed accounts. */
+/** Ends this person's sessions on all devices. */
 export const signOutEverywhere = () => endSession("/gate/signout-all");

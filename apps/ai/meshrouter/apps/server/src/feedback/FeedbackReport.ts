@@ -1,5 +1,6 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@meshrouter/contracts/agentFeedback";
+import { otherToolName, OWN_MCP_SERVER_PATTERN } from "@meshrouter/contracts/mcpNames";
+import { resolveMeshMcpToolId } from "@meshrouter/shared/meshMcpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
@@ -13,7 +14,7 @@ export const FEEDBACK_TRACE_TURNS = 5;
 const reportFields = {
   kind: AgentFeedbackKind,
   subject: Schema.String.annotate({
-    description: "MeshRouter tool name, `t3` command, or `general`.",
+    description: "MeshRouter tool name, `meshrouter` command, or `general`.",
   }),
   expected: FeedbackText,
   actual: FeedbackText,
@@ -66,7 +67,7 @@ export const FeedbackSubmitResult = Schema.Struct({
 export const FEEDBACK_AWAITING_APPROVAL_NOTE =
   "The user sees this report in a card and chooses there whether to send it and whether to include the conversation. Nothing is sent until they do, and you will not learn their choice. Do not wait for it or send it another way. Call again only if the user asks to change it; that shows a new card.";
 
-/** What `t3_feedback` answers for a requested report: shown to the user, not yet sent. */
+/** What `mesh_feedback` answers for a requested report: shown to the user, not yet sent. */
 export const FeedbackAwaitingApproval = Schema.Struct({
   status: Schema.Literal("awaiting_approval"),
   note: Schema.String,
@@ -74,7 +75,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in MeshRouter under Settings > Maintenance, then try again.";
+  "Agent feedback is off. Turn it on in the MeshRouter phone app, Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -89,7 +90,7 @@ export type FeedbackSource = "mcp" | "cli";
 
 // Requested reports count when their card is shown, unprompted ones when stored.
 export const MAX_REPORTS_PER_TURN = 3;
-// Reports from no turn, such as `t3 feedback`, have no turn to count in.
+// Reports from no turn, such as `meshrouter feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
 // One machine sends a problem (a subject and the failed call it follows) once in this long, so a
@@ -132,135 +133,147 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
   }
 }
 
-/** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
-export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
+/** The MCP client label `meshrouter feedback` signs in with, so its reports count as `cli`. */
+export const FEEDBACK_CLI_CLIENT_LABEL = "meshrouter feedback cli";
 
-/** Listed `t3` command paths a report may name. */
-const T3_CLI_COMMANDS: ReadonlyArray<string> = [
-  "t3",
-  "t3 help",
-  "t3 serve",
-  "t3 app",
-  "t3 pair",
-  "t3 auth",
-  "t3 auth connect-device",
-  "t3 auth connect-device approve",
-  "t3 auth connect-device list",
-  "t3 auth connect-device revoke",
-  "t3 auth pairing",
-  "t3 auth pairing create",
-  "t3 auth pairing list",
-  "t3 auth pairing revoke",
-  "t3 auth session",
-  "t3 auth session issue",
-  "t3 auth session list",
-  "t3 auth session revoke",
-  "t3 environment",
-  "t3 environment name",
-  "t3 environment link",
-  "t3 environment list",
-  "t3 environment unlink",
-  "t3 mcp",
-  "t3 mcp url",
-  "t3 browser",
-  "t3 browser open",
-  "t3 browser setup",
-  "t3 project",
-  "t3 project add",
-  "t3 project remove",
-  "t3 project rename",
-  "t3 thread",
-  "t3 thread list",
-  "t3 thread start",
-  "t3 thread send",
-  "t3 thread show",
-  "t3 thread configure",
-  "t3 thread settle",
-  "t3 thread unsettle",
-  "t3 usage",
-  "t3 usage limits",
-  "t3 usage tokens",
-  "t3 usage cost",
-  "t3 feedback",
-  "t3 feedback list",
-  "t3 workflow",
-  "t3 workflow start",
-  "t3 workflow list",
-  "t3 workflow show",
-  "t3 workflow resume",
-  "t3 workflow cancel",
-  "t3 workflow signal",
-  "t3 workflow withdraw",
-  "t3 workflow questions",
-  "t3 workflow hooks",
-  "t3 workflow store",
-  "t3 workflow store list",
-  "t3 workflow store set",
-  "t3 workflow store delete",
-  "t3 up",
-  "t3 status",
-  "t3 service",
-  "t3 service install",
-  "t3 service restart",
-  "t3 service uninstall",
-  "t3 service status",
-  "t3 service protect",
-  "t3 update",
-  "t3 install",
-  "t3 uninstall",
-  "t3 theme",
-  "t3 theme set",
-  "t3 theme clear",
-  "t3 theme show",
-  "t3 trace",
-  "t3 trace summary",
-  "t3 doctor",
-  "t3 backup",
-  "t3 restore",
-  "t3 policy",
-  "t3 policy show",
-  "t3 policy check",
-  "t3 policy templates",
-  "t3 policy settings",
-  "t3 policy sign",
-  "t3 triage",
-  "t3 connect",
-  "t3 connect link",
-  "t3 connect login",
-  "t3 connect logout",
-  "t3 connect publish",
-  "t3 connect request",
-  "t3 connect request status",
-  "t3 connect request cancel",
-  "t3 connect status",
-  "t3 connect unlink",
+/** Listed `meshrouter` command paths a report may name. */
+const MESH_CLI_COMMANDS: ReadonlyArray<string> = [
+  "meshrouter",
+  "meshrouter help",
+  "meshrouter serve",
+  "meshrouter app",
+  "meshrouter pair",
+  "meshrouter auth",
+  "meshrouter auth connect-device",
+  "meshrouter auth connect-device approve",
+  "meshrouter auth connect-device list",
+  "meshrouter auth connect-device revoke",
+  "meshrouter auth pairing",
+  "meshrouter auth pairing create",
+  "meshrouter auth pairing list",
+  "meshrouter auth pairing revoke",
+  "meshrouter auth session",
+  "meshrouter auth session issue",
+  "meshrouter auth session list",
+  "meshrouter auth session revoke",
+  "meshrouter environment",
+  "meshrouter environment name",
+  "meshrouter environment link",
+  "meshrouter environment list",
+  "meshrouter environment unlink",
+  "meshrouter mcp",
+  "meshrouter mcp url",
+  "meshrouter browser",
+  "meshrouter browser open",
+  "meshrouter browser setup",
+  "meshrouter project",
+  "meshrouter project add",
+  "meshrouter project remove",
+  "meshrouter project rename",
+  "meshrouter thread",
+  "meshrouter thread list",
+  "meshrouter thread start",
+  "meshrouter thread send",
+  "meshrouter thread show",
+  "meshrouter thread configure",
+  "meshrouter thread settle",
+  "meshrouter thread unsettle",
+  "meshrouter usage",
+  "meshrouter usage limits",
+  "meshrouter usage tokens",
+  "meshrouter usage cost",
+  "meshrouter feedback",
+  "meshrouter feedback list",
+  "meshrouter workflow",
+  "meshrouter workflow start",
+  "meshrouter workflow list",
+  "meshrouter workflow show",
+  "meshrouter workflow resume",
+  "meshrouter workflow cancel",
+  "meshrouter workflow signal",
+  "meshrouter workflow withdraw",
+  "meshrouter workflow questions",
+  "meshrouter workflow hooks",
+  "meshrouter workflow store",
+  "meshrouter workflow store list",
+  "meshrouter workflow store set",
+  "meshrouter workflow store delete",
+  "meshrouter up",
+  "meshrouter status",
+  "meshrouter service",
+  "meshrouter service install",
+  "meshrouter service restart",
+  "meshrouter service uninstall",
+  "meshrouter service status",
+  "meshrouter service protect",
+  "meshrouter update",
+  "meshrouter install",
+  "meshrouter uninstall",
+  "meshrouter theme",
+  "meshrouter theme set",
+  "meshrouter theme clear",
+  "meshrouter theme show",
+  "meshrouter trace",
+  "meshrouter trace summary",
+  "meshrouter doctor",
+  "meshrouter backup",
+  "meshrouter restore",
+  "meshrouter policy",
+  "meshrouter policy show",
+  "meshrouter policy check",
+  "meshrouter policy templates",
+  "meshrouter policy settings",
+  "meshrouter policy sign",
+  "meshrouter triage",
+  "meshrouter connect",
+  "meshrouter connect link",
+  "meshrouter connect login",
+  "meshrouter connect logout",
+  "meshrouter connect publish",
+  "meshrouter connect request",
+  "meshrouter connect request status",
+  "meshrouter connect request cancel",
+  "meshrouter connect status",
+  "meshrouter connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
-// Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
+// Codex also registers `meshrouter-direct` for MeshRouter tools it keeps out of Code Mode.
+const MESH_PREFIX = new RegExp(
+  `^(?:mcp[-_]{1,2})?${OWN_MCP_SERVER_PATTERN}(?:[-_]direct)?(?:_{1,2}|[.:/])`,
+  "i",
+);
+const THREAD_SERVER = new RegExp(`^${OWN_MCP_SERVER_PATTERN}-`, "i");
 
-/** The bare name of a registered T3 tool however a provider prefixed it, else undefined. */
-export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
-  const tool = resolveT3McpToolId(name) ?? name.replace(T3_PREFIX, "");
+/** The bare name of a registered MeshRouter tool however a provider prefixed it, else undefined. */
+export const resolveMeshToolName = (name: string, toolNames: ReadonlyArray<string>) => {
+  const bare = name.replace(MESH_PREFIX, "");
+  const tool = resolveMeshMcpToolId(name) ?? bare;
   if (toolNames.includes(tool)) return tool;
-  // OpenCode 2 prefixes tools with `t3-code-<thread>_`, underscores and all: the longest name wins.
-  if (!/^t3-code-/iu.test(name)) return undefined;
+  const other = otherToolName(bare);
+  if (other !== undefined && toolNames.includes(other)) return other;
+  // OpenCode 2 prefixes tools with `meshrouter-<thread>_`, underscores and all: the longest name wins.
+  if (!THREAD_SERVER.test(name)) return undefined;
   return toolNames
-    .filter((candidate) => name.endsWith(`_${candidate}`))
+    .filter((candidate) => {
+      const before = otherToolName(candidate);
+      return (
+        name.endsWith(`_${candidate}`) || (before !== undefined && name.endsWith(`_${before}`))
+      );
+    })
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
 /**
- * The stored subject: a T3 tool, a `t3` command, or `general` for anything else. An agent names
+ * The stored subject: a MeshRouter tool, a `meshrouter` command, or `general` for anything else. An agent names
  * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
  * would send its free text.
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (T3_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveT3ToolName(subject, toolNames) ?? "general";
+  if (MESH_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveMeshToolName(subject, toolNames) ?? "general";
 };

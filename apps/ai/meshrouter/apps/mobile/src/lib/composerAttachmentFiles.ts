@@ -1,4 +1,6 @@
-export const COMPOSER_ATTACHMENT_DIRECTORY = "t3-composer-attachments";
+import { OLD_PHONE_ATTACHMENTS } from "@meshrouter/contracts/legacyNames";
+
+export const COMPOSER_ATTACHMENT_DIRECTORY = OLD_PHONE_ATTACHMENTS;
 
 const UUID_PATTERN = "[a-f\\d]{8}-[a-f\\d]{4}-[a-f\\d]{4}-[a-f\\d]{4}-[a-f\\d]{12}";
 const GENERATED_FILE_NAME = new RegExp(`^${UUID_PATTERN}-`, "i");

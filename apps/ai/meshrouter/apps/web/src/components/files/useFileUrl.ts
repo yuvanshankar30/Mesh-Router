@@ -1,6 +1,6 @@
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { AuthFilesystemReadScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useGT } from "gt-react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
@@ -20,7 +20,7 @@ export function useFileUrl(environmentId: EnvironmentId | null) {
   if (!canReadFiles || environmentId === null) return null;
   return async (cwd: string, path: string) => {
     const httpBaseUrl = readPreparedConnection(environmentId)?.httpBaseUrl;
-    if (!httpBaseUrl) throw new Error(gt`Reconnect to the environment and try again.`);
+    if (!httpBaseUrl) throw new Error(gt`Reconnect to the computer and try again.`);
     const result = await createUrl({
       environmentId,
       input: { resource: { _tag: "draft-workspace-file", cwd, path, disposition: "attachment" } },

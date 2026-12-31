@@ -1,8 +1,8 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import type { PullRequestChangeBreakdown } from "@t3tools/contracts/pullRequest";
+import type { PullRequestChangeBreakdown } from "@meshrouter/contracts/pullRequest";
 import { msg, T, useGT, useMessages, Var, plural, part, type Msg } from "gt-react-native";
 import { memo, useState } from "react";
 import { View } from "react-native";
@@ -185,11 +185,11 @@ const FileRow = memo(function FileRow(props: {
             )}`
       }
       onPress={() => props.onPress(file.path)}
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3 active:opacity-70"
+      className="min-h-14 flex-row items-center gap-3 py-3 active:opacity-70"
     >
       <PierreEntryIcon kind="file" path={file.path} size={20} />
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text textRole="footnote" className="font-t3-medium" numberOfLines={2}>
+        <Text textRole="footnote" className="font-mesh-medium" numberOfLines={2}>
           {file.path.split("/").at(-1)}
         </Text>
         {props.directory ? (
@@ -223,7 +223,7 @@ function FileRowSkeleton(props: { readonly index: number }) {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3"
+      className="min-h-14 flex-row items-center gap-3 py-3"
     >
       <View className="size-5 rounded-md bg-subtle-strong" />
       <View className="flex-1 gap-2">

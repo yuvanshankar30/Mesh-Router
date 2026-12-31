@@ -2,8 +2,8 @@ import {
   THREAD_PANEL_ROWS_VISIBLE,
   threadOutputs,
   type ThreadOutput,
-} from "@t3tools/client-runtime/state/thread-panel";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/state/thread-panel";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useGT } from "gt-react";
 import { ImageIcon } from "lucide-react";
 import { useState } from "react";

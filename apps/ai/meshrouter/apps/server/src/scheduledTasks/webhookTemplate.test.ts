@@ -1,6 +1,7 @@
+import { OLD_CONTEXT_LINK, OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 import { assert, describe, it } from "@effect/vitest";
-import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import { collectComposerContextReferences } from "@meshrouter/shared/composerContextReferences";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
 
 import { renderWebhookPrompt, type WebhookRequest } from "./webhookTemplate.ts";
 
@@ -86,8 +87,7 @@ describe("renderWebhookPrompt", () => {
   });
 
   it("keeps file, command, plugin and context mentions in a request inert", () => {
-    const text =
-      "see @secret.txt, [@sample](plugin://sample@debug) and [x](t3-context://v1/image/a), run /probe-skill now (@ext:x), mail dev@example.com\u3002@secret.txt";
+    const text = `see @secret.txt, [@sample](plugin://sample@debug) and [x](${OLD_CONTEXT_LINK}://v1/image/a), run /probe-skill now (@ext:x), mail dev@example.com\u3002@secret.txt`;
     const rendered = renderWebhookPrompt(
       "{{body.text}}",
       { ...githubPullRequest, bodyText: JSON.stringify({ text }) },
@@ -95,7 +95,7 @@ describe("renderWebhookPrompt", () => {
     );
     assert.equal(
       rendered.prompt,
-      `<webhook-data-id>see @\u2060secret.txt, [@\u2060sample](plugin://sample@\u2060debug) and [x](t3-context\u2060://v1/image/a), run /\u2060probe-skill now (@\u2060ext:x), mail dev@\u2060example.com\u3002@\u2060secret.txt</webhook-data-id>${NOTE}`,
+      `<webhook-data-id>see @\u2060secret.txt, [@\u2060sample](plugin://sample@\u2060debug) and [x](${OLD_CONTEXT_LINK}\u2060://v1/image/a), run /\u2060probe-skill now (@\u2060ext:x), mail dev@\u2060example.com\u3002@\u2060secret.txt</webhook-data-id>${NOTE}`,
     );
     assert.deepEqual(collectComposerContextReferences(rendered.prompt), []);
   });
@@ -210,7 +210,7 @@ describe("renderWebhookPrompt", () => {
         authorization: "Bearer h-secret",
         "x-hub-signature-256": "sha256=abc",
         "x-shopify-hmac-sha256": "shop-hmac",
-        "x-t3-relay-delivery": "relay-jwt",
+        [`${OLD_X_HEADER}relay-delivery` as const]: "relay-jwt",
         "cf-access-jwt-assertion": "cf-jwt",
       },
     };

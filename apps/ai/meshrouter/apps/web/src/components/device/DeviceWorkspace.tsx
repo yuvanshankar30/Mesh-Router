@@ -1,14 +1,14 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import * as Schema from "effect/Schema";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { DeviceHostSummary, DeviceSummary } from "@t3tools/contracts/device";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { DeviceHostSummary, DeviceSummary } from "@meshrouter/contracts/device";
 import { useMessages, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import {
   captureDeviceScreenshot,
   DeviceScreenshotError,
-} from "@t3tools/client-runtime/device/screenshot";
+} from "@meshrouter/client-runtime/device/screenshot";
 import { refreshDeviceHubAccess, useDeviceHubAccess } from "~/state/device";
 import { DeviceControlsRail } from "./DeviceControlsRail";
 import { DeviceStreamView } from "./DeviceStreamView";

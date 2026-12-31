@@ -1,14 +1,14 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   clampFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/client-runtime/state/attachments";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import { imageMimeType } from "@t3tools/shared/image";
+} from "@meshrouter/contracts/chatAttachment";
+import { imageMimeType } from "@meshrouter/shared/image";
 import * as Schema from "effect/Schema";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
 import { type M, mSource, getMessages, msg, plural, part } from "gt-react-native";
@@ -147,7 +147,7 @@ export function selectIncomingShareAttachments(
     if (input.maxFileAttachmentBytes === null) {
       warnings.push(
         m(
-          msg`'${{ name: attachment.name }}' was skipped because this server does not support files.`,
+          msg`'${{ name: attachment.name }}' was skipped because this computer does not support files.`,
         ),
       );
       continue;

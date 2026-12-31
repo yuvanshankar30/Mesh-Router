@@ -2,7 +2,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- message ids.
 import * as NodeCrypto from "node:crypto";
 
-import type { ApiProviderQuirk } from "@t3tools/shared/apiProviders";
+import type { ApiProviderQuirk } from "@meshrouter/shared/apiProviders";
 
 import {
   type ChatMessage,

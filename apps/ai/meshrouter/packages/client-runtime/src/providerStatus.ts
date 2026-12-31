@@ -2,7 +2,7 @@ import {
   isProviderAvailable,
   type ServerProvider,
   type ServerProviderSignInEnd,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
 
@@ -122,7 +122,7 @@ export function getProviderSummary(provider: ServerProvider | undefined, resolve
     return {
       headline: resolve(msg("Checking provider status")),
       detail: resolve(
-        msg("Waiting for the server to report installation and authentication details."),
+        msg("Waiting for the computer to report installation and authentication details."),
       ),
     };
   }
@@ -139,7 +139,7 @@ export function getProviderSummary(provider: ServerProvider | undefined, resolve
   if (!provider.enabled) {
     return {
       headline: resolve(msg({ context: "setting state" })`Off`),
-      detail: provider.message ?? resolve(msg("Turn this provider on to use it in new threads.")),
+      detail: provider.message ?? resolve(msg("Turn this provider on to use it in new chats.")),
     };
   }
   // An ACP agent that is not prepared reports the same fields as one still being checked.
@@ -181,7 +181,7 @@ export function getProviderSummary(provider: ServerProvider | undefined, resolve
       headline: resolve(msg("Needs attention")),
       detail:
         provider.message ??
-        resolve(msg("The provider is installed, but the server could not fully verify it.")),
+        resolve(msg("The provider is installed, but the computer could not fully verify it.")),
     };
   }
   if (provider.status === "error") {
@@ -217,7 +217,7 @@ export function getProviderInstanceSummary(
     : { headline: resolve(msg({ context: "setting state" })`Off`), detail: null };
 }
 
-/** The version a provider runs. One not installed may still name the version T3 Code would install. */
+/** The version a provider runs. One not installed may still name the version MeshRouter would install. */
 export const installedProviderVersion = (provider: ServerProvider | undefined) =>
   provider?.installed === true ? getProviderVersionLabel(provider.version) : null;
 

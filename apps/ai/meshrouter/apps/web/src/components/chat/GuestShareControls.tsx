@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadStructure } from "@meshrouter/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { GuestMessageId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ThreadGuestShare } from "@t3tools/contracts/guestShare";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { GuestMessageId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ThreadGuestShare } from "@meshrouter/contracts/guestShare";
 import { msg, T, useGT, plural, part } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
@@ -128,7 +128,7 @@ function GuestShareDialog({
           </DialogTitle>
           <DialogDescription>
             <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
+              The guest sees the chat as you do, including command output and the agent&apos;s
               reasoning. Each message they send waits for you.
             </T>
           </DialogDescription>

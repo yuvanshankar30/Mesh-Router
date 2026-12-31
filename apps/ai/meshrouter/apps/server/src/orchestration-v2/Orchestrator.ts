@@ -1,4 +1,4 @@
-import { graphemeSegmenter } from "@t3tools/shared/graphemes";
+import { graphemeSegmenter } from "@meshrouter/shared/graphemes";
 
 import {
   type GuestShareId,
@@ -14,14 +14,14 @@ import {
   ThreadId,
   TurnItemId,
   TrimmedNonEmptyString,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts/chatAttachment";
-import { threadIssueKeysEqual } from "@t3tools/contracts/issue";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/chatAttachment";
+import { threadIssueKeysEqual } from "@meshrouter/contracts/issue";
+import { managedRuntimeModeCeilingMessage } from "@meshrouter/contracts/managedPolicy";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2Actor,
   type OrchestrationV2ThreadLinkMetadata,
@@ -80,26 +80,29 @@ import {
   orchestrationV2RunWorkStartedAt,
   RUN_STOPPED_BY_USER_REASON,
   WORKSPACE_MISSING_ERROR_CODE,
-} from "@t3tools/contracts/orchestrationV2";
-import { orchestratorMcpQuestionBlocksSend } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderInstanceId, type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { orchestratorMcpQuestionBlocksSend } from "@meshrouter/contracts/orchestratorMcp";
+import {
+  ProviderInstanceId,
+  type ProviderDriverKind,
+} from "@meshrouter/contracts/providerInstance";
 import {
   ProviderInteractionMode,
   isRuntimeModeAbove,
   RuntimeMode,
-} from "@t3tools/contracts/providerPolicy";
-import type { SessionTypeId } from "@t3tools/contracts/sessionType";
+} from "@meshrouter/contracts/providerPolicy";
+import type { SessionTypeId } from "@meshrouter/contracts/sessionType";
 import {
   type ServerSettings as ServerSettingsValue,
   resolveProviderInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import {
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
   type PullRequestWatchUntil,
   ThreadLinkedPullRequest,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
@@ -108,8 +111,8 @@ import {
   usageLimitBlockedRun,
   usageLimitContinuationChain,
   usageLimitRecoveryResetAt,
-} from "@t3tools/shared/orchestrationV2ThreadError";
-import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
+} from "@meshrouter/shared/orchestrationV2ThreadError";
+import { canonicalizeGitCafePullRequestUrl } from "@meshrouter/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import {
@@ -124,11 +127,11 @@ import {
   threadPullRequestKeysEqual,
   legacyThreadPullRequestKey,
 } from "../sourceControl/threadPullRequests.ts";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
-import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { threadToolOverridesEqual } from "@meshrouter/shared/agentTools";
+import { modelSelectionsEqual } from "@meshrouter/shared/model";
+import { countProjectMonogramGraphemes } from "@meshrouter/shared/projectMonogram";
+import { expandAssistantCitationsForProvider } from "@meshrouter/shared/assistantCitations";
 import { modelSwitchSince } from "./modelSwitch.ts";
 import {
   contextBoundaryOrdinal,
@@ -150,6 +153,7 @@ import {
   helperLink,
   type HelperPlaces,
   makeHelperPlaces,
+  makeSentJobsFile,
   OrchestratorHelperLimitError,
 } from "./HelperPlaces.ts";
 import {
@@ -161,13 +165,13 @@ import {
 } from "./JobTokenUsage.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { ServerActivation, withoutParentSpan } from "../serverActivation.ts";
-import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
-import { isSlashCommand } from "@t3tools/shared/composerTrigger";
+import { recordThreadOpen } from "@meshrouter/shared/paletteSearch";
+import { isSlashCommand } from "@meshrouter/shared/composerTrigger";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+} from "@meshrouter/shared/composerContextReferences";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
 import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
@@ -175,7 +179,7 @@ import {
   hasPendingBackgroundSubagent,
   isPullRequestWatchTask,
   pendingBackgroundTurnItems,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -226,7 +230,7 @@ import {
   visibleConversationItems,
   visibleDeltaRunOrdinals,
 } from "./ContextHandoffService.ts";
-import { notificationTurnItem } from "@t3tools/provider-core/server/notification";
+import { notificationTurnItem } from "@meshrouter/provider-core/server/notification";
 import {
   cancelledBeforeStart,
   carriesAwaitedWorkOf,
@@ -262,7 +266,7 @@ import {
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import type { OrchestrationEffectRequestV2, PendingOrchestrationEffectV2 } from "./EffectOutbox.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import {
   DispatchModeLimit,
@@ -295,8 +299,8 @@ import {
   isSilentRunForShell,
 } from "./ProjectionStore.ts";
 import { ProviderAdapterRegistryV2 } from "./ProviderAdapterRegistry.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import { makeProviderFailure } from "@meshrouter/provider-core/server/failure";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
@@ -314,7 +318,7 @@ import {
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import {
   forkableSourceRunStatusError,
   isForkableSourceRunStatus,
@@ -322,8 +326,9 @@ import {
 } from "./ThreadForkService.ts";
 import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerConfig from "../config.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -791,7 +796,7 @@ export interface OrchestratorV2Shape {
 }
 
 export class OrchestratorV2 extends Context.Service<OrchestratorV2, OrchestratorV2Shape>()(
-  "t3/orchestration-v2/Orchestrator/OrchestratorV2",
+  "meshrouter/orchestration-v2/Orchestrator/OrchestratorV2",
 ) {}
 
 /** Run ordinals can skip values: a queued run moves past newer runs when it starts. */
@@ -2015,19 +2020,34 @@ function uniqueSessions(
   return Array.from(new Map(sessions.map((session) => [session.id, session])).values());
 }
 
+/**
+ * Whether a native thread can carry on under this account. An API account can move to another
+ * program (Claude Code, Codex or Pi), and then the old program's conversation is another provider's.
+ */
+function continuesOn(
+  providerThread: Pick<OrchestrationV2ProviderThread, "providerInstanceId" | "driver">,
+  providerInstanceId: ModelSelection["instanceId"],
+  driver: OrchestrationV2ProviderThread["driver"],
+): boolean {
+  return (
+    providerThread.providerInstanceId === providerInstanceId && providerThread.driver === driver
+  );
+}
+
 function rootProviderThreadsForProvider(
   projection: Pick<
     OrchestrationV2ThreadProjection,
     "providerThreads" | "thread" | "runs" | "turnItems"
   >,
   providerInstanceId: ModelSelection["instanceId"],
+  driver: OrchestrationV2ProviderThread["driver"],
   retiredByCompaction: ReadonlySet<ProviderThreadId>,
 ): ReadonlyArray<OrchestrationV2ProviderThread> {
   const boundary = contextBoundaryOrdinal(projection);
   return projection.providerThreads
     .filter(
       (providerThread) =>
-        providerThread.providerInstanceId === providerInstanceId &&
+        continuesOn(providerThread, providerInstanceId, driver) &&
         providerThread.appThreadId === projection.thread.id &&
         providerThread.ownerNodeId === null &&
         !providerThreadPredatesBoundary(providerThread, boundary) &&
@@ -2142,10 +2162,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const git = yield* Effect.serviceOption(GitWorkflow.GitWorkflowService);
   const providerAccounts = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const runtimePolicy = yield* RuntimePolicyV2;
+  const serverConfig = yield* ServerConfig.ServerConfig;
   const helperPlaces = yield* makeHelperPlaces({
     projectionStore,
     serverSettings,
     jobUsageState: eventSink.jobUsageState,
+    sentJobsFile: yield* makeSentJobsFile(path.join(serverConfig.stateDir, "sent-jobs.json")),
   });
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
@@ -2238,6 +2260,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             cause,
           }),
       ),
+    );
+
+  /** The program an instance runs now; undefined when the instance is gone. */
+  const instanceDriver = (instanceId: ProviderInstanceId) =>
+    providerAdapters.get(instanceId).pipe(
+      Effect.map((adapter) => adapter.driver),
+      Effect.orElseSucceed(() => undefined),
     );
 
   const providerSessionIdFor = (input: {
@@ -3452,7 +3481,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const followsLatestContext =
         !freshContext &&
         (followsCurrent ||
-          storedProviderThread.providerInstanceId !== queuedRun.providerInstanceId ||
+          !continuesOn(storedProviderThread, queuedRun.providerInstanceId, targetAdapter.driver) ||
           providerThreadPredatesBoundary(storedProviderThread, contextBoundary) ||
           retiredByCompaction.has(storedProviderThread.id) ||
           // A scheduled run took the row this message was bound to, and the conversation is elsewhere.
@@ -3462,17 +3491,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             startedByScheduledFreshRun(projection, storedProviderThread) &&
             !startedByScheduledFreshRun(projection, activeProviderThread)));
       const targetProviderThread = followsLatestContext
-        ? activeProviderThread?.providerInstanceId === queuedRun.providerInstanceId &&
+        ? activeProviderThread !== undefined &&
+          continuesOn(activeProviderThread, queuedRun.providerInstanceId, targetAdapter.driver) &&
           !providerThreadPredatesBoundary(activeProviderThread, contextBoundary)
           ? activeProviderThread
           : rootProviderThreadsForProvider(
               projection,
               queuedRun.providerInstanceId,
+              targetAdapter.driver,
               retiredByCompaction,
             )[0]
         : freshContext &&
             // The reserved row belongs to the instance the run queued on, which may have changed.
-            (storedProviderThread.providerInstanceId !== queuedRun.providerInstanceId ||
+            (!continuesOn(
+              storedProviderThread,
+              queuedRun.providerInstanceId,
+              targetAdapter.driver,
+            ) ||
               storedProviderThread.firstRunOrdinal !== null ||
               storedProviderThread.nativeThreadRef !== null)
           ? undefined
@@ -3538,7 +3573,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
       const activeProviderDiffers =
         activeProviderThread !== undefined &&
-        activeProviderThread.providerInstanceId !== queuedRun.providerInstanceId;
+        !continuesOn(activeProviderThread, queuedRun.providerInstanceId, targetAdapter.driver);
       // The picker may already have moved ahead of the native conversation.
       const switchFromActiveProvider = followsCurrent && activeProviderDiffers;
       // Another provider is handed what ran since it last saw the thread, so a provider switch
@@ -4803,7 +4838,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       return plan.parentRun?.id;
     }
-    // task_status and t3_thread_read use distinct command IDs, so two
+    // task_status and mesh_thread_read use distinct command IDs, so two
     // valid observations can race after their read preflight. Re-emit the
     // existing task row so the second dispatch is a successful idempotent
     // no-op rather than "already acknowledged/disposed" or empty-events.
@@ -8077,7 +8112,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
     readonly context?:
-      | import("@t3tools/contracts/composerContext").OrchestrationMessageContext
+      | import("@meshrouter/contracts/composerContext").OrchestrationMessageContext
       | undefined;
     readonly createdBy: OrchestrationV2ConversationMessage["createdBy"];
     readonly creationSource: OrchestrationV2ConversationMessage["creationSource"];
@@ -8506,6 +8541,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const existingTargetProviderThread = rootProviderThreadsForProvider(
         input.projection,
         input.modelSelection.instanceId,
+        targetAdapter.driver,
         yield* readProviderThreadsRetiredByCompaction(input.projection),
       ).find((candidate) => candidate.id !== providerThread.id);
       const targetProviderSessionId =
@@ -9034,6 +9070,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.modelSelection === undefined ? queueTailModelSelection(projection) : destination;
     // A provider switch or a steer changing models can create a new native thread.
     // Its handoff reaches back to the last delivery on that thread.
+    const destinationDriver = yield* instanceDriver(destination.instanceId);
     if (
       command.idleCompaction === undefined &&
       (projection.contextTransfers.some(
@@ -9051,7 +9088,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (provider) =>
             provider !== undefined &&
             (provider.providerInstanceId !== destination.instanceId ||
-              provider.providerInstanceId !== queuedDestination.instanceId),
+              provider.providerInstanceId !== queuedDestination.instanceId ||
+              (destinationDriver !== undefined && provider.driver !== destinationDriver)),
         ) ||
         (command.notification === undefined &&
           command.delegatedCompletion === undefined &&
@@ -9156,6 +9194,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 turnItemRunId: source.id,
               })
               .pipe(mapDispatchError(command))).turnItems,
+            messages:
+              projection.thread.delegatedFrom != null &&
+              !projection.messages.some((message) => message.id === source.userMessageId)
+                ? [
+                    ...projection.messages,
+                    ...(yield* projectionStore
+                      .getMessagesById(command.threadId, [source.userMessageId])
+                      .pipe(mapDispatchError(command))).values(),
+                  ]
+                : projection.messages,
           },
           source,
           now,
@@ -9191,6 +9239,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.idleCompaction === "beforeCacheExpires" &&
       (idleCompactionWindow(projection, DateTime.toEpochMillis(yield* DateTime.now)) === null ||
         conversationProviderThread(projection)?.id !== projection.thread.activeProviderThreadId ||
+        // The account may have moved to another program, which holds none of this conversation.
+        conversationProviderThread(projection)?.driver !==
+          ((yield* instanceDriver(projection.thread.providerInstanceId)) ??
+            conversationProviderThread(projection)?.driver) ||
         projection.runs.some(
           (run) =>
             run.status === "queued" ||
@@ -10047,7 +10099,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Thread ${command.threadId} has a pending merge-back transfer; queued merge-back consumption is not implemented yet.`,
+          cause:
+            "A merge from another chat is waiting. Wait for the reply to finish, then send your message.",
         });
       }
       if (notification?.source.kind === "monitor" && notification.source.approvalBatch) {
@@ -10087,18 +10140,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const now = yield* DateTime.now;
       const ordinal = nextRunOrdinal(projection);
       const runId = idAllocator.derive.run({ threadId: command.threadId, ordinal });
+      const queuedAdapter = yield* providerAdapters
+        .get(modelSelection.instanceId)
+        .pipe(mapDispatchError(command));
       const targetProviderThread = freshContext
         ? undefined
-        : modelSelection.instanceId === queueProviderThread.providerInstanceId
+        : continuesOn(queueProviderThread, modelSelection.instanceId, queuedAdapter.driver)
           ? queueProviderThread
           : rootProviderThreadsForProvider(
               projection,
               modelSelection.instanceId,
+              queuedAdapter.driver,
               yield* readProviderThreadsRetiredByCompaction(projection),
             )[0];
-      const queuedAdapter = yield* providerAdapters
-        .get(modelSelection.instanceId)
-        .pipe(mapDispatchError(command));
       const selectedProviderSession =
         targetProviderThread?.providerSessionId === null ||
         targetProviderThread?.providerSessionId === undefined
@@ -10490,16 +10544,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const pendingForkTransfer = supersedesForkTransfer
       ? undefined
       : pendingForkTransferForThread(projection);
-    const pendingMergeBackSourceThreadIds = new Set(
-      pendingMergeBackTransfers.map((transfer) => transfer.sourceThreadId),
-    );
-    if (pendingMergeBackSourceThreadIds.size > 1) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: `Thread ${command.threadId} has pending merge-back transfers from multiple forks.`,
-      });
-    }
+    // A merge from a second fork is refused when it is made. A thread that already holds two has
+    // no other way out, so the newest wins and the older ones are superseded.
     const pendingMergeBackTransfer = latestContextTransfer(pendingMergeBackTransfers);
     const supersededMergeBackTransfers = pendingMergeBackTransfers.filter(
       (transfer) => transfer.id !== pendingMergeBackTransfer?.id,
@@ -10552,9 +10598,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
         ? yield* readHandoffItems(command.threadId, [null])
         : [];
+    const selectedDriver = yield* instanceDriver(modelSelection.instanceId);
     const isProviderSwitch =
       activeProviderThread !== undefined &&
-      activeProviderThread.providerInstanceId !== modelSelection.instanceId;
+      (activeProviderThread.providerInstanceId !== modelSelection.instanceId ||
+        (selectedDriver !== undefined && activeProviderThread.driver !== selectedDriver));
     // Account overlays share native history. Selection commands may already
     // have updated the app thread, so classify against the native thread's owner.
     const providerSwitchPlan = isProviderSwitch
@@ -11072,6 +11120,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? rootProviderThreadsForProvider(
             projection,
             modelSelection.instanceId,
+            adapter.driver,
             yield* readProviderThreadsRetiredByCompaction(projection),
           )[0]
         : activeProviderThread;
@@ -11131,7 +11180,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       sourceProjection?.providerSessions.find(
         (session) =>
           session.id === sourceProviderThread?.providerSessionId &&
-          session.providerInstanceId === modelSelection.instanceId,
+          session.providerInstanceId === modelSelection.instanceId &&
+          session.driver === adapter.driver,
       )?.capabilities ?? capabilities;
     // Without truncation, rolling back a later run swaps in an empty native session.
     const sourceSessionLostForkHistory =
@@ -11147,7 +11197,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               providerInstanceId: modelSelection.instanceId,
               capabilities: forkCapabilities,
               sameProvider:
-                pendingForkTransfer.sourceProviderInstanceId === modelSelection.instanceId,
+                pendingForkTransfer.sourceProviderInstanceId === modelSelection.instanceId &&
+                (sourceProviderThread === undefined ||
+                  sourceProviderThread.driver === adapter.driver),
               hasStrongNativeSource:
                 sourceProviderThread?.nativeThreadRef?.strength === "strong" &&
                 !sourceSessionLostForkHistory,
@@ -21071,7 +21123,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: CommandId.make(`server:dropped-steer:${key}`),
         threadId: senderThreadId,
         messageId: MessageId.make(`message:dropped-steer:${key}`),
-        text: `Your steer to thread ${threadId} may not have been delivered: Stop ended its turn before the agent confirmed reading it, though the agent may already have acted on it. Read that thread with t3_thread_read before you send it again with t3_thread_send: "${message.text}"`,
+        text: `Your steer to thread ${threadId} may not have been delivered: Stop ended its turn before the agent confirmed reading it, though the agent may already have acted on it. Read that thread with mesh_thread_read before you send it again with mesh_thread_send: "${message.text}"`,
         notification: {
           source: { kind: "system" },
           outcome: "unknown",
@@ -22413,6 +22465,7 @@ export const layer: Layer.Layer<
   | ProviderSwitchServiceV2
   | ProjectionStoreV2
   | RuntimePolicyV2
+  | ServerConfig.ServerConfig
   | ServerSettings.ServerSettingsService
   | TaskFolderStore.TaskFolderStore
   | ThreadForkServiceV2

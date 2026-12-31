@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
-import { chooseLoadBalancedEnvironment } from "@t3tools/client-runtime/load-balancing";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import { PrimaryConnectionTarget } from "@meshrouter/client-runtime/connection";
+import { chooseLoadBalancedEnvironment } from "@meshrouter/client-runtime/load-balancing";
 import * as Option from "effect/Option";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { VcsListRefsInput, VcsRef } from "@t3tools/contracts/git";
-import type { ProjectReadFileResult } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsRef } from "@meshrouter/contracts/git";
+import type { ProjectReadFileResult } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentPresentation } from "../../state/environments";
@@ -15,10 +15,10 @@ import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import { createModelSelection } from "@t3tools/shared/model";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/client-runtime/environment";
+import { createModelSelection } from "@meshrouter/shared/model";
+import { DEFAULT_UNIFIED_SETTINGS } from "@meshrouter/contracts/settings";
+import { threadContextRecord } from "@meshrouter/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -144,7 +144,7 @@ vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
 
 function projectFileResult(contents: string) {
   return AsyncResult.success<ProjectReadFileResult>({
-    relativePath: "t3.json",
+    relativePath: "meshrouter.json",
     byteLength: new TextEncoder().encode(contents).byteLength,
     contents,
     truncated: false,

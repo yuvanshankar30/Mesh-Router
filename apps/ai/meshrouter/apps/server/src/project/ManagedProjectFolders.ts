@@ -1,8 +1,8 @@
-import { CommandId, ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { GitCommandError, type GitManagerServiceError } from "@t3tools/contracts/git";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
-import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
+import { CommandId, ProjectId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { GitCommandError, type GitManagerServiceError } from "@meshrouter/contracts/git";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import { VcsProcessSpawnError } from "@meshrouter/contracts/vcs";
+import { foldLatinDiacritics, newProjectFolderName } from "@meshrouter/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -37,7 +37,7 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
     if (this.repositoryRoot === undefined) {
       return "Threads without a project are not available on this environment.";
     }
-    return `Threads without a project are off because the MeshRouter home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point T3CODE_HOME (or --base-dir) at a folder outside it. Then restart MeshRouter.`;
+    return `Threads without a project are off because the MeshRouter home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point MESHROUTER_HOME (or --base-dir) at a folder outside it. Then restart MeshRouter.`;
   }
 }
 
@@ -65,7 +65,7 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
   }
 }
 
-/** Where No project threads keep their folders, whether or not this T3 home allows them. */
+/** Where No project threads keep their folders, whether or not this MeshRouter home allows them. */
 export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
   path.resolve(baseDir, "scratch");
 
@@ -115,6 +115,11 @@ export class ManagedProjectFolders extends Context.Service<
   ManagedProjectFolders,
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
+    /**
+     * The last scratchRoot found, without a disk or Git check. Before the first one it waits
+     * briefly, then answers none. settledScratchRoot delivers what this missed.
+     */
+    readonly quickScratchRoot: Effect.Effect<Option.Option<string>>;
     /** Like scratchRoot, but waits out failed Git checks until Git answers. */
     readonly settledScratchRoot: Effect.Effect<Option.Option<string>>;
     /**
@@ -144,7 +149,7 @@ export class ManagedProjectFolders extends Context.Service<
       NamedProjectError
     >;
   }
->()("t3/project/ManagedProjectFolders") {}
+>()("meshrouter/project/ManagedProjectFolders") {}
 
 const folderWords = (text: string) =>
   foldLatinDiacritics(text)
@@ -228,6 +233,8 @@ function describeCommitFailure(stderr: string): string {
     .filter(Boolean);
   return lines.at(-1) ?? "Git could not make the first commit.";
 }
+
+const QUICK_SCRATCH_ROOT_TIMEOUT = Duration.millis(200);
 
 const settledProbeRetry = Schedule.exponential("1 second").pipe(
   Schedule.modifyDelay(({ duration }) =>
@@ -319,13 +326,29 @@ const make = Effect.gen(function* () {
       ),
       Effect.orElseSucceed(() => root),
     );
+  let lastScratchRoot = Option.none<string>();
   const rootFromProbe = (probed: Result.Result<string, ScratchUnavailableError>) =>
     Result.isSuccess(probed)
-      ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
+      ? scratchProjectRoot(probed.success).pipe(
+          Effect.asSome,
+          Effect.tap((root) =>
+            Effect.sync(() => {
+              lastScratchRoot = root;
+            }),
+          ),
+        )
       : Effect.succeedNone;
   const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
+  const quickScratchRoot = Effect.suspend(() =>
+    Option.isSome(lastScratchRoot)
+      ? Effect.succeed(lastScratchRoot)
+      : scratchRoot.pipe(
+          Effect.timeoutOption(QUICK_SCRATCH_ROOT_TIMEOUT),
+          Effect.map(Option.flatten),
+        ),
+  );
   const settledScratchRoot = probe.pipe(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
+    // oxlint-disable-next-line meshrouter/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
     Effect.retry({ schedule: settledProbeRetry }),
     Effect.orElseSucceed(() =>
       Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir })),
@@ -623,6 +646,7 @@ const make = Effect.gen(function* () {
 
   return ManagedProjectFolders.of({
     scratchRoot,
+    quickScratchRoot,
     settledScratchRoot,
     relocateScratchProject,
     ensureScratchProject,

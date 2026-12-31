@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadGuestShare } from "@t3tools/contracts/guestShare";
+} from "@meshrouter/client-runtime/state/runtime";
+import { threadErrorText } from "@meshrouter/client-runtime/state/threads";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@meshrouter/contracts/guestShare";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
@@ -32,7 +32,7 @@ import { useThreadGuestShare } from "./ThreadGuestShareBar";
 const TITLE = msg("Share with guest");
 const COPY_FEEDBACK_DURATION_MS = 1200;
 const PENDING_MESSAGES_NOTICE = msg(
-  "Send or dismiss pending guest messages in the thread before creating a new link.",
+  "Send or dismiss pending guest messages in the chat before creating a new link.",
 );
 
 type CreateState =
@@ -147,7 +147,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       {createdLink !== null ? (
         <>
           <View className="gap-2">
-            <View className="rounded-2xl border border-input-border bg-input px-3.5 py-3">
+            <View className="rounded-[16px] bg-input px-3.5 py-3">
               <Text selectable numberOfLines={3} className="text-sm text-foreground">
                 {createdLink.url}
               </Text>
@@ -179,7 +179,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       ) : (
         <>
           <View className="flex-row gap-3">
-            <View className="size-10 items-center justify-center rounded-full border border-border bg-card">
+            <View className="size-10 items-center justify-center rounded-full bg-secondary">
               <SymbolView
                 name="person.badge.plus"
                 size={18}
@@ -188,7 +188,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
+                The guest sees the chat as you do, including command output and the agent's
                 reasoning. Each message they send waits for you.
               </T>
             </Text>
@@ -197,7 +197,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             {!threadLoaded ? (
               <Text className="text-sm text-foreground-muted">
                 {threadDeleted
-                  ? gt`This thread was deleted.`
+                  ? gt`This chat was deleted.`
                   : threadLoadError !== null
                     ? threadErrorText(threadLoadError, m)
                     : gt`Checking for an active link…`}

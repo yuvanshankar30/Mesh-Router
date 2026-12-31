@@ -5,10 +5,10 @@ import * as Option from "effect/Option";
 import {
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-} from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/environment";
 import * as Result from "effect/Result";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import { withRelayClientTracing } from "@meshrouter/shared/relayTracing";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpMethod from "effect/http/HttpMethod";
@@ -77,7 +77,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
     if (Option.isNone(signer)) {
       return yield* new RemoteEnvironmentAuthFetchError({
         ...translatableMessage(
-          msg("No DPoP signer is available to authorize the environment request."),
+          msg("No DPoP signer is available to authorize the computer request."),
         ),
         cause: authorization._tag,
       });
@@ -89,7 +89,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
           (cause) =>
             new RemoteEnvironmentAuthFetchError({
               ...translatableMessage(
-                msg("Could not create the environment request authorization proof."),
+                msg("Could not create the computer request authorization proof."),
               ),
               cause,
             }),
@@ -100,7 +100,7 @@ const buildEnvironmentAuthHeaders = Effect.fn("environmentHttpAuth.buildEnvironm
 );
 
 /**
- * A DPoP request is T3 Connect work, so its span starts an exported trace that
+ * A DPoP request is MeshRouter Connect work, so its span starts an exported trace that
  * the environment continues; its local caller's span would leave that trace
  * without a root.
  */
@@ -143,7 +143,7 @@ export const executeConnectedEnvironmentHttpRequest = Effect.fn(
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
   if (Option.isNone(prepared)) {
     return yield* new RemoteEnvironmentAuthFetchError({
-      ...translatableMessage(msg("The environment is not connected.")),
+      ...translatableMessage(msg("The computer is not connected.")),
       cause: supervisor.target._tag,
     });
   }
@@ -244,14 +244,14 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
         if (remote === undefined || Option.isNone(remote)) {
           return yield* new RemoteEnvironmentAuthFetchError({
             ...translatableMessage(
-              msg("No relay authorization service is available for the environment request."),
+              msg("No relay authorization service is available for the computer request."),
             ),
             cause: input.prepared.target._tag,
           });
         }
         const authFetchError = (cause: unknown) =>
           new RemoteEnvironmentAuthFetchError({
-            ...translatableMessage(msg("Could not authorize the environment request.")),
+            ...translatableMessage(msg("Could not authorize the computer request.")),
             cause,
           });
         const direct = authorization.directConnection;
@@ -325,9 +325,7 @@ const executeEnvironmentRequest = Effect.fnUntraced(function* <
           continue;
         }
         return yield* new RemoteEnvironmentAuthFetchError({
-          ...translatableMessage(
-            msg("The environment rejected the renewed session authorization."),
-          ),
+          ...translatableMessage(msg("The computer rejected the renewed sign-in.")),
           cause: result.success,
         });
       }

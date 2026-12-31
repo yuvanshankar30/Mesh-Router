@@ -1,4 +1,8 @@
-import { makeGateRegistrations } from "@t3tools/client-runtime/connection";
+import {
+  GATE_POLL_MS,
+  gatePollPace,
+  makeGateRegistrations,
+} from "@meshrouter/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -8,11 +12,13 @@ import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { onSocketClosed } from "./session";
 
-const POLL_MS = 15_000;
 const STORAGE_KEY = "meshrouter:computers";
 
 /** How many computers can be registered; null until the gate has first answered. */
 export const knownComputerCountAtom = Atom.make<number | null>(null).pipe(Atom.keepAlive);
+
+/** All ids from the last successful poll, including never-connected computers. */
+export const listedComputersAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
 
 /** Ids of the listed computers that are off, joined by commas; one string, so equal lists compare equal. */
 export const offlineComputersAtom = Atom.make("").pipe(Atom.keepAlive);
@@ -30,7 +36,12 @@ export function onComputerCameOnline(listener: () => void): () => void {
   return () => void cameOnlineListeners.delete(listener);
 }
 
-/** A tick now, every poll interval while visible, and on focus, reconnect or a closed socket. */
+const pace = gatePollPace();
+
+/**
+ * A tick now, on a return without a fresh answer, on reconnect or a closed socket, and from a timer
+ * while visible, less often when every computer is on.
+ */
 const pollTicks = Stream.callback<void>(
   (queue) =>
     Effect.acquireRelease(
@@ -39,17 +50,22 @@ const pollTicks = Stream.callback<void>(
         const tickIfVisible = () => {
           if (document.visibilityState === "visible") tick();
         };
+        const tickOnReturn = () => {
+          if (!pace.fresh(Date.now())) tickIfVisible();
+        };
         tick();
-        const timer = window.setInterval(tickIfVisible, POLL_MS);
-        window.addEventListener("focus", tick);
+        const timer = window.setInterval(() => {
+          if (pace.due(Date.now())) tickIfVisible();
+        }, GATE_POLL_MS);
+        window.addEventListener("focus", tickOnReturn);
         window.addEventListener("online", tick);
-        document.addEventListener("visibilitychange", tickIfVisible);
+        document.addEventListener("visibilitychange", tickOnReturn);
         const unsubscribe = onSocketClosed(tick);
         return () => {
           window.clearInterval(timer);
-          window.removeEventListener("focus", tick);
+          window.removeEventListener("focus", tickOnReturn);
           window.removeEventListener("online", tick);
-          document.removeEventListener("visibilitychange", tickIfVisible);
+          document.removeEventListener("visibilitychange", tickOnReturn);
           unsubscribe();
         };
       }),
@@ -71,7 +87,9 @@ export const gateRegistrations = Stream.suspend(() =>
         // Storage can be blocked. Offline computers are then forgotten on reload.
       }
     },
-    onPolled: (offline, known, unseen, offlineNames) => {
+    onPolled: (offline, known, unseen, offlineNames, listed, settled) => {
+      pace.answered(settled, Date.now());
+      appAtomRegistry.set(listedComputersAtom, listed.join());
       appAtomRegistry.set(offlineComputerNamesAtom, offlineNames.join("\n"));
       appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));
       appAtomRegistry.set(offlineComputersAtom, offline.join());

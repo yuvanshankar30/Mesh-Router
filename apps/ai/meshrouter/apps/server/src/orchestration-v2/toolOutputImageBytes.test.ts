@@ -1,6 +1,7 @@
-import { NodeId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import { toolOutputImages } from "@t3tools/shared/toolOutput";
+import { OLD_MCP_APP_KEY } from "@meshrouter/contracts/legacyNames";
+import { NodeId, ThreadId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { toolOutputImages } from "@meshrouter/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -79,7 +80,7 @@ describe("stripUnservedToolOutputImageBytes", () => {
     const mcpImage = { type: "image", data: PADDED_BASE64, mimeType: "image/jpeg" };
     const item = toolItem(
       { content: [{ type: "text", text: "captured" }, claudeImage, mcpImage] },
-      "mcp__t3-code__device_screenshot",
+      "mcp__meshrouter__device_screenshot",
     );
 
     const stripped = stripUnservedToolOutputImageBytes(item);
@@ -95,7 +96,7 @@ describe("stripUnservedToolOutputImageBytes", () => {
     const panelImage = { type: "image", mimeType: "image/png", data: PNG_BASE64 };
     const item = toolItem(
       {
-        t3McpApp: {
+        [OLD_MCP_APP_KEY]: {
           attachmentId: "mcp-app-html",
           server: "grafana",
           tool: "get_panel_image",

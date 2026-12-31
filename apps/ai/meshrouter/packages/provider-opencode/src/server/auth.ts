@@ -1,9 +1,9 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { isProviderAccountFolder } from "@t3tools/provider-core/server/accountFolder";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { isProviderAccountFolder } from "@meshrouter/provider-core/server/accountFolder";
 import {
   makeTerminalSignIn,
   type TerminalSignInMethod,
-} from "@t3tools/provider-core/server/terminalSignIn";
+} from "@meshrouter/provider-core/server/terminalSignIn";
 import * as Effect from "effect/Effect";
 
 const PROVIDERS = [

@@ -1,8 +1,9 @@
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 describe("provider auth return destinations", () => {
-  it.each(["t3code"])("returns to %s Welcome and the selected settings instance", (scheme) => {
+  it.each(["meshrouter"])("returns to %s Welcome and the selected settings instance", (scheme) => {
     expect(providerAuthReturnUrl(`${scheme}://app/welcome?code=secret#agents:machine-id`)).toBe(
       `${scheme}://app/welcome#agents:machine-id`,
     );
@@ -11,8 +12,8 @@ describe("provider auth return destinations", () => {
     ).toBe(`${scheme}://app/settings/providers?instanceId=work`);
   });
   it.each([
-    "t3code://attacker/welcome",
-    "t3code://app/welcome/../evil",
+    "meshrouter://attacker/welcome",
+    `${OLD_DESKTOP_SCHEME}://app/welcome/../evil`,
     "https://attacker.example/welcome",
   ])("rejects %s", (url) => expect(providerAuthReturnUrl(url)).toBeUndefined());
 });

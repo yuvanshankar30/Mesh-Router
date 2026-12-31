@@ -1,27 +1,28 @@
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   gitCommandErrorDetail,
   markedTextEnglish,
   type MarkedText,
   thrownErrorMessage,
-} from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/errors";
 import {
   parseScopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { canSnooze, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
+} from "@meshrouter/client-runtime/environment";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { canSnooze, threadWokeAt } from "@meshrouter/client-runtime/state/thread-settled";
+import { threadRuntimeCanArchive } from "@meshrouter/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   EnvironmentAuthorizationError,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { resolveWorktreeCleanup } from "@meshrouter/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -33,7 +34,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "../state/server";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject } from "@meshrouter/client-runtime/state/projects";
 import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
@@ -72,7 +73,7 @@ import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useClientSettings } from "./useSettings";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import * as ThreadUndo from "@meshrouter/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./showThreadUndoNotice";
 import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -107,9 +108,7 @@ export class ThreadSettlementUnsupportedError extends Schema.TaggedError<ThreadS
 
   get i18nMessage(): MarkedText {
     return [
-      msg(
-        "This environment's server does not support settling yet. Update the server to use Settle.",
-      ),
+      msg("This computer does not support settling yet. Update MeshRouter on it to use Settle."),
     ];
   }
 }
@@ -127,9 +126,7 @@ export class ThreadSnoozeUnsupportedError extends Schema.TaggedError<ThreadSnooz
 
   get i18nMessage(): MarkedText {
     return [
-      msg(
-        "This environment's server does not support snoozing yet. Update the server to use Snooze.",
-      ),
+      msg("This computer does not support snoozing yet. Update MeshRouter on it to use Snooze."),
     ];
   }
 }
@@ -146,9 +143,7 @@ export class ThreadSnoozeBlockedError extends Schema.TaggedError<ThreadSnoozeBlo
   }
 
   get i18nMessage(): MarkedText {
-    return [
-      msg("This thread is waiting on you. Respond to the pending request before snoozing it."),
-    ];
+    return [msg("This chat is waiting on you. Respond to the pending request before snoozing it.")];
   }
 }
 
@@ -175,7 +170,7 @@ export class ThreadAutoSettleOptOutUnsupportedError extends Schema.TaggedError<T
   get i18nMessage(): MarkedText {
     return [
       msg(
-        "This environment's server does not support turning auto-settle off per thread yet. Update the server to use it.",
+        "This computer does not support turning auto-settle off per chat yet. Update MeshRouter on it to use it.",
       ),
     ];
   }
@@ -193,9 +188,7 @@ export class ThreadPinningUnsupportedError extends Schema.TaggedError<ThreadPinn
   }
 
   get i18nMessage(): MarkedText {
-    return [
-      msg("This environment's server does not support pinning yet. Update the server to use Pin."),
-    ];
+    return [msg("This computer does not support pinning yet. Update MeshRouter on it to use Pin.")];
   }
 }
 
@@ -213,7 +206,7 @@ export class ThreadPinReorderUnsupportedError extends Schema.TaggedError<ThreadP
   get i18nMessage(): MarkedText {
     return [
       msg(
-        "This environment's server does not support reordering pinned threads yet. Update the server to reorder pins.",
+        "This computer does not support reordering pinned chats yet. Update MeshRouter on it to reorder pins.",
       ),
     ];
   }
@@ -231,7 +224,7 @@ export class ThreadActiveReorderUnsupportedError extends Schema.TaggedError<Thre
   }
 
   get i18nMessage(): MarkedText {
-    return [msg("Update this environment's server to reorder active threads.")];
+    return [msg("Update MeshRouter on this computer to reorder active chats.")];
   }
 }
 
@@ -256,7 +249,7 @@ export async function navigateAfterThreadDeletion(navigate: () => Promise<void>)
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Thread deleted, but navigation failed")),
+        title: m(msg("Chat deleted, but navigation failed")),
         description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
       }),
     );
@@ -285,7 +278,7 @@ function useMarkThreadUnread() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not mark thread unread")),
+            title: m(msg("Could not mark chat unread")),
             description:
               thrownErrorMessage(squashAtomCommandFailure(result), m) ??
               m(msg("An error occurred.")),
@@ -355,7 +348,7 @@ function threadOperationFailure(target: ScopedThreadRef, m: M) {
     : AsyncResult.failure(
         Cause.fail(
           new EnvironmentAuthorizationError({
-            message: m(msg("This connection cannot change threads.")),
+            message: m(msg("This connection cannot change chats.")),
             requiredScope: AuthOrchestrationOperateScope,
           }),
         ),
@@ -751,7 +744,7 @@ export function useThreadActions() {
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(
           [
-            m(msg("This thread is the only one linked to this worktree:")),
+            m(msg("This chat is the only one linked to this worktree:")),
             displayWorktreePath ?? orphanedWorktreePath,
             "",
             m(msg("Delete the worktree too?")),
@@ -992,7 +985,7 @@ export function useThreadActions() {
 
   const pinThread = async (target: ScopedThreadRef, opts: { orderKey?: string } = {}) => {
     const result = await sendPin(target, opts);
-    if (result._tag === "Success") announce(m(msg("Pinned 1 thread")));
+    if (result._tag === "Success") announce(m(msg("Pinned 1 chat")));
     return result;
   };
 
@@ -1081,7 +1074,7 @@ export function useThreadActions() {
     requestUnpinConfirmation(
       [
         m(msg`Unpin group "${{ name: groupName }}"?`),
-        m(msg("This will move the group's threads out of your pinned section.")),
+        m(msg("This will move the group's chats out of your pinned section.")),
       ].join("\n"),
     );
 
@@ -1091,10 +1084,10 @@ export function useThreadActions() {
         m(
           msg`${plural(
             { count },
-            { one: part`Unpin ${{ count }} thread?`, other: part`Unpin ${{ count }} threads?` },
+            { one: part`Unpin ${{ count }} chat?`, other: part`Unpin ${{ count }} chats?` },
           )}`,
         ),
-        m(msg("This will move these threads out of your pinned section.")),
+        m(msg("This will move these chats out of your pinned section.")),
       ].join("\n"),
     );
 
@@ -1109,9 +1102,9 @@ export function useThreadActions() {
       requestUnpinConfirmation(
         [
           title === undefined
-            ? m(msg('Unpin thread "this thread"?'))
-            : m(msg`Unpin thread "${{ title }}"?`),
-          m(msg("This will move the thread out of your pinned section.")),
+            ? m(msg('Unpin chat "this chat"?'))
+            : m(msg`Unpin chat "${{ title: shownThreadTitle(title, m) }}"?`),
+          m(msg("This will move the chat out of your pinned section.")),
         ].join("\n"),
       ));
     if (confirmationResult._tag === "Failure") {
@@ -1214,9 +1207,7 @@ export function useThreadActions() {
       claim: action,
       undo: () => runUndoPlan(target, undoPlan),
       failureTitle:
-        undoPlan[0].action === "snooze"
-          ? msg("Failed to undo snooze")
-          : msg("Failed to wake thread"),
+        undoPlan[0].action === "snooze" ? msg("Failed to undo snooze") : msg("Failed to wake chat"),
     });
     return result;
   };
@@ -1274,9 +1265,9 @@ export function useThreadActions() {
         localApi.dialogs.confirm(
           [
             title === null
-              ? m(msg('Delete thread "this thread"?'))
-              : m(msg`Delete thread "${{ title }}"?`),
-            m(msg("This permanently clears conversation history for this thread.")),
+              ? m(msg('Delete chat "this chat"?'))
+              : m(msg`Delete chat "${{ title: shownThreadTitle(title, m) }}"?`),
+            m(msg("This permanently clears chat history for this chat.")),
           ].join("\n"),
           { variant: "destructive" },
         ),

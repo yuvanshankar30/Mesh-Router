@@ -1,5 +1,5 @@
 import { useEnvironmentSymbol } from "../../state/environmentSymbol";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Platform, ScrollView } from "react-native";
@@ -56,7 +56,7 @@ const resolveOptions = <Key extends string>(
 const ROW_STYLE =
   Platform.OS === "android"
     ? { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, gap: 8 }
-    : { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 10, gap: 8 };
+    : { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10, gap: 8 };
 const id = (field: string, value: string) => JSON.stringify([field, value]);
 function choices(field: string, options: Readonly<Record<string, string>>, selected: string) {
   return Object.entries(options).map(([value, title]) => ({
@@ -273,7 +273,7 @@ export function usePullRequestListFilters(props: {
   const environmentActions = choices(
     "environment",
     Object.fromEntries([
-      ["", m(msg("All environments"))],
+      ["", m(msg("All computers"))],
       ...props.environments.map((environment) => [environment.id, environment.label]),
     ]),
     props.environmentId ?? "",
@@ -327,7 +327,7 @@ export function usePullRequestListFilters(props: {
           actions: [
             {
               id: "environment",
-              title: m(msg({ context: "filter menu" })`Environment`),
+              title: m(msg({ context: "filter menu" })`Computer`),
               subactions: environmentActions,
             },
             {
@@ -366,7 +366,7 @@ export function usePullRequestListFilters(props: {
     environmentLabel:
       props.environments.length > 1
         ? (props.environments.find((environment) => environment.id === props.environmentId)
-            ?.label ?? m(msg("All environments")))
+            ?.label ?? m(msg("All computers")))
         : null,
     environmentActions,
     state: value.state,
@@ -397,8 +397,8 @@ export function PullRequestListFilters(props: {
       // In the Android sidebar the first pill lines up with the rows' content instead
       // (8dp row margin + 12dp padding).
       contentContainerStyle={
-        props.sidebar && Platform.OS === "android"
-          ? { ...ROW_STYLE, paddingHorizontal: 20 }
+        props.sidebar
+          ? { ...ROW_STYLE, paddingHorizontal: Platform.OS === "android" ? 20 : 16 }
           : ROW_STYLE
       }
     >
@@ -426,7 +426,7 @@ export function PullRequestListFilters(props: {
       {props.filters.environmentLabel !== null ? (
         <ListFilterMenu
           label={props.filters.environmentLabel}
-          accessibilityLabel={gt`Choose pull request environment`}
+          accessibilityLabel={gt`Choose pull request computer`}
           actions={props.filters.environmentActions}
           onSelect={select}
         />

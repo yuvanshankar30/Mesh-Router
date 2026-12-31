@@ -1,0 +1,9 @@
+<!-- Matches the iOS banner on its dark material. -->
+<resources>
+    <color name="agent_activity_working">#9C9C9C</color>
+    <color name="agent_activity_attention">#F0B429</color>
+    <color name="agent_activity_input">#F0B429</color>
+    <color name="agent_activity_waiting">#9C9C9C</color>
+    <color name="agent_activity_done">#EEEEEE</color>
+    <color name="agent_activity_failed">#FF7A7A</color>
+</resources>

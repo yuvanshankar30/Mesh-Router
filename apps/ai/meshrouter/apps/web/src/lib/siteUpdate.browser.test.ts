@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -40,6 +41,33 @@ describe("startSiteUpdates", () => {
       path === "/" ? `<meta name="build-id" content="${newId}" />` : `{"id":"${newId}"}`,
     );
   const badGateway = () => new Response("<h1>502 Bad gateway</h1>", { status: 502 });
+
+  it("asks seldom while a tab stays in front", async () => {
+    sessionStorage.clear();
+    using cleanup = new DisposableStack();
+    cleanup.use(fakeTimers({ now: 0 }));
+    document.head.insertAdjacentHTML("beforeend", `<meta name="build-id" content="${oldId}" />`);
+    cleanup.defer(() => document.head.querySelector('meta[name="build-id"]')?.remove());
+    // Not a real Response: reading one takes a turn that the fake clock does not give.
+    const answer = { ok: true, json: async () => ({ id: oldId }) } as Response;
+    const request = vi.fn(async () => answer);
+    cleanup.defer(startSiteUpdates(mSource, request, vi.fn()));
+
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(request).toHaveBeenCalledTimes(4);
+
+    // Switching windows back and forth right after an answer asks nothing.
+    for (let i = 0; i < 5; i++) {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(3_000);
+    }
+    expect(request).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(60_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(5);
+  });
 
   it.each([
     ["the connection is gone", false, served],
@@ -165,7 +193,7 @@ describe("canReloadNow", () => {
     const target = DraftId.make("draft-live-update");
     store.setPrompt(target, "Not sent yet");
     expect(canReloadNow()).toBe(true);
-    expect(localStorage.getItem("t3code:composer-drafts:v1")).toContain("Not sent yet");
+    expect(localStorage.getItem(`${OLD_KEY}:composer-drafts:v1`)).toContain("Not sent yet");
 
     const file = new File(["notes"], "notes.txt", { type: "text/plain" });
     store.addFiles(target, [

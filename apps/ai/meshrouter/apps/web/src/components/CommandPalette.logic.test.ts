@@ -1,6 +1,7 @@
+import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
@@ -105,7 +106,7 @@ describe("buildThreadActionItems", () => {
         threadSearchItems,
       }).map((group) => group.label);
 
-    expect(labels("upgrade")).toEqual(["Threads"]);
+    expect(labels("upgrade")).toEqual(["Chats"]);
     expect(labels("upl")).toEqual(["Actions"]);
     // A short query still finds a command by a keyword it equals.
     const prGroups = filterCommandPaletteGroups({
@@ -135,8 +136,8 @@ describe("buildThreadActionItems", () => {
       "action:open-prs",
       "action:project",
     ]);
-    expect(labels("up")).toEqual(["Actions", "Threads"]);
-    expect(labels("pnpm up")).toEqual(["Threads"]);
+    expect(labels("up")).toEqual(["Actions", "Chats"]);
+    expect(labels("pnpm up")).toEqual(["Chats"]);
   });
 
   it("labels a thread by its latest run, not only its last message", () => {
@@ -179,6 +180,23 @@ describe("buildThreadActionItems", () => {
       })[0]?.threadSearch;
 
     expect(build()).toBe(build());
+  });
+
+  it("finds a chat without a title by the name on its row, in the app's language", () => {
+    const words = new Map([["New chat", "Neuer Chat"]]);
+    const german = ((message: Parameters<typeof mSource>[0]) =>
+      words.get(String(mSource(message))) ?? mSource(message)) as typeof mSource;
+    const [item] = buildThreadActionItems(
+      {
+        threads: [makeThread({ title: "New thread" })],
+        projectByKey: new Map(),
+        icon: null,
+        runThread: async () => undefined,
+      },
+      german,
+    );
+    expect(item?.title).toBe("Neuer Chat");
+    expect(item?.threadSearch?.title).toBe("Neuer Chat");
   });
 
   it("hides subagent threads and delegated tasks but keeps forks", () => {
@@ -305,7 +323,7 @@ describe("buildThreadActionItems", () => {
       environmentId: LOCAL_ENVIRONMENT_ID,
       title: "Web App",
       displayName: "Web App",
-      workspaceRoot: "/Users/theo/code/web-app",
+      workspaceRoot: "/Users/tara/code/web-app",
       repositoryIdentity: null,
       defaultModelSelection: null,
       createdAt: "2026-03-01T00:00:00.000Z",
@@ -319,9 +337,9 @@ describe("buildThreadActionItems", () => {
       runProject: async () => undefined,
     });
 
-    expect(item?.description).toBe("/Users/theo/code/web-app");
+    expect(item?.description).toBe("/Users/tara/code/web-app");
     expect(item?.searchTerms).toContain("code/web-app");
-    expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("theo");
+    expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("tara");
     expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("users");
   });
 
@@ -354,7 +372,7 @@ describe("buildThreadActionItems", () => {
   });
 });
 
-it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
+it.each(["#10839", "https://github.com/acme/meshrouter/pull/10839"])(
   "finds linked threads from PR query %s",
   (query) => {
     const items = buildThreadActionItems({
@@ -364,9 +382,9 @@ it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
           pullRequests: [
             {
               host: "github.com",
-              repository: "pingdotgg/t3code",
+              repository: "acme/meshrouter",
               number: 10839,
-              url: "https://github.com/pingdotgg/t3code/pull/10839",
+              url: "https://github.com/acme/meshrouter/pull/10839",
               source: "manual",
               linkedAt: "2026-09-08T00:00:00Z",
               snapshot: null,

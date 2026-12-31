@@ -1,10 +1,10 @@
 import * as Dialog from "../../components/ui/Dialog";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   ComposerContextId,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-} from "@t3tools/contracts/composerContext";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/contracts/composerContext";
+import { formatComposerContextReference } from "@meshrouter/shared/composerContextReferences";
 import { useMessages, msg, T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -39,10 +39,10 @@ export function TerminalContextSheet(props: {
       version: 1 as const,
       kind: "terminal" as const,
       contextId: ComposerContextId.make(uuidv4()),
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- context label sent to the agent with the terminal text
+      // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context label sent to the agent with the terminal text
       label: `${props.terminalLabel} · visible lines ${range.start + 1}–${range.end + 1}`,
       terminalId: props.terminalId,
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- context label sent to the agent with the terminal text
+      // oxlint-disable-next-line meshrouter/no-untranslated-copy -- context label sent to the agent with the terminal text
       terminalLabel: `${props.terminalLabel} (visible output)`,
       lineStart: range.start + 1,
       lineEnd: range.end + 1,
@@ -105,10 +105,7 @@ export function TerminalContextSheet(props: {
           )}
         </View>
       </ScrollView>
-      <View
-        className="gap-3 border-t border-border px-5 pt-4"
-        style={{ paddingBottom: Math.max(16, insets.bottom) }}
-      >
+      <View className="gap-3 px-5 pt-4" style={{ paddingBottom: Math.max(16, insets.bottom) }}>
         {tooLarge ? (
           <Text className="text-sm text-foreground-muted">
             <T>Select fewer lines to fit the context limit.</T>

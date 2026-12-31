@@ -2,9 +2,10 @@ import { sha256 } from "@noble/hashes/sha2";
 import * as Base64 from "effect/encoding/Base64";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
+import { OLD_SIGNED } from "@meshrouter/contracts/legacyNames";
 
 /**
- * Shared math for T3 Connect host requests. The relay, the host CLI and every
+ * Shared math for MeshRouter Connect host requests. The relay, the host CLI and every
  * signed-in client compute these the same way, so a client never has to trust
  * a code or fingerprint the relay sends.
  */
@@ -33,7 +34,9 @@ export function maskHostRequestAddress(address: string): string {
 
 /** Normalized recipient email digest; neither the relay nor host disk records store plaintext emails. */
 export function hostRequestAddressDigest(address: string): string {
-  return Base64Url.encode(hash(`t3-host-request-address-v1:${address.trim().toLowerCase()}`));
+  return Base64Url.encode(
+    hash(`${OLD_SIGNED}host-request-address-v1:${address.trim().toLowerCase()}`),
+  );
 }
 
 // Crockford base32: no I, L, O or U, so the code is easy to read aloud and compare.
@@ -48,7 +51,9 @@ export function hostRequestCode(input: {
   readonly requestId: string;
   readonly hostKeyThumbprint: string;
 }): string {
-  const digest = hash(`t3-host-request-code-v1:${input.requestId}:${input.hostKeyThumbprint}`);
+  const digest = hash(
+    `${OLD_SIGNED}host-request-code-v1:${input.requestId}:${input.hostKeyThumbprint}`,
+  );
   // 5 bytes = 40 bits = 8 base32 characters.
   let bits = 0n;
   for (const byte of digest.subarray(0, 5)) bits = (bits << 8n) | BigInt(byte);

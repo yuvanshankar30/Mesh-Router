@@ -73,7 +73,7 @@ const TAB_TITLES = {
   settings: msg("Settings"),
 };
 
-const NativeNavigation = requireNativeView<NativeNavigationProps>("T3WorkspaceNavigation");
+const NativeNavigation = requireNativeView<NativeNavigationProps>("MeshWorkspaceNavigation");
 
 function nativeColor(value: string) {
   const color = processColor(value);
@@ -140,7 +140,7 @@ export function AndroidWorkspaceNavigation(props: {
         tabs={tabs}
         tabTitles={Object.fromEntries(tabs.map((tab) => [tab, m(TAB_TITLES[tab])]))}
         expandedTabTitles={{ pullRequests: gt`Pull requests` }}
-        newThreadTitle={gt`New thread`}
+        newThreadTitle={gt`New chat`}
         selectedTab={selectedTab}
         dark={themeAppearance === "dark"}
         textScale={scale}

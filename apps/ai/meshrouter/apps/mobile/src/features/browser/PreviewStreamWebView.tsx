@@ -1,8 +1,8 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
-import previewStreamScript from "@t3tools/mobile-preview-stream";
+import previewStreamScript from "@meshrouter/mobile-preview-stream";
 import {
   previewStreamControlLabel,
   previewStreamHostSetupMessage,
@@ -11,9 +11,9 @@ import {
   type PreviewStreamFileChooser,
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
-} from "@t3tools/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PreviewStreamHostSetup } from "@t3tools/contracts/preview";
+} from "@meshrouter/client-runtime/preview/server-browser-stream";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@meshrouter/contracts/preview";
 import {
   useEffectEvent,
   useImperativeHandle,
@@ -26,7 +26,7 @@ import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
-import { GATE_ORIGIN, gateFetch } from "../../gate/session";
+import { gateFetch } from "../../gate/session";
 import * as Clipboard from "expo-clipboard";
 
 import { AppText } from "../../components/ui/AppText";
@@ -219,6 +219,7 @@ function AuthorizedPreviewStream({
       {...props}
       ref={ref}
       configuration={configuration}
+      pageUrl={`${new URL(props.access.httpBase).origin}/`}
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
@@ -247,6 +248,7 @@ function AuthorizedPreviewStream({
 function PreviewStreamDocumentView({
   ref,
   configuration,
+  pageUrl,
   interactive,
   background,
   compact,
@@ -264,6 +266,7 @@ function PreviewStreamDocumentView({
   onRecoverProcess,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
+  readonly pageUrl: string;
   readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
@@ -309,7 +312,7 @@ function PreviewStreamDocumentView({
   const [selectMenu, setSelectMenu] = useState<PreviewStreamSelectMenu | null>(null);
   const command = (input: PreviewStreamInput) =>
     webView.current?.injectJavaScript(
-      `window.T3PreviewStream?.command(${JSON.stringify(input)}); true;`,
+      `window.MeshPreviewStream?.command(${JSON.stringify(input)}); true;`,
     );
   // Reads here rather than in the screen: a tab switch during the iOS paste prompt unmounts
   // this view and nulls its WebView ref, so the text can never type into another tab.
@@ -329,7 +332,7 @@ function PreviewStreamDocumentView({
     if (!active.current || failed.current) return;
     failed.current = true;
     clearBootstrapTimer();
-    webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
+    webView.current?.injectJavaScript("window.MeshPreviewStream?.stop(); true;");
     onStreamingChange?.(false);
     setControl(null);
     setFileChooser(null);
@@ -346,7 +349,7 @@ function PreviewStreamDocumentView({
     onControl?.(null);
   });
   // The stream lives exactly as long as this view.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView stream when this view unmounts
   useLayoutEffect(() => {
     active.current = true;
     const view = webView.current;
@@ -355,11 +358,11 @@ function PreviewStreamDocumentView({
       if (bootstrapTimer.current !== null) clearTimeout(bootstrapTimer.current);
       bootstrapTimer.current = null;
       active.current = false;
-      view?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
+      view?.injectJavaScript("window.MeshPreviewStream?.stop(); true;");
       streamEnded();
     };
   }, []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- gives a running viewer the color of a new theme
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- gives a running viewer the color of a new theme
   useLayoutEffect(() => {
     webView.current?.injectJavaScript(
       `document.body?.style.setProperty("${VIEWER_BACKGROUND}", ${JSON.stringify(background)}); true;`,
@@ -371,18 +374,18 @@ function PreviewStreamDocumentView({
       previewStreamScript,
       gt`Browser viewer stopped unexpectedly.`,
     ),
-    // The viewer's socket goes through the gate, which only answers its own origin.
-    baseUrl: `${GATE_ORIGIN}/`,
+    // The viewer's socket only answers its own origin: the computer's, or its website's.
+    baseUrl: pageUrl,
   };
   useImperativeHandle(ref, () => ({
     command,
     paste,
     annotate: (next) =>
       webView.current?.injectJavaScript(
-        `window.T3PreviewStream?.annotate(${JSON.stringify(next)}); true;`,
+        `window.MeshPreviewStream?.annotate(${JSON.stringify(next)}); true;`,
       ),
     togglePictureInPicture: () =>
-      webView.current?.injectJavaScript("window.T3PreviewStream?.pictureInPicture(); true;"),
+      webView.current?.injectJavaScript("window.MeshPreviewStream?.pictureInPicture(); true;"),
   }));
   const processTerminated = () => {
     if (!active.current || failed.current) return;
@@ -392,7 +395,7 @@ function PreviewStreamDocumentView({
     <View className="flex-1" style={{ backgroundColor: background }}>
       {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
       {!compact && control?.controller !== "you" ? (
-        <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-2 px-3 py-2">
           <AppText className="shrink text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
           </AppText>
@@ -522,7 +525,7 @@ function PreviewStreamDocumentView({
         ) : null}
       </View>
       {!compact && fileChooser && control?.controller === "you" ? (
-        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
+        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl bg-secondary p-4">
           <AppText className="text-sm text-secondary-foreground">
             {fileChooser.multiple ? gt`The page asks for files.` : gt`The page asks for a file.`}
           </AppText>
@@ -550,7 +553,7 @@ function PreviewStreamDocumentView({
             setSelectMenu((current) => (current?.id === selectMenu.id ? null : current))
           }
         >
-          {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; the sheet keeps its own header handling. */}
+          {/* oxlint-disable-next-line meshrouter/require-registered-list-scroll -- Sheet content; the sheet keeps its own header handling. */}
           <LegendList
             data={selectMenu.options}
             // The page answers by option index.
@@ -577,14 +580,14 @@ function PreviewStreamDocumentView({
         </Sheet>
       ) : null}
       {!compact && control?.dialog ? (
-        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
+        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl bg-secondary p-4">
           <AppText className="text-sm text-secondary-foreground">{control.dialog.message}</AppText>
           {control.controller === "you" ? (
             <>
               {control.dialog.type === "prompt" ? (
                 <TextInput
                   accessibilityLabel={gt`Dialog response`}
-                  className="rounded-lg border border-input-border bg-input px-3 py-2 text-foreground"
+                  className="rounded-[16px] bg-input px-3 py-2 text-foreground"
                   placeholderTextColorClassName="accent-placeholder"
                   selectionColorClassName="accent-focus/32"
                   value={promptText}
@@ -597,7 +600,7 @@ function PreviewStreamDocumentView({
                     accessibilityLabel={gt`Username`}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    className="min-h-[48px] rounded-[16px] bg-input px-3 py-2 text-foreground android:min-h-[50px]"
                     placeholder={gt`Username`}
                     placeholderTextColorClassName="accent-placeholder"
                     selectionColorClassName="accent-focus/32"
@@ -609,7 +612,7 @@ function PreviewStreamDocumentView({
                     autoCapitalize="none"
                     autoCorrect={false}
                     secureTextEntry
-                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    className="min-h-[48px] rounded-[16px] bg-input px-3 py-2 text-foreground android:min-h-[50px]"
                     placeholder={gt`Password`}
                     placeholderTextColorClassName="accent-placeholder"
                     selectionColorClassName="accent-focus/32"
@@ -675,7 +678,7 @@ function PreviewStreamDocumentView({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Copy ${{ command: hostSetup.command }}`}
-              className="w-full flex-row items-center gap-2 rounded-xl border border-secondary-border bg-secondary px-4 py-3"
+              className="w-full flex-row items-center gap-2 rounded-xl bg-secondary px-4 py-3"
               onPress={() => {
                 void Clipboard.setStringAsync(hostSetup.command).catch(() => undefined);
               }}

@@ -1,9 +1,12 @@
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
 import {
   isProviderCheckoutInvestigationCapable,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   type ClientSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -11,7 +14,7 @@ import {
   type ServerSettingsPatch,
   textGeneratorForSelection,
   type UnifiedSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as Equal from "effect/Equal";
 import { useGT } from "gt-react";
 
@@ -142,7 +145,7 @@ export function useScopedModelDisabledReason(
           settings,
         ),
       )
-      ? gt`This model is unavailable on ${{ environment: first.label }}. Select that environment to choose its model separately.`
+      ? gt`This model is unavailable on ${{ environment: first.label }}. Select that computer to choose its model separately.`
       : null;
   };
 }

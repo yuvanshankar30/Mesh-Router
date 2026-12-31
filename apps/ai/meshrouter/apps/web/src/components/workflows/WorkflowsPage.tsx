@@ -1,9 +1,15 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { WorkflowRunSubject } from "@t3tools/contracts/workflow";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+} from "@meshrouter/client-runtime/state/runtime";
+import { workflowReferenceThreadId } from "@meshrouter/client-runtime/workflows";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { WorkflowRunSubject } from "@meshrouter/contracts/workflow";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { getMessages, T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 
@@ -16,6 +22,8 @@ import { useFileCopy } from "../files/useFileCopy";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   useConnectedEnvironmentIds,
   useEnvironments,
@@ -60,6 +68,84 @@ export interface WorkflowsSearch extends WorkflowPaneState {
   readonly detail?: "run";
 }
 
+/** The switch for each computer that has workflows off, or why this person has none. */
+export function WorkflowsTurnOn({
+  environmentIds,
+}: {
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+}) {
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  const targets = environments.filter(({ environmentId }) =>
+    environmentIds.includes(environmentId),
+  );
+  const writable = useEnvironmentsWithScope(targets, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "workflows turn on",
+    reportFailure: false,
+  });
+  // Held after a success too: the button goes when the computer's new settings arrive.
+  const [saving, setSaving] = useState<ReadonlyArray<EnvironmentId>>([]);
+  const turnOn = async (environmentId: EnvironmentId) => {
+    setSaving((ids) => [...ids, environmentId]);
+    const result = await updateSettings({
+      environmentId,
+      input: { patch: { workflowsEnabled: true } },
+    });
+    if (result._tag !== "Failure") return;
+    setSaving((ids) => ids.filter((id) => id !== environmentId));
+    if (isAtomCommandInterrupted(result)) return;
+    const resolveMessage = await getMessages();
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Could not turn on workflows`,
+        description: atomCommandFailureMessage(result, resolveMessage),
+      }),
+    );
+  };
+  const named = targets.length > 1;
+  return (
+    <ul className="flex w-full flex-col gap-3">
+      {targets.map(({ environmentId, label, serverConfig }) => {
+        const policy = serverConfig?.managedPolicy;
+        return (
+          <li
+            key={environmentId}
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1",
+              named ? "justify-between" : "justify-center",
+            )}
+          >
+            {named ? (
+              <span id={`workflows-on-${environmentId}`} dir="auto" className="min-w-0 truncate">
+                {label}
+              </span>
+            ) : null}
+            {isManagedSettingPath(policy, "workflowsEnabled") ? (
+              <span className="text-muted-foreground">
+                {gt`Managed by ${{ organization: policy?.organization }}.`}
+              </span>
+            ) : writable.has(environmentId) ? (
+              <Button
+                aria-describedby={named ? `workflows-on-${environmentId}` : undefined}
+                disabled={saving.includes(environmentId)}
+                onClick={() => void turnOn(environmentId)}
+              >
+                <T>Turn on</T>
+              </Button>
+            ) : (
+              <span className="text-muted-foreground">
+                <T>Ask the person who runs this computer to turn them on.</T>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function WorkflowsPage() {
   const search = useSearch({ from: "/_chat/workflows" });
   const navigate = useNavigate();
@@ -94,7 +180,8 @@ export function WorkflowsPage() {
   const select = (next: WorkflowsSearch) =>
     void navigate({ to: "/workflows", search: next, replace: true });
   // A level of the page, which the browser's Back should step out of again.
-  const go = (next: WorkflowsSearch) => void navigate({ to: "/workflows", search: next });
+  const go = (next: WorkflowsSearch, replace = false) =>
+    void navigate({ to: "/workflows", search: next, replace });
   // Opening a run or file pins the environment it is on, so the same address never means another.
   const pinned = environmentId ?? search.env;
   const env = pinned === undefined ? {} : { env: pinned };
@@ -136,17 +223,10 @@ export function WorkflowsPage() {
       router.history.back();
     } else select({ ...env, ...scopeView, ...run });
   };
-  const sidebar = useSidebar();
+  const { lendRoom } = useSidebar();
   // Workflows wants the width the threads sidebar takes, in either view; leaving gives it back.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
-  useEffect(() => {
-    const wasOpen = sidebar.open && !sidebar.isMobile;
-    if (wasOpen) sidebar.setOpen(false);
-    return () => {
-      if (wasOpen) sidebar.setOpen(true);
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per visit to Workflows
-  }, []);
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
+  useEffect(() => lendRoom(), [lendRoom]);
   // An open file stays open while its environment is away, so a draft in it is not lost.
   const fileEnvironmentId =
     environmentId ?? (search.file === undefined || turnedOff ? null : asked);
@@ -197,15 +277,15 @@ export function WorkflowsPage() {
       });
   };
   // The run stays in the address, so the breadcrumb back to the runs reopens it.
-  const openDefinitions = (file: string | null, owner = pinned) => {
+  const openDefinitions = (file: string | null, owner = pinned, replace = false) => {
     if (search.definitions === "all") {
-      go({ definitions: "all", ...(file === null ? {} : { env: owner, file }) });
+      go({ definitions: "all", ...(file === null ? {} : { env: owner, file }) }, replace);
     } else {
-      go({ ...env, ...run, definitions: true, ...(file === null ? {} : { file }) });
+      go({ ...env, ...run, definitions: true, ...(file === null ? {} : { file }) }, replace);
     }
   };
   const serverLabel = allServers
-    ? gt`All servers`
+    ? gt`All computers`
     : (away ??
       environments.find((environment) => environment.environmentId === (environmentId ?? asked))
         ?.label ??
@@ -317,13 +397,13 @@ export function WorkflowsPage() {
                 <SelectTrigger
                   size="sm"
                   className="w-auto max-w-72"
-                  aria-label={gt({ context: "a MeshRouter server to pick" })`Environment`}
+                  aria-label={gt({ context: "a MeshRouter server to pick" })`Computer`}
                 >
                   <SelectValue>{serverLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   {editing && (allServers || connected.length > 1) ? (
-                    <SelectItem value="">{gt`All servers`}</SelectItem>
+                    <SelectItem value="">{gt`All computers`}</SelectItem>
                   ) : null}
                   {connected.map((environment) => (
                     <SelectItem key={environment.environmentId} value={environment.environmentId}>
@@ -401,6 +481,7 @@ export function WorkflowsPage() {
                         file={search.file ?? null}
                         away={away}
                         onOpen={(file) => openDefinitions(file, owner)}
+                        onDeleted={() => openDefinitions(null, owner, true)}
                         actions={fileActions}
                         grouped={allServers}
                       />
@@ -416,17 +497,19 @@ export function WorkflowsPage() {
           ) : away !== null ? (
             <WorkflowsEmpty
               title={gt`${{ name: away }} is not connected`}
-              description={gt`Its workflows show again when it reconnects. Pick another environment to see its runs.`}
+              description={gt`Its workflows show again when it reconnects. Pick another computer to see its runs.`}
             />
           ) : turnedOff ? (
             <WorkflowsEmpty
               title={gt`Workflows are off`}
-              description={<T>They are turned off on this server.</T>}
-            />
+              description={<T>They are turned off on this computer.</T>}
+            >
+              <WorkflowsTurnOn environmentIds={asked === null ? connectedIds : [asked]} />
+            </WorkflowsEmpty>
           ) : environmentId === null ? (
             <WorkflowsEmpty
-              title={gt`No environment connected`}
-              description={gt`Connect an environment to see its workflow runs.`}
+              title={gt`No computer connected`}
+              description={gt`Connect a computer to see its workflow runs.`}
             />
           ) : (
             <WorkflowInbox

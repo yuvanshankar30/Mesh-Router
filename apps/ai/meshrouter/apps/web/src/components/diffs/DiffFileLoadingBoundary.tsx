@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeIntersection } from "~/lib/observeIntersection";
-import { DiffFileHeaderSkeleton } from "../DiffPanelShell";
 
 export function DiffFileLoadingBoundary({ load, count }: { load: () => void; count: number }) {
   const gt = useGT();
@@ -19,18 +18,12 @@ export function DiffFileLoadingBoundary({ load, count }: { load: () => void; cou
   };
   // A settled batch shrinks `count` without moving the boundary out of range, and no new
   // intersection entry arrives for that, so ask for the next batch whenever it changes.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests the next diff batch while the boundary is near the viewport and files remain
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- requests the next diff batch while the boundary is near the viewport and files remain
   useEffect(() => {
     if (isNear && count > 0) loadLatest();
   }, [isNear, count, loadLatest]);
 
-  return (
-    <div ref={observe} role="status" aria-label={gt`Loading diff…`}>
-      {Array.from({ length: Math.min(count, 4) }, (_, index) => (
-        <div key={index} aria-hidden className="border-b border-border/40">
-          <DiffFileHeaderSkeleton titleWidth="medium" />
-        </div>
-      ))}
-    </div>
-  );
+  // Every file's header is already in the list above, so this only marks where the next batch
+  // starts; rows here would stand for files that do not exist.
+  return <div ref={observe} role="status" aria-label={gt`Loading diff…`} className="h-px" />;
 }

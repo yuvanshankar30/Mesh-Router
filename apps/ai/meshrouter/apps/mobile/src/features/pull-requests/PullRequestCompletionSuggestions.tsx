@@ -1,10 +1,10 @@
 import { msg, useGT, useMessages } from "gt-react-native";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PullRequestAvatar } from "./PullRequestPresentation";
-import type { PullRequestCompletion } from "@t3tools/shared/pullRequestComposerTrigger";
+import type { PullRequestCompletion } from "@meshrouter/shared/pullRequestComposerTrigger";
 import type { usePullRequestCompletions } from "./usePullRequestCompletions";
 
 const COPY = {
@@ -35,7 +35,7 @@ function CompletionRow({ completion }: { readonly completion: PullRequestComplet
     return (
       <>
         <PullRequestAvatar actor={actor} size={20} />
-        <Text className="shrink-0 text-base font-t3-medium text-foreground" numberOfLines={1}>
+        <Text className="shrink-0 text-base font-mesh-medium text-foreground" numberOfLines={1}>
           {actor.login}
         </Text>
         {actor.name && actor.name !== actor.login ? (
@@ -49,7 +49,7 @@ function CompletionRow({ completion }: { readonly completion: PullRequestComplet
   const { candidate } = completion;
   return (
     <>
-      <Text className="shrink-0 text-base font-t3-medium text-foreground" numberOfLines={1}>
+      <Text className="shrink-0 text-base font-mesh-medium text-foreground" numberOfLines={1}>
         {candidate.reference}
       </Text>
       <Text className="min-w-0 flex-1 text-sm text-foreground-muted" numberOfLines={1}>
@@ -85,17 +85,13 @@ export function PullRequestCompletionSuggestions({
           showsVerticalScrollIndicator={false}
           accessibilityLabel={m(copy.label)}
         >
-          {completions.candidates.map((completion, index) => (
+          {completions.candidates.map((completion) => (
             <Pressable
               key={completion.token}
               accessibilityRole="button"
               accessibilityLabel={gt`Insert ${{ token: completion.token }}`}
               onPress={() => completions.select(completion)}
-              className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-              style={{
-                borderBottomWidth:
-                  index === completions.candidates.length - 1 ? 0 : StyleSheet.hairlineWidth,
-              }}
+              className="flex-row items-center gap-2.5 px-3.5 py-2.5 active:opacity-60"
             >
               <CompletionRow completion={completion} />
             </Pressable>

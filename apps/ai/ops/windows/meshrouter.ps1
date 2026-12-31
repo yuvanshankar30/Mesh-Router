@@ -3,22 +3,31 @@
 #     install     checks what is needed, then builds, installs and starts it
 #     update      gets the newest version of main and installs it
 #     undo        goes back to the version before (run it again to go forward)
-#     status      shows the version, tasks, port, gate token and last errors
+#     status      shows the version, tasks, port, lan, gate token and last errors
+#     link        shows a code and link for a phone or another computer
+#                 (-Tailscale or -Address URL, or first: lan on)
+#     lan on|off  lets phones on your network reach this PC, or stops that (off at first)
 #     renew       gives the gate a new token for this PC
 #     uninstall   removes the tasks and the program, and keeps the accounts and tokens
 # Chats and projects are never deleted. Every action is safe to run again. install, update and undo
 # back up the chats before the version changes, and restart the server, which stops agents that are
-# working right then.
+# working right then. So does lan.
+# -Lan, -Tailscale, -Address URL: install ends with a code for a phone.
 # -Root picks the folder. Without it: where MeshRouter already is, or else C:\meshrouter.
 # -Computer is this PC's name at the gate, for renew. Without it: pc.
 # -Replace: a MeshRouter task that this script did not set up is otherwise left alone, and install,
-# update, undo and uninstall stop and say so.
+# update, undo, lan and uninstall stop and say so.
 param(
   [Parameter(Mandatory, Position = 0)]
-  [ValidateSet('install', 'update', 'undo', 'status', 'renew', 'uninstall')][string]$Action,
+  [ValidateSet('install', 'update', 'undo', 'status', 'link', 'lan', 'renew', 'uninstall')][string]$Action,
+  # on or off, for lan.
+  [Parameter(Position = 1)][string]$Setting,
   [string]$Root,
   [string]$Computer = 'pc',
-  [switch]$Replace
+  [switch]$Replace,
+  [switch]$Lan,
+  [switch]$Tailscale,
+  [string]$Address
 )
 $ErrorActionPreference = 'Stop'
 
@@ -28,6 +37,9 @@ $user = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$user).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Stop-Here 'Open PowerShell with "Run as administrator" and run this again.'
 }
+if ($Action -eq 'lan' -and $Setting -notin 'on', 'off') { Stop-Here 'Use: meshrouter.ps1 lan on, or meshrouter.ps1 lan off' }
+if ($Action -ne 'lan' -and $Setting) { Stop-Here "Not understood: $Setting" }
+if ($Tailscale -and $Address) { Stop-Here 'Use -Tailscale or -Address, not both.' }
 if (-not $Root) {
   $task = Get-ScheduledTask 'MeshRouter Server' -ErrorAction SilentlyContinue
   $Root = if ($task -and $task.Actions[0].Arguments -match '-File "(.+)\\bin\\supervise\.ps1"') { $Matches[1] }
@@ -37,7 +49,14 @@ $Root = $Root.TrimEnd('\')
 # Other characters could change the meaning of the commands that the scheduled tasks run.
 if ($Root -notmatch '^[A-Za-z]:\\[\w .\\-]+$') { Stop-Here "Not a folder this can use: $Root. Example: D:\MeshRouter" }
 $source = (Resolve-Path "$PSScriptRoot\..\..\meshrouter").Path
-$address = 'http://127.0.0.1:47820/.well-known/t3/environment'
+$oldNames = "$PSScriptRoot\..\old-names.env"
+if (-not (Test-Path $oldNames)) { Stop-Here "$oldNames is missing. Get this copy again." }
+$old = ConvertFrom-StringData (Get-Content $oldNames -Raw)
+# Not called address: PowerShell does not tell that apart from -Address.
+$health = "http://127.0.0.1:47820$($old.OLD_WELL_KNOWN)environment"
+# Where the chats are: an older install keeps its own folder.
+$data = "$Root\$($old.OLD_DATA_FOLDER)"
+if (-not (Test-Path $data)) { $data = "$Root\data" }
 # Each version has its own folder in app, because pnpm's links on Windows break when a folder moves.
 # These two files say which one runs and which one undo returns to.
 $currentFile = "$Root\bin\server-path.txt"
@@ -46,6 +65,20 @@ $earlierFile = "$Root\bin\server-path.previous.txt"
 $switchFile = "$Root\bin\switch.txt"
 # This user, SYSTEM and Administrators.
 $trusted = $user.User.Value, 'S-1-5-18', 'S-1-5-32-544'
+
+# All commands use the install folder. Check it before reading a version, recovering a
+# stopped update or asking the installed programs for their versions as administrator.
+foreach ($path in $Root, "$Root\bin", "$Root\node", "$Root\app", "$Root\secrets",
+    "$Root\node\node.exe", "$Root\bin\cloudflared.exe", "$Root\secrets\tunnel-token",
+    $currentFile, $earlierFile, $switchFile, "$Root\lan") {
+  if (-not (Test-Path -LiteralPath $path)) { continue }
+  if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    Stop-Here "Nothing was changed: $path is a link."
+  }
+  if ((Get-Acl -LiteralPath $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
+    Stop-Here "Nothing was changed: $path belongs to another account."
+  }
+}
 
 function Read-Server([string]$File) {
   if (Test-Path $File) { return (Get-Content $File -Raw).Trim() }
@@ -68,10 +101,10 @@ function Find-Program([string]$Name) {
 }
 
 # uninstall deletes folders such as bin and app, so never use a folder that holds something else.
-function Test-Ours { (Test-Path "$Root\t3") -or (Test-Path "$Root\secrets") }
+function Test-Ours { (Test-Path $data) -or (Test-Path "$Root\secrets") }
 
 function Test-Server {
-  try { (Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
+  try { (Invoke-WebRequest $health -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
 }
 
 $ourTasks = 'MeshRouter Server', 'MeshRouter Tunnel', 'MeshRouter Token'
@@ -127,7 +160,7 @@ function Disable-OtherTasks {
 # Backs up the chats before the version changes, with the first of the given servers that has the
 # command: the newer one first, which has the newer backup and can read an older database.
 function Backup-Chats([string[]]$Servers, [string]$NodeFolder) {
-  if (-not (Test-Path "$Root\t3")) { return }
+  if (-not (Test-Path $data)) { return }
   $node = "$Root\node\node.exe"
   if (-not (Test-Path $node)) { $node = "$NodeFolder\node.exe" }
   foreach ($server in $Servers) {
@@ -139,7 +172,7 @@ function Backup-Chats([string[]]$Servers, [string]$NodeFolder) {
     # The same accounts the server sees: see supervise.ps1.
     $env:CLAUDE_CONFIG_DIR = "$Root\accounts\claude\default"
     $env:CODEX_HOME = "$Root\accounts\codex\default"
-    try { & $node $server backup --base-dir "$Root\t3" | Out-Host }
+    try { & $node $server backup --base-dir $data | Out-Host }
     finally { $env:CLAUDE_CONFIG_DIR, $env:CODEX_HOME = $before }
     if ($LASTEXITCODE) { Stop-Here 'The backup failed, so the installed version was not changed.' }
     return
@@ -172,10 +205,6 @@ function Get-Needs {
   $drive = Get-PSDrive ($Root.Substring(0, 1)) -ErrorAction SilentlyContinue
   if (-not $drive) { $missing += "A drive for $Root (or choose another folder with -Root)" }
   elseif ($drive.Free -lt 10GB) { $missing += "10 GB of free space on drive $($drive.Name)" }
-  # Someone else's folder could hold programs that this script would then run as administrator.
-  if ((Test-Path $Root) -and (Get-Acl $Root).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
-    $missing += "A folder of your own: $Root belongs to another account (choose another with -Root)"
-  }
   if ((Test-Path "$Root\*") -and -not (Test-Ours)) {
     $missing += "An empty folder: $Root holds other files (choose another with -Root)"
   }
@@ -231,12 +260,15 @@ function Build-Server([string]$Version) {
   $folder = "$Root\app\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
   Push-Location $source
   try {
-    pnpm install --frozen-lockfile | Out-Host
+    # The iPhone app's packages are a third of all, and the server needs none.
+    pnpm install --frozen-lockfile --filter '!@meshrouter/mobile' | Out-Host
     if ($LASTEXITCODE) { Stop-Here 'Installing the packages failed. The installed version was not changed.' }
     $env:MESHROUTER_GATE = '0'
     pnpm build | Out-Host
     if ($LASTEXITCODE) { Stop-Here 'The build failed. The installed version was not changed.' }
     pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts $folder | Out-Host
+    if ($LASTEXITCODE) { Stop-Here 'Packing the server failed. The installed version was not changed.' }
+    node scripts/trim-server-install.ts $folder | Out-Host
     if ($LASTEXITCODE) { Stop-Here 'Packing the server failed. The installed version was not changed.' }
   } finally { Pop-Location }
   Set-Content "$folder\meshrouter-version" $Version
@@ -259,7 +291,7 @@ function Set-Server([string]$Server) {
 # Noted before the switch. An earlier note stays: it names the last program seen to work.
 function Start-Switch([string]$New) {
   if (-not $installed -or (Test-Path $switchFile) -or (Get-ServerVersion $installed) -eq (Get-ServerVersion $New)) { return }
-  $backup = Get-ChildItem "$Root\t3\backups" -Directory -Filter 'meshrouter-backup-*' -ErrorAction SilentlyContinue |
+  $backup = Get-ChildItem "$data\backups" -Directory -Filter 'meshrouter-backup-*' -ErrorAction SilentlyContinue |
     Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
   Write-Whole $switchFile $installed, $New, "$backup"
 }
@@ -276,23 +308,20 @@ function Exit-WithRestoreSteps {
   $old, $new, $backup = @(Get-Content $switchFile)
   Write-Host "Version $(Get-ServerVersion $old) did not start. Your chats are safe. See $Root\logs" -ForegroundColor Red
   if (-not $backup) { Stop-Here 'No backup from before the change was noted.' }
-  $kept = "$Root\t3.upgraded\backups\$(Split-Path $backup -Leaf)"
+  $leaf = Split-Path $data -Leaf
+  $kept = "$data.upgraded\backups\$(Split-Path $backup -Leaf)"
   Write-Host "If it can't open chats that the newer version upgraded, go back to the backup from before the change."
-  Write-Host 'What was written since stays in t3.upgraded. Run:'
+  Write-Host "What was written since stays in $leaf.upgraded. Run:"
   Write-Host "  Disable-ScheduledTask 'MeshRouter Server'; Stop-ScheduledTask 'MeshRouter Server'"
   Write-Host "  Get-Process node | Where-Object Path -eq '$Root\node\node.exe' | Stop-Process -Force"
-  Write-Host "  Rename-Item '$Root\t3' 't3.upgraded'"
-  Write-Host "  & '$Root\node\node.exe' '$new' restore '$kept' --into '$Root\t3'"
+  Write-Host "  Rename-Item '$data' '$leaf.upgraded'"
+  Write-Host "  & '$Root\node\node.exe' '$new' restore '$kept' --into '$data'"
   Stop-Here 'Then run meshrouter.ps1 install, and sign in to your accounts again.'
 }
 
 # An install or undo that stopped halfway left a note. The next run finishes going back first.
 function Complete-Switch {
   if (-not (Test-Path $switchFile)) { return }
-  # This runs before the other checks, and the note names a program that would run as administrator.
-  if ((Get-Acl $Root).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
-    Stop-Here "Nothing was changed: $Root belongs to another account."
-  }
   $old, $new = @(Get-Content $switchFile)
   Write-Host "An earlier change from $(Get-ServerVersion $old) to $(Get-ServerVersion $new) stopped halfway. Going back."
   Disable-OtherTasks
@@ -340,11 +369,123 @@ function Remove-OldVersions {
 }
 
 function Invoke-GateToken([string]$What) {
-  & "$Root\node\node.exe" "$PSScriptRoot\..\gate-token.mjs" $What (Read-Server $currentFile) "$Root\t3" $Computer
+  & "$Root\node\node.exe" "$PSScriptRoot\..\gate-token.mjs" $What (Read-Server $currentFile) $data $Computer
+}
+
+# Whether the network can reach the server. The lan file is only read when the server task starts,
+# so what listens on the port now goes first.
+function Test-Lan {
+  $listeners = @(Get-NetTCPConnection -LocalPort 47820 -State Listen -ErrorAction SilentlyContinue)
+  if (-not $listeners) { return (Test-Path "$Root\lan") }
+  [bool]@($listeners | Where-Object { $_.LocalAddress -notin '127.0.0.1', '::1' })
+}
+
+# Tailscale keeps passing its address on to this port, also after an update or uninstall.
+function Show-TailscaleNote {
+  if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) { return }
+  # An error it prints must not end this script.
+  $ErrorActionPreference = 'Continue'
+  if ("$(tailscale serve status 2>$null)" -like '*127.0.0.1:47820*') {
+    Write-Host 'Devices in your tailnet can still open port 47820. To stop that: tailscale serve --https=443 --set-path=/ off'
+  }
+}
+
+# supervise.ps1 reads the lan file when the server task starts, so only that task restarts.
+function Restart-ServerTask {
+  Stop-ScheduledTask 'MeshRouter Server'
+  # Ending a task leaves its program running, and the old server would answer in its place.
+  Get-CimInstance Win32_Process |
+    Where-Object { $_.ExecutablePath -eq "$Root\node\node.exe" -and $_.CommandLine -like '*\dist\bin.mjs" serve*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep 2
+  Start-ScheduledTask 'MeshRouter Server'
+}
+
+# Returns whether the server answers again.
+function Restart-Server {
+  try {
+    Restart-ServerTask
+    for ($i = 0; $i -lt 90; $i++) {
+      if (Test-Server) { return $true }
+      Start-Sleep 1
+    }
+  } catch { Write-Host "$_" -ForegroundColor Red }
+  $false
+}
+
+# Takes back -Lan after a failed start. The task started with the lan file there, and would let the
+# network in once the server does come up.
+function Undo-Lan {
+  Remove-Item "$Root\lan" -Force -ErrorAction SilentlyContinue
+  try { Restart-ServerTask } catch { Write-Host "$_" -ForegroundColor Red }
+}
+
+# This script, ready to copy into PowerShell.
+$command = "powershell -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+
+# The ways a phone or another computer can get to this one.
+function Show-Choices([string]$Heading) {
+  Write-Host $Heading
+  Write-Host "  With Tailscale on both devices (safest, works anywhere):  $command link -Tailscale"
+  Write-Host "  On the same network, not encrypted:                       $command lan on, then $command link"
+  Write-Host "  With an address of your own:                              $command link -Address https://..."
+}
+
+function Invoke-Server([string[]]$Arguments) {
+  & "$Root\node\node.exe" (Read-Server $currentFile) @Arguments
+}
+
+# A code and link for a phone or another computer. The server's pair command makes them. Sets
+# $linked. Nothing captures the output, so that the QR code reaches the screen as it is.
+function Show-Link {
+  $script:linked = $false
+  if (-not (Test-Server)) { Write-Host "MeshRouter is not running. Look at: $command status"; return }
+  $how = @()
+  if ($Tailscale) { $how = @('--tailscale') }
+  elseif ($Address) { $how = @('--address', $Address) }
+  elseif (-not (Test-Lan)) {
+    Show-Choices "Other devices can't reach this computer yet. Pick one:"
+    return
+  }
+  # The QR code is drawn with UTF-8 characters.
+  try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+  Invoke-Server (@('pair', '--base-dir', $data) + $how)
+  $script:linked = -not $LASTEXITCODE
+}
+
+# How install ends: with a code, or with how to get one. A code that fails leaves the install be.
+function Show-Offer {
+  if ($Tailscale -or $Address -or (Test-Lan)) {
+    # update sets this: it shows no code.
+    if ($env:MESHROUTER_NO_LINK) { return }
+    Show-Link
+    if (-not $script:linked) {
+      $how = if ($Tailscale) { ' -Tailscale' } elseif ($Address) { " -Address $Address" }
+      Write-Host "MeshRouter is installed, but there is no code yet (see above). Try again: $command link$how"
+    }
+  } elseif (-not (Test-Path "$Root\secrets\tunnel-token")) {
+    # A website connects phones itself.
+    Show-TailscaleNote
+    Show-Choices 'It is not open to your network. For a phone: meshrouter.ps1 lan on, or pick another way:'
+  }
+}
+
+function Set-Lan([bool]$On) {
+  if ($On) { New-Item -ItemType File -Force "$Root\lan" | Out-Null }
+  else { Remove-Item "$Root\lan" -Force -ErrorAction SilentlyContinue }
+  if (-not (Restart-Server)) { Stop-Here "MeshRouter did not start. See $Root\logs" }
+  if ($On) {
+    Write-Host 'Phones on your network can now reach this PC. What they send is not encrypted there.'
+    Write-Host "If a phone can't connect, allow $Root\node\node.exe on private networks in Windows Firewall."
+    Write-Host "For a code: $command link"
+  } else {
+    Write-Host 'It is closed to your network now. A link made with -Tailscale or -Address still works.'
+    Show-TailscaleNote
+  }
 }
 
 $installed = Read-Server $currentFile
-if (-not $installed -and $Action -in 'undo', 'status', 'renew') { Stop-Here "MeshRouter is not installed in $Root." }
+if (-not $installed -and $Action -in 'undo', 'status', 'link', 'lan', 'renew') { Stop-Here "MeshRouter is not installed in $Root." }
 
 switch ($Action) {
   'install' {
@@ -372,7 +513,11 @@ switch ($Action) {
       Start-Switch $built
       Set-Server $built
     }
+    # -Lan is turned on with this version, and taken back if it does not start.
+    $hadLan = Test-Path "$Root\lan"
+    if ($Lan) { New-Item -ItemType File -Force "$Root\lan" | Out-Null }
     if (-not (Restart-MeshRouter $copy)) {
+      if ($Lan -and -not $hadLan) { Undo-Lan }
       if (Test-Path $switchFile) {
         Write-Host "Version $version did not start, so $(Get-ServerVersion $installed) is being put back."
         if (Restore-Previous) {
@@ -383,8 +528,10 @@ switch ($Action) {
       Stop-Here "Version $version did not start. Your chats are safe. See $Root\logs"
     }
     Remove-OldVersions
+    if (Test-Path "$Root\lan") { Write-Host 'Phones on your network can reach it. To stop that: meshrouter.ps1 lan off' }
     Write-Host "Installed version $version."
     Invoke-GateToken 'check'
+    Show-Offer
   }
   'update' {
     Deny-OtherTasks
@@ -397,8 +544,10 @@ switch ($Action) {
     if ($changes) { Stop-Here 'Nothing was changed. Update needs a clean copy, and this one has changes of its own.' }
     git -C $PSScriptRoot pull --ff-only
     if ($LASTEXITCODE) { Stop-Here 'Getting the newest version failed. Nothing was installed.' }
-    # Started again, because this file may just have changed.
-    & $PSCommandPath install -Root $Root -Replace:$Replace
+    # Started again, because this file may just have changed. An update shows no code.
+    $env:MESHROUTER_NO_LINK = '1'
+    try { & $PSCommandPath install -Root $Root -Replace:$Replace }
+    finally { Remove-Item Env:MESHROUTER_NO_LINK -ErrorAction SilentlyContinue }
     exit $LASTEXITCODE
   }
   'undo' {
@@ -419,13 +568,25 @@ switch ($Action) {
   }
   'status' {
     "folder:     $Root"
+    "chats:      $data"
     "version:    $(Get-ServerVersion $installed)"
     $earlier = Read-Server $earlierFile
     if ($earlier) { "undo gives: $(Get-ServerVersion $earlier)" }
     if (Test-Path $switchFile) { 'A change of version stopped halfway. Run install to finish going back.' }
     "server:     $(if (Test-Server) { 'answers on port 47820' } else { 'NO ANSWER' })"
+    "lan:        $(if (Test-Lan) { 'on' } else { 'off' })"
     Invoke-GateToken 'check'
     & "$PSScriptRoot\status.ps1" -Root $Root
+  }
+  'link' {
+    Show-Link
+    if (-not $linked) { exit 1 }
+  }
+  'lan' {
+    Deny-OtherTasks
+    Complete-Switch
+    Disable-OtherTasks
+    Set-Lan ($Setting -eq 'on')
   }
   'renew' {
     Invoke-GateToken 'renew'
@@ -438,6 +599,7 @@ switch ($Action) {
     Disable-OtherTasks
     & "$PSScriptRoot\uninstall.ps1" -Root $Root -RemoveProgram
     "Your chats, projects and accounts are still in $Root. Installing again picks them up."
+    Show-TailscaleNote
   }
 }
 exit 0

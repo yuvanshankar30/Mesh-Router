@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -60,7 +60,7 @@ describe("environment maintenance access", () => {
 describe("environment release checks", () => {
   const signal = new AbortController().signal;
 
-  it("never looks up upstream T3 Code releases", async () => {
+  it("never looks up the upstream project releases", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     expect(await findEnvironmentUpdate("0.0.1", signal)).toBeNull();

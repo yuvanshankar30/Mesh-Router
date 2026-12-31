@@ -1,5 +1,5 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { Navigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
@@ -45,7 +45,7 @@ export function LinkedThreadPage(props: {
     viaEnvironmentId,
     environmentId,
     threadId,
-    label: ownLabel ?? linkedLabel ?? gt`a linked environment`,
+    label: ownLabel ?? linkedLabel ?? gt`a linked computer`,
     title: null,
   });
   return (
@@ -58,7 +58,7 @@ export function LinkedThreadPage(props: {
         autoConnect={props.autoConnect === true}
         renderHeader={(title) => (
           <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-            <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
+            <WorkspaceBreadcrumb ariaLabel={gt`Chat breadcrumb`}>
               <WorkspaceBreadcrumbItem current>
                 <h1 className="truncate" dir={textDirection(title)}>
                   {title}

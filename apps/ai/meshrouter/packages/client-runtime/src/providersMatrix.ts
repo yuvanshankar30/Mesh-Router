@@ -4,18 +4,18 @@ import {
   type AuthSessionState,
   AuthSettingsWriteScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
   type ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   isProviderAvailable,
   resolveEnvironmentMachineKind,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { type M, msg, type Msg, part, plural } from "gt-i18n";
@@ -322,6 +322,7 @@ const instanceName = ({ instanceId, driver, explicitInstance }: ProviderInstance
     instanceId,
     driver,
     displayName: explicitInstance?.displayName,
+    apiProvider: explicitInstance?.apiProvider,
   });
 
 /**

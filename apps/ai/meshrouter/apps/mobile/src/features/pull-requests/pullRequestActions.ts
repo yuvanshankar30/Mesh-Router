@@ -1,13 +1,13 @@
 import {
   allowedPullRequestMergeMethods,
   type PullRequestActionSubject,
-} from "@t3tools/client-runtime/pull-request-actions";
+} from "@meshrouter/client-runtime/pull-request-actions";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
-import type { PullRequestAction, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/client-runtime/source-control-clients";
+import type { PullRequestAction, PullRequestMergeMethod } from "@meshrouter/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
@@ -164,7 +164,7 @@ export function mergeUnavailableReason(
         },
       )} before merging.`,
     );
-  if (!connectionAllowsWrites) return resolve(msg("This environment connection is read-only."));
+  if (!connectionAllowsWrites) return resolve(msg("This computer connection is read-only."));
   if (!pr.capabilities.actions.includes("merge"))
     return resolve(msg("This provider does not support merging here."));
   if (!pr.viewerPermissions.actions.includes("merge"))

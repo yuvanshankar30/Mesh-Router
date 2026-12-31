@@ -1,13 +1,13 @@
 import * as Dialog from "../components/ui/Dialog";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useMessages, msg } from "gt-react-native";
 import { useRef } from "react";
 
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import { nextPastedTextFileName } from "@t3tools/client-runtime/text-paste";
-import { imageMimeType, isHeicImage } from "@t3tools/shared/image";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { clampFileAttachmentUploadBytes } from "@meshrouter/client-runtime/state/attachments";
+import { nextPastedTextFileName } from "@meshrouter/client-runtime/text-paste";
+import { imageMimeType, isHeicImage } from "@meshrouter/shared/image";
 import type { ComposerTextPaste } from "../components/ComposerEditor";
 import {
   convertPastedFilesToAttachments,
@@ -137,7 +137,7 @@ export function useComposerAttachmentActions(props: {
     if (maxBytes === undefined) {
       Dialog.alert(
         m(msg("Could not attach file")),
-        m(msg("This server does not support file attachments.")),
+        m(msg("This computer does not support file attachments.")),
       );
       return;
     }
@@ -213,7 +213,7 @@ export function useComposerAttachmentActions(props: {
         // Videos, PDFs and other files take the file picker's path.
         if (maxBytes === undefined) {
           file.dispose();
-          throw new Error(m(msg("This server does not support file attachments.")));
+          throw new Error(m(msg("This computer does not support file attachments.")));
         }
         const attachment = await createComposerFileAttachment({
           uri: file.uri,

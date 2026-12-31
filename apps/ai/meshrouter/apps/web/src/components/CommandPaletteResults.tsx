@@ -1,7 +1,7 @@
 import { startPaletteThreadDrag } from "./CommandPalette.drag";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { ChevronRightIcon } from "lucide-react";
 import { type ComponentProps, Fragment, memo, type RefObject, useState } from "react";
@@ -54,7 +54,7 @@ function CommandPaletteEmptyState(props: { emptyStateMessage?: string; isActions
         (props.isActionsOnly ? (
           <T>No matching actions.</T>
         ) : (
-          <T>No matching commands, projects, or threads.</T>
+          <T>No matching commands, projects, or chats.</T>
         ))}
     </div>
   );

@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
+import type { DesktopUpdateState } from "@meshrouter/contracts/ipc";
 import { getMessages } from "gt-react";
 import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -8,9 +8,10 @@ import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { getClientSettings } from "../../hooks/useSettings";
+import { COMPUTERS_EVENT, CONNECT_PHONE_EVENT } from "../connect/connectEvents";
 import { ToastProvider } from "../ui/toast";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
-import { SidebarChromeFooter } from "./SidebarChrome";
+import { SidebarChromeFooter, SidebarPageRows } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
 
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => {
     update: null as DesktopUpdateState | null,
     hasUpdates: false,
     rows: [] as ReadonlyArray<UpdateEverythingRow>,
+    computer: null as { label: string } | null,
+    connected: [] as ReadonlyArray<string>,
+    configs: new Map<string, unknown>(),
+    issues: true,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -49,7 +54,14 @@ vi.mock("../../env", async (importOriginal) => ({
 vi.mock("../../state/environments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/environments")>()),
   usePullRequestsSupported: () => true,
-  useIssuesSupported: () => true,
+  useIssuesSupported: () => mocks.issues,
+  usePrimaryEnvironment: () => mocks.computer,
+  usePrimaryEnvironmentId: () => "studio",
+  useConnectedEnvironmentIds: () => mocks.connected,
+}));
+vi.mock("../../state/entities", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/entities")>()),
+  useServerConfigs: () => mocks.configs,
 }));
 vi.mock("./useUpdateEverything", async () => {
   const { useSyncExternalStore } = await import("react");
@@ -252,7 +264,7 @@ describe("account menu", () => {
   });
 });
 
-describe("account menu in the Mac app", () => {
+describe("account menu without a website", () => {
   const openMenu = async () => {
     await page.viewport(1280, 800);
     setup(null, { isElectron: false });
@@ -268,23 +280,32 @@ describe("account menu in the Mac app", () => {
     await userEvent.click(page.getByRole("button", { name: "Account" }));
     return screen;
   };
-  const macApp = () => {
-    const postMessage = vi.fn();
-    const stub = stubGlobal("webkit", {
-      messageHandlers: { meshrouterConnectDevice: { postMessage } },
-    });
-    return { postMessage, [Symbol.dispose]: () => stub[Symbol.dispose]() };
-  };
 
-  it("asks the app to connect a device from this Mac's own page", async () => {
-    using app = macApp();
+  it.each([
+    ["Connect a phone", CONNECT_PHONE_EVENT],
+    ["Computers", COMPUTERS_EVENT],
+  ])("opens %s from this computer's own page", async (name, event) => {
+    const opened = vi.fn();
+    window.addEventListener(event, opened);
+    using _listener = {
+      [Symbol.dispose]: () => window.removeEventListener(event, opened),
+    };
     await using _screen = await openMenu();
-    await userEvent.click(page.getByRole("menuitem", { name: "Connect a device" }));
-    expect(app.postMessage).toHaveBeenCalledExactlyOnceWith(null);
+    await userEvent.click(page.getByRole("menuitem", { name }));
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
+  it("names this computer on the button and at the top of the menu", async () => {
+    mocks.computer = { label: "Studio Mac" };
+    using _computer = { [Symbol.dispose]: () => void (mocks.computer = null) };
+    await using screen = await openMenu();
+    expect(screen.container.querySelector('button[aria-label="Account"]')!.textContent).toBe(
+      "Studio Mac",
+    );
+    await expect.element(page.getByRole("menu").getByText("Studio Mac")).toBeVisible();
   });
 
   it("leaves it to the Devices window on the website", async () => {
-    using _app = macApp();
     const meta = document.createElement("meta");
     meta.name = "meshrouter-gate";
     meta.content = "1";
@@ -292,9 +313,9 @@ describe("account menu in the Mac app", () => {
     using _gate = { [Symbol.dispose]: () => meta.remove() };
     await using _screen = await openMenu();
     await expect.element(page.getByRole("menuitem", { name: "Devices" })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitem", { name: "Connect a device" }))
-      .not.toBeInTheDocument();
+    for (const name of ["Connect a phone", "Computers"]) {
+      await expect.element(page.getByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
   });
 });
 
@@ -321,5 +342,33 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     expect(
       Math.max(...buttons.map((button) => button.getBoundingClientRect().right)),
     ).toBeLessThanOrEqual(footer.getBoundingClientRect().right);
+  });
+});
+
+describe("the sidebar's page rows", () => {
+  it("takes a connected computer's answer and saves it for the next load", async () => {
+    const key = "meshrouter:sidebar-pages";
+    localStorage.setItem(key, JSON.stringify({ pullRequests: true, issues: true }));
+    mocks.connected = ["studio"];
+    mocks.configs = new Map([["studio", {}]]);
+    mocks.issues = false;
+    using _answer = {
+      [Symbol.dispose]() {
+        mocks.connected = [];
+        mocks.configs = new Map();
+        mocks.issues = true;
+        localStorage.removeItem(key);
+      },
+    };
+    await using _screen = await render(
+      <SidebarProvider>
+        <SidebarPageRows />
+      </SidebarProvider>,
+    );
+    await expect.element(page.getByRole("button", { name: "Pull requests" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Issues" })).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ pullRequests: true, issues: false }),
+    );
   });
 });

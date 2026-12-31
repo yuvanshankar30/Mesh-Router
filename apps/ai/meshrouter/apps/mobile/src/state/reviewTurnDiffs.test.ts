@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { buildReviewParsedDiff, reviewTurnDiffsBySectionId } from "../features/review/reviewModel";
-import { reviewTurnDiffText } from "@t3tools/client-runtime/state/thread-repositories";
+import { reviewTurnDiffText } from "@meshrouter/client-runtime/state/thread-repositories";
 import { lastReviewTurnDiffsAtom, recordReviewTurnDiffAnswer } from "./reviewTurnDiffs";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -83,7 +83,7 @@ describe("reviewTurnDiffText", () => {
     expect(buildReviewParsedDiff(text, "unit-repositories-truncated")).toMatchObject({
       kind: "files",
       fileCount: 4,
-      notice: expect.stringContaining("server size cap"),
+      notice: expect.stringContaining("size limit"),
     });
   });
 });

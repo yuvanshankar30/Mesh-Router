@@ -1,7 +1,8 @@
 import type { StateStorage } from "./storage";
 import { randomUUID } from "./utils";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const IMAGE_KEY_PREFIX = "t3code:composer-draft-image:v1:";
+const IMAGE_KEY_PREFIX = `${OLD_KEY}:composer-draft-image:v1:` as const;
 
 interface DraftWithImages {
   readonly attachments: ReadonlyArray<{ readonly dataUrl: string }>;

@@ -1,8 +1,10 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { isOwnMcpServer } from "@meshrouter/contracts/mcpNames";
+import { MCP_SERVER } from "@meshrouter/contracts/names";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff } from "@meshrouter/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 
 import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
@@ -91,12 +93,19 @@ describe("listAgentTools", () => {
 });
 
 describe("resolveAgentTools", () => {
-  it("turns off only the agents' own servers, never one T3 gives them", () => {
+  it("lets a person's own server step aside when its name became MeshRouter's", () => {
+    const own = { ...settings, mcpServers: { [MCP_SERVER]: settings.mcpServers["docs"]! } };
+    const { servers } = resolveAgentTools({ ...own, disabledAgentMcpServers: [] }, null);
+    expect(servers).toHaveLength(1);
+    expect(isOwnMcpServer(servers[0]!.name)).toBe(false);
+  });
+
+  it("turns off only the agents' own servers, never one MeshRouter gives them", () => {
     const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
     const tools = resolveAgentTools(off, projectId);
     expect(tools.disabledAgentMcpServers).toEqual(["figma"]);
     expect(tools.servers.map((server) => server.name)).toEqual(["docs", "tracker"]);
-    // The notice and every project agree: a name T3 defines in a project is never "turned off".
+    // The notice and every project agree: a name MeshRouter defines in a project is never "turned off".
     expect(resolveAgentTools(off, null).disabledAgentMcpServers).toEqual(["figma"]);
     expect(["figma", "docs", "tracker"].filter((name) => isAgentMcpServerOff(off, name))).toEqual([
       "figma",

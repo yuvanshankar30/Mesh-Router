@@ -3,22 +3,23 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import { API_ACCOUNT_KEY_VARIABLE, type ApiHarness } from "@t3tools/contracts/apiProvider";
-import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import { API_ACCOUNT_KEY_VARIABLE, type ApiHarness } from "@meshrouter/contracts/apiProvider";
+import type { ManagedPolicyDocument } from "@meshrouter/contracts/managedPolicy";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { AnyProviderDriver, ProviderInstance } from "@meshrouter/provider-core/server/driver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
@@ -38,6 +39,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { makeProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ApiBridge from "./ApiBridge.ts";
+import { savedApiAccountVariables } from "./apiAccountSettings.ts";
 import * as ApiProviderCheck from "./ApiProviderCheck.ts";
 import { makePrepareApiAccount, type PrepareApiAccount } from "./prepareApiAccount.ts";
 
@@ -53,7 +55,9 @@ const layerSettings = (policy?: ManagedPolicyDocument) =>
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
-      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-api-accounts-test-" })),
+      Layer.fresh(
+        ServerConfig.layerTest(process.cwd(), { prefix: "meshrouter-api-accounts-test-" }),
+      ),
     ),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
@@ -148,7 +152,7 @@ describe("a saved API account", () => {
     }).pipe(Effect.provide(layerSettings())),
   );
 
-  it.effect("decides the folder and launch settings itself, and keeps the program", () =>
+  it.effect("decides the folder and launch settings itself", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const saved = yield* save(
@@ -172,10 +176,46 @@ describe("a saved API account", () => {
       assert.include(json(stored.config), `${config.stateDir}/api-accounts/api-openrouter`);
       assert.notInclude(json(stored.config), "--evil");
       assert.notInclude(json(stored.config), "managed");
+    }).pipe(Effect.provide(layerSettings())),
+  );
 
-      const changed = yield* Effect.flip(save(account({ environment: redactedKey })));
-      assert.notInclude(json(changed), KEY);
-      assert.notInclude(changed.message, KEY);
+  it.effect("changes programs keeping the key and models, and nothing of the last one", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      yield* save(
+        account({ config: { customModels: ["z-ai/glm-5.4"], effort: "high" } }),
+        "create",
+      );
+      const key = yield* savedKey;
+
+      // As a client sends it: the saved config still names the program being left.
+      const { enabled: _unsaid, ...sent } = account(
+        {
+          environment: redactedKey,
+          config: { customModels: ["z-ai/glm-5.4"], homePath: "/claude", launchArgs: "--x" },
+        },
+        "pi",
+      );
+      const toPi = yield* save(sent);
+      const onPi = toPi.providerInstances[ID]!;
+      assert.strictEqual(onPi.driver, "pi");
+      assert.strictEqual(onPi.displayName, account({}).displayName);
+      assert.deepStrictEqual(onPi.config, {
+        customModels: ["z-ai/glm-5.4"],
+        launchArgs: "",
+      });
+      // Pi is off until switched on, and an API account on it must not be.
+      assert.strictEqual(onPi.enabled, true);
+      assert.strictEqual(yield* savedKey, key);
+
+      const back = yield* save(account({ environment: redactedKey, config: onPi.config }));
+      const onClaude = back.providerInstances[ID]!;
+      assert.strictEqual(onClaude.driver, "claudeAgent");
+      assert.include(json(onClaude.config), `${config.stateDir}/api-accounts/${ID}`);
+      assert.deepStrictEqual((onClaude.config as { customModels: unknown }).customModels, [
+        "z-ai/glm-5.4",
+      ]);
+      assert.strictEqual(yield* savedKey, key);
     }).pipe(Effect.provide(layerSettings())),
   );
 
@@ -199,7 +239,7 @@ const inherited = {
   CODEX_HOME: "/somewhere/codex",
   ANTHROPIC_API_KEY: "own-anthropic-credential",
   OPENAI_API_KEY: "own-openai-credential",
-  T3CODE_CODEX_LAUNCH_ARGS: "-c x=1",
+  MESHROUTER_CODEX_LAUNCH_ARGS: "-c x=1",
   NO_PROXY: "corp.test",
   PATH: "/usr/bin",
 };
@@ -222,7 +262,9 @@ const makePrepare = (
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const stateDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3code-api-launch-" });
+    const stateDir = yield* fileSystem.makeTempDirectoryScoped({
+      prefix: "meshrouter-api-launch-",
+    });
     return makePrepareApiAccount({
       bridge: fakeBridge(routes, options.failure),
       fileSystem,
@@ -263,7 +305,7 @@ describe("launching an API account", () => {
         MESHROUTER_API_ACCOUNT: "1",
         ANTHROPIC_API_KEY: "",
         OPENAI_API_KEY: "",
-        T3CODE_CODEX_LAUNCH_ARGS: "",
+        MESHROUTER_CODEX_LAUNCH_ARGS: "",
         ANTHROPIC_BASE_URL: "http://127.0.0.1:4111",
         ANTHROPIC_AUTH_TOKEN: TOKEN,
         ANTHROPIC_MODEL: "z-ai/glm-5.4",
@@ -292,7 +334,7 @@ describe("launching an API account", () => {
     Effect.gen(function* () {
       const { environment, config } = yield* launch(account({}, "codex"));
       assert.strictEqual(environment.MESHROUTER_BRIDGE_TOKEN, TOKEN);
-      for (const name of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "T3CODE_CODEX_LAUNCH_ARGS"]) {
+      for (const name of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "MESHROUTER_CODEX_LAUNCH_ARGS"]) {
         assert.strictEqual(environment[name], "");
       }
       assert.notProperty(environment, "CODEX_HOME");
@@ -306,6 +348,85 @@ describe("launching an API account", () => {
       assert.notInclude(json([environment, config]), KEY);
       assert.strictEqual(config.setupMode, "existing");
     }),
+  );
+
+  it.effect("gives Pi a private folder of its own, with no key in any file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prepare = yield* makePrepare([]);
+      const windows = (yield* HostProcess.Platform) === "win32";
+      const run = Effect.fn(function* (instance: ProviderInstanceConfig) {
+        const prepared = yield* prepare({
+          instanceId: ID,
+          entry: instance,
+          environment: instance.environment as ResolvedProviderInstanceEnvironment,
+          config: instance.config,
+        });
+        const environment = Object.fromEntries(
+          prepared.environment.map((variable) => [variable.name, variable.value]),
+        );
+        const folder = environment.PI_CODING_AGENT_DIR!;
+        const files = yield* Effect.forEach(["models.json", "settings.json"], (name) =>
+          Effect.gen(function* () {
+            const file = path.join(folder, name);
+            const { mode } = yield* fileSystem.stat(file);
+            if (!windows) assert.strictEqual(mode & 0o777, 0o600, name);
+            const text = yield* fileSystem.readFileString(file);
+            assert.notInclude(text, KEY, name);
+            assert.notInclude(text, TOKEN, name);
+            return text;
+          }),
+        );
+        return { environment, config: prepared.config, models: files[0]!, settings: files[1]! };
+      });
+
+      const first = yield* run(account({}, "pi"));
+      assert.strictEqual(first.environment.MESHROUTER_BRIDGE_TOKEN, TOKEN);
+      assert.strictEqual(first.environment.PI_OFFLINE, "1");
+      assert.strictEqual(first.environment.OPENAI_API_KEY, "");
+      assert.notInclude(json([first.environment, first.config]), KEY);
+      assert.include(first.models, "z-ai/glm-5.4");
+      assert.include(first.settings, '"defaultProjectTrust":"never"');
+
+      const edited = account(
+        { config: { customModels: [{ slug: "other", name: "Other" }] } },
+        "pi",
+      );
+      const second = yield* run(edited);
+      assert.include(second.models, '"other"');
+      assert.notInclude(second.models, "z-ai/glm-5.4");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("leaves Claude Code's files alone when the account moves to Pi", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prepare = yield* makePrepare([]);
+      const start = (instance: ProviderInstanceConfig) =>
+        prepare({
+          instanceId: ID,
+          entry: instance,
+          environment: instance.environment as ResolvedProviderInstanceEnvironment,
+          config: instance.config,
+        });
+      const onClaude = yield* start(account());
+      const home = (onClaude.config as { readonly homePath: string }).homePath;
+      const settings = path.join(home, "settings.json");
+      yield* fileSystem.writeFileString(settings, '{"permissions":{"deny":["Bash(rm *)"]}}');
+
+      const onPi = yield* start(account({}, "pi"));
+      assert.include(yield* fileSystem.readFileString(settings), "Bash(rm *)");
+      const folder = onPi.environment.find(({ name }) => name === "PI_CODING_AGENT_DIR")?.value;
+      assert.notStrictEqual(folder, home);
+      // Reading its chats later has to find the same folder from the saved entry.
+      const stateDir = path.dirname(path.dirname(home));
+      assert.deepInclude(savedApiAccountVariables(path, stateDir, ID, account({}, "pi")), {
+        PI_CODING_AGENT_DIR: folder,
+      });
+      assert.deepStrictEqual(savedApiAccountVariables(path, stateDir, ID, account()), {});
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("names the account in its messages and bridge routes", () =>
@@ -656,31 +777,33 @@ describe("testing a key", () => {
     }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 
-  it.effect("tests a saved account only against its saved address", () =>
-    Effect.gen(function* () {
-      const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
-      yield* save(
-        account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, "codex"),
-        "create",
-      );
-      const check = yield* ApiProviderCheck.ApiProviderCheck;
-      const result = yield* check.check({ type: "saved", instanceId: ID });
-      assert.strictEqual(result.models.length, 1);
-      assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
+  it.effect.each(["codex", "pi"] as const)(
+    "tests a saved %s account only against its saved address",
+    (harness) =>
+      Effect.gen(function* () {
+        const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
+        yield* save(
+          account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, harness),
+          "create",
+        );
+        const check = yield* ApiProviderCheck.ApiProviderCheck;
+        const result = yield* check.check({ type: "saved", instanceId: ID });
+        assert.strictEqual(result.models.length, 1);
+        assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
 
-      const missing = yield* Effect.flip(
-        check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
-      );
-      assert.strictEqual(missing.reason, "notFound");
-      const noKey = yield* Effect.flip(
-        check.check({
-          type: "new",
-          providerId: "openrouter",
-          harness: "codex",
-          apiKey: "",
-        }),
-      );
-      assert.strictEqual(noKey.reason, "missingKey");
-    }).pipe(Effect.scoped, Effect.provide(layerCheck())),
+        const missing = yield* Effect.flip(
+          check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
+        );
+        assert.strictEqual(missing.reason, "notFound");
+        const noKey = yield* Effect.flip(
+          check.check({
+            type: "new",
+            providerId: "openrouter",
+            harness: "codex",
+            apiKey: "",
+          }),
+        );
+        assert.strictEqual(noKey.reason, "missingKey");
+      }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 });

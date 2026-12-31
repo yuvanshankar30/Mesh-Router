@@ -1,6 +1,6 @@
-import type { AgentMcpServer, McpServerConfig } from "@t3tools/contracts/agentTools";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import type { AgentMcpServer, McpServerConfig } from "@meshrouter/contracts/agentTools";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@meshrouter/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mSource } from "gt-i18n";
@@ -113,7 +113,7 @@ describe("tools matrix", () => {
     ]);
   });
 
-  it("edits a project's own server without touching the environment's", async () => {
+  it("edits a project's own server without touching the computer's", async () => {
     const projectId = ProjectId.make("p1");
     const stdio = (command: string): McpServerConfig => ({
       enabled: true,
@@ -206,7 +206,7 @@ describe("tools matrix", () => {
     );
     expect(outcome.saved.map(({ label }) => label)).toEqual(["a"]);
     expect(environmentWriteFailure(outcome, mSource)).toEqual({
-      title: "Not saved on 1 environment",
+      title: "Not saved on 1 computer",
       message: "b: disk full\nSaved on: a",
     });
   });

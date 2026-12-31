@@ -56,17 +56,29 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
       };
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
-    refresh: "Open T3 to refresh",
+    refresh: "Open MeshRouter to refresh",
     left: "left",
     asOf: "As of {time}",
-    tapToConnect: "Tap to connect in T3",
+    tapToConnect: "Tap to connect in MeshRouter",
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Codex", detail: "Open T3 to connect", windows: [], expiresAt: 0, totalWindows: 0 },
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Claude", detail: "Open T3 to connect", windows: [], expiresAt: 0, totalWindows: 0 },
+    {
+      name: "Codex",
+      // oxlint-disable-next-line meshrouter/no-untranslated-copy -- widget fallback until the app publishes translated text
+      detail: "Open MeshRouter to connect",
+      windows: [],
+      expiresAt: 0,
+      totalWindows: 0,
+    },
+    {
+      name: "Claude",
+      // oxlint-disable-next-line meshrouter/no-untranslated-copy -- widget fallback until the app publishes translated text
+      detail: "Open MeshRouter to connect",
+      windows: [],
+      expiresAt: 0,
+      totalWindows: 0,
+    },
   ];
 
   const pad = 14;
@@ -189,7 +201,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     const frameModifiers = fillWidth
       ? [fillMaxWidth(), height(barHeight)]
       : [size(safeWidth, barHeight)];
-    if (account.remaining === undefined)
+    if (account.remaining === undefined || now >= (account.expiresAt ?? Infinity))
       return <Spacer key={account.name} modifiers={frameModifiers} />;
     const fill = Math.max(0, Math.min(safeWidth, (safeWidth * account.remaining) / 100));
     const refill = Math.max(
@@ -225,7 +237,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
         {refill > 0 ? (
           <Box contentAlignment="centerEnd" modifiers={[fillMaxSize()]}>
             <Image
-              source={{ uri: "t3_widget_hatch" }}
+              source={{ uri: "mesh_widget_hatch" }}
               tint={color}
               alpha={0.22}
               contentScale="fillBounds"
@@ -459,8 +471,8 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
           {shown.map(row)}
           {hidden > 0 ? (
             <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
-              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text */}
-              {text.moreInApp[String(hidden)] ?? `${hidden} more in T3`}
+              {/* oxlint-disable-next-line meshrouter/no-untranslated-copy -- widget fallback until the app publishes translated text */}
+              {text.moreInApp[String(hidden)] ?? `${hidden} more in MeshRouter`}
             </Text>
           ) : null}
         </Column>

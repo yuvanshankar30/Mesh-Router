@@ -4,16 +4,16 @@ import {
   type SessionTypeChoice,
   sessionTypeChoices,
   sessionTypeFromChoice,
-} from "@t3tools/client-runtime/session-types";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/session-types";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { SessionTypesListResult } from "@t3tools/contracts/sessionType";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { SessionTypesListResult } from "@meshrouter/contracts/sessionType";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ChevronUpIcon } from "lucide-react";
 import { useState } from "react";
@@ -98,7 +98,7 @@ export function useComposerSessionType(props: {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt`Could not change what this thread works as`,
+            title: gt`Could not change what this chat works as`,
             description:
               thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
           }),

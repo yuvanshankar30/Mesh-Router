@@ -1,17 +1,17 @@
 import { ANTIGRAVITY_BUILTIN_SKILL_SCOPE } from "./Drivers/AntigravitySkills.ts";
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import { resolveProviderProbeTimeoutMs } from "@meshrouter/provider-core/server/snapshotProbe";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ProviderSetupError } from "@meshrouter/contracts/providerSetup";
+import type { ServerProviderUsageLimits } from "@meshrouter/contracts/providerUsageLimits";
 import type {
   ServerProvider,
   ServerProviderModel,
   ServerProviderSlashCommand,
-} from "@t3tools/contracts/server";
-import type { AntigravitySettings } from "@t3tools/contracts/settings";
-import { createModelCapabilities } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/server";
+import type { AntigravitySettings } from "@meshrouter/contracts/settings";
+import { createModelCapabilities } from "@meshrouter/shared/model";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -28,29 +28,29 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
-import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+import type * as AcpSessionRuntime from "@meshrouter/provider-acp/server/AcpSessionRuntime";
 import {
   acpProviderOptionDescriptors,
   parseSessionModeState,
-} from "@t3tools/provider-acp/server/sessionConfig";
+} from "@meshrouter/provider-acp/server/sessionConfig";
 import {
   DeferringFailedCheck,
   makeManagedServerProvider,
-} from "@t3tools/provider-core/server/managedProvider";
+} from "@meshrouter/provider-core/server/managedProvider";
 import {
   makeManualOnlyProviderMaintenanceCapabilities,
   type ProviderMaintenanceCapabilities,
-} from "@t3tools/provider-core/server/maintenanceResolver";
+} from "@meshrouter/provider-core/server/maintenanceResolver";
 import {
   buildServerProvider,
   isCommandMissingCause,
   type ServerProviderDraft,
-} from "@t3tools/provider-core/server/snapshotProbe";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
+} from "@meshrouter/provider-core/server/snapshotProbe";
+import type { ManagedServerProvider } from "@meshrouter/provider-core/server/snapshot";
 import {
   resolveUsageLimitsAfterProbe,
   withUsageAccess,
-} from "@t3tools/provider-core/server/usageLimits";
+} from "@meshrouter/provider-core/server/usageLimits";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityConfig.ts";
 
@@ -67,9 +67,12 @@ const isOtherAccount = (draft: ServerProviderDraft, email: string | undefined) =
   draft.auth.email?.toLowerCase() !== email?.toLowerCase() &&
   (draft.auth.email !== undefined || !!draft.usageLimits?.windows.length);
 
-const PublishingUsage = Context.Reference<boolean>("t3/provider/AntigravityPublishingUsage", {
-  defaultValue: () => false,
-});
+const PublishingUsage = Context.Reference<boolean>(
+  "meshrouter/provider/AntigravityPublishingUsage",
+  {
+    defaultValue: () => false,
+  },
+);
 
 type SessionSetupResult = Pick<
   AcpSessionRuntime.AcpSessionRuntimeStartResult["sessionSetupResult"],

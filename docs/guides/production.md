@@ -8,6 +8,29 @@ No version has been released yet, and undo has not been practised. The open work
 
 The owner approves each release and is the one who deploys. Agents prepare the pull request and stop there.
 
+## What blocks the release
+
+| Item | Issue | Blocks 1.0.0? | Who does it |
+|---|---|---|---|
+| Security review recorded | [#15] | Yes | Reviewers did it ([security-review.md](../security-review.md)); the owner records it |
+| Undo practised once on a test copy | [#35] | Yes | The owner |
+| Live site built from this repo | [#43] | Yes | The owner |
+| Real-device tries | [#4], [#5] | No | The owner, on the devices |
+| Test copy | [#12] | No | The owner |
+| Test 10 on the test copy | [#9] | No | The owner and a second person |
+| Protect main | [#37] | No | The owner, in GitHub settings |
+| Native reader | [#7] | No | Not assigned |
+| One real message on Windows and Linux | [#33] | No | Anyone with those computers, or the owner |
+| Through a real tunnel | [#32] | No | The owner |
+
+The test copy and test 10 are not needed for 1.0.0, but both must be done before a second person uses the site.
+
+## Report a security problem
+
+MeshRouter has no private address yet. Open an
+[issue](https://github.com/yuvanshankar30/Mesh-Router/issues) that says you found a security problem, without the
+details. What counts as one is in the app's [security file](../../apps/ai/meshrouter/SECURITY.md).
+
 ## Version numbers
 
 There is one number, such as `1.4.2`, for the site, the servers and the apps. An app takes the number of the
@@ -19,10 +42,10 @@ release it is built from, so an app can be older than the site.
 | 1.`4`.2 | There is something new, or the chat database changes |
 | 1.4.`2` | Only fixes. The database never changes here, so undo never needs a backup |
 
-Until 1.0 the numbers differ across the seven files: `0.1.18` (T3 Code's number) in
-`apps/server/package.json`, `apps/web/package.json` and `packages/contracts/package.json`; `0.1.0` in
-`apps/ai/gate/package.json`, `apps/mobile/app.config.ts` and `apps/watch/MeshRouterWatch.xcodeproj/project.pbxproj`;
-and `1.0` in `apps/mac/build.sh`. `apps/mobile/package.json` keeps `0.0.0` because Expo reads `app.config.ts`.
+All seven files are at `1.0.0` now: `apps/server/package.json`, `apps/web/package.json` and
+`packages/contracts/package.json`; `apps/ai/gate/package.json`, `apps/mobile/app.config.ts` and
+`apps/watch/MeshRouterWatch.xcodeproj/project.pbxproj`; and `apps/mac/build.sh`.
+`apps/mobile/package.json` keeps `0.0.0` because Expo reads `app.config.ts`.
 
 This shows the number in every file that has one, and fails if they differ:
 
@@ -30,7 +53,7 @@ This shows the number in every file that has one, and fails if they differ:
 node apps/ai/ops/set-version.mjs
 ```
 
-This changes all of them:
+The same command with a number changes all seven:
 
 ```bash
 node apps/ai/ops/set-version.mjs 1.0.0
@@ -46,6 +69,10 @@ An agent can do this part.
 
 - [ ] Every issue that must be fixed before this release is closed.
 - [ ] The checks pass on GitHub for the exact commit that will be released ([#8]); `./checks.sh all` runs the same on your computer, with the Apple parts if you have a Mac.
+- [ ] The **Install and restore** workflow passes for the release commit. It runs by itself only when a change
+  touches the install or backup files, so start it by hand if needed.
+- [ ] If more than one person uses the site: each computer has the right `owner` in your settings, and test 10 of
+  the [design](people-design.md#tests-that-prove-it) has passed on the test copy.
 - [ ] A pull request called "Release 1.0.0" sets the number and finishes the release notes.
 - [ ] You know if the chat database changes. It does if this prints anything. `OLD` is the version that is live,
   and `NEW` is the release commit:
@@ -75,9 +102,13 @@ An agent can do this part.
     ```
 
   - the commit the site was built from, and the commit each computer's server was built from.
-  - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
+  - from now on, the name of every site secret you replace, such as `MESH_TOKEN_MAC`. Never write down the value.
 - [ ] Back up the chats on **each** computer, and check that the backup is there: see
   [Back up and restore chats](../../apps/ai/meshrouter/docs/user/backup-and-restore.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
+- [ ] Know how long a backup stays. A computer keeps its newest 5, counting the new one, unless you give `--keep`.
+  Older ones are deleted, and every `update` and `undo` makes one. Copy any backup you want for longer somewhere else.
+- [ ] If your live site still keeps the saved chat list in Firestore, leave that list there until you are sure you
+  will not go back. An older site reads it from there.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
 
 ## 3. Deploy
@@ -102,26 +133,32 @@ Use a browser first, then each app you have.
 - [ ] A Google account that isn't on the list is refused.
 - [ ] An allowed account gets in, and both computers show as online.
 - [ ] Each computer runs the new version. On the computer itself, look for `serverVersion` (the port is `47821` on
-  the Mac and `47820` on the PC):
+  a Mac install and `47820` on a Windows install):
 
   ```bash
-  curl -s http://127.0.0.1:47821/.well-known/t3/environment
+  curl -s "http://127.0.0.1:47821$(sed -n 's/^OLD_WELL_KNOWN=//p' apps/ai/ops/old-names.env)environment"
   ```
 
-  In PowerShell on the PC, `curl` can be a different command, so use `curl.exe`:
+  In PowerShell on Windows, `curl` can be a different command, so use `curl.exe`:
 
   ```powershell
-  curl.exe -s http://127.0.0.1:47820/.well-known/t3/environment
+  curl.exe -s ("http://127.0.0.1:47820" + ((Get-Content apps/ai/ops/old-names.env) -match '^OLD_WELL_KNOWN=' -replace '^OLD_WELL_KNOWN=') + "environment")
   ```
 
 - [ ] A chat shows no "Version mismatch" warning.
-- [ ] On each computer: an old chat opens, a new message gets an answer, and Stop works.
+- [ ] On each computer: an old chat opens, a new message gets an answer that appears as it is written, and Stop
+  works.
+- [ ] With one computer offline, its chats still show in the saved list.
+- [ ] If more than one person uses the site: each sees only their own computers and chats.
 - [ ] Each AI account that should work answers a message.
 - [ ] Voice typing works.
 - [ ] The iPhone, Watch and Mac apps that people already have still open a chat and get an answer.
 - [ ] Signing out closes the chats in every open tab.
 
 If one fails, [undo](#6-undo) first and look for the cause after.
+
+When all pass, and you will not go back, delete the old saved chat list in Firestore, if you still have it: see
+[Saved chat list](web-app.md#saved-chat-list).
 
 When all pass, the owner marks the commit that was deployed and publishes the notes:
 
@@ -169,7 +206,7 @@ Run it in a terminal, because it asks before it changes anything. Then do [step 
 
 - Everything in that version comes back: the Worker, the web app, the `FIREBASE_*` values, the links to the
   computers, and **the secrets as they were then**.
-- The old list of allowed emails comes back too. Someone you removed since then can get in again. Check the old list
+- The old list of people and their computers comes back too. Someone you removed since then can get in again. Check the old list
   before you go back.
 - Sign-in sessions, and settings and rules kept in Firebase, stay as they are now. If the release changed one of
   those, change it back by hand.
@@ -255,7 +292,17 @@ Never merge the practice branch. Then fill this in, and fix any step above that 
 | Computer | | | | | |
 | Computer, database changed | | | | | |
 
+[#4]: https://github.com/yuvanshankar30/Mesh-Router/issues/4
+[#5]: https://github.com/yuvanshankar30/Mesh-Router/issues/5
+[#7]: https://github.com/yuvanshankar30/Mesh-Router/issues/7
 [#8]: https://github.com/yuvanshankar30/Mesh-Router/issues/8
+[#9]: https://github.com/yuvanshankar30/Mesh-Router/issues/9
 [#12]: https://github.com/yuvanshankar30/Mesh-Router/issues/12
+[#15]: https://github.com/yuvanshankar30/Mesh-Router/issues/15
 [#16]: https://github.com/yuvanshankar30/Mesh-Router/issues/16
 [#31]: https://github.com/yuvanshankar30/Mesh-Router/issues/31
+[#32]: https://github.com/yuvanshankar30/Mesh-Router/issues/32
+[#33]: https://github.com/yuvanshankar30/Mesh-Router/issues/33
+[#35]: https://github.com/yuvanshankar30/Mesh-Router/issues/35
+[#37]: https://github.com/yuvanshankar30/Mesh-Router/issues/37
+[#43]: https://github.com/yuvanshankar30/Mesh-Router/issues/43

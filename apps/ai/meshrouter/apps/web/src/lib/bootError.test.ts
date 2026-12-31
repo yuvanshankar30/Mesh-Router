@@ -1,5 +1,5 @@
-import type { DesktopBridge, DesktopCliCommandState } from "@t3tools/contracts/ipc";
-import { MESHROUTER_SETUP_GUIDE_URL } from "@t3tools/contracts/meshrouterLinks";
+import type { DesktopBridge, DesktopCliCommandState } from "@meshrouter/contracts/ipc";
+import { MESHROUTER_SETUP_GUIDE_URL } from "@meshrouter/contracts/meshrouterLinks";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -24,12 +24,16 @@ it("links to the same setup guide as the rest of the app", () => {
 });
 
 describe("resolveTriageCommand", () => {
-  it("prefers t3 on PATH, then the desktop launcher", async () => {
-    const onPath = { ...notOnPath("/home/me/.t3/bin/t3"), onPath: true };
-    await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe("t3 triage");
+  it("prefers meshrouter on PATH, then the desktop launcher", async () => {
+    const onPath = { ...notOnPath("/home/me/.meshrouter/bin/meshrouter"), onPath: true };
+    await expect(resolveTriageCommand(desktopWith(async () => onPath))).resolves.toBe(
+      "meshrouter triage",
+    );
     await expect(
-      resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.t3/bin/t3"))),
-    ).resolves.toBe("/home/me/.t3/bin/t3 triage");
+      resolveTriageCommand(
+        desktopWith(async () => notOnPath("/home/me/.meshrouter/bin/meshrouter")),
+      ),
+    ).resolves.toBe("/home/me/.meshrouter/bin/meshrouter triage");
   });
 
   it("offers no download of another project without a desktop launcher", async () => {
@@ -39,7 +43,7 @@ describe("resolveTriageCommand", () => {
   });
 
   it("in WSL-only mode runs the Windows launcher whatever the distro's PATH says", async () => {
-    const launcher = "C:\\Users\\me\\.t3\\bin\\t3.cmd";
+    const launcher = "C:\\Users\\me\\.meshrouter\\bin\\meshrouter.cmd";
     for (const onPath of [false, true]) {
       const state = { ...notOnPath(launcher), onPath, wslDistro: "Ubuntu" };
       await expect(resolveTriageCommand(desktopWith(async () => state))).resolves.toBe(

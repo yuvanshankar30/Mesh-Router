@@ -5,11 +5,15 @@ enum GateError: Error, Equatable {
     case signedOut
     case offline
     case refused(String)
+    /// This computer no longer takes the key that the iPhone made for the Watch.
+    case needsPhone(String)
 
     var message: String {
         switch self {
         case .signedOut: "You're signed out."
         case .offline: "No connection. Try again."
+        case .needsPhone(let name): "Open MeshRouter on your iPhone to connect \(name) again."
+        case .refused("old_computer"): "Update MeshRouter on that computer first."
         case .refused("computer_offline"), .refused("computer_slow"): "That computer isn't answering."
         case .refused("computer_token"): "The gate's key for that computer is wrong or expired. Issue a new one on it."
         case .refused("slow_down"), .refused("rate_limited"): "Too many tries. Wait a minute."
@@ -43,6 +47,9 @@ struct Home: Codable, Equatable {
             switch computer.problem {
             case "token": "The gate's key for \(computer.name) is wrong or expired. Issue a new one on that computer."
             case "slow": "\(computer.name) isn't answering."
+            case "key": GateError.needsPhone(computer.name).message
+            case "removed": "This Watch was removed from \(computer.name). To connect it again, remove \(computer.name) on your iPhone, then add it."
+            case "old": "Update MeshRouter on \(computer.name) first."
             default: "\(computer.name) is off."
             }
         }
@@ -55,18 +62,25 @@ struct Computer: Codable, Equatable, Identifiable {
         var title: String
     }
     var id: String
-    /// What the gate's settings call the computer. An older gate sends none.
+    /// What the gate's settings or the computer itself call it. An older gate sends none.
     var label: String? = nil
     var online: Bool
     /// "token" when the computer answers but refuses the gate's key, "slow" when it did not answer in time.
+    /// For one the Watch asks itself: "key" when it refuses the Watch's key, "removed" when someone removed the
+    /// Watch there, "old" when it can't answer a Watch.
     var problem: String?
     var projects: [Project]
     var threads: [ChatSummary]
 
     var isSlow: Bool { problem == "slow" }
+    /// Whether both are one computer, asked in two ways. No two computers have the same chat.
+    func isSame(as other: Computer) -> Bool {
+        let chats = Set(threads.map(\.id))
+        return other.threads.contains { chats.contains($0.id) }
+    }
     /// Whether a new chat can be tried there. A slow computer often answers the next time.
     var canStart: Bool { online || (isSlow && !projects.isEmpty) }
-    var name: String { label ?? (id == "pc" ? "PC" : id == "mac" ? "MacBook" : id) }
+    var name: String { label ?? id }
 }
 
 enum ChatState: String, Codable {
@@ -123,6 +137,9 @@ struct Chat: Codable, Equatable {
     var model: String
     var options: [SentOption]
     var messages: [Message]
+
+    /// True while the chat itself or any agent in its job is still running, so the view should poll frequently.
+    var needsQuickPoll: Bool { state == .working || (agents?.running ?? 0) > 0 }
 }
 
 struct Account: Codable, Equatable, Identifiable, Hashable {
@@ -256,72 +273,22 @@ private struct Message: Encodable {
     }
 }
 
-/// The sign-in gate in front of every computer. The session is a cookie the system keeps and sends.
+/// The Watch's calls. The website's gate and a computer itself take the same ones.
 @MainActor
-final class Gate {
-    static let shared = Gate()
+protocol WatchCalls {
+    func ask(_ path: String, query: [String: String], body: Data?) async throws -> Data
+}
 
-    let origin: URL = {
-        #if DEBUG
-        if let test = ProcessInfo.processInfo.environment["MESHROUTER_GATE_URL"], let url = URL(string: test) {
-            return url
-        }
-        #endif
-        // Set when the app is built (see Info.plist).
-        let built = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String
-        return URL(string: built ?? "") ?? URL(string: "https://meshrouter.example.com")!
-    }()
-
-    private let session: URLSession
-
-    /// Tests pass `settings` that answer in place of the gate.
-    init(settings: URLSessionConfiguration = .default) {
-        settings.httpCookieStorage = .shared
-        settings.requestCachePolicy = .reloadIgnoringLocalCacheData
-        settings.urlCache = nil
-        settings.timeoutIntervalForRequest = 30
-        session = URLSession(configuration: settings)
-    }
-
-    private var reportedAt = Date.distantPast
-
-    private func call(_ path: String, query: [String: String] = [:], type: String? = nil, body: Data? = nil) async throws -> Data {
-        var parts = URLComponents(url: origin.appending(path: "gate/" + path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { parts.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
-        var request = URLRequest(url: parts.url!)
-        request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
-        if let body {
-            request.httpMethod = "POST"
-            request.httpBody = body
-            request.setValue(type ?? "application/json", forHTTPHeaderField: "Content-Type")
-            if type != nil { request.timeoutInterval = 90 }
-        }
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch {
-            throw GateError.offline
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if (200..<300).contains(status) { return data }
-        let code = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? ""
-        throw code == "signed_out" ? GateError.signedOut : GateError.refused(code)
-    }
-
+extension WatchCalls {
     private func read<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
-        try decode(await call(path, query: query))
+        try decode(await ask(path, query: query, body: nil))
     }
 
     private func write<T: Decodable>(_ path: String, _ body: some Encodable) async throws -> T {
-        try decode(await call(path, body: JSONEncoder().encode(body)))
+        try decode(await ask(path, query: [:], body: JSONEncoder().encode(body)))
     }
 
-    private func decode<T: Decodable>(_ data: Data) throws -> T {
+    func decode<T: Decodable>(_ data: Data) throws -> T {
         guard let value = try? JSONDecoder().decode(T.self, from: data) else { throw GateError.refused("bad_answer") }
         return value
     }
@@ -360,15 +327,90 @@ final class Gate {
         let answer: [String: String] = try await write("watch/stop-agents", ["computer": computer, "thread": chat.id])
         return answer["unreached"] == nil
     }
+}
+
+/// The sign-in gate in front of every computer. The session is a cookie the system keeps and sends.
+@MainActor
+final class Gate: WatchCalls {
+    static let shared = Gate()
+
+    let origin: URL
+
+    /// False in a build nobody gave a website, which only has the example address.
+    var hasWebsite: Bool {
+        let host = origin.host() ?? ""
+        return host != "example.com" && !host.hasSuffix(".example.com")
+    }
+
+    private static let built: URL = {
+        #if DEBUG
+        if let test = ProcessInfo.processInfo.environment["MESHROUTER_GATE_URL"], let url = URL(string: test) {
+            return url
+        }
+        #endif
+        // Set when the app is built (see Info.plist).
+        let built = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String
+        return URL(string: built ?? "") ?? URL(string: "https://meshrouter.example.com")!
+    }()
+
+    private let session: URLSession
+
+    /// Tests pass `settings` that answer in place of the gate.
+    init(settings: URLSessionConfiguration = .default, origin: URL? = nil) {
+        self.origin = origin ?? Gate.built
+        settings.httpCookieStorage = .shared
+        settings.requestCachePolicy = .reloadIgnoringLocalCacheData
+        settings.urlCache = nil
+        settings.timeoutIntervalForRequest = 30
+        session = URLSession(configuration: settings)
+    }
+
+    private var reportedAt = Date.distantPast
+
+    private func call(_ path: String, query: [String: String] = [:], type: String? = nil, body: Data? = nil) async throws -> Data {
+        // The example address gets nothing.
+        guard hasWebsite else { throw GateError.refused("computer_offline") }
+        var parts = URLComponents(url: origin.appending(path: "gate/" + path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { parts.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
+        var request = URLRequest(url: parts.url!)
+        request.setValue(origin.absoluteString, forHTTPHeaderField: "Origin")
+        if let body {
+            request.httpMethod = "POST"
+            request.httpBody = body
+            request.setValue(type ?? "application/json", forHTTPHeaderField: "Content-Type")
+            if type != nil { request.timeoutInterval = 90 }
+        }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw GateError.offline
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if (200..<300).contains(status) { return data }
+        let code = (try? JSONDecoder().decode([String: String].self, from: data))?["error"] ?? ""
+        throw code == "signed_out" ? GateError.signedOut : GateError.refused(code)
+    }
+
+    func ask(_ path: String, query: [String: String], body: Data?) async throws -> Data {
+        try await call(path, query: query, body: body)
+    }
 
     func transcribe(_ recording: URL) async throws -> String {
-        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: Data(contentsOf: recording)))
+        guard hasWebsite else { throw GateError.refused("voice_unavailable") }
+        let audio = DictationAudio.compact(try Data(contentsOf: recording))
+        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: audio))
         return answer["text"] ?? ""
     }
 
     /// Tells the gate a person is here. Nothing else renews the session's idle time.
     func reportActivity() {
-        guard Date.now.timeIntervalSince(reportedAt) > 300 else { return }
+        guard hasWebsite, Date.now.timeIntervalSince(reportedAt) > 300 else { return }
         reportedAt = .now
         Task {
             do { _ = try await call("active", body: Data()) } catch { reportedAt = .distantPast }

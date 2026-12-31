@@ -1,10 +1,10 @@
-import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
-import { fileBasename, isWindowsAbsolutePath } from "@t3tools/shared/path";
-import { projectScriptMenuLabel } from "@t3tools/shared/projectScriptsCopy";
-import { nextTerminalId } from "@t3tools/shared/terminalLabels";
-import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
+import { type KnownTerminalSession } from "@meshrouter/client-runtime/state/terminal";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@meshrouter/contracts/terminal";
+import { fileBasename, isWindowsAbsolutePath } from "@meshrouter/shared/path";
+import { projectScriptMenuLabel } from "@meshrouter/shared/projectScriptsCopy";
+import { nextTerminalId } from "@meshrouter/shared/terminalLabels";
+import { resolveTerminalSessionLabel } from "@meshrouter/shared/terminalLabelsCopy";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { mSource, msg } from "gt-react-native";
@@ -12,7 +12,7 @@ import { mSource, msg } from "gt-react-native";
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
 
-export { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
+export { resolveTerminalSessionLabel } from "@meshrouter/shared/terminalLabelsCopy";
 
 export interface TerminalMenuSession {
   readonly terminalId: string;
@@ -207,7 +207,7 @@ export function buildThreadTerminalMenu(
       id: "terminal-new",
       title: resolve(msg("Open new terminal")),
       icon: "plus",
-      subtitle: resolve(msg("Start another shell for this thread")),
+      subtitle: resolve(msg("Start another shell for this chat")),
       disabled: !props.canOperateTerminal,
       onPress: props.onOpenNewTerminal,
     },

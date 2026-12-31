@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { type M, mSource, msg } from "gt-i18n";
 
 import { apiProgramMissingText, apiProgramName, isApiProgramMissing } from "./apiAccounts.ts";
@@ -56,10 +56,14 @@ export function providerPageStatus(
       dot,
       text,
       line,
-      full: `${line} ${resolve(msg`Install ${{ program }} on ${{ environment }} from its own page in Settings → Providers.`)}`,
+      // Pi is installed from a terminal, which the account's own Manage page explains.
+      full:
+        provider.driver === "pi"
+          ? line
+          : `${line} ${resolve(msg`Install ${{ program }} on ${{ environment }} from its own page in Settings → Providers.`)}`,
     };
   }
-  // The Account section offers the sign-in, and the install where T3 Code can do it.
+  // The Account section offers the sign-in, and the install where MeshRouter can do it.
   if (
     state.kind !== "failed" ||
     provider === undefined ||

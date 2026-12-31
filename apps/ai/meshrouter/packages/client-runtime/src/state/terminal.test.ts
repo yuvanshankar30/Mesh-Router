@@ -1,7 +1,7 @@
 import { it as effectIt } from "@effect/vitest";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import {
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
   TerminalWriteInput,
@@ -12,7 +12,7 @@ import {
   type TerminalOpenInput,
   type TerminalResizeInput,
   type TerminalSessionSnapshot,
-} from "@t3tools/contracts/terminal";
+} from "@meshrouter/contracts/terminal";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

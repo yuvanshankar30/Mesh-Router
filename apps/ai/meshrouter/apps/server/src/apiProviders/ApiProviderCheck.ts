@@ -8,12 +8,12 @@ import {
   type ApiProviderModel,
   type CheckApiProviderInput,
   type CheckApiProviderResult,
-} from "@t3tools/contracts/apiProvider";
+} from "@meshrouter/contracts/apiProvider";
 import {
   type ApiProviderEndpoint,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,7 +24,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as ServerSettings from "../serverSettings.ts";
-import { endpointProblemDetail } from "./problems.ts";
+import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
 export class ApiProviderCheck extends Context.Service<
   ApiProviderCheck,
@@ -33,7 +33,7 @@ export class ApiProviderCheck extends Context.Service<
       input: CheckApiProviderInput,
     ) => Effect.Effect<CheckApiProviderResult, ApiProviderCheckError>;
   }
->()("t3/apiProviders/ApiProviderCheck") {}
+>()("meshrouter/apiProviders/ApiProviderCheck") {}
 
 const TOTAL_TIMEOUT = "20 seconds";
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -333,8 +333,8 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("notFound", "MeshRouter couldn't read the saved account.")),
     );
     const account = saved.providerInstances[input.instanceId];
-    const harness = account?.driver;
-    if (!account?.apiProvider || (harness !== "claudeAgent" && harness !== "codex")) {
+    const harness = account ? apiHarnessOf(account.driver) : undefined;
+    if (!account?.apiProvider || harness === undefined) {
       return yield* sentence("notFound", "");
     }
     const savedKey = account.environment?.findLast(
@@ -342,7 +342,7 @@ const make = Effect.gen(function* () {
     )?.value;
     return {
       ref: account.apiProvider,
-      harness: harness === "codex" ? ("codex" as const) : ("claudeAgent" as const),
+      harness,
       apiKey: input.apiKey ?? (typeof savedKey === "string" ? savedKey : ""),
     };
   });

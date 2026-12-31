@@ -1,7 +1,7 @@
-import { ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
-import type { Project } from "@t3tools/contracts/project";
-import type { TerminalCwdNotFoundError } from "@t3tools/contracts/terminal";
+import { ThreadId, type ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@meshrouter/contracts/orchestrationV2";
+import type { Project } from "@meshrouter/contracts/project";
+import type { TerminalCwdNotFoundError } from "@meshrouter/contracts/terminal";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";
@@ -24,6 +24,7 @@ import { isWithinRoot } from "./KnownWorkspaces.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
 import * as TaskFolders from "./TaskFolders.ts";
 import { TerminalCwdRecovery } from "../terminal/Manager.ts";
+import { OLD_WORKTREE_NOTE } from "@meshrouter/contracts/legacyNames";
 
 export class WorktreeRecreateError extends Schema.TaggedError<WorktreeRecreateError>()(
   "WorktreeRecreateError",
@@ -52,7 +53,7 @@ const LEFTOVER_WORKTREE_ENTRIES = new Set(["node_modules", ".next"]);
 
 // A stopped turn can interrupt recovery after `git worktree add` and before the submodules are in.
 // Kept in the worktree's Git admin folder: it outlasts a restart and leaves with the worktree.
-const PENDING_SUBMODULES_MARK = "t3-submodules-pending";
+const PENDING_SUBMODULES_MARK = `${OLD_WORKTREE_NOTE}submodules-pending` as const;
 
 export interface RecreatedWorktree {
   readonly project: Project;
@@ -485,7 +486,7 @@ export class ThreadWorktreeRestore extends Context.Service<
       options: { readonly recreated: boolean },
     ) => Effect.Effect<A | undefined, E, R>;
   }
->()("t3/workspace/restoreMissingWorktree/ThreadWorktreeRestore") {}
+>()("meshrouter/workspace/restoreMissingWorktree/ThreadWorktreeRestore") {}
 
 // Turn start restores under the same lease, so concurrent restores see each other's worktree.
 export const layerThreadWorktreeRestore = Layer.effect(

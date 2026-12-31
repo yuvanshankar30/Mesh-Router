@@ -1,11 +1,11 @@
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type { PullRequestReviewThread } from "@t3tools/contracts/pullRequest";
+import type { PullRequestReviewThread } from "@meshrouter/contracts/pullRequest";
 import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideResult,
   PullRequestReviewGuideStop,
-} from "@t3tools/contracts/pullRequestReviewGuide";
-import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
+} from "@meshrouter/contracts/pullRequestReviewGuide";
+import { quoteGitPatchPath } from "@meshrouter/shared/gitPatchPath";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

@@ -1,8 +1,8 @@
-# Apple Watch test (21 minutes)
+# Apple Watch test (28 minutes)
 
 Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only when you see the result.
 
-## Before you start (not part of the 21 minutes)
+## Before you start (not part of the 28 minutes)
 
 - [ ] **Set your gate address.** Set `origin` in `apps/ai/settings.json`, or `MESHROUTER_GATE_URL` without
       that file, before building the iPhone app. The watch app gets the same address. Do not write your
@@ -10,6 +10,22 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
 - [ ] Install the iPhone app. The watch app is [built into it](../../apps/ai/meshrouter/apps/mobile/plugins/withWatchApp.cjs).
 - [ ] Connect the iPhone with a code from your website. Both computers are on, with a project and a signed-in AI account.
 - [ ] You have your own Groq key from console.groq.com, not added on the iPhone yet. Voice typing is set up on the gate.
+
+## A computer added on the iPhone, without a website (4 min)
+
+Do this first, on an iPhone that is not connected to a website.
+
+- [ ] Open MeshRouter on the watch. **Expect:** **Add a computer in MeshRouter on your iPhone. It shows here by itself.**
+- [ ] On the iPhone, [add a computer](iphone.md#a-computer-added-on-the-iphone-without-a-website-3-min), with the watch nearby. **Expect:** the watch shows its chats by itself.
+- [ ] Open a chat, reply, then stop a long reply. **Expect:** both work.
+- [ ] Switch the iPhone off, watch on the same Wi-Fi as the computer. Pull the list to refresh. **Expect:** it still lists and sends. Switch the iPhone on.
+- [ ] On the computer, remove the **Apple Watch** device. Open the iPhone app, then the watch. **Expect:** the watch says **This Watch was removed from NAME.** with the computer's name, its chats are gone, and no new **Apple Watch** device shows on the computer.
+- [ ] Remove the computer on the iPhone and add it again. **Expect:** the watch shows its chats again.
+- [ ] Remove the computer on the iPhone. **Expect:** it and its chats leave the watch.
+
+## One computer added both ways (1 min)
+
+- [ ] With the iPhone connected to your website, also add one of its computers by address. **Expect:** the watch lists that computer's chats once, and **Runner** shows it once.
 
 ## Sign in (1 min)
 
@@ -78,6 +94,11 @@ Tap **Sign out** on the watch first. Tap **Sign in with iPhone** for each line. 
 - [ ] Tap **Sign in with iPhone** (iPhone app open). **Expect:** signed in.
 - [ ] Sign out on the **iPhone**. Within a minute, with the watch app open, **expect:** the watch is signed out too.
 - [ ] Leave the watch app open, connect the iPhone again with a code. **Expect:** the watch signs in by itself within a minute.
+
+## Large text and VoiceOver (2 min)
+
+- [ ] On the watch, open Settings > Display & Brightness > Text Size and choose the largest. Open a chat, **New chat** and the list. **Expect:** titles and labels wrap or scroll instead of being cut off, and buttons stay reachable.
+- [ ] Turn on VoiceOver. On the list, a chat and the prompt screen, swipe through. **Expect:** a chat row reads as one item with its title and note, listening reads **Listening, tone Formal** or **Listening**, the red stop button is **Done** with the hint **Stops listening and writes it down**, and after dictation VoiceOver reads your words or the problem. Turn VoiceOver off and put text size back.
 
 ## After the test
 

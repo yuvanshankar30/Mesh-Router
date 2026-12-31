@@ -1,14 +1,14 @@
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@t3tools/client-runtime/state/pull-requests";
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@meshrouter/client-runtime/state/pull-requests";
+import { scopedProjectKey } from "@meshrouter/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDetailView } from "@meshrouter/contracts/pullRequest";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { ToastProvider } from "~/components/ui/toast";
@@ -28,7 +28,7 @@ const { command, executeQuery, newThread, permissions, prepareThread, reads, sho
   }),
 );
 
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@meshrouter/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   executeAtomQuery: ((...args: unknown[]) => executeQuery(...args)) as never,
 }));
@@ -407,7 +407,7 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
 
   // First click: activity fetch fails -> error toast shown, no empty handoff written, action stays retryable.
   await openActions();
-  await page.getByRole("menuitem", { name: "Fix findings in this thread" }).click();
+  await page.getByRole("menuitem", { name: "Fix findings in this chat" }).click();
   await expect.element(page.getByText("Could not load pull request activity")).toBeVisible();
   await expect.element(page.getByText("Host rate limited")).toBeVisible();
   expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt ?? "").toBe("");
@@ -418,7 +418,7 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
     AsyncResult.success(emptyActivity, { timestamp: now - PULL_REQUEST_ACTIVITY_STALE_TIME_MS }),
   );
   await openActions();
-  const retryItem = page.getByRole("menuitem", { name: "Fix findings in this thread" });
+  const retryItem = page.getByRole("menuitem", { name: "Fix findings in this chat" });
   await expect.element(retryItem).toBeVisible();
   await retryItem.click();
   await vi.waitFor(() => {
@@ -449,7 +449,7 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
   );
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
   await openActions();
-  await page.getByRole("menuitem", { name: "Fix findings in this thread" }).click();
+  await page.getByRole("menuitem", { name: "Fix findings in this chat" }).click();
   await vi.waitFor(() => {
     const draft = useComposerDraftStore.getState().getComposerDraft(draftId);
     expect(draft?.prompt).toContain(detail.url);

@@ -124,6 +124,7 @@ import {
   RelayEnvironmentLinkProof,
   RelayLinkProofRequest,
 } from "./relay.ts";
+import { OLD_WELL_KNOWN } from "./legacyNames.ts";
 
 const OptionalBearerHeaders = Schema.Struct({
   authorization: Schema.optionalKey(Schema.String),
@@ -240,7 +241,7 @@ export class EnvironmentAuthInvalidError extends Schema.TaggedError<EnvironmentA
   }
 }
 
-/** The host requires approval for this T3 Connect device and nobody has given it yet. */
+/** The host requires approval for this MeshRouter Connect device and nobody has given it yet. */
 export class EnvironmentConnectApprovalPendingError extends Schema.TaggedError<EnvironmentConnectApprovalPendingError>()(
   "EnvironmentConnectApprovalPendingError",
   {
@@ -405,7 +406,7 @@ export interface EnvironmentSessionPrincipalShape {
 export class EnvironmentAuthenticatedPrincipal extends Context.Service<
   EnvironmentAuthenticatedPrincipal,
   EnvironmentSessionPrincipalShape
->()("@t3tools/contracts/environmentHttp/EnvironmentAuthenticatedPrincipal") {}
+>()("@meshrouter/contracts/environmentHttp/EnvironmentAuthenticatedPrincipal") {}
 
 export class EnvironmentAuthenticatedAuth extends HttpApiMiddleware.Service<
   EnvironmentAuthenticatedAuth,
@@ -433,7 +434,7 @@ export const EnvironmentConnectReachabilityCause = Schema.Literals([
 ]);
 export type EnvironmentConnectReachabilityCause = typeof EnvironmentConnectReachabilityCause.Type;
 
-/** Whether other devices can reach this environment through its T3 Connect tunnel. */
+/** Whether other devices can reach this environment through its MeshRouter Connect tunnel. */
 export const EnvironmentConnectReachability = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("reachable"),
@@ -465,24 +466,25 @@ export function formatConnectReachable(
   ].join(" · ");
 }
 
-/** Sections of docs/user/t3-connect-troubleshooting.md (GitHub heading anchors). */
-const T3_CONNECT_TROUBLESHOOTING_SECTIONS = [
+/** Sections of docs/user/connect-troubleshooting.md (GitHub heading anchors). */
+const MESH_CONNECT_TROUBLESHOOTING_SECTIONS = [
   "the-hosts-tunnel-is-offline",
   "port-7844-is-blocked-on-the-host",
   "the-tunnel-works-but-meshrouter-does-not-answer",
   "meshrouter-on-the-host-returned-an-error",
-  "the-t3-connect-address-does-not-resolve-or-answer",
-  "this-device-cant-reach-t3-connect",
+  "the-mesh-connect-address-does-not-resolve-or-answer",
+  "this-device-cant-reach-mesh-connect",
   "sign-in-account-or-link-problems",
   "the-clock-is-off",
   "the-host-runs-an-older-meshrouter",
-  "t3-connect-returned-an-error",
+  "mesh-connect-returned-an-error",
 ] as const;
-export type T3ConnectTroubleshootingSection = (typeof T3_CONNECT_TROUBLESHOOTING_SECTIONS)[number];
+export type MeshConnectTroubleshootingSection =
+  (typeof MESH_CONNECT_TROUBLESHOOTING_SECTIONS)[number];
 
 /** Clients, the CLI, and server logs link here as "More info". */
-export function t3ConnectTroubleshootingUrl(section: T3ConnectTroubleshootingSection): string {
-  return `${MESHROUTER_USER_DOCS_URL}/t3-connect-troubleshooting.md#${section}`;
+export function meshConnectTroubleshootingUrl(section: MeshConnectTroubleshootingSection): string {
+  return `${MESHROUTER_USER_DOCS_URL}/connect-troubleshooting.md#${section}`;
 }
 
 const REACHABILITY_SECTION = {
@@ -493,12 +495,12 @@ const REACHABILITY_SECTION = {
   edge_unreachable: "port-7844-is-blocked-on-the-host",
   origin_unreachable: "the-tunnel-works-but-meshrouter-does-not-answer",
   unexpected_response: "the-tunnel-works-but-meshrouter-does-not-answer",
-  dns_failed: "the-t3-connect-address-does-not-resolve-or-answer",
-  timeout: "the-t3-connect-address-does-not-resolve-or-answer",
-} satisfies Record<EnvironmentConnectReachabilityCause, T3ConnectTroubleshootingSection>;
+  dns_failed: "the-mesh-connect-address-does-not-resolve-or-answer",
+  timeout: "the-mesh-connect-address-does-not-resolve-or-answer",
+} satisfies Record<EnvironmentConnectReachabilityCause, MeshConnectTroubleshootingSection>;
 
 export function connectReachabilityHelpUrl(cause: EnvironmentConnectReachabilityCause): string {
-  return t3ConnectTroubleshootingUrl(REACHABILITY_SECTION[cause]);
+  return meshConnectTroubleshootingUrl(REACHABILITY_SECTION[cause]);
 }
 
 export const EnvironmentCloudLinkStateResult = Schema.Struct({
@@ -541,7 +543,7 @@ export const AuthOtherClientSessionsRevokeResult = Schema.Struct({
 export type AuthOtherClientSessionsRevokeResult = typeof AuthOtherClientSessionsRevokeResult.Type;
 
 class EnvironmentMetadataHttpApi extends HttpApiGroup.make("metadata").add(
-  HttpApiEndpoint.get("descriptor", "/.well-known/t3/environment", {
+  HttpApiEndpoint.get("descriptor", `${OLD_WELL_KNOWN}environment`, {
     success: ExecutionEnvironmentDescriptor,
   }),
 ) {}
@@ -658,7 +660,7 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
   .add(HttpApiEndpoint.get("authorize", "/oauth/mcp/authorize"))
   .add(
     HttpApiEndpoint.post("approval", "/oauth/mcp/approval", {
-      // The hosted app sends the owner's T3 Connect credential; the environment's own page uses its cookie.
+      // The hosted app sends the owner's MeshRouter Connect credential; the environment's own page uses its cookie.
       headers: OptionalBearerHeaders,
       payload: AuthMcpAuthorizationRequest,
       success: [AuthMcpApprovalDetails, AuthMcpApprovalRedirect],
@@ -667,7 +669,7 @@ class EnvironmentMcpOAuthHttpApi extends HttpApiGroup.make("mcpOAuth")
   )
   .add(
     HttpApiEndpoint.post("decision", "/oauth/mcp/decision", {
-      // The hosted app sends the owner's T3 Connect credential; the environment's own page uses its cookie.
+      // The hosted app sends the owner's MeshRouter Connect credential; the environment's own page uses its cookie.
       headers: OptionalBearerHeaders,
       payload: AuthMcpApprovalDecisionRequest,
       success: AuthMcpApprovalRedirect,
@@ -791,6 +793,27 @@ class EnvironmentOrchestrationHttpApi extends HttpApiGroup.make("orchestration")
       error: EnvironmentOrchestrationThreadHistoryErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
+
+/** Answers a missing, ended or removed key with the one code the Watch app knows for it. */
+export class EnvironmentWatchKeyRefusal extends HttpApiMiddleware.Service<EnvironmentWatchKeyRefusal>()(
+  "EnvironmentWatchKeyRefusal",
+) {}
+
+/**
+ * The Apple Watch's calls. watchOS allows apps no WebSocket, so a few small answers and requests
+ * stand in for it. Bodies and answers are those of the website gate's `/gate/watch/*`, shaped by
+ * `@meshrouter/shared/watchAnswers`; a failure is `{ error: code }` with that gate's codes.
+ */
+class EnvironmentWatchHttpApi extends HttpApiGroup.make("watch")
+  .add(HttpApiEndpoint.get("home", "/api/watch/home", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.get("thread", "/api/watch/thread", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.get("accounts", "/api/watch/accounts", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("send", "/api/watch/send", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("stop", "/api/watch/stop", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("stopAgents", "/api/watch/stop-agents", { success: Schema.Unknown }))
+  .middleware(EnvironmentAuthenticatedAuth)
+  // Last, so it is outermost and sees the refusal of the one above.
+  .middleware(EnvironmentWatchKeyRefusal) {}
 
 class EnvironmentProjectsHttpApi extends HttpApiGroup.make("projects")
   .add(
@@ -1217,6 +1240,7 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)
   .add(EnvironmentOrchestrationHttpApi)
+  .add(EnvironmentWatchHttpApi)
   .add(EnvironmentPullRequestsHttpApi)
   .add(EnvironmentPreviewHttpApi)
   .add(EnvironmentProjectsHttpApi)

@@ -1,12 +1,12 @@
 # Server updates
 
-**MeshRouter turns all of this off.** It publishes no releases, and the server package is still named
-`t3`, so every published build and every runtime cached in a shared `~/.t3` is T3 Code.
+**MeshRouter turns all of this off.** It publishes no releases, so a published build, and a runtime
+already in a data folder that the program it was made from also uses, is not MeshRouter.
 [`requireReleaseSource`](../../apps/server/src/cloud/releaseSource.ts) refuses outside tests, a
-mirror included. `t3 update`, `t3 service install` and remote updates ask it first, and
+mirror included. `meshrouter update`, `meshrouter service install` and remote updates ask it first, and
 `ensurePinnedRuntimeInstalled` asks again, so no other path can download. Turn
-on only when MeshRouter has its own releases, under a name that T3 Code does not publish. The rest of
-this page describes the updater as T3 Code uses it.
+on only when MeshRouter has its own releases, under a name that nobody else publishes. The rest of
+this page describes the updater as MeshRouter uses it.
 
 ## Launcher ownership and compatibility
 
@@ -22,15 +22,15 @@ launcher protocol unless impossible, and validate protocol compatibility during 
 Older launchers give a trial a fixed deadline, and a fix to it never reaches a service that already
 runs one. So a launcher that waits for migrations says so in its context, and without that the
 staged target's preflight refuses a remote update that is likely to outlast the deadline and points
-at `t3 update --yes`. Do not infer this from the protocol, which did not change, or from the
+at `meshrouter update --yes`. Do not infer this from the protocol, which did not change, or from the
 installed unit: a committed update repoints the unit while the old launcher keeps running. The first
 nightlies that wait do not say so and are treated like older launchers. That refuses only a retry
 after a timeout, since they have already run the migrations that are too slow. A local
-`t3 update` passes the same arguments, but must never be refused this way: it has no deadline and is
+`meshrouter update` passes the same arguments, but must never be refused this way: it has no deadline and is
 the way out. Only the server's own request runs the preflight with the launcher's context and no
 agent thread id. A local update clears the context, but older CLIs pass on what their shell
-inherited. T3 terminals and most agents set the thread id, which covers those; an agent shell that
-does not can still be refused, so the message says to use a terminal outside T3 Code.
+inherited. MeshRouter terminals and most agents set the thread id, which covers those; an agent shell that
+does not can still be refused, so the message says to use a terminal outside MeshRouter.
 
 Installations use exact versions and stage/preflight before publishing an immutable runtime so
 restarts never depend on npm cache eviction or a moving tag.

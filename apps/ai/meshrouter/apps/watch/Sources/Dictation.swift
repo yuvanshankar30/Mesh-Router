@@ -5,6 +5,8 @@ import Observation
 struct Heard: Equatable {
     var text: String
     var notice: String? = nil
+    /// All of it was taken back, or only fillers were said: what was said, for "Use plain words". `text` is empty.
+    var plainWords: String? = nil
 }
 
 /// A recording that ended without Done being tapped.
@@ -91,6 +93,69 @@ nonisolated enum PromptButton: Equatable {
     }
 }
 
+/// Transient microphone and recording messages shown on the prompt screen.
+nonisolated struct PromptNotices: Equatable {
+    var cut: String?
+    var notice: String?
+    var problem: String?
+    /// Offered beside "Nothing to write."
+    var plainWords: String?
+    /// Whether `plainWords` join the text, or take its place as the words of Speak again do.
+    var joinsText = true
+    /// True when `problem` came from microphone access being denied in Settings.
+    var microphoneDenied = false
+
+    mutating func clearAll() {
+        cut = nil
+        notice = nil
+        problem = nil
+        plainWords = nil
+        joinsText = true
+        microphoneDenied = false
+    }
+
+    /// Not a problem: clean-up left nothing of what was said.
+    mutating func showNothingToWrite(_ said: String, joinsText: Bool) {
+        notice = "Nothing to write."
+        plainWords = said
+        self.joinsText = joinsText
+    }
+
+    /// The text after "Use plain words".
+    func usingPlainWords(in text: String) -> String {
+        guard let plainWords else { return text }
+        return joinsText ? Dictation.adding(plainWords, to: text) : plainWords
+    }
+
+    mutating func showProblem(_ message: String?, microphoneDenied: Bool = false) {
+        problem = message
+        self.microphoneDenied = message != nil && microphoneDenied
+    }
+
+    /// Typing clears a failure; emptying the text with no retryable sound also clears recording notes.
+    mutating func textChanged(isEmpty: Bool, canRetry: Bool) {
+        problem = nil
+        microphoneDenied = false
+        if plainWords != nil {
+            plainWords = nil
+            joinsText = true
+            notice = nil
+        }
+        if isEmpty, !canRetry {
+            cut = nil
+            notice = nil
+        }
+    }
+
+    /// Returning from Settings after allowing the microphone clears the permission message.
+    mutating func becameActive(microphoneGranted: Bool) {
+        if microphoneGranted, microphoneDenied {
+            problem = nil
+            microphoneDenied = false
+        }
+    }
+}
+
 /// The Watch's copy of the Groq key and settings from the iPhone, and the voice prompt's way to write speech down.
 @MainActor
 @Observable
@@ -106,6 +171,8 @@ final class Dictation {
     /// How long a dictation without a key waits for the iPhone to give one.
     @ObservationIgnored var phoneWait = Duration.seconds(2)
     @ObservationIgnored private var keyRefused = false
+    /// Whether the website may write speech down when there is no key. `Model` knows who is signed in.
+    @ObservationIgnored var asksWebsite: () -> Bool = { true }
     /// While signed out nothing is asked of the iPhone and nothing from it is kept.
     @ObservationIgnored private var signedOut: Bool
     @ObservationIgnored private let store: DictationStore
@@ -125,7 +192,7 @@ final class Dictation {
     init(
         store: DictationStore = .shared, engine: any DictationWriting = DictationEngine.shared, gate: Gate = .shared,
         recording: URL = Dictation.recordingFile,
-        signedOut: Bool = UserDefaults.standard.bool(forKey: "signedOut")
+        signedOut: Bool = Dictation.isSignedOut(.standard, .shared)
     ) {
         self.store = store
         self.engine = engine
@@ -141,6 +208,11 @@ final class Dictation {
         store.dropOldThings(now: .now)
         // The app may have ended halfway through a sign-out.
         if signedOut { signOut() } else { hasLeftOver = isFresh(now: .now) }
+    }
+
+    /// Signed out of the website, and with no computer from the iPhone that needs the key too.
+    static func isSignedOut(_ store: UserDefaults, _ direct: Direct) -> Bool {
+        store.bool(forKey: "signedOut") && (direct.vault.read() ?? []).isEmpty
     }
 
     /// Removes the key, the tone and other settings, the last text and the sound.
@@ -242,7 +314,7 @@ final class Dictation {
             let heard = try await write(recording)
             // Nobody is left to see the text.
             try Task.checkCancellation()
-            if !heard.text.isEmpty { try? FileManager.default.removeItem(at: recording) }
+            if !heard.text.isEmpty || heard.plainWords != nil { try? FileManager.default.removeItem(at: recording) }
             return heard
         } catch {
             keyRefused = error as? DictationProblem == .badKey
@@ -306,10 +378,14 @@ final class Dictation {
     private func write(_ recording: URL) async throws -> Heard {
         switch store.keyState {
         case .none:
+            // Signed out of the website, with one's own computers only: a key helps, and signing in again is not needed.
+            guard asksWebsite() else { throw GateError.refused("voice_unavailable") }
             return Heard(text: try await gate.transcribe(recording))
         case .key, .unreadable:
             let result = try await engine.write(recording, evenIfQuiet: false, onStage: nil)
-            return Heard(text: result.text, notice: result.plainBecause?.notice)
+            return Heard(
+                text: result.text, notice: result.plainBecause?.notice,
+                plainWords: result.text.isEmpty && !result.heard.isEmpty ? result.heard : nil)
         }
     }
 

@@ -1,9 +1,9 @@
-import type { ServerObservability } from "@t3tools/contracts/server";
+import type { ServerObservability } from "@meshrouter/contracts/server";
 import {
   keepRoutineSample,
   ROUTINE_ATTRIBUTE,
   SLOW_ROUTINE_SPAN_NANOS,
-} from "@t3tools/shared/routineSpan";
+} from "@meshrouter/shared/routineSpan";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,12 +17,13 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as OtlpTracer from "effect/observability/OtlpTracer";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 const MAX_PENDING = 512;
 const BATCH_SIZE = 64;
 const RECOVERY_GRACE_MS = 750;
 const MAX_STORED_UPLOADS = 16;
-const UNSENT_KEY = "t3code:browser-traces:unsent";
+const UNSENT_KEY = `${OLD_KEY}:browser-traces:unsent` as const;
 const decodeUnsent = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 type UploadPolicy = NonNullable<ServerObservability["browserTraceUpload"]>;

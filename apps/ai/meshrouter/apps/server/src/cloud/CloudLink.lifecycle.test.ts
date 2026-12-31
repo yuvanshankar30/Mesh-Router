@@ -1,3 +1,4 @@
+import { OLD_SIGNED } from "@meshrouter/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -18,10 +19,10 @@ import {
   RELAY_MANAGED_TUNNEL_RECOVERY_TYP,
   signRelayJwt,
   verifyRelayJwt,
-} from "@t3tools/shared/relayJwt";
+} from "@meshrouter/shared/relayJwt";
 import * as NetAddress from "effect/net/NetAddress";
 
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as EnvironmentKeys from "./environmentKeys.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -42,7 +43,7 @@ import {
   RelayManagedEndpointRecoveryProofPayload,
   RelayManagedEndpointRecoveryRegistrationRequest,
   RelayManagedEndpointRecoveryRequest,
-} from "@t3tools/contracts/relay";
+} from "@meshrouter/contracts/relay";
 import {
   CLOUD_ENDPOINT_CONFIRMED_ORIGIN,
   CLOUD_ENDPOINT_RUNTIME_CONFIG,
@@ -88,7 +89,7 @@ describe("consumeCloudReplayGuards", () => {
       Effect.provide(
         ServerSecretStore.layer.pipe(
           Layer.provide(
-            ServerConfigModule.layerTest("/", { prefix: "t3-cloud-replay-guard-test-" }),
+            ServerConfigModule.layerTest("/", { prefix: "mesh-cloud-replay-guard-test-" }),
           ),
           Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
         ),
@@ -219,11 +220,11 @@ describe("releaseManagedTunnelOnShutdown", () => {
         }),
       );
       const layerPlatform = Layer.mergeAll(
-        ServerConfigModule.layerTest("/", { prefix: "t3-http-release-test-" }).pipe(
+        ServerConfigModule.layerTest("/", { prefix: "mesh-http-release-test-" }).pipe(
           Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
         ),
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { T3CODE_RELAY_URL: "https://relay.example.test" } }),
+          ConfigProvider.fromEnv({ env: { MESHROUTER_RELAY_URL: "https://relay.example.test" } }),
         ),
       );
       const layerHarnessDeps = Layer.mergeAll(
@@ -288,7 +289,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
           );
           const challenge = yield* signRelayJwt({
             privateKey: relayKeys.privateKey,
-            typ: "t3-link-challenge+jwt",
+            typ: "mesh-link-challenge+jwt",
             payload: {
               kind: "environment_link_challenge",
               iss: relayIssuer,
@@ -320,7 +321,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
             publicKey: environmentKeys.publicKey,
             token: proof,
             typ: RELAY_LINK_PROOF_TYP,
-            issuer: "t3-env:env_123",
+            issuer: `${OLD_SIGNED}env:env_123`,
             audience: relayIssuer,
           });
 
@@ -645,7 +646,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
       const result = yield* relink.pipe(
         Effect.provide(
           ConfigProvider.layer(
-            ConfigProvider.fromEnv({ env: { T3CODE_RELAY_URL: "https://relay.example.test" } }),
+            ConfigProvider.fromEnv({ env: { MESHROUTER_RELAY_URL: "https://relay.example.test" } }),
           ),
         ),
         Effect.flip,
@@ -840,7 +841,7 @@ describe("releaseManagedTunnelOnShutdown", () => {
           publicKey,
           token: proof,
           typ: RELAY_MANAGED_TUNNEL_RECOVERY_TYP,
-          issuer: "t3-env:env_123",
+          issuer: `${OLD_SIGNED}env:env_123`,
           audience: "https://relay.example.test",
         }),
       ).toMatchObject({ action: "recover", dnsMissing: true });

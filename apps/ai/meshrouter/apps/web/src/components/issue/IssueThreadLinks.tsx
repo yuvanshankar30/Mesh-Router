@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { threadIssueKeysEqual, type IssueDetail, type IssueRef } from "@t3tools/contracts/issue";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { visibleLinkedThreads } from "@meshrouter/client-runtime/state/threads";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { threadIssueKeysEqual, type IssueDetail, type IssueRef } from "@meshrouter/contracts/issue";
 import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, plural, part } from "gt-react";
 import { useRef, useState } from "react";
@@ -108,7 +108,7 @@ export function IssueThreadLinks({
         title: remove ? m(msg("Could not unlink the issue")) : m(msg("Could not link the issue")),
         description: readableFailure(
           squashAtomCommandFailure(result),
-          m(msg("The server refused it.")),
+          m(msg("The computer refused it.")),
         ),
       });
       return;
@@ -129,11 +129,11 @@ export function IssueThreadLinks({
       ? gt`${plural(
           { count: linkedThreads.length },
           {
-            one: part`Linked from ${{ count: linkedThreads.length }} thread`,
-            other: part`Linked from ${{ count: linkedThreads.length }} threads`,
+            one: part`Linked from ${{ count: linkedThreads.length }} chat`,
+            other: part`Linked from ${{ count: linkedThreads.length }} chats`,
           },
         )}`
-      : gt`Linked threads`;
+      : gt`Linked chats`;
   // A failed read shows "?" and falls back to searching threads for the issue's link.
   const relationsKnown = (relations.data ?? lastRelations) !== null;
   return (
@@ -168,7 +168,7 @@ export function IssueThreadLinks({
               ref={triggerRef}
               size="icon-xs"
               variant="ghost"
-              aria-label={linkedHere ? gt`Unlink from thread` : gt`Link to thread`}
+              aria-label={linkedHere ? gt`Unlink from chat` : gt`Link to chat`}
               aria-pressed={!threadExists ? undefined : linkedHere}
               disabled={pending}
               onClick={() => {
@@ -179,11 +179,11 @@ export function IssueThreadLinks({
           }
           label={
             linkedHere ? (
-              <T>Unlink from this thread</T>
+              <T>Unlink from this chat</T>
             ) : !threadExists ? (
-              gt`Link to thread`
+              gt`Link to chat`
             ) : (
-              <T>Link to this thread</T>
+              <T>Link to this chat</T>
             )
           }
         >
@@ -198,7 +198,7 @@ export function IssueThreadLinks({
         <Dialog open onOpenChange={setPickerOpen}>
           <DialogPopup className="max-w-md" finalFocus={triggerRef} showCloseButton={false}>
             <DialogTitle className="sr-only">
-              <T>Link issue to a thread</T>
+              <T>Link issue to a chat</T>
             </DialogTitle>
             <ThreadLinkPicker
               environmentId={environmentId}

@@ -1,6 +1,7 @@
+import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -11,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -33,7 +35,9 @@ const layerServerConfig = (overrides?: Partial<ServerConfig.ServerConfig["Servic
         ...overrides,
       } satisfies ServerConfig.ServerConfig["Service"];
     }),
-  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-session-test-" })));
+  ).pipe(
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-auth-session-test-" })),
+  );
 
 const layerServerEnvironment = (environmentId: EnvironmentId) =>
   Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
@@ -84,6 +88,49 @@ const makeDiskSessionStoreLayer = Effect.fn("makeDiskSessionStoreLayer")(functio
     ),
   );
 });
+
+it.live("connects a socket at once while the database is busy, and saves it afterwards", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-session-busy-db-" });
+    const paths = yield* ServerConfig.deriveServerPaths(baseDir, new URL("http://127.0.0.1:5173"), {
+      baseDirIsExplicit: true,
+    });
+    const layerStore = yield* makeDiskSessionStoreLayer(baseDir, "busy-database-dev-token-value");
+    yield* Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const client = yield* sessions.issue({ subject: "phone" });
+      const writer = yield* Effect.acquireRelease(
+        Effect.sync(() => new NodeSqlite.DatabaseSync(paths.dbPath)),
+        (database) => Effect.sync(() => database.close()),
+      );
+      const announced = yield* sessions.streamChanges.pipe(
+        Stream.filter(
+          (change) =>
+            change.type === "clientUpserted" &&
+            change.clientSession.sessionId === client.sessionId &&
+            change.clientSession.lastConnectedAt !== null,
+        ),
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      writer.exec("BEGIN IMMEDIATE");
+
+      yield* sessions.markConnected(client.sessionId).pipe(Effect.timeout("1 second"));
+      const isConnected = Effect.map(
+        sessions.listActive(),
+        (active) => active.find((entry) => entry.sessionId === client.sessionId)?.connected,
+      );
+      expect(yield* isConnected).toBe(true);
+      expect(announced.pollUnsafe()).toBeUndefined();
+
+      writer.exec("COMMIT");
+      expect(Option.isSome(yield* Fiber.join(announced))).toBe(true);
+      yield* sessions.markDisconnected(client.sessionId);
+      expect(yield* isConnected).toBe(false);
+    }).pipe(Effect.provide(layerStore), Effect.scoped);
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.layer", (it) => {
   it.effect.each(["revoke", "revokeAllExcept", "replace"] as const)(
@@ -277,8 +324,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const token = "reusable-dev-auth-token-that-is-long-enough";
-      const baseA = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dev-auth-a-" });
-      const baseB = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dev-auth-b-" });
+      const baseA = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-dev-auth-a-" });
+      const baseB = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-dev-auth-b-" });
       const layerA = yield* makeDiskSessionStoreLayer(baseA, token);
       const fromA = yield* Effect.gen(function* () {
         const sessions = yield* SessionStore.SessionStore;
@@ -537,7 +584,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
         method: "dpop-access-token",
         proofKeyThumbprint: "iphone-key",
         client: {
-          label: "Julius iPhone",
+          label: "Jordan iPhone",
           deviceType: "mobile",
           os: "iOS",
           browser: "Safari",
@@ -568,7 +615,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
         true,
       );
       expect(beforeRevoke.find((entry) => entry.sessionId === client.sessionId)?.client.label).toBe(
-        "Julius iPhone",
+        "Jordan iPhone",
       );
       expect(
         beforeRevoke.find((entry) => entry.sessionId === administrative.sessionId)?.client

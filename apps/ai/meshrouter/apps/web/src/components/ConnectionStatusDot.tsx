@@ -1,4 +1,4 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -22,27 +22,15 @@ type ConnectionStatusDotProps = {
   tooltipText?: string | null;
   tooltipContent?: ReactNode;
   dotClassName: string;
-  pingClassName?: string | null;
 };
 
 export function ConnectionStatusDot({
   tooltipText,
   tooltipContent,
   dotClassName,
-  pingClassName,
 }: ConnectionStatusDotProps) {
   const dotContent = (
-    <>
-      {pingClassName ? (
-        <span
-          className={cn(
-            "absolute inline-flex h-full w-full motion-safe:animate-status-ping rounded-full",
-            pingClassName,
-          )}
-        />
-      ) : null}
-      <span className={cn("relative inline-flex size-2 rounded-full", dotClassName)} />
-    </>
+    <span className={cn("relative inline-flex size-2 rounded-full", dotClassName)} />
   );
 
   if (!tooltipText) {

@@ -1,3 +1,4 @@
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -15,7 +16,7 @@ export const make = Effect.fn("ProviderCredentialStore.make")(function* (
     .pipe(Effect.map(Hex.encode), Effect.orDie);
   const key = `provider-auth-${bindingHash}`;
   return {
-    binding: { owner: "t3" as const, key },
+    binding: { owner: OLD_OWNER, key },
     get: secrets.get(key),
     set: (credentials: Uint8Array) => secrets.set(key, credentials),
     remove: secrets.remove(key),

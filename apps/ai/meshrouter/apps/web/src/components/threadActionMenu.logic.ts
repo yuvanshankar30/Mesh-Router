@@ -1,12 +1,13 @@
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
-import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import type { ContextMenuItem } from "@meshrouter/contracts/ipc";
+import type { KeybindingCommand } from "@meshrouter/contracts/keybindings";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
+import type { SnoozePreset } from "@meshrouter/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
+  | "stop"
   | "find"
   | "popout"
   | "new-thread-on-branch"
@@ -283,7 +284,7 @@ function copyChildren(
   resolve: MessageResolver,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   return [
-    { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
+    { id: "copy-thread-id", label: resolve(msg("Chat ID")), icon: "hash" },
     ...(branch
       ? [
           {
@@ -360,6 +361,14 @@ export function buildSidebarThreadMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const status: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.isRunning
+      ? [
+          {
+            id: "stop" as const,
+            label: resolve(msg({ context: "verb, stop the running agent" })`Stop agent`),
+          },
+        ]
+      : []),
     ...(state.supports.pinning
       ? [
           state.isPinned
@@ -438,7 +447,7 @@ export function buildSidebarThreadMenuItems(
       ? [
           {
             id: "continue-elsewhere" as const,
-            label: resolve(msg("Continue on another machine…")),
+            label: resolve(msg("Continue on another computer…")),
             // A move waits for nothing: the server refuses one while a turn runs.
             disabled: state.isRunning,
           },
@@ -524,6 +533,15 @@ export function buildThreadActionMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const menuItems: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.isRunning
+      ? [
+          {
+            id: "stop" as const,
+            label: resolve(msg({ context: "verb, stop the running agent" })`Stop agent`),
+            icon: "circle-stop",
+          },
+        ]
+      : []),
     // The way back leads a popped-out thread's menu.
     ...(state.canPopout && state.isPoppedOut
       ? [
@@ -535,7 +553,7 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.canFind
-      ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
+      ? [{ id: "find" as const, label: resolve(msg("Find in chat")), icon: "text-search" }]
       : []),
     ...(state.canPopout && !state.isPoppedOut
       ? [
@@ -550,7 +568,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "new-thread-on-branch" as const,
-            label: resolve(msg`New thread on ${{ branch: state.branch }}`),
+            label: resolve(msg`New chat on ${{ branch: state.branch }}`),
             icon: "message-square-plus",
           },
         ]
@@ -558,8 +576,8 @@ export function buildThreadActionMenuItems(
     ...(state.supports.pinning
       ? [
           state.isPinned
-            ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }
-            : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
+            ? { id: "unpin" as const, label: resolve(msg("Unpin chat")), icon: "pin-off" }
+            : { id: "pin" as const, label: resolve(msg("Pin chat")), icon: "pin" },
         ]
       : []),
     ...(state.supports.settlement
@@ -567,16 +585,16 @@ export function buildThreadActionMenuItems(
           state.isSettled
             ? {
                 id: "unsettle" as const,
-                label: resolve(msg("Un-settle thread")),
+                label: resolve(msg("Un-settle chat")),
                 icon: "circle-check",
               }
-            : { id: "settle" as const, label: resolve(msg("Settle thread")), icon: "circle-check" },
+            : { id: "settle" as const, label: resolve(msg("Settle chat")), icon: "circle-check" },
         ]
       : []),
     ...(state.supports.snooze
       ? [
           state.isSnoozed
-            ? { id: "unsnooze" as const, label: resolve(msg("Wake thread")), icon: "clock" }
+            ? { id: "unsnooze" as const, label: resolve(msg("Wake chat")), icon: "clock" }
             : {
                 id: "snooze" as const,
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
@@ -591,7 +609,7 @@ export function buildThreadActionMenuItems(
       : []),
     {
       id: "rename",
-      label: resolve(msg("Rename thread")),
+      label: resolve(msg("Rename chat")),
       icon: "pencil",
       disabled: state.canRename === false,
       separatorBefore: true,
@@ -628,7 +646,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "continue-elsewhere" as const,
-            label: resolve(msg("Continue on another machine…")),
+            label: resolve(msg("Continue on another computer…")),
             icon: "monitor-up",
             // A move waits for nothing: the server refuses one while a turn runs.
             disabled: state.isRunning,
@@ -680,7 +698,7 @@ export function buildThreadActionMenuItems(
     },
     {
       id: "archive",
-      label: resolve(msg("Archive thread")),
+      label: resolve(msg("Archive chat")),
       icon: "archive",
       disabled: state.isRunning,
       separatorBefore: true,

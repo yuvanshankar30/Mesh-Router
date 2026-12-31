@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
@@ -85,7 +85,7 @@ function ConnectedWorkflowThreadPane({ threadRef }: { readonly threadRef: Scoped
   // So does the side panel: a subagent or folder opened in it would stay out of sight here.
   const showPanel = useEffectEvent(openFull);
   const { environmentId, threadId } = threadRef;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this thread's page with the panel store while the run shows the thread
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- registers this thread's page with the panel store while the run shows the thread
   useEffect(() => {
     // A popped-out thread shows its own panel.
     if (poppedOut) return;
@@ -96,8 +96,8 @@ function ConnectedWorkflowThreadPane({ threadRef }: { readonly threadRef: Scoped
     <p className="p-3 text-xs text-muted-foreground" role="status">
       {family.error ??
         (family.isSuccess && !family.isPending
-          ? gt`This thread is no longer there.`
-          : gt`Loading the thread…`)}
+          ? gt`This chat is no longer there.`
+          : gt`Loading the chat…`)}
     </p>
   ) : (
     // The attribute is how the embedded chat knows the keyboard is meant for it.

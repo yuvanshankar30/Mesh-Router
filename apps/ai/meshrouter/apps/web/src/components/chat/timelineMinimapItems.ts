@@ -2,14 +2,14 @@ import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
   splitsSurrogatePair,
-} from "@t3tools/shared/assistantCitations";
-import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
-import { scriptNumber } from "@t3tools/shared/scriptNumber";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+} from "@meshrouter/shared/assistantCitations";
+import { GITHUB_ALERT_MARKER } from "@meshrouter/shared/markdownGithubAlerts";
+import { scriptNumber } from "@meshrouter/shared/scriptNumber";
+import { parseThreadLinkHref } from "@meshrouter/shared/threadLinks";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import type { Nodes } from "hast";
 
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
@@ -203,7 +203,7 @@ function markdownNodeText(node: Nodes): string {
   }
   // A thread autolink's only text is its URL.
   return node.type === "element" && node.tagName === "a" && parseThreadLinkHref(text) !== null
-    ? "a thread"
+    ? "a chat"
     : text;
 }
 

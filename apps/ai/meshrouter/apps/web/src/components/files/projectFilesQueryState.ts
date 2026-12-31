@@ -1,13 +1,13 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type ProjectListEntriesResult,
   type ProjectReadFileResult,
   ProjectReadFileError,
-} from "@t3tools/contracts/project";
-import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
+} from "@meshrouter/contracts/project";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -18,10 +18,10 @@ import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
-import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
+import type { OptimisticProjectFile } from "@meshrouter/client-runtime/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
-import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+import { revisionedQuery } from "@meshrouter/client-runtime/state/revisionedQuery";
+import { fileContentRevision } from "@meshrouter/shared/fileContentRevision";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const EMPTY_PROJECT_ENTRIES_QUERY_ATOM = Atom.make(
@@ -85,7 +85,7 @@ export function getProjectFileQueryAtom(
     input: {
       cwd,
       relativePath: relativePath ?? EMPTY_PROJECT_FILE_PATH,
-      ...(relativePath === T3_PROJECT_FILE_NAME ? { allowMissing: true } : {}),
+      ...(relativePath === MESH_PROJECT_FILE_NAME ? { allowMissing: true } : {}),
     },
   });
 }
@@ -262,7 +262,7 @@ export function useProjectEntriesQuery(
       ? null
       : canReadFiles
         ? errorMessage(failureCause(result), resolve)
-        : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
+        : (fileAccess.error ?? resolve(msg("This connection cannot read files on the computer."))),
     isPending: fileAccess.isPending || result.waiting,
     refresh,
   };
@@ -345,7 +345,8 @@ export function useProjectFileQuery(
           ? isMissing && !optimisticFile
             ? resolve(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, resolve)
-          : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot read files on the computer."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),
     readError,
     isNotFile,

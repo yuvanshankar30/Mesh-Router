@@ -1,7 +1,7 @@
 import { useGT } from "gt-react";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { useLayoutEffect, type MouseEventHandler, type ReactNode, type RefObject } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { ScrollArea } from "../ui/scroll-area";
 import { cn } from "../../lib/utils";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
@@ -26,7 +26,7 @@ export function ThreadDetailsCard({
 }) {
   const gt = useGT();
   const ownerDocument = useOwnerWindow().document;
-  const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
+  const detailsArea = workspaceAreaProps("details", 3, gt`Chat details`);
   const canvas = useChatCanvas();
   const placement = canvas?.detailsCardPlacement ?? null;
   const mode = placement ? "inline" : "popover";
@@ -43,7 +43,7 @@ export function ThreadDetailsCard({
   // card leave popover mode. A flag left set would reopen the popover unasked
   // when the card returns to popover mode, so an open popover moves to inline; a card
   // opened as a popover before it measured can turn out to fit beside a preview.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the open flag in the right panel store from popover to inline when the derived mode turns inline
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- moves the open flag in the right panel store from popover to inline when the derived mode turns inline
   useLayoutEffect(() => {
     if (mode !== "inline" || !popoverOpen) return;
     const panels = useRightPanelStore.getState();

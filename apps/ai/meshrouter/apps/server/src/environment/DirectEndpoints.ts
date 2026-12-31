@@ -1,9 +1,9 @@
-import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
+import type { ServerDirectEndpoint } from "@meshrouter/contracts/server";
 import {
   buildTailscaleHttpsBaseUrl,
   probeTailscaleHttpsEndpoint,
   readTailscaleStatus,
-} from "@t3tools/tailscale";
+} from "@meshrouter/tailscale";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -19,13 +19,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   formatHostForUrl,
   isBenchmarkingAddressHost,
   isTailnetHost,
   isWildcardHost,
-} from "@t3tools/shared/hostClassification";
+} from "@meshrouter/shared/hostClassification";
 
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as ServerConfig from "../config.ts";
@@ -36,6 +36,8 @@ import {
   isLoopbackHost,
   isPrivateNetworkAddress,
   isVirtualInterface,
+  resolveHeadlessConnectionString,
+  resolveLocalOrigin,
   WINDOWS_HOST_ADAPTER_MAC,
 } from "../startupAccess.ts";
 
@@ -50,7 +52,7 @@ export class DirectEndpoints extends Context.Service<
     readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
   }
->()("t3/environment/DirectEndpoints") {}
+>()("meshrouter/environment/DirectEndpoints") {}
 
 // Credentials travel over HTTP; public IPs leak them and hostnames can resolve differently per client.
 // Wildcard binds stay IPv4: the private-network listener check accepts only IPv4 peers.
@@ -184,6 +186,46 @@ export const probeCloudMetadata = (host = CLOUD_METADATA_ADDRESS, port = 80) =>
     return Effect.sync(() => socket.destroy());
   });
 
+/** Whether this computer runs in a cloud, for the address a link names. Replaced in tests. */
+export const RunsInCloud = Context.Reference<Effect.Effect<boolean>>(
+  "meshrouter/environment/DirectEndpoints/RunsInCloud",
+  { defaultValue: () => probeCloudMetadata() },
+);
+
+/**
+ * The one address other devices are given for a server, in what `serve` prints and in a `pair`
+ * link. A loopback one means no other device can reach it.
+ */
+export const resolvePairingOrigin = Effect.fn("DirectEndpoints.resolvePairingOrigin")(
+  function* (input: {
+    readonly host: string | undefined;
+    readonly port: number;
+    readonly privateNetworkOnly?: boolean | undefined;
+  }) {
+    const platform = yield* HostProcess.Platform;
+    const interfaces = (yield* HostProcess.NetworkInterfaces)();
+    // A listener someone chose an address for, or opened to every network, keeps naming its own.
+    if (input.privateNetworkOnly !== true) {
+      return resolveHeadlessConnectionString(input.host, input.port, interfaces);
+    }
+    const endpoints = resolveBoundEndpoints({
+      platform,
+      host: input.host,
+      port: input.port,
+      interfaces,
+      onCloudVm: yield* yield* RunsInCloud,
+      ...(platform === "linux" && isWildcardHost(input.host)
+        ? { isolatedBridges: yield* readIsolatedLinuxBridges(Object.keys(interfaces)) }
+        : {}),
+    });
+    // A LAN address needs nothing installed on the other device; a tailnet one does.
+    const best = endpoints.find((endpoint) => endpoint.kind === "lan") ?? endpoints[0];
+    return best === undefined
+      ? resolveLocalOrigin(input.host, input.port)
+      : new URL(best.httpBaseUrl).origin;
+  },
+);
+
 /** @public */
 export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -196,7 +238,7 @@ export const make = Effect.gen(function* () {
   const listener = yield* PrivateNetworkListener.PrivateNetworkListener;
   const endpointRuntime = yield* ManagedEndpointRuntime.CloudManagedEndpointRuntime;
   // Only a listener nobody asked for checks once whether it runs in a cloud. Not every provider
-  // serves metadata, so one that T3 Connect opens stays off the LAN of any virtual machine; `--lan`
+  // serves metadata, so one that MeshRouter Connect opens stays off the LAN of any virtual machine; `--lan`
   // opens it at home.
   const isVirtualMachine =
     config.loopbackByDefault && platform === "linux"

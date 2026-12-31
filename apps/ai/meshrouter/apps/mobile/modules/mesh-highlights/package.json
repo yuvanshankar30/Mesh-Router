@@ -1,0 +1,9 @@
+{
+  "name": "@meshrouter/mobile-highlights-native",
+  "version": "0.0.0",
+  "private": true,
+  "types": "./src/MeshHighlights.nitro.ts",
+  "peerDependencies": {
+    "react-native-nitro-modules": "*"
+  }
+}

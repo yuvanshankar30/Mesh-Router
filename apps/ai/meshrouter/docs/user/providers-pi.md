@@ -4,11 +4,11 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 
 ## Set up Pi
 
-1. Install Pi on the server machine (via Pi's installer or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`).
+1. Install Pi on that computer (via Pi's installer or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`).
 2. Open **Settings → Providers**, enable **Pi**, and refresh. Set **Command** if `pi` isn't on `PATH`.
 3. Choose **Sign in**. Pi opens in a terminal inside MeshRouter: type `/login`, then `/quit`. Or set your model provider's API key in the Pi instance's environment variables.
 
-To add another account, choose **Pi** again in **Add provider**. It gets its own sign-in and shares your Pi settings, skills, prompts, extensions, themes and installed packages. A package you added from a folder on your computer is not shared. Removing the account (in its settings on a phone) leaves its folder and sign-in on the server, so to remove the sign-in, choose **Sign in** and type `/logout` first.
+To add another account, choose **Pi** again in **Add provider**. It gets its own sign-in and shares your Pi settings, skills, prompts, extensions, themes and installed packages. A package you added from a folder on your computer is not shared. Removing the account (in **Manage account**) leaves its folder and sign-in on the computer, so to remove the sign-in, choose **Sign in** and type `/logout` first.
 
 - In **Launch arguments**, `--provider` must be paired with `--model`. Flags that alter Pi's execution mode or session selection are rejected because MeshRouter manages them.
 - Update installer-managed Pi with `pi update`, or via your package manager (e.g. `nix profile upgrade pi`).
@@ -19,7 +19,7 @@ To add another account, choose **Pi** again in **Add provider**. It gets its own
 - Anthropic's Claude Fable 5.2, Claude Mythos 5.2, and Claude Opus 5.5 get a Fast option without a custom Pi model definition. Fast on Anthropic's Messages API sends `speed`; other selected tiers send `service_tier`. Standard leaves the endpoint's default.
 - **Native sessions**: Resume, rollback, and same-instance forks use Pi's native session files; switching providers uses a [portable handoff](./portable-handoffs.md).
 - **Skills & extensions**: Pi user and trusted project skills appear in `$`. Extension `select`, `confirm`, `input`, and `editor` dialogs render in the composer, notifications appear in the activity log, and status text appears near the composer.
-- **Subagents**: MeshRouter's `delegate_task` creates full child threads; Pi's example `subagent` extension also displays task progress/results (read-only).
+- **Subagents**: MeshRouter's `delegate_task` creates full child chats; Pi's example `subagent` extension also displays task progress/results (read-only).
 
 ## Permission modes
 
@@ -27,10 +27,10 @@ To add another account, choose **Pi** again in **Add provider**. It gets its own
 - **Auto-accept edits**: Allows verified workspace edits by Pi's built-in edit and write tools. Other edits, commands, and extension tools ask for approval.
 - **Full access**: Allows all tool calls without prompts.
 
-**Auto** is not supported (behaves as Supervised). Changing modes restarts the Pi session and resumes the same conversation. Note that permissions govern Pi tool calls—not an OS sandbox.
+**Auto** is not supported (behaves as Supervised). Changing modes restarts the Pi session and resumes the same chat. Note that permissions govern Pi tool calls—not an OS sandbox.
 
 ## Troubleshooting
 
-- **Untrusted project folder**: If Pi skips project extensions/skills/MCP, run `pi` in that folder on the server (with the same `PI_CODING_AGENT_DIR` if set), run `/trust`, and start a new thread in that worktree. Add `--no-approve` to launch arguments to keep project files disabled without the notice.
+- **Untrusted project folder**: If Pi skips project extensions/skills/MCP, run `pi` in that folder on the server (with the same `PI_CODING_AGENT_DIR` if set), run `/trust`, and start a new chat in that worktree. Add `--no-approve` to launch arguments to keep project files disabled without the notice.
 - **Discovery fails**: MeshRouter keeps Pi usable with `Pi default` so an interactive session can handle startup prompts.
-- **Context window**: Enable **Settings → Appearance → Thread details → Context window** (some model providers report usage only after the first reply completes).
+- **Context window**: The chat details card can show it (some model providers report usage only after the first reply completes).

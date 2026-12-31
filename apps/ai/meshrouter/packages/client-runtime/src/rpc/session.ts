@@ -1,7 +1,7 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
-import { WsSubscribeServerConfigRpc, WS_METHODS } from "@t3tools/contracts/rpc";
+import type { UsageLimitSourceSnapshot } from "@meshrouter/contracts/providerUsageLimits";
+import { WsSubscribeServerConfigRpc, WS_METHODS } from "@meshrouter/contracts/rpc";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
@@ -11,16 +11,16 @@ import {
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
-} from "@t3tools/contracts/server";
-import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@t3tools/contracts/settings";
-import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+} from "@meshrouter/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@meshrouter/contracts/settings";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@meshrouter/shared/keybindings";
 import {
   DEFAULT_SOCKET_ACK_WINDOW,
   joinSocketFrameParts,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
   SOCKET_BYTE_WINDOWED_STREAMS,
   SOCKET_FRAME_PARTS_QUERY_PARAM,
-} from "@t3tools/shared/socketFrameParts";
+} from "@meshrouter/shared/socketFrameParts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -334,7 +334,7 @@ export type ServerConfigSubscriptionDefaults = Omit<
 
 /** Config subscription options the connection's sessions were opened with. */
 export const ServerConfigSubscription = Context.Reference<ServerConfigSubscriptionDefaults>(
-  "@t3tools/client-runtime/rpc/session/ServerConfigSubscription",
+  "@meshrouter/client-runtime/rpc/session/ServerConfigSubscription",
   { defaultValue: () => ({}) },
 );
 
@@ -345,7 +345,7 @@ export class RpcSessionFactory extends Context.Service<
       connection: PreparedConnection,
     ) => Effect.Effect<RpcSession, ConnectionAttemptError, Scope.Scope>;
   }
->()("@t3tools/client-runtime/rpc/session/RpcSessionFactory") {}
+>()("@meshrouter/client-runtime/rpc/session/RpcSessionFactory") {}
 
 type InitialConfigError = Effect.Error<
   ReturnType<WsRpcProtocolClient[typeof WS_METHODS.serverGetConfig]>
@@ -443,7 +443,7 @@ function mapSessionRpcError(
   }
 }
 
-/** Over T3 Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
+/** Over MeshRouter Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
 function socketFailureLocation(via: "relay" | "direct") {
   return { hop: via === "relay" ? "tunnel" : "server", via } as const;
 }
@@ -967,7 +967,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     ? new ConnectionTransientErrorClass({
                         reason: "remote-unavailable",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent a server configuration update this client could not read.`,
+                          msg`${{ host: connection.label }} sent a settings update this client could not read.`,
                         ),
                         hop: "server",
                         via,
@@ -975,8 +975,8 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     : new ConnectionBlockedError({
                         reason: "unsupported",
                         ...translatableDetail(
-                          msg`${{ host: connection.label }} sent an incompatible server configuration.`,
-                          msg("Update the client and server to compatible versions."),
+                          msg`${{ host: connection.label }} sent incompatible settings.`,
+                          msg("Update this app and the computer to compatible versions."),
                         ),
                         hop: "server",
                         via,

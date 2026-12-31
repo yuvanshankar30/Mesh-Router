@@ -4,11 +4,11 @@ import {
   errorDisplayMessage,
   gitCommandErrorDetail,
   thrownErrorMessage,
-} from "@t3tools/client-runtime/errors";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+} from "@meshrouter/client-runtime/errors";
+import type { EnvironmentServerConfig } from "@meshrouter/client-runtime/connection";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { threadRuntimeCanArchive } from "@meshrouter/client-runtime/state/models";
+import { hasUnseenCompletion } from "@meshrouter/client-runtime/state/thread-status";
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
@@ -26,31 +26,31 @@ import type { usePendingThreadRequests } from "./usePendingThreadRequests";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import { effectiveSnoozed, threadWokeAt } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
   type BackgroundWorkStopRequest,
   isBackgroundWorkStopPending,
-} from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/client-runtime/state/thread-execution";
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { settleAndAdvance } from "../../settleAndAdvance";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import { type SetStateAction, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { useUiStateStore } from "../../uiStateStore";
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { AlarmClockIcon } from "lucide-react";
@@ -92,10 +92,13 @@ import {
 } from "./ThreadActivityBanners";
 import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
-import type { RunStopPresentation } from "@t3tools/client-runtime/state/thread-execution";
+import type { RunStopPresentation } from "@meshrouter/client-runtime/state/thread-execution";
 import * as Atom from "effect/reactivity/Atom";
 import { environmentThreadDetails } from "../../state/threads";
-import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
+import {
+  type SideThreadOpenIntent,
+  sideThreadKindOf,
+} from "@meshrouter/client-runtime/side-thread";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
@@ -289,7 +292,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Failed to un-settle thread")),
+          title: messages(msg("Failed to un-settle chat")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
         }),
       );
@@ -332,7 +335,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Failed to wake thread")),
+          title: messages(msg("Failed to wake chat")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("An error occurred.")),
         }),
       );
@@ -430,7 +433,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: messages(msg("Checkout switched, but the thread could not be updated")),
+              title: messages(msg("Checkout switched, but the chat could not be updated")),
               description: actionErrorMessage(squashAtomCommandFailure(updateResult), messages),
             }),
           );
@@ -566,7 +569,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     if (missing) {
       toastManager.add({
         type: "info",
-        title: messages(msg("This thread is no longer available")),
+        title: messages(msg("This chat is no longer available")),
       });
       return;
     }
@@ -801,7 +804,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       }
       if (settleAndAdvance(activeThreadRef)) return;
       void settleThread(activeThreadRef).then(
-        toastThreadActionFailure(messages(msg("Failed to settle thread"))),
+        toastThreadActionFailure(messages(msg("Failed to settle chat"))),
       );
     },
     "thread.pin": ({ event }) => {
@@ -821,8 +824,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       ).then(
         toastThreadActionFailure(
           activeThreadPinned
-            ? messages(msg("Failed to unpin thread"))
-            : messages(msg("Failed to pin thread")),
+            ? messages(msg("Failed to unpin chat"))
+            : messages(msg("Failed to pin chat")),
         ),
       );
     },

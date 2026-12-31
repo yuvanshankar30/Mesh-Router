@@ -5,15 +5,15 @@ import {
   handoffRequestDisplay,
   type HandoffRequestItem,
   handoffRequestTarget,
-} from "@t3tools/client-runtime/handoff-request";
-import { linkRequestFailureMessage } from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/handoff-request";
+import { linkRequestFailureMessage } from "@meshrouter/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
 import * as Result from "effect/Result";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, LockIcon, MinusIcon, MonitorUpIcon } from "lucide-react";
@@ -31,7 +31,7 @@ import { LinkAccessPicker } from "../settings/LinkAccessPicker";
 import { useHandoffProject } from "./useHandoffProject";
 import { WorkLogRow } from "./WorkLog";
 
-const TITLE = msg("Move this thread");
+const TITLE = msg("Move this chat");
 
 /** An agent's ask to move its thread: the user picks the machine and moves it, or declines. */
 export function HandoffRequestCard(props: {
@@ -129,7 +129,7 @@ function PendingHandoffRequest(props: {
     });
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
+    setError(failure instanceof Error ? failure.message : gt`The chat could not be moved.`);
   };
   const disabled = submitting || !canMove;
 
@@ -196,14 +196,14 @@ function PendingHandoffRequest(props: {
       <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 pb-1">
         <MonitorUpIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
         <h3 className="min-w-0 flex-1 text-sm font-medium text-foreground">
-          <T>Move this thread to another machine?</T>
+          <T>Move this chat to another computer?</T>
         </h3>
       </div>
       <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
         <p className="min-w-0 px-1 text-xs text-muted-foreground">
           <T>
-            It moves with its conversation and its code, uncommitted changes included. This copy
-            becomes read-only.
+            It moves with its messages and its code, uncommitted changes included. This copy becomes
+            read-only.
           </T>
         </p>
         <Select
@@ -213,12 +213,12 @@ function PendingHandoffRequest(props: {
             if (value) setPicked(value);
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt`Machine to continue on`}>
+          <SelectTrigger size="sm" aria-label={gt`Computer to continue on`}>
             <SelectValue>
               {target?.label ??
                 (targets.data === null && targets.error === null
-                  ? gt`Asking linked machines…`
-                  : gt`Choose a machine`)}
+                  ? gt`Asking linked computers…`
+                  : gt`Choose a computer`)}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
@@ -243,7 +243,7 @@ function PendingHandoffRequest(props: {
         {toLink !== undefined ? (
           <div className="flex min-w-0 flex-col gap-2">
             <p className="px-1 text-xs text-muted-foreground">
-              {gt`This machine is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+              {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the chat links them first, with a code this device creates there. Choose what agents here may do there.`}
             </p>
             <LinkAccessPicker value={access} onChange={setAccess} disabled={disabled} forWriting />
           </div>
@@ -251,7 +251,7 @@ function PendingHandoffRequest(props: {
         {project.picker}
         {needsProject && project.picker === null && project.clone === undefined ? (
           <p className="px-1 text-xs text-muted-foreground">
-            {chosen?.reason ?? gt`No project is available on this machine.`}
+            {chosen?.reason ?? gt`No project is available on this computer.`}
           </p>
         ) : null}
         {(error ?? targets.error) !== null ? (
@@ -260,7 +260,7 @@ function PendingHandoffRequest(props: {
           </p>
         ) : !canMove ? (
           <p className="px-1 text-xs text-muted-foreground">
-            <T>Only someone who can run agents on this machine can move it or decline.</T>
+            <T>Only someone who can run agents on this computer can move it or decline.</T>
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">

@@ -6,11 +6,11 @@ import {
   providerAccentForegroundColor,
   providerInstanceInitials,
   providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 
-export { providerInstanceNameLabel } from "@t3tools/client-runtime/state/thread-provider-instance";
-import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts/acpRegistry";
+export { providerInstanceNameLabel } from "@meshrouter/client-runtime/state/thread-provider-instance";
+import { resolveOfficialAcpRegistryIconUrl } from "@meshrouter/contracts/acpRegistry";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -18,15 +18,18 @@ import {
   getProviderClient,
   openRouterIcon,
   xaiIcon,
-} from "@t3tools/client-runtime/provider-clients";
-import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
+} from "@meshrouter/client-runtime/provider-clients";
+import { apiProviderLogo } from "@meshrouter/client-runtime/api-provider-logos";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
 
 type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
-  /** Set for an API account: draws its provider's logo, or initials, instead of the program's. */
+  /**
+   * Set for an API account: draws its provider's logo, or initials, instead of the program's,
+   * except on Pi, which draws its own.
+   */
   readonly apiProviderId?: string | null | undefined;
   /** The account's name; its initials stand in for an API provider without a logo. */
   readonly displayName?: string | undefined;
@@ -88,8 +91,9 @@ export function ProviderIcon(props: ProviderIconProps) {
   const size = props.size ?? 16;
   const mono = isDarkMode ? "#e5e5e5" : "#171717";
 
-  const apiLogo = apiProviderLogo(props.apiProviderId);
-  if (props.apiProviderId && apiLogo === undefined) {
+  const onPi = props.provider === "pi";
+  const apiLogo = onPi ? undefined : apiProviderLogo(props.apiProviderId);
+  if (props.apiProviderId && !onPi && apiLogo === undefined) {
     return (
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
         <Text

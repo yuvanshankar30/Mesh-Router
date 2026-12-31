@@ -5,7 +5,7 @@ import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
@@ -20,6 +20,9 @@ export function ThreadListFilters(props: {
   readonly onProjectChange: (projectKey: string | null) => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
+  readonly needsYouCount?: number;
+  readonly needsYouActive?: boolean;
+  readonly onToggleNeedsYou?: () => void;
   /** Project folders do the project pill's job; it stays while a project is picked. */
   readonly projectFolders?: boolean;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -36,41 +39,43 @@ export function ThreadListFilters(props: {
   const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const filters = (
     <>
-      <ListFilterMenu
-        label={selectedEnvironment?.label ?? gt`All environments`}
-        selectionIcon={selectedEnvironment?.icon}
-        accessibilityLabel={gt`Filter threads by environment`}
-        active={selectedEnvironment !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All environments`,
-            state: props.selectedEnvironmentId === null ? "on" : "off",
-          },
-          ...props.environments.map((environment) => ({
-            id: JSON.stringify(environment.environmentId),
-            title: environment.label,
-            image: environment.icon,
-            state:
-              environment.environmentId === props.selectedEnvironmentId
-                ? ("on" as const)
-                : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onEnvironmentChange(null);
-          else {
-            const environment = props.environments.find(
-              (candidate) => JSON.stringify(candidate.environmentId) === id,
-            );
-            if (environment) props.onEnvironmentChange(environment.environmentId);
-          }
-        }}
-      />
+      {props.environments.length > 1 || selectedEnvironment !== undefined ? (
+        <ListFilterMenu
+          label={selectedEnvironment?.label ?? gt`All computers`}
+          selectionIcon={selectedEnvironment?.icon}
+          accessibilityLabel={gt`Filter chats by computer`}
+          active={selectedEnvironment !== undefined}
+          actions={[
+            {
+              id: "all",
+              title: gt`All computers`,
+              state: props.selectedEnvironmentId === null ? "on" : "off",
+            },
+            ...props.environments.map((environment) => ({
+              id: JSON.stringify(environment.environmentId),
+              title: environment.label,
+              image: environment.icon,
+              state:
+                environment.environmentId === props.selectedEnvironmentId
+                  ? ("on" as const)
+                  : ("off" as const),
+            })),
+          ]}
+          onSelect={(id) => {
+            if (id === "all") props.onEnvironmentChange(null);
+            else {
+              const environment = props.environments.find(
+                (candidate) => JSON.stringify(candidate.environmentId) === id,
+              );
+              if (environment) props.onEnvironmentChange(environment.environmentId);
+            }
+          }}
+        />
+      ) : null}
       {props.projectFolders && selectedProject === undefined ? null : (
         <ListFilterMenu
           label={selectedProject?.label ?? gt`All projects`}
-          accessibilityLabel={gt`Filter threads by project`}
+          accessibilityLabel={gt`Filter chats by project`}
           active={selectedProject !== undefined}
           actions={[
             {
@@ -95,24 +100,38 @@ export function ThreadListFilters(props: {
           }}
         />
       )}
-      {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
+      {props.selectedEnvironmentId !== null ||
+      props.selectedProjectKey !== null ||
+      props.needsYouActive === true ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Reset thread filters`}
+          accessibilityLabel={gt`Reset chat filters`}
           hitSlop={6}
           className="h-8 w-8 items-center justify-center"
           onPress={() => {
             props.onEnvironmentChange(null);
             props.onProjectChange(null);
+            if (props.needsYouActive === true) props.onToggleNeedsYou?.();
           }}
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>
       ) : null}
+      {props.needsYouCount !== undefined &&
+      props.needsYouCount > 0 &&
+      props.onToggleNeedsYou !== undefined ? (
+        <Chip
+          label={gt`Needs you (${{ count: props.needsYouCount }})`}
+          selected={props.needsYouActive === true}
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onToggleNeedsYou}
+        />
+      ) : null}
       {props.onToggleSelectionMode ? (
         <Chip
           label={gt({ context: "verb, enters multi-select mode for threads" })`Select`}
-          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select threads`}
+          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select chats`}
           icon="checkmark.circle"
           selected={props.selectionActive}
           glass
@@ -125,7 +144,7 @@ export function ThreadListFilters(props: {
   if (stacked) {
     return (
       <View
-        className="flex-row flex-wrap items-center gap-2 px-5 pt-0.5 pb-2.5"
+        className="flex-row flex-wrap items-center gap-2 px-5 py-2.5"
         style={{ marginHorizontal: -props.gutter }}
       >
         {filters}
@@ -137,7 +156,7 @@ export function ThreadListFilters(props: {
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, gap: 8 }}
     >
       {filters}
     </ScrollView>

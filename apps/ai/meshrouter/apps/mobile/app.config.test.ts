@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import packageJson from "./package.json" with { type: "json" };
+import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "./src/lib/mobileTheme";
+
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   // Only what is set: the config copies this into process.env, where undefined becomes a string.
@@ -48,7 +51,29 @@ it.each([
   expect(config.android?.package).toBe(identifier);
 });
 
-it("never points at T3's updates, team or cloud", async () => {
+it("builds no account sign-in SDK into the app, as no screen can reach one", async () => {
+  const { plugins = [], extra } = await loadConfig("production");
+  const names = plugins.map((plugin) => (typeof plugin === "string" ? plugin : plugin[0]));
+  expect(names).not.toContain("@clerk/expo");
+  expect(extra).not.toHaveProperty("clerk");
+  expect(
+    Object.keys(packageJson.dependencies).filter((name) => name.startsWith("@clerk/")),
+  ).toEqual([]);
+});
+
+it("starts on the page color of each theme", async () => {
+  const { plugins = [] } = await loadConfig("production");
+  const splash = plugins.find((plugin) => plugin[0] === "expo-splash-screen")?.[1];
+  const page = (appearance: "light" | "dark") =>
+    getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance)["--color-screen"];
+  expect(splash).toMatchObject({
+    backgroundColor: page("light"),
+    dark: { backgroundColor: page("dark") },
+    ios: { dark: { backgroundColor: page("dark") } },
+  });
+});
+
+it("never points at MeshRouter's updates, team or cloud", async () => {
   const config = await loadConfig("production");
   expect(config.updates).toEqual({ enabled: false });
   expect(config.ios?.appleTeamId).toBeUndefined();
@@ -93,4 +118,14 @@ it("rejects a gate address that disagrees with the hosting settings", async () =
   hosting.settings = { origin: "https://ai.kite.example", appBundleId: undefined };
   vi.stubEnv("MESHROUTER_GATE_URL", "https://other.kite.example");
   await expect(loadConfig("production")).rejects.toThrow("MESHROUTER_GATE_URL differs");
+});
+
+it("asks for the camera, and names the widget's limits, as the app itself does", async () => {
+  const { plugins = [] } = await loadConfig("production");
+  const camera = plugins.find((plugin) => plugin[0] === "expo-camera")?.[1];
+  // A person without a website scans a computer's own code.
+  expect(camera.cameraPermission).not.toContain("website");
+  const widgets = JSON.stringify(plugins.find((plugin) => plugin[0] === "expo-widgets"));
+  expect(widgets).toContain('"name":"5-hour","value":"session"');
+  expect(widgets).not.toContain("Session");
 });

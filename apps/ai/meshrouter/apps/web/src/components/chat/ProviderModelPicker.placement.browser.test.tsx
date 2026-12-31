@@ -1,5 +1,5 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

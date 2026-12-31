@@ -1,12 +1,13 @@
-import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DESKTOP_SCHEME, OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
+import { AuthStandardClientScopes } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,7 +18,7 @@ import { afterEach, vi } from "vite-plus/test";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 
 import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
@@ -28,6 +29,7 @@ import {
   provisionDesktopSshEnvironment,
   resolveDesktopPrimaryBearerToken,
   secondaryRegistrationsToRetainAfterTopologyRead,
+  tabActiveWakeup,
 } from "./platform.ts";
 import { APP_VERSION } from "../branding.ts";
 
@@ -127,6 +129,14 @@ function makeBridge(
     },
   } as unknown as DesktopBridge;
 }
+
+it.each([
+  ["a short look elsewhere only probes", 1_000, 30_999, "application-active-brief"],
+  ["a long one lists the chats again", 1_000, 31_000, "application-active"],
+  ["a tab never seen hidden lists them too", null, 1_000, "application-active"],
+] as const)("%s", (_name, hiddenAt, now, expected) => {
+  expect(tabActiveWakeup(hiddenAt, now)).toBe(expected);
+});
 
 describe("desktop SSH pairing", () => {
   it.effect(
@@ -436,7 +446,7 @@ describe("desktop primary bearer refresh", () => {
       "desktop-bearer-token",
   ) {
     vi.stubGlobal("window", {
-      location: { origin: "t3code://app", href: "t3code://app/" },
+      location: { origin: `${OLD_DESKTOP_SCHEME}://app`, href: `${OLD_DESKTOP_SCHEME}://app/` },
       desktopBridge: {
         getLocalEnvironmentEnabled: () => true,
         getLocalEnvironmentBootstraps,
@@ -486,7 +496,7 @@ describe("desktop primary bearer refresh", () => {
               policy: "desktop-managed-local",
               bootstrapMethods: ["desktop-bootstrap"],
               sessionMethods: ["bearer-access-token"],
-              sessionCookieName: "t3_session",
+              sessionCookieName: OLD_SESSION_COOKIE,
             },
           });
         }),

@@ -33,9 +33,26 @@ check(Origin(url: url("https://MeshRouter.example.com:443/x")) == gate, "case an
 check(Origin(url: url("https://user@meshrouter.example.com/")) == nil, "no user info")
 check(gate.string == "https://meshrouter.example.com", "origin string")
 
+// Connect a Phone
+check(ConnectDevice(showing: false, site: gate) == .thisMac, "this Mac's page")
+check(ConnectDevice(showing: false, site: nil) == .thisMac, "this Mac's page, no website")
+check(ConnectDevice(showing: true, site: gate) == .website(gate.url("/signin/connect")), "on the website")
+check(ConnectDevice(showing: nil, site: gate) == .startFirst, "no page")
+check(ConnectDevice(showing: nil, site: nil) == .startFirst, "no page, no website")
+check(
+    ConnectDevice.startFirstWords(site: nil) == "Start MeshRouter on this Mac, then try again.",
+    "start first words")
+check(
+    ConnectDevice.startFirstWords(site: gate) == "Choose View > Show This Mac Only, then try again.",
+    "start first words with a website")
+
 // What to open: every row of the launch order
 for local in [LocalState.running, .tooOld, .none] {
     check(launch(site: .signedIn, local: local) == .site, "the site knows the app")
+}
+check(launch(site: .signedIn, local: .running, usedThisMac: true) == .thisMac, "this Mac first once used")
+for local in [LocalState.tooOld, .none] {
+    check(launch(site: .signedIn, local: local, usedThisMac: true) == .site, "this Mac away: the site")
 }
 for state in [SessionState.signedOut, .unavailable, nil] {
     check(launch(site: state, local: .running) == .thisMac, "a server here: \(String(describing: state))")
@@ -44,16 +61,31 @@ for local in [LocalState.tooOld, .none] {
     check(launch(site: .signedOut, local: local) == .connect, "signed out")
     check(launch(site: .unavailable, local: local) == .unreachable, "no answer")
 }
+for local in [LocalState.running, .tooOld, .none] {
+    for used in [true, false] {
+        // The site is left unasked only where its answer changes nothing.
+        let answers = [SessionState.signedIn, .signedOut, .unavailable, nil].map {
+            launch(site: $0, local: local, usedThisMac: used)
+        }
+        let same = answers.allSatisfy { $0 == answers[0] }
+        check(asksSite(local: local, usedThisMac: used) || same, "unasked site: \(local) \(used)")
+    }
+}
+check(!asksSite(local: .running, usedThisMac: true), "this Mac opens without the site")
 check(launch(site: nil, local: .none) == .notRunning(tooOld: false), "nothing running")
+check(
+    launch(site: .signedOut, local: .none, usedThisMac: true) == .notRunning(tooOld: false),
+    "used this Mac, its server is away: no code")
+check(launch(site: .signedIn, local: .none, usedThisMac: true) == .site, "used this Mac, the site knows the app")
 check(launch(site: nil, local: .tooOld) == .notRunning(tooOld: true), "too old")
 
-// Connect a device: the website's own page, or without a website the guide
-check(ConnectDevice(site: gate) == .website(url("\(gate.string)/signin/connect")), "the site's connect page")
-if case .guide(let guide) = ConnectDevice(site: nil) {
-    check(guide.scheme == "https" && guide.path().hasSuffix("/docs/guides/web-app.md"), "the guide: \(guide)")
-} else {
-    check(false, "no website, no connect page")
+// What stays on screen while the app looks again
+for problem in [Shown.offline, .notRunning(tooOld: false), .notRunning(tooOld: true)] {
+    check(problem.changed(to: .loading) == problem, "\(problem) stays while trying again")
+    check(problem.changed(to: .web) == .web, "\(problem) goes once there is a page")
 }
+check(Shown.offline.changed(to: .notRunning(tooOld: false)) == .notRunning(tooOld: false), "another problem takes its place")
+check(Shown.web.changed(to: .loading) == .loading && Shown.nothing.changed(to: .loading) == .loading, "a page gives way at once")
 
 // The connect code
 let code = String(repeating: "aB3_-", count: 8) + "xyz"
@@ -136,6 +168,24 @@ check(showedSite(lastShown: "site", ranBefore: true), "showed the site")
 check(showedSite(lastShown: nil, ranBefore: true), "an older copy only showed the site")
 check(!showedSite(lastShown: nil, ranBefore: false), "first run")
 check(!showedSite(lastShown: "mac", ranBefore: true), "showed this Mac")
+check(lastShownAfterThisMac(site: .unavailable, showedSite: true) == "site", "an outage keeps the website")
+check(lastShownAfterThisMac(site: .unavailable, showedSite: false) == "mac", "offline, used this Mac")
+check(lastShownAfterThisMac(site: .signedOut, showedSite: true) == "mac", "signed out")
+check(lastShownAfterThisMac(site: nil, showedSite: false) == "mac", "no website")
+check(!notesSite(lastShown: "mac"), "the site standing in for this Mac is not the person's choice")
+check(notesSite(lastShown: "site") && notesSite(lastShown: nil), "the site is noted")
+
+// When this Mac's server is opened again by itself
+var reopening = Reopening()
+check((0..<7).map { _ in reopening.nextPause() } == [2, 4, 8, 16, 32, 60, 60], "asked less and less often")
+reopening.pageLoaded()
+check(reopening.nextPause() == 2, "a page that loaded starts over")
+check(reopening.opens(.running), "a server that is back is opened")
+reopening.pageFailed(serverAnswered: true, isSite: true)
+check(reopening.opens(.running), "a website that failed does not hold this Mac's server back")
+reopening.pageFailed(serverAnswered: true, isSite: false)
+check(!reopening.opens(.running) && !reopening.opens(.running), "a server whose page fails is not opened again")
+check(!reopening.opens(.none) && reopening.opens(.running), "until it was restarted")
 
 // Navigation
 func decide(_ text: String, main: Bool = true, new: Bool = false, download: Bool = false) -> NavigationDecision {
@@ -196,7 +246,9 @@ check(dialogTitle(from: nil, gate: here) != "MeshRouter", "opaque frame")
 
 // Microphone
 let other = Origin(url: url("https://example.com"))
-check(!allowsCapture(origin: here, frameOrigin: here, microphoneOnly: true, gate: here, isSite: false), "no mic for this Mac's page")
+check(allowsCapture(origin: here, frameOrigin: here, microphoneOnly: true, gate: here), "mic for this Mac's page")
+check(!allowsCapture(origin: here, frameOrigin: here, microphoneOnly: false, gate: here), "no camera for this Mac's page")
+check(!allowsCapture(origin: gate, frameOrigin: gate, microphoneOnly: true, gate: here), "no mic for the site there")
 check(allowsCapture(origin: gate, frameOrigin: gate, microphoneOnly: true, gate: gate), "mic")
 check(!allowsCapture(origin: gate, frameOrigin: gate, microphoneOnly: false, gate: gate), "camera")
 check(!allowsCapture(origin: other, frameOrigin: other, microphoneOnly: true, gate: gate), "other origin")
@@ -311,11 +363,54 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     let kept = await controller.save()
     check(restarts == 1 && ready && !kept, "page asks, and is asked: \(restarts) \(ready) \(kept)")
 
-    var connects = 0
-    controller.onConnectDevice = { connects += 1 }
-    _ = await run("window.webkit.messageHandlers.meshrouterConnectDevice.postMessage(null); return 'ok'")
-    await wait { connects == 1 }
-    check(connects == 1 && restarts == 1, "page asks to connect a device: \(connects) \(restarts)")
+    // "Connect a Phone" in the menu reaches the page.
+    _ = await run("window.phone = 0; addEventListener('meshrouter:connect-phone', () => phone++); return 'ok'")
+    controller.connectPhone()
+    let phone = await run("return String(window.phone)")
+    check(phone == "1", "connect a phone event: \(phone)")
+
+    // The page's count of chats that need the person (threadNotifications.ts) is the Dock badge.
+    func badge(_ count: Int) async {
+        _ = await run("window.webkit.messageHandlers.meshrouterBadge?.postMessage(\(count)); return 'ok'")
+        try? await Task.sleep(for: .milliseconds(200))
+    }
+    var label: String? { NSApp.dockTile.badgeLabel }
+    await badge(3)
+    check(label == "3", "badge: \(label ?? "none")")
+    await badge(0)
+    check(label == nil, "no badge for none: \(label ?? "none")")
+    await badge(2)
+    _ = await run("""
+        const f = document.createElement("iframe");
+        f.sandbox = "allow-scripts";
+        f.srcdoc = "<script>webkit.messageHandlers.meshrouterBadge?.postMessage(9)</script>";
+        document.body.append(f);
+        return "ok";
+        """)
+    try? await Task.sleep(for: .milliseconds(500))
+    check(label == "2", "a framed page sets no badge: \(label ?? "none")")
+    controller.point(at: Origin(url: url("https://other.test"))!, isSite: true)
+    await badge(7)
+    check(label == "2", "another origin sets no badge: \(label ?? "none")")
+    controller.point(at: gate, isSite: true)
+
+    // The web app's "Open folder" (macFolder.ts). The website must not get a path of this Mac.
+    let pickFolder = """
+        try {
+            return await window.webkit.messageHandlers.meshrouterPickFolder.postMessage("~/Code") ?? "none";
+        } catch { return "refused"; }
+        """
+    var startedAt: String?
+    controller.chooseFolder = { startedAt = $0?.path; return URL(filePath: "/tmp/My app", directoryHint: .isDirectory) }
+    var folder = await run(pickFolder)
+    check(folder == "refused" && startedAt == nil, "no folder for the website: \(folder)")
+    controller.point(at: gate, isSite: false)
+    folder = await run(pickFolder)
+    check(folder == "/tmp/My app" && startedAt == NSHomeDirectory() + "/Code", "folder: \(folder) \(startedAt ?? "")")
+    controller.chooseFolder = { _ in nil }
+    folder = await run(pickFolder)
+    check(folder == "none", "folder window cancelled: \(folder)")
+    controller.point(at: gate, isSite: true)
 
     // The web app's thread pop-out: it must be told there is no second window.
     let popout = await run("return window.open('about:blank', 'p', 'popup') === null ? 'none' : 'window'")
@@ -355,6 +450,9 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     _ = await run("window.open('\(gate.string)/signin/connect', '_blank'); return 'ok'")
     await wait { opened.count == 7 }
     check(opened.last == "\(gate.string)/signin/connect", "sign-in page in a new window: \(opened)")
+
+    controller.unload()
+    check(NSApp.dockTile.badgeLabel == nil, "no badge without a page")
 }
 
 /// A gate on this Mac whose computer is off. It gives every address the gate's own answer.
@@ -374,9 +472,10 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     let here = Origin(url: url("http://127.0.0.1:\(listener.port!.rawValue)"))!
     let controller = WebController(gate: here, dataStore: .nonPersistent())
     var (loaded, failed, asked) = (0, 0, 0)
+    var answered: Bool?
     var said: [String] = []
     controller.onPageLoaded = { loaded += 1 }
-    controller.onLoadFailed = { failed += 1 }
+    controller.onLoadFailed = { failed += 1; answered = $0 }
     controller.tell = { said.append($0) }
     controller.chooseDestination = { _ in asked += 1; return nil }
     controller.webView.loadHTMLString("<a href='/env/mac/f' download='f.txt'>f</a>", baseURL: here.url("/"))
@@ -392,8 +491,14 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
 
     _ = try? await controller.webView.evaluateJavaScript("location.href = '/'; 1")
     await wait { failed == 1 }
-    check(failed == 1 && said.count == 2, "the gate itself out of reach: \(failed) \(said)")
+    check(failed == 1 && said.count == 2 && answered == true, "the gate itself out of reach: \(failed) \(said)")
     listener.cancel()
+
+    controller.webView.load(URLRequest(url: here.url("/")))
+    await wait { failed == 2 }
+    check(answered == false, "nothing answers")
+    for _ in 0..<4 { controller.webViewWebContentProcessDidTerminate(controller.webView) }
+    check(failed == 3 && answered == true, "a page that keeps dying: \(failed)")
 }
 
 /// A server on this Mac's loopback. It answers each request and keeps what it was asked.
@@ -438,7 +543,7 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         var (signedOut, loaded, failed) = (0, 0, 0)
         controller.onSignedOut = { signedOut += 1 }
         controller.onPageLoaded = { loaded += 1 }
-        controller.onLoadFailed = { failed += 1 }
+        controller.onLoadFailed = { _ in failed += 1 }
         controller.loadApp()
         await wait { signedOut + loaded == 1 }
         try? await Task.sleep(for: .milliseconds(200))
@@ -540,6 +645,14 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         LocalServer.find(in: [LocalServer.Folder(base: base, meshRouter: meshRouter)], user: user)
     }
 
+    let home = URL(filePath: "/home")
+    let runner = "/home/Library/Application Support/MeshRouter/runner"
+    check(
+        LocalServer.folders(home: home).map { $0.base.path(percentEncoded: false) } == [
+            "\(runner)/data", "\(runner)/\(OldNames.dataFolder)", "/home/.meshrouter", "/home/\(OldNames.homeFolder)",
+        ], "new and older data folders")
+    check(LocalServer.folders(home: home).map(\.meshRouter) == [true, true, true, false], "the last can be another app's")
+
     try write()
     check(find().0 == .running, "a server that runs is found")
     check(find(user: getuid() + 1) == (.none, nil), "another owner's file")
@@ -549,7 +662,7 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     }
     try write(cli: nil)
     check(find() == (.tooOld, nil), "old MeshRouter")
-    check(find(meshRouter: false) == (.none, nil), "T3 Code is never opened")
+    check(find(meshRouter: false) == (.none, nil), "another app's server is never opened")
     try write(cli: ["node", "bin.mjs"])
     check(find() == (.none, nil), "a program by name")
     for outside in [
@@ -581,17 +694,17 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         HTTPCookie(properties: [.name: name, .value: "test", .domain: domain, .path: "/"])!
     }
     let all = [
-        cookie("t3_session_1_a"), cookie("mr_session"), cookie("t3_session_2_b", "site.test"),
+        cookie("\(OldNames.sessionCookie)1_a"), cookie("mr_session"), cookie("\(OldNames.sessionCookie)2_b", "site.test"),
         cookie("other"),
     ]
-    check(LocalServer.cookies(all, for: local.address).map(\.name) == ["t3_session_1_a"], "only its own cookies")
+    check(LocalServer.cookies(all, for: local.address).map(\.name) == ["\(OldNames.sessionCookie)1_a"], "only its own cookies")
 
     server.answer = { _ in ("200 OK", "", #"{"authenticated":true}"#) }
     var entry = await local.entry(cookies: all)
     check(entry == local.address.url("/"), "signed in opens the app")
     let sent = server.requests.last ?? ""
     check(
-        sent.hasPrefix("GET /api/auth/session ") && sent.contains("Cookie: t3_session_1_a=test\r\n"),
+        sent.hasPrefix("GET /api/auth/session ") && sent.contains("Cookie: \(OldNames.sessionCookie)1_a=test\r\n"),
         "asks with its own cookie only")
     check(!files.fileExists(atPath: asked.path(percentEncoded: false)), "no pairing when signed in")
 

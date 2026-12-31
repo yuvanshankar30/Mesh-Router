@@ -4,21 +4,25 @@ import {
   type AgentToolsSkill,
   type ResolvedMcpServer,
   type ThreadToolOverrides,
+  isReservedMcpServerName,
   mcpServerTransportSummary,
-} from "@t3tools/contracts/agentTools";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+  suggestMcpServerName,
+} from "@meshrouter/contracts/agentTools";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   applyThreadToolOverrides,
   isSkillDisabled,
-  isT3McpServer,
+  isMeshMcpServer,
   mcpServerStartsEagerly,
-} from "@t3tools/shared/agentTools";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@meshrouter/shared/agentTools";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
+import * as Effect from "effect/Effect";
 
-import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import type { McpProviderSessionTools } from "@meshrouter/provider-core/server/mcpSession";
+import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 /**
  * A thread's tools from secret-materialized settings: project overrides, then
@@ -37,16 +41,19 @@ export function resolveAgentTools(
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
     .filter(([, server]) => server.enabled)
     .map(([name, { transport }]) => ({
-      name,
+      // Saved before the name was ours. Agents take one server per name, so this one steps aside.
+      name: isReservedMcpServerName(name)
+        ? suggestMcpServerName(name, new Set(Object.keys(effective.mcpServers)))
+        : name,
       transport,
       ...(transport.type === "stdio" && mcpServerStartsEagerly(settings, projectId, name)
         ? { eager: true }
         : {}),
     }))
     .toSorted((left, right) => left.name.localeCompare(right.name));
-  // A server T3 itself gives the agent has its own switch; the list only reaches the agent's own.
+  // A server MeshRouter itself gives the agent has its own switch; the list only reaches the agent's own.
   const agentServersOff = settings.disabledAgentMcpServers.filter(
-    (name) => !isT3McpServer(settings, name),
+    (name) => !isMeshMcpServer(settings, name),
   );
   return agentTools(servers, effective.disabledSkills, agentServersOff);
 }
@@ -74,9 +81,29 @@ const byName = (left: { readonly name: string }, right: { readonly name: string 
   left.name.localeCompare(right.name);
 
 /**
+ * Has every enabled provider scan `cwd` for its skills. Only a folder's first scan is waited for:
+ * a later change moves `workspaceRescannedAt`, on which clients ask for the list again.
+ */
+export const scanWorkspaceTools = Effect.fn("scanWorkspaceTools")(function* (
+  registry: Pick<
+    ProviderRegistry.ProviderRegistry["Service"],
+    "getProviders" | "refreshWorkspaceSnapshot"
+  >,
+  folder: { readonly cwd: string; readonly scanCwd: string },
+) {
+  const providers = yield* registry.getProviders;
+  yield* Effect.forEach(
+    providers.filter((provider) => provider.enabled),
+    ({ instanceId }) =>
+      registry.refreshWorkspaceSnapshot({ instanceId, ...folder, allowStale: true }),
+    { concurrency: "unbounded", discard: true },
+  );
+});
+
+/**
  * What a thread's sessions get, for a client to show. Skills come from the
  * providers' own scans; one a provider's config already turns off is left out,
- * since T3 can only add "off" rules.
+ * since MeshRouter can only add "off" rules.
  */
 export function listAgentTools(input: {
   readonly settings: ServerSettings;

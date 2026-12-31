@@ -10,7 +10,7 @@ import {
   formatLicenseBundles,
   thirdPartyLicenseEntryKey,
   type ThirdPartyLicenseEntry,
-} from "@t3tools/shared/thirdPartyLicenses";
+} from "@meshrouter/shared/thirdPartyLicenses";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
@@ -39,13 +39,11 @@ function LicenseRow(props: {
   readonly onPress: () => void;
 }) {
   return (
-    <View className="border-b border-border">
-      <ListRow
-        label={props.entry.name}
-        description={[props.entry.version, props.entry.license].filter(Boolean).join(" · ")}
-        onPress={props.onPress}
-      />
-    </View>
+    <ListRow
+      label={props.entry.name}
+      description={[props.entry.version, props.entry.license].filter(Boolean).join(" · ")}
+      onPress={props.onPress}
+    />
   );
 }
 
@@ -95,6 +93,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         className="flex-1"
         contentContainerStyle={{
           paddingBottom,
+          paddingHorizontal: 16,
         }}
         contentInsetAdjustmentBehavior="automatic"
         data={filteredEntries}
@@ -145,12 +144,12 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
       <ScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-5 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
         showsVerticalScrollIndicator={false}
       >
         <View className="gap-2 px-1">
-          <Text className="text-2xl font-t3-bold text-foreground">{entry.name}</Text>
+          <Text className="text-2xl font-mesh-semibold text-foreground">{entry.name}</Text>
           <Text className="text-base leading-normal text-foreground-muted">
             {[entry.version, entry.license, formatLicenseBundles(entry.bundles, messages)]
               .filter((value): value is string => Boolean(value))
@@ -163,7 +162,7 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
               onPress={() => void tryOpenExternalUrl(sourceUrl)}
               className="min-h-12 flex-row items-center gap-2 self-start py-2 active:opacity-60"
             >
-              <Text className="font-t3-medium text-primary-text">
+              <Text className="font-mesh-medium text-primary-text">
                 <T>Project source</T>
               </Text>
               <SymbolView

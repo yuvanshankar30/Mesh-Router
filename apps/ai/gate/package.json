@@ -1,8 +1,8 @@
 {
   "name": "@meshrouter/gate",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "meshrouter.example.com (MeshRouter): a Cloudflare Worker that signs the owner in and proxies to T3 servers",
+  "description": "meshrouter.example.com (MeshRouter): a Cloudflare Worker that signs the owner in and proxies to MeshRouter servers",
   "type": "module",
   "scripts": {
     "assets": "node scripts/build-assets.mjs",
@@ -10,6 +10,7 @@
     "emulators": "pnpm --config.strict-dep-builds=false dlx firebase-tools@16.0.1 emulators:start --only auth --project demo-meshrouter",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.signin.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
+    "test:people": "node scripts/two-people.mjs",
     "settings": "node scripts/settings.mjs",
     "release": "node scripts/release.mjs live",
     "release:test": "node scripts/release.mjs test",

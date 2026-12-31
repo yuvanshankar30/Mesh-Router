@@ -4,19 +4,19 @@ import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { isActiveSubagentStatus } from "@meshrouter/client-runtime/state/subagentRuntime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
 import { AppText as Text } from "../../components/ui/AppText";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import type { ThreadFeedEntry } from "@meshrouter/client-runtime/work-log/thread-feed";
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
-import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
+import { subagentThreadTarget } from "@meshrouter/client-runtime/state/thread-subagents";
 import { useLinkedThreadReach } from "../../state/linkedThread";
 import { WorkLogBlock, WorkLogIconSlot, WorkLogPressable } from "./work-log-layout";
 
@@ -90,8 +90,8 @@ export function ThreadSubagentGroup(props: {
               target === null
                 ? gt`Provider-managed agent`
                 : target.linked === undefined
-                  ? gt`Opens this agent's thread`
-                  : gt`Opens a read-only view of this agent's thread on ${{ label: target.linked.label }}`
+                  ? gt`Opens this agent's chat`
+                  : gt`Opens a read-only view of this agent's chat on ${{ label: target.linked.label }}`
             }
             disabled={target === null}
             onPress={() => {
@@ -127,15 +127,12 @@ export function ThreadSubagentGroup(props: {
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />
             </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-            >
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-row-detail text-foreground">
               {presentation.title}
             </Text>
             <AgentElapsed agent={agent} />
             <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
-            <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+            <SubagentStatusDot tone={presentation.tone} />
           </WorkLogPressable>
         );
       })}
@@ -145,9 +142,9 @@ export function ThreadSubagentGroup(props: {
           accessibilityState={{ expanded: toggle.expanded }}
           accessibilityValue={{ text: toggle.summary }}
           onPress={() => props.onToggle(toggle.groupId, props.entry.id)}
-          className="min-h-[44px] justify-center pl-8 active:opacity-70"
+          className="min-h-[44px] justify-center pl-7 active:opacity-70"
         >
-          <Text className="text-sm text-foreground-muted">
+          <Text className="text-row-detail text-foreground-muted">
             {toggle.expanded
               ? gt`Show less`
               : gt`${plural({ count: toggle.count }, { one: part`Show ${{ count: toggle.count }} more`, other: part`Show ${{ count: toggle.count }} more` })}`}

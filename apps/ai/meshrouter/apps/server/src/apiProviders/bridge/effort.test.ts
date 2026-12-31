@@ -4,9 +4,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts/providerInstance";
-import { type ApiHarness, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import { type ApiHarness, resolveApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
@@ -166,6 +166,46 @@ describe("effort to a provider with the program's own format", () => {
   );
 });
 
+describe("Pi's word for Default to Anthropic", () => {
+  it.live.each([
+    { harness: "pi" as const, sent: undefined },
+    // Claude Code means it when it turns thinking off.
+    { harness: "claudeAgent" as const, sent: { type: "disabled" } },
+  ])("from $harness", ({ harness, sent }) =>
+    Effect.gen(function* () {
+      const fake = yield* Effect.acquireRelease(
+        Effect.promise(() => startFakeProvider(messagesReply)),
+        (server) => Effect.promise(server.close),
+      );
+      const resolved = resolveApiProviderEndpoint({ id: "anthropic" }, harness);
+      if (!resolved.ok) throw new Error(resolved.problem);
+      const bridge = yield* make();
+      const address = yield* bridge.register({
+        instanceId: ProviderInstanceId.make("api-effort"),
+        accountName: "Test",
+        endpoint: { ...resolved.endpoint, baseUrl: fake.url },
+        apiKey: Redacted.make(FAKE_KEY),
+        models: [{ slug: "first-model" }],
+      });
+      yield* Effect.promise(async () => {
+        const reply = await fetch(`${address.origin}/v1/messages`, {
+          method: "POST",
+          headers: { "x-api-key": Redacted.value(address.token) },
+          body: JSON.stringify({
+            model: "first-model",
+            max_tokens: 100,
+            stream: true,
+            thinking: { type: "disabled" },
+            messages: [{ role: "user", content: "go" }],
+          }),
+        });
+        await reply.text();
+      });
+      assert.deepStrictEqual(fake.requests[0]!.body.thinking, sent);
+    }),
+  );
+});
+
 describe("the effort control of an API account", () => {
   const entry = (driver: ApiHarness, id: string): ProviderInstanceConfig => ({
     driver: ProviderDriverKind.make(driver),
@@ -203,6 +243,10 @@ describe("the effort control of an API account", () => {
     });
     assert.deepStrictEqual(descriptor("codex", "custom-openai"), {
       id: "reasoningEffort",
+      options: ["default", "low", "medium", "high"],
+    });
+    assert.deepStrictEqual(descriptor("pi", "custom-openai"), {
+      id: "thinking",
       options: ["default", "low", "medium", "high"],
     });
   });

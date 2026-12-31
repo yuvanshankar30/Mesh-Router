@@ -1,4 +1,10 @@
 import { isGateApp } from "../env";
-import { installGateGuards } from "./session";
+import { clearEarlierSession, installGateGuards } from "./session";
 
-if (isGateApp()) installGateGuards();
+async function prepareGate() {
+  if (!isGateApp()) return true;
+  installGateGuards();
+  return clearEarlierSession();
+}
+
+export const gateReady = prepareGate();

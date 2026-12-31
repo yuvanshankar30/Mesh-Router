@@ -6,18 +6,20 @@ import type {
   FilesystemEntryMetadata,
   FilesystemGetMetadataInput,
   FilesystemGetMetadataResult,
-} from "@t3tools/contracts/filesystem";
+} from "@meshrouter/contracts/filesystem";
 import type {
   ProjectReadFileInput,
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
-} from "@t3tools/contracts/project";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { isNetworkPath } from "@t3tools/shared/path";
+} from "@meshrouter/contracts/project";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { fileContentRevision } from "@meshrouter/shared/fileContentRevision";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { isNetworkPath } from "@meshrouter/shared/path";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -63,7 +65,7 @@ const realpathWithFallback = (target: string) =>
   });
 
 export const Realpath = Context.Reference<(target: string) => Promise<string>>(
-  "t3/workspace/WorkspaceFileSystem/Realpath",
+  "meshrouter/workspace/WorkspaceFileSystem/Realpath",
   {
     defaultValue: () => realpathWithFallback,
   },
@@ -179,7 +181,7 @@ export class WorkspaceFileSystem extends Context.Service<
       | KnownWorkspaces.UnknownWorkspaceError
     >;
   }
->()("t3/workspace/WorkspaceFileSystem") {}
+>()("meshrouter/workspace/WorkspaceFileSystem") {}
 
 const UTF8_BOM = "\uFEFF";
 
@@ -661,8 +663,14 @@ export const make = Effect.gen(function* () {
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
-    const target = yield* resolveReadTarget(input);
-    return yield* readTarget(input, target, PROJECT_READ_FILE_MAX_BYTES);
+    const read = Effect.fnUntraced(function* (file: ProjectReadFileInput) {
+      return yield* readTarget(file, yield* resolveReadTarget(file), PROJECT_READ_FILE_MAX_BYTES);
+    });
+    const result: ProjectReadFileResult = yield* read(input);
+    // The answer names the last file looked for, so a client knows not to ask for the older name.
+    return result.exists === false && input.relativePath === MESH_PROJECT_FILE_NAME
+      ? yield* read({ ...input, relativePath: OLD_PROJECT_FILE })
+      : result;
   });
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.

@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import appCss from "../index.css?inline";
 import {
   createMemoryHistory,
@@ -10,19 +11,19 @@ import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+} from "@meshrouter/client-runtime/environment";
+import * as ThreadUndo from "@meshrouter/client-runtime/state/thread-undo";
+import { sortSettledThreads } from "@meshrouter/client-runtime/state/thread-sort";
 import * as shelfHooks from "../state/olderSettledShelf";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { IssueTrackerKind } from "@t3tools/contracts/issue";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { IssueTrackerKind } from "@meshrouter/contracts/issue";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
+import { isMacPlatform } from "@meshrouter/shared/keybindings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -40,6 +41,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
+  useAllEnvironmentShellsBootstrapped,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
@@ -52,8 +54,8 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
-import Sidebar from "./Sidebar";
-import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
+import Sidebar, { sameSidebarProviderEntries } from "./Sidebar";
+import { resolveSidebarFolderDot, THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
@@ -63,20 +65,21 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/assets", { spy: true });
-vi.mock("@t3tools/client-runtime/state/thread-sort", { spy: true });
+vi.mock("@meshrouter/client-runtime/state/thread-sort", { spy: true });
 vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
+vi.mock("./Sidebar.logic", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
 vi.mock("../state/terminalSessions", { spy: true });
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
-  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
+  const { compileResolvedKeybindingsConfig } = await import("@meshrouter/shared/keybindings");
   // The desktop defaults: holding Mod alone already matches a thread jump.
   const keybindings = compileResolvedKeybindingsConfig([
     { key: "mod+1", command: "thread.jump.1" },
@@ -147,7 +150,7 @@ describe("sidebar header new thread", () => {
       </SidebarProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }), {
+    await userEvent.click(screen.getByRole("button", { name: "New chat", exact: true }), {
       modifiers: scenario.shift ? ["Shift"] : [],
     });
 
@@ -202,14 +205,38 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
   await expect.element(remoteThread).toBeInTheDocument();
   await screen.getByRole("combobox", { name: "Projects", exact: true }).click();
-  await page.getByRole("button", { name: "All environments" }).click();
+  await page.getByRole("button", { name: "All computers" }).click();
   await page.getByRole("checkbox", { name: "Studio" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
   await expect.element(remoteThread).not.toBeInTheDocument();
   await expect.element(draft).not.toBeInTheDocument();
-  await page.getByRole("checkbox", { name: "All environments" }).click();
+  await page.getByRole("checkbox", { name: "All computers" }).click();
   await expect.element(remoteThread).toBeInTheDocument();
   await expect.element(draft).toBeInTheDocument();
+});
+
+it("says there are no projects only once every computer's list has arrived", async () => {
+  using stack = new DisposableStack();
+  vi.mocked(useProjects).mockReturnValue([]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(false);
+  stack.defer(() => vi.mocked(useProjects).mockRestore());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
+  const routeReveal = { observedKey: null, pendingKey: null };
+  const sidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={routeReveal} />
+    </SidebarProvider>
+  );
+
+  await using screen = await render(sidebar());
+  await expect.element(screen.getByText("No projects yet")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Add project")).not.toBeInTheDocument();
+
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
+  await screen.rerender(sidebar());
+  await expect.element(screen.getByText("No projects yet")).toBeInTheDocument();
 });
 
 it("offers a way back when the environment filter hides every thread", async () => {
@@ -228,19 +255,19 @@ it("offers a way back when the environment filter hides every thread", async () 
   ]);
   vi.mocked(useProjects).mockReturnValue([local, remote]);
   vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(local.id, 0)]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
   stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
   stack.defer(() => vi.mocked(useProjects).mockRestore());
   stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
 
   await using screen = await render(
     <SidebarProvider>
       <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
     </SidebarProvider>,
   );
-  await expect
-    .element(screen.getByText("No threads in the selected environments"))
-    .toBeInTheDocument();
-  await screen.getByRole("button", { name: "Show all environments" }).click();
+  await expect.element(screen.getByText("No chats in the selected computers")).toBeInTheDocument();
+  await screen.getByRole("button", { name: "Show all computers" }).click();
   await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
   expect(useUiStateStore.getState().sidebarExcludedEnvironmentIds).toEqual([]);
 });
@@ -360,6 +387,55 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
+  it("does not redraw a project folder for a new list of the same threads", async () => {
+    using stack = new DisposableStack();
+    const folder = project("folder");
+    const threads = Array.from({ length: 12 }, (_, index) => threadShell(folder.id, index));
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
+    vi.mocked(useProjects).mockReturnValue([folder]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    stack.defer(() => vi.mocked(useNowMinute).mockRestore());
+    stack.defer(() => vi.mocked(useProjects).mockRestore());
+    stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+    const routeReveal = { observedKey: null, pendingKey: null };
+    const sidebar = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={routeReveal} />
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar());
+    await expect.element(screen.getByTestId("sidebar-project-folder")).toBeInTheDocument();
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+    vi.mocked(resolveSidebarFolderDot).mockClear();
+
+    vi.mocked(useQuietThreadShells).mockReturnValue([...threads]);
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).not.toHaveBeenCalled();
+
+    // A thread that did change reaches the folder.
+    vi.mocked(useQuietThreadShells).mockReturnValue(
+      threads.map((thread) => ({ ...thread, title: `${thread.title} renamed` })),
+    );
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+  });
+
+  it("keeps a computer's providers when a refresh sends the same models again", () => {
+    const entry = (names: string[]) =>
+      ({
+        instanceId: ProviderInstanceId.make("codex"),
+        enabled: true,
+        displayName: "ChatGPT",
+        models: names.map((name) => ({ slug: name.toLowerCase(), name })),
+      }) as never;
+    const entries = (names: string[]) => new Map([["codex", entry(names)]]);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "Two"]))).toBe(true);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "New"]))).toBe(
+      false,
+    );
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One"]))).toBe(false);
+  });
+
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();
@@ -508,6 +584,7 @@ describe("sidebar render isolation", () => {
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue(projects);
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
@@ -526,6 +603,7 @@ describe("sidebar render isolation", () => {
       vi.mocked(useNowMinute).mockReset();
       vi.mocked(useProjects).mockReset();
       vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useAllEnvironmentShellsBootstrapped).mockReset();
       vi.mocked(useThreadRouteTarget).mockReset();
       vi.mocked(useHandleNewThread).mockReset();
     });
@@ -560,7 +638,7 @@ describe("sidebar render isolation", () => {
       expect(items.length).toBeLessThan(35);
       expect(requestedMenuProjectCwds().size).toBeGreaterThan(0);
     });
-    expect(rowRenders() - beforeOpen, "opening Projects menu re-rendered thread rows").toBe(0);
+    expect(rowRenders() - beforeOpen, "opening Projects menu re-rendered chat rows").toBe(0);
 
     const mountedOnOpen = document.querySelectorAll('[data-slot="combobox-item"]');
     expect(mountedOnOpen[0]?.getAttribute("aria-setsize")).toBe("122");
@@ -614,7 +692,7 @@ describe("sidebar render isolation", () => {
     const beforeSearch = rowRenders();
     await userEvent.type(searchInput, "project-095");
     await expect.element(page.getByText("project-095")).toBeVisible();
-    expect(rowRenders() - beforeSearch, "searching projects re-rendered thread rows").toBe(0);
+    expect(rowRenders() - beforeSearch, "searching projects re-rendered chat rows").toBe(0);
     await userEvent.keyboard("{Enter}");
     await expect.element(searchInput).not.toBeInTheDocument();
     expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
@@ -737,7 +815,7 @@ describe("sidebar render isolation", () => {
     expect(router.state.location.pathname).toBe("/local/thread-1");
 
     await act(() => selection.clearSelection());
-    await userEvent.click(row(1).getByRole("button", { name: "Settle thread", exact: true }));
+    await userEvent.click(row(1).getByRole("button", { name: "Settle chat", exact: true }));
     expect(settle).toHaveBeenCalledExactlyOnceWith({
       environmentId: settledThread.environmentId,
       input: { threadId: settledThread.id },
@@ -765,10 +843,10 @@ describe("sidebar render isolation", () => {
       </SidebarProvider>,
     );
     using _timers = fakeTimers();
-    const search = screen.getByRole("combobox", { name: "Search threads" });
+    const search = screen.getByRole("combobox", { name: "Search chats" });
     await userEvent.fill(search, "Threa");
     const results = screen
-      .getByRole("listbox", { name: "Thread search results" })
+      .getByRole("listbox", { name: "Chat search results" })
       .getByRole("option");
     await expect.element(results).toHaveLength(6);
     await expect.element(results.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -850,7 +928,7 @@ describe("sidebar settle sweep", () => {
     const rowAt = (index: number) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${keys[index]}"]`)!;
     await expect.element(page.elementLocator(rowAt(3))).toBeInTheDocument();
-    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Settle thread"]')!;
+    const button = rowAt(0).querySelector<HTMLElement>('button[aria-label="Settle chat"]')!;
     const start = button.getBoundingClientRect();
     const outsideX = rowAt(0).getBoundingClientRect().right + 400;
     const pointer = (type: string, x: number, y: number, buttons: number) =>
@@ -978,7 +1056,7 @@ describe("sidebar settled pagination", () => {
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
       ).length;
     const retryButton = screen.getByRole("button", {
-      name: "Could not load older threads. Retry",
+      name: "Could not load older chats. Retry",
       exact: true,
     });
     const moreButton = screen.getByRole("button", { name: /^Show \d+ more$/ });
@@ -1392,9 +1470,9 @@ describe("sidebar thread card layout", () => {
           pullRequests: [
             {
               host: "github.com",
-              repository: "pingdotgg/t3code",
+              repository: "acme/meshrouter",
               number: 4242,
-              url: "https://github.com/pingdotgg/t3code/pull/4242",
+              url: "https://github.com/acme/meshrouter/pull/4242",
               source: "manual" as const,
               linkedAt: "2026-01-01T00:00:00.000Z",
               snapshot: null,
@@ -1537,7 +1615,7 @@ describe("sidebar thread card layout", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests(FLAT_LIST_SETTINGS);
-    const proj = project("t3code");
+    const proj = project("meshrouter");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
       id: ThreadId.make("thread-working-subagents"),
@@ -1636,7 +1714,10 @@ describe("sidebar thread group collapse", () => {
   // regression: #51884 toggling a group in Snoozed collapsed the same group in Active above it
   it("expands a group in Snoozed without collapsing it in Active", async () => {
     using stack = new DisposableStack();
-    for (const key of ["t3code:sidebar:collapsed-groups", "t3code:sidebar:snoozed-expanded"]) {
+    for (const key of [
+      `${OLD_KEY}:sidebar:collapsed-groups`,
+      `${OLD_KEY}:sidebar:snoozed-expanded`,
+    ]) {
       const previous = window.localStorage.getItem(key);
       stack.defer(() =>
         previous === null
@@ -1644,13 +1725,13 @@ describe("sidebar thread group collapse", () => {
           : window.localStorage.setItem(key, previous),
       );
     }
-    window.localStorage.removeItem("t3code:sidebar:collapsed-groups");
-    window.localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
+    window.localStorage.removeItem(`${OLD_KEY}:sidebar:collapsed-groups`);
+    window.localStorage.setItem(`${OLD_KEY}:sidebar:snoozed-expanded`, "true");
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests(FLAT_LIST_SETTINGS);
 
-    const proj = project("t3code");
+    const proj = project("meshrouter");
     const group = { id: "shared-group", name: "Shared Group" };
     const thread = (id: string, snoozed: boolean) =>
       makeThreadFixture({

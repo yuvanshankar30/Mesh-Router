@@ -1,4 +1,5 @@
 import { type Env, type GateConfig, LIMITS } from "./config.ts";
+import { jsonUpTo } from "./http.ts";
 import { computer, requestHeaders } from "./proxy.ts";
 import type { Computer } from "./settings.ts";
 
@@ -6,9 +7,10 @@ import type { Computer } from "./settings.ts";
 export async function computerStatus<E extends Env>(
   config: GateConfig<E>,
   env: E,
-  { id, label }: Computer,
+  entry: Computer,
 ) {
-  const upstream = computer(config, env, id);
+  const upstream = computer(config, env, entry);
+  const { id, label } = entry;
   const off = { id, label, online: false };
   if (!upstream) return off;
   try {
@@ -21,7 +23,8 @@ export async function computerStatus<E extends Env>(
       await response.body?.cancel();
       return off;
     }
-    const session = (await response.json()) as { authenticated?: boolean } | null;
+    const answer = await jsonUpTo(response, LIMITS.statusBytes);
+    const session = answer as { authenticated?: boolean } | null;
     if (session?.authenticated === true) return { ...off, online: true };
     if (session?.authenticated === false)
       return { ...off, online: true, problem: "token" as const };

@@ -4,9 +4,9 @@ import {
   editIssueCommentDraft,
   finishIssueCommentPost,
   issueCommentDraftAtom,
-} from "@t3tools/client-runtime/state/issues";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { IssueCommentAudience } from "@t3tools/contracts/issue";
+} from "@meshrouter/client-runtime/state/issues";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { IssueCommentAudience } from "@meshrouter/contracts/issue";
 import { useMessages, useGT } from "gt-react-native";
 import { useContext, useRef, useState } from "react";
 import { Platform, View } from "react-native";
@@ -26,6 +26,7 @@ import {
   useComposerTextStyle,
 } from "../../components/ComposerSurface";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
+import { COMPOSER_FADE_ABOVE, ComposerFade } from "../threads/ComposerFade";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
@@ -255,16 +256,12 @@ export function IssueCommentComposer(props: {
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[12px]"}
+      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[16px]"}
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
-        }
-        pointerEvents="none"
+      <ComposerFade
+        above={COMPOSER_FADE_ABOVE}
+        bottomInset={props.bottomInset + COMPOSER_BOTTOM_GUTTER}
       />
       <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
         {dictationLevelFloats ? (
@@ -283,7 +280,10 @@ export function IssueCommentComposer(props: {
           }}
         >
           {props.blocked !== null ? (
-            <View className="h-[44px] flex-row items-center">
+            <View
+              className="h-[44px] flex-row items-center"
+              style={{ marginHorizontal: chrome.rowInset }}
+            >
               <Text
                 className="min-w-0 flex-1 text-base text-foreground-muted"
                 style={{ paddingLeft: EDITOR_LEADING_INSET }}
@@ -312,7 +312,10 @@ export function IssueCommentComposer(props: {
                   {/* Send stays where the one-row composer puts it. */}
                   <View
                     className="flex-row items-center"
-                    style={{ paddingLeft: EDITOR_LEADING_INSET - 8 }}
+                    style={{
+                      marginHorizontal: chrome.rowInset,
+                      paddingLeft: EDITOR_LEADING_INSET - 8,
+                    }}
                   >
                     <View className="min-w-0 flex-1 items-start">{audienceMenu}</View>
                     {dictationButton}
@@ -320,7 +323,10 @@ export function IssueCommentComposer(props: {
                   </View>
                 </View>
               ) : (
-                <View onLayout={compactEditor.onRowLayout}>
+                <View
+                  style={{ marginHorizontal: chrome.rowInset }}
+                  onLayout={compactEditor.onRowLayout}
+                >
                   <View className="flex-row items-end">
                     <View style={{ width: EDITOR_LEADING_INSET - 8 }} />
                     <Animated.View

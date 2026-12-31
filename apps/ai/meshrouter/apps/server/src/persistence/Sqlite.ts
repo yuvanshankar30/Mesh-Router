@@ -8,7 +8,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 
 import {
   BUILD_MIGRATION_HEAD,
@@ -25,7 +25,7 @@ import * as ServerOwnership from "../serverOwnership.ts";
 export const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
 
 export const SqliteClientLayer = Context.Reference<typeof NodeSqliteClient.layer>(
-  "t3/persistence/Sqlite/SqliteClientLayer",
+  "meshrouter/persistence/Sqlite/SqliteClientLayer",
   { defaultValue: () => NodeSqliteClient.layer },
 );
 
@@ -34,7 +34,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another MeshRouter process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another MeshRouter process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`meshrouter\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -196,7 +196,7 @@ const makeLayerFromPath = <E, R>(
           : {}),
         spanAttributes: {
           "db.name": path.basename(dbPath),
-          "service.name": "t3code-server",
+          "service.name": "meshrouter-server",
         },
       }),
     ).pipe(
@@ -226,7 +226,7 @@ const makeLayerConfig = <E, R>(
 
 export const layerConfig = makeLayerConfig(layerFromPath);
 
-/** For CLI commands: pending migrations run only while no server owns the T3 home. */
+/** For CLI commands: pending migrations run only while no server owns the MeshRouter home. */
 export const layerCliConfig = makeLayerConfig(
   makeLayerFromPath(() => makeLayerSetup(runMigrationsAsOwner(), { cli: true }), {
     workers: false,

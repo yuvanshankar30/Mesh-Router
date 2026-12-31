@@ -1,11 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- expect.poll reads the launch list from disk
+import { OLD_TOOL, OLD_ACP_META, OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
 import * as NodeFSP from "node:fs/promises";
 
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
 import {
   CommandId,
   EventId,
@@ -20,18 +21,18 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderTurn,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { OrchestratorMcpThreadReadInput } from "@t3tools/contracts/orchestratorMcp";
-import type { Project } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { OrchestratorMcpThreadReadInput } from "@meshrouter/contracts/orchestratorMcp";
+import type { Project } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -50,6 +51,7 @@ import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
+import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as McpSchema from "effect/ai/McpSchema";
@@ -69,9 +71,9 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import { OrchestratorHelperLimitError } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -682,7 +684,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
       },
     );
     const layerConfig = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-remote-delegation-box-",
+      prefix: "mesh-remote-delegation-box-",
     }).pipe(Layer.provide(NodeServices.layer));
     const layerBoxSecrets = ServerSecretStore.layer.pipe(
       Layer.provideMerge(layerConfig),
@@ -1057,7 +1059,7 @@ const makeLaptop = (
       Layer.provide(
         ServerConfig.layerTest(
           process.cwd(),
-          standIn?.home ?? { prefix: "t3-remote-delegation-laptop-" },
+          standIn?.home ?? { prefix: "mesh-remote-delegation-laptop-" },
         ).pipe(Layer.provide(NodeServices.layer)),
       ),
       Layer.provide(NodeServices.layer),
@@ -1205,30 +1207,30 @@ const seedParent = (
     });
   });
 
+const suiteOnBox = {
+  task: "Run the full suite on the box.",
+  target: {
+    environmentId: box.environmentId,
+    providerInstanceId: instanceId,
+    model: "gpt-5.4",
+  },
+  mode: "async",
+  clientRequestId: "suite-on-box",
+};
+
 const delegateToBox = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>) =>
-  laptopEnv
-    .call("delegate_task", {
-      task: "Run the full suite on the box.",
-      target: {
-        environmentId: box.environmentId,
-        providerInstanceId: instanceId,
-        model: "gpt-5.4",
-      },
-      mode: "async",
-      clientRequestId: "suite-on-box",
-    })
-    .pipe(
-      Effect.map((result) => {
-        expect(result.isError, JSON.stringify(result.content)).toBe(false);
-        return result.structuredContent as {
-          taskId: NodeId;
-          status: string;
-          childThreadId: null;
-          remoteChild: { environmentId: string; threadId: ThreadId; label: string };
-          link?: string;
-        };
-      }),
-    );
+  laptopEnv.call("delegate_task", suiteOnBox).pipe(
+    Effect.map((result) => {
+      expect(result.isError, JSON.stringify(result.content)).toBe(false);
+      return result.structuredContent as {
+        taskId: NodeId;
+        status: string;
+        childThreadId: null;
+        remoteChild: { environmentId: string; threadId: ThreadId; label: string };
+        link?: string;
+      };
+    }),
+  );
 
 /** Waits until the task here has the result its thread there ended with. */
 const taskResult = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, taskId: NodeId) =>
@@ -1269,7 +1271,7 @@ const captureThreadReads = (
       } = JSON.parse(body);
       if (
         rpc.method === "tools/call" &&
-        rpc.params?.name === "t3_thread_read" &&
+        rpc.params?.name === `${OLD_TOOL}thread_read` &&
         rpc.params.arguments !== undefined
       ) {
         reads.push(rpc.params.arguments);
@@ -1316,14 +1318,23 @@ const setupDelegation = (options?: {
     return { thread, b, offers, database, a };
   });
 
-it.effect.each(["project", "account", "both"] as const)(
+it.effect.each(["project", "account", "both", "project access"] as const)(
   "refuses a linked task before launch when the peer lacks %s",
   (missing) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { a, thread } = yield* setupDelegation();
-        const projectId = missing === "account" ? boxProject : "project:missing";
-        const providerInstanceId = missing === "project" ? instanceId : "missing-account";
+        const { a, b, thread } = yield* setupDelegation();
+        if (missing === "project access") {
+          yield* b.settings.updateSettings({
+            projectSettingsOverrides: {
+              [boxProject]: { providerInstances: { [instanceId]: { enabled: false } } },
+            },
+          });
+        }
+        const projectId =
+          missing === "project" || missing === "both" ? "project:missing" : boxProject;
+        const providerInstanceId =
+          missing === "account" || missing === "both" ? "missing-account" : instanceId;
         const result = yield* a.call("delegate_task", {
           task: "Check the repository.",
           target: {
@@ -1336,14 +1347,16 @@ it.effect.each(["project", "account", "both"] as const)(
         expect(result.isError).toBe(true);
         const detail = JSON.stringify(result);
         expect(detail).toContain("Nothing was started");
-        if (missing !== "account") expect(detail).toContain("Project project:missing");
-        if (missing !== "project") expect(detail).toContain("Account missing-account");
+        if (projectId !== boxProject) expect(detail).toContain("Project project:missing");
+        if (providerInstanceId !== instanceId) expect(detail).toContain("Account missing-account");
+        if (missing === "project access")
+          expect(detail).toContain("Account codex is disabled for project app");
         expect(yield* Ref.get(thread.launched)).toBeNull();
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("launches on an older peer and reports that project preflight was skipped", () =>
+it.effect("refuses to launch when an older peer cannot check the project", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const nativeFetch = yield* FetchHttpClient.Fetch;
@@ -1352,12 +1365,57 @@ it.effect("launches on an older peer and reports that project preflight was skip
           const body = new TextDecoder().decode(init.body);
           if (body.startsWith("{")) {
             const rpc: { id?: number; params?: { name?: string } } = JSON.parse(body);
-            if (rpc.params?.name === "t3_delegated_project_check") {
+            if (rpc.params?.name === `${OLD_TOOL}delegated_project_check`) {
               return Promise.resolve(
                 Response.json({
                   jsonrpc: "2.0",
                   id: rpc.id,
-                  error: { code: -32602, message: "Tool 't3_delegated_project_check' not found" },
+                  error: {
+                    code: -32602,
+                    message: `Tool '${OLD_TOOL}delegated_project_check' not found`,
+                  },
+                }),
+              );
+            }
+          }
+        }
+        return nativeFetch(input, init);
+      };
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const refused = yield* a.call("delegate_task", {
+        task: "Check the project.",
+        target: { environmentId: box.environmentId },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain("too old");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("launches on a peer whose project check does not take the account yet", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const checks: Array<Record<string, unknown>> = [];
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        if (init?.body instanceof Uint8Array) {
+          const body = new TextDecoder().decode(init.body);
+          if (body.includes(`"${OLD_TOOL}delegated_project_check"`)) {
+            const rpc: { id: number; params: { arguments: Record<string, unknown> } } =
+              JSON.parse(body);
+            checks.push(rpc.params.arguments);
+            if ("providerInstanceId" in rpc.params.arguments) {
+              return Promise.resolve(
+                Response.json({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  error: {
+                    code: -32602,
+                    message: `Invalid parameters for tool '${OLD_TOOL}delegated_project_check': Unknown argument "providerInstanceId". Accepted arguments: projectId, worktree.`,
+                  },
                 }),
               );
             }
@@ -1373,10 +1431,329 @@ it.effect("launches on an older peer and reports that project preflight was skip
         target: { environmentId: box.environmentId },
       });
       expect(accepted.isError, JSON.stringify(accepted.content)).toBe(false);
-      expect(accepted.structuredContent).toMatchObject({
-        summary: expect.stringContaining("too old"),
-      });
       expect(yield* Ref.get(thread.launched)).not.toBeNull();
+      expect(checks).toEqual([
+        { projectId: boxProject, providerInstanceId: instanceId, worktree: false },
+        { projectId: boxProject, worktree: false },
+      ]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a silent peer cannot hold a status read open", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const pending = Promise.withResolvers<void>();
+      const stalled = Promise.withResolvers<Response>();
+      let silent = false;
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        if (
+          silent &&
+          init?.body instanceof Uint8Array &&
+          new TextDecoder().decode(init.body).includes(`"${OLD_TOOL}thread_read"`)
+        ) {
+          pending.resolve();
+          return stalled.promise;
+        }
+        return nativeFetch(input, init);
+      };
+      const { a } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const { taskId } = yield* delegateToBox(a);
+      silent = true;
+      const status = yield* a.call("task_status", { taskId }).pipe(Effect.forkChild);
+      yield* Effect.promise(() => pending.promise);
+      yield* TestClock.adjust("10 seconds");
+      const result = yield* Fiber.join(status);
+      expect(result.structuredContent).toMatchObject({
+        workState: "working",
+        summary: expect.stringContaining("offline"),
+      });
+      stalled.resolve(new Response(null, { status: 503 }));
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** Lets a test answer the laptop's tool calls itself; a call it returns nothing for reaches the box. */
+const interceptTools =
+  (
+    nativeFetch: typeof globalThis.fetch,
+    answer: (call: {
+      readonly name: string;
+      readonly id: number;
+      readonly arguments: Record<string, unknown>;
+      /** Lets the box run the call, and drops what it answers. */
+      readonly run: () => Promise<void>;
+    }) => Promise<Response> | undefined,
+  ): typeof globalThis.fetch =>
+  (input, init) => {
+    const body = init?.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : "";
+    if (body.includes('"tools/call"')) {
+      const rpc: { id: number; params: { name: string; arguments: Record<string, unknown> } } =
+        JSON.parse(body);
+      const answered = answer({
+        name: rpc.params.name,
+        id: rpc.id,
+        arguments: rpc.params.arguments,
+        run: async () => {
+          await (await nativeFetch(input, init)).text();
+        },
+      });
+      if (answered !== undefined) return answered;
+    }
+    return nativeFetch(input, init);
+  };
+
+const refusedCall = (id: number, message: string) =>
+  Promise.resolve(Response.json({ jsonrpc: "2.0", id, error: { code: -32602, message } }));
+
+it.effect("a peer silent during the checks cannot hold the lead", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const pending = Promise.withResolvers<void>();
+      const stalled = Promise.withResolvers<Response>();
+      const fetch = interceptTools(nativeFetch, ({ name }) => {
+        if (name !== `${OLD_TOOL}delegated_project_check`) return undefined;
+        pending.resolve();
+        return stalled.promise;
+      });
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const delegating = yield* a.call("delegate_task", suiteOnBox).pipe(Effect.forkChild);
+      yield* Effect.promise(() => pending.promise);
+      yield* TestClock.adjust("30 seconds");
+      const result = yield* Fiber.join(delegating);
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain("within 30 seconds. Nothing was started");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+      stalled.resolve(new Response(null, { status: 503 }));
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("one request cannot launch on two computers during a project check", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const checking = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      const launches: string[] = [];
+      const forwarding = {
+        call: (_scope: unknown, tool: { name: string }, destination: string) => {
+          if (tool.name === "orchestrator_capabilities") {
+            return Effect.succeed({
+              features: { threadManagement: true },
+              providers: [
+                {
+                  providerInstanceId: instanceId,
+                  driverKind: "codex",
+                  canRunChildTask: true,
+                  constraints: [],
+                  models: [{ id: modelSelection.model }],
+                },
+              ],
+            });
+          }
+          if (tool.name === "mesh_delegated_project_check") {
+            return Deferred.succeed(checking, undefined).pipe(
+              Effect.andThen(Deferred.await(resume)),
+              Effect.as({ problems: [] }),
+            );
+          }
+          return Effect.sync(() => {
+            expect(tool.name).toBe("mesh_thread_launch");
+            launches.push(destination);
+            return { threadId: ThreadId.make("thread:helper"), runId: null, modelSelection };
+          });
+        },
+        waitForThread: () => Effect.never,
+        readThread: () => Effect.never,
+      } as unknown as PeerForwarding.PeerForwarding["Service"];
+      const a = yield* makeLaptop(database, offers, undefined, undefined, { home, forwarding });
+      yield* seedParent(a);
+      const scope = yield* McpInvocationContext.requireThreadScope(parentScope, "delegate_task");
+      const ask = (environmentId: typeof box.environmentId) =>
+        a.remote.delegate(scope, {
+          task: suiteOnBox.task,
+          target: { ...suiteOnBox.target, environmentId, projectId: boxProject },
+          clientRequestId: suiteOnBox.clientRequestId,
+        });
+      const first = yield* ask(box.environmentId).pipe(Effect.forkChild);
+      yield* Deferred.await(checking);
+      const other = descriptorOf("environment-other", "Other");
+      const retry = yield* ask(other.environmentId).pipe(
+        Effect.result,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* Deferred.succeed(resume, undefined);
+      const recorded = yield* Fiber.join(first);
+      const result = yield* Fiber.join(retry);
+      expect(launches).toEqual([box.environmentId]);
+      expect(Result.isFailure(result) && result.failure.code).toBe("invalid_request");
+      expect(yield* ask(box.environmentId)).toEqual(recorded);
+      expect(launches).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a launch whose reply never comes is reported as unknown, then found and followed", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const started = Promise.withResolvers<void>();
+      const stalled = Promise.withResolvers<Response>();
+      const launches: Array<unknown> = [];
+      const fetch = interceptTools(nativeFetch, (call) => {
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
+        launches.push(call.arguments.clientRequestId);
+        if (launches.length > 1) return undefined;
+        return call.run().then(() => {
+          started.resolve();
+          return stalled.promise;
+        });
+      });
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const delegating = yield* a.call("delegate_task", suiteOnBox).pipe(Effect.forkChild);
+      yield* Effect.promise(() => started.promise);
+      yield* TestClock.adjust("25 seconds");
+      const result = yield* Fiber.join(delegating);
+      expect(result.isError).toBe(true);
+      const detail = JSON.stringify(result.content);
+      expect(detail).toContain("outcome is unknown");
+      expect(detail).toContain("same clientRequestId (suite-on-box)");
+
+      // Nobody asked again, yet the helper already running there is recorded and followed.
+      const recorded = yield* a.orchestrator
+        .streamStoredEventsFrom({
+          threadId: parentThreadId,
+          afterSequence: 0,
+          eventType: "subagent.updated",
+        })
+        .pipe(
+          Stream.map(({ event }) =>
+            event.type === "subagent.updated" ? event.payload : undefined,
+          ),
+          Stream.runHead,
+          Effect.map(Option.getOrUndefined),
+        );
+      const taskId = recorded!.id;
+      expect(recorded!.remoteChild?.threadId).toBe(yield* Ref.get(thread.launched));
+      yield* Ref.set(thread.reply, "All 412 tests pass on the box.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      expect(yield* taskResult(a, taskId)).toMatchObject({
+        status: "completed",
+        result: "All 412 tests pass on the box.",
+      });
+
+      expect((yield* delegateToBox(a)).taskId).toBe(taskId);
+      expect((yield* a.orchestrator.getThreadProjection(parentThreadId)).subagents).toHaveLength(1);
+      expect(launches).toHaveLength(2);
+      expect(launches[1]).toBe(launches[0]);
+      stalled.resolve(new Response(null, { status: 503 }));
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("asking again after a lost launch finds the task even when the checks now fail", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const askedInBackground = Promise.withResolvers<void>();
+      const launches: Array<unknown> = [];
+      let checks = 0;
+      const fetch = interceptTools(nativeFetch, (call) => {
+        if (call.name === `${OLD_TOOL}delegated_project_check`) {
+          checks += 1;
+          return launches.length === 0 ? undefined : refusedCall(call.id, "The project is gone.");
+        }
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
+        launches.push(call.arguments.clientRequestId);
+        // The first ask and the one in the background both lose their reply.
+        if (launches.length > 2) return undefined;
+        if (launches.length === 2) askedInBackground.resolve();
+        return call.run().then(() => new Response(null, { status: 503 }));
+      });
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const lost = yield* a.call("delegate_task", suiteOnBox);
+      expect(lost.isError).toBe(true);
+      expect(JSON.stringify(lost.content)).toContain("outcome is unknown");
+      yield* Effect.promise(() => askedInBackground.promise);
+
+      const found = yield* delegateToBox(a);
+      expect(found.remoteChild.threadId).toBe(yield* Ref.get(thread.launched));
+      expect((yield* a.orchestrator.getThreadProjection(parentThreadId)).subagents).toHaveLength(1);
+      expect(checks).toBe(1);
+      expect(launches).toHaveLength(3);
+      expect(new Set(launches).size).toBe(1);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a launch the peer refuses is forgotten, so asking again checks and launches anew", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      let checks = 0;
+      let launches = 0;
+      const fetch = interceptTools(nativeFetch, (call) => {
+        if (call.name === `${OLD_TOOL}delegated_project_check`) checks += 1;
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
+        launches += 1;
+        return launches === 1 ? refusedCall(call.id, "No new threads right now.") : undefined;
+      });
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const refused = yield* a.call("delegate_task", suiteOnBox);
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain("No new threads right now.");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+
+      yield* delegateToBox(a);
+      expect(checks).toBe(2);
+      expect(launches).toBe(2);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a status read the peer refuses says why, not that it may be offline", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const following = Promise.withResolvers<void>();
+      let revoked = false;
+      const fetch = interceptTools(nativeFetch, ({ name }) => {
+        if (name === `${OLD_TOOL}thread_wait`) following.resolve();
+        return revoked && name === `${OLD_TOOL}thread_read`
+          ? Promise.resolve(new Response(null, { status: 401 }))
+          : undefined;
+      });
+      const { a } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const { taskId } = yield* delegateToBox(a);
+      // The follower waits there from here on, so only the status asks for a read.
+      yield* Effect.promise(() => following.promise);
+      revoked = true;
+      const status = yield* a.call("task_status", { taskId });
+      expect(status.structuredContent).toMatchObject({
+        workState: "working",
+        summary: expect.stringContaining("no longer accepts this link"),
+      });
+      expect(JSON.stringify(status.structuredContent)).not.toContain("offline");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -1396,7 +1773,7 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(yield* Ref.get(thread.launched)).toBe(delegated.remoteChild.threadId);
       // Its link opens the thread there, so the parent can mention it like any other.
       expect(delegated.link).toBe(
-        `[Laptop parent](t3-thread://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
+        `[Laptop parent](${OLD_THREAD_LINK}://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
       );
       // ...naming the parent here, so the thread there links back to it.
       expect(yield* Ref.get(thread.delegatedFrom)).toEqual({
@@ -1626,7 +2003,7 @@ it.effect.each([
     Effect.scoped(
       Effect.gen(function* () {
         const effort = { id: "reasoningEffort", value: "high" };
-        const mode = { id: "_t3/session-mode", value: "yolo" };
+        const mode = { id: `${OLD_ACP_META}session-mode`, value: "yolo" };
         const { thread, a } = yield* setupDelegation({
           access,
           parentModelSelection: { ...modelSelection, options: [effort, mode] },
@@ -1713,6 +2090,21 @@ it.effect.each([
       >([]);
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const git = (...args: string[]) =>
+        spawner.string(ChildProcess.make("git", args, { cwd: home }));
+      yield* git("init", "-b", "main");
+      yield* git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "Base",
+      );
+      const baseCommit = (yield* git("rev-parse", "HEAD")).trim();
       const launches = yield* Ref.make<ReadonlyArray<string>>([]);
       const asked = yield* Deferred.make<void>();
       const followed = yield* Deferred.make<void>();
@@ -1742,8 +2134,12 @@ it.effect.each([
                 ],
               });
             }
-            if (tool.name === "t3_delegated_project_check") {
-              return Effect.succeed({ problems: [], repositoryKey: "github.com/acme/app" });
+            if (tool.name === "mesh_delegated_project_check") {
+              return Effect.succeed({
+                problems: [],
+                repositoryKey: "github.com/acme/app",
+                baseCommit,
+              });
             }
             return Ref.update(launches, (seen) => [
               ...seen,
@@ -1773,10 +2169,17 @@ it.effect.each([
 
       yield* Effect.scoped(
         Effect.gen(function* () {
-          const before = yield* makeLaptop(database, offers, undefined, undefined, {
-            forwarding: boxStandIn(false),
+          const before = yield* makeLaptop(
+            database,
+            offers,
+            undefined,
+            undefined,
+            {
+              forwarding: boxStandIn(false),
+              home,
+            },
             home,
-          });
+          );
           yield* seedParent(before);
           const delegating = yield* before
             .call("delegate_task", {
@@ -1850,8 +2253,7 @@ it.effect.each([
 
       const tasks = (yield* after.orchestrator.getThreadProjection(parentThreadId)).subagents;
       expect(tasks.map((task) => task.remoteChild?.threadId)).toEqual([helper]);
-      // The box named no base commit to check, and the work still has to come back as a branch.
-      expect(tasks[0]?.remoteChild).toMatchObject({ preflightSkipped: true, returnWorktree: true });
+      expect(tasks[0]?.remoteChild).toMatchObject({ returnWorktree: true });
       const [first, second] = yield* Ref.get(launches);
       expect(second).toBe(first);
     }),
@@ -2116,10 +2518,8 @@ it.effect.each(["tail-error", "middle-error", "reply-fallback", "cancel-refill"]
 );
 
 const refusals = {
-  "older-peer":
-    "Invalid parameters for tool 't3_thread_read': Unknown argument \"beforePosition\". Accepted arguments: threadId, afterPosition.",
-  "oldest-peer":
-    "Invalid parameters for tool 't3_thread_read': Expected no excess property\n  at [\"beforePosition\"]",
+  "older-peer": `Invalid parameters for tool '${OLD_TOOL}thread_read': Unknown argument "beforePosition". Accepted arguments: threadId, afterPosition.`,
+  "oldest-peer": `Invalid parameters for tool '${OLD_TOOL}thread_read': Expected no excess property\n  at ["beforePosition"]`,
 };
 
 it.effect.each([
@@ -2450,7 +2850,7 @@ it.effect("stopping the parent stops follow-up work on a task there that has its
       });
 
       // The parent sends the thread there a follow-up, which starts a run there as a new task.
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2531,7 +2931,7 @@ it.effect("a follow-up sent after the parent's own run ended is still a task", (
         ],
       });
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2603,7 +3003,7 @@ it.effect("a follow-up is still a task when an old run of its parent cannot be r
       yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json = '{}'
         WHERE run_id = ${oldRunId}`;
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2645,7 +3045,7 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
   }
   const send = (message: string, mode?: "queue") =>
     a
-      .call("t3_thread_send", {
+      .call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: remoteThreadId,
         message,
@@ -3210,7 +3610,7 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
       const fileSystem = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const repo = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-repo-",
+        prefix: "mesh-remote-delegation-repo-",
       });
       const runGit = (args: ReadonlyArray<string>) =>
         spawner
@@ -3264,7 +3664,10 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
       expect(worktree.isError, JSON.stringify(worktree.content)).toBe(false);
       expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toMatchObject({
         type: "worktree",
-        startFromOrigin: true,
+        startFromOrigin: false,
+        baseRef: (yield* spawner.string(
+          ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: repo }),
+        )).trim(),
       });
     }),
   ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
@@ -3276,7 +3679,7 @@ it.effect("a task may name a project there with another repository unless its br
       const fileSystem = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const other = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-other-",
+        prefix: "mesh-remote-delegation-other-",
       });
       for (const args of [
         ["init", "-b", "main"],
@@ -3326,7 +3729,7 @@ it.effect("asking again finds the task even when its project's folder there is g
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const folder = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-gone-",
+        prefix: "mesh-remote-delegation-gone-",
       });
       const { a } = yield* setupDelegation({ box: { workspaceRoot: folder } });
       const first = yield* delegateToBox(a);

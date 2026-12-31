@@ -1,24 +1,28 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthProvidersManageScope, AuthDiagnosticsReadScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { UsageProviderKind, UsageSummaryInput } from "@t3tools/contracts/usage";
+import { AuthProvidersManageScope, AuthDiagnosticsReadScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { UsageProviderKind, UsageSummaryInput } from "@meshrouter/contracts/usage";
 import {
   withoutUsageProviders,
   refreshUsage,
   usageSummaryInput,
-} from "@t3tools/client-runtime/state/usage";
+} from "@meshrouter/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
-} from "@t3tools/client-runtime/state/usage-access";
+} from "@meshrouter/client-runtime/state/usage-access";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, mSource, useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { USAGE_CONTRACT_VERSION } from "@t3tools/contracts/usage";
-import { mergeUsage, selectUsagePresentations, type MergedUsage } from "@t3tools/shared/usageMerge";
-import { type EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import { USAGE_CONTRACT_VERSION } from "@meshrouter/contracts/usage";
+import {
+  mergeUsage,
+  selectUsagePresentations,
+  type MergedUsage,
+} from "@meshrouter/shared/usageMerge";
+import { type EnvironmentUsageStatus } from "@meshrouter/client-runtime/state/usage-selection";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
@@ -78,7 +82,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
                 config: get(serverEnvironment.configValueAtom(environmentId)),
               }),
         isConnected,
-        error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
+        error: result._tag === "Failure" ? msg("This computer could not report usage.") : null,
         summary,
       });
     }

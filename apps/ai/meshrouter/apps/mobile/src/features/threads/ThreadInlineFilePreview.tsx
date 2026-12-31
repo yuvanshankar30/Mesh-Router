@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomMount } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { formatAttachmentSize } from "@meshrouter/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useAudioPlayerStatus } from "expo-audio";
 import { useGT, useMessages } from "gt-react-native";
@@ -51,8 +51,13 @@ function FileCardHeader(props: PreviewProps) {
       <View className="h-12 w-10 shrink-0 items-center justify-center rounded-lg bg-subtle">
         <PierreEntryIcon path={props.source.name ?? "file"} kind="file" size={26} />
       </View>
-      <View className="min-w-0 flex-1 gap-1">
-        <Text className="text-sm font-t3-medium text-foreground" numberOfLines={1}>
+      {/* No flex-1, so the chevron follows the words. */}
+      <View className="min-w-0 shrink gap-1">
+        <Text
+          className="text-sm font-mesh-medium text-foreground"
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
           {props.source.name}
         </Text>
         <Text className="text-xs text-foreground-muted" numberOfLines={1}>
@@ -70,8 +75,6 @@ function timestamp(seconds: number) {
   const value = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
-
-const VOICE_BLUE = "#087AFF";
 
 function VoiceMessage(props: {
   readonly duration: number;
@@ -94,16 +97,13 @@ function VoiceMessage(props: {
       : gt`Play audio`;
   const wave = (
     <View className="flex-row" style={{ width: 66 }}>
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
     </View>
   );
   return (
-    <View
-      className="h-12 flex-row items-center self-start rounded-full"
-      style={{ backgroundColor: VOICE_BLUE }}
-    >
+    <View className="h-12 flex-row items-center self-start rounded-full bg-secondary">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={toggleLabel}
@@ -113,11 +113,11 @@ function VoiceMessage(props: {
         onLongPress={props.onLongPress}
         className="h-full flex-row items-center gap-2 pl-2 active:opacity-70"
       >
-        <View className="size-8 items-center justify-center rounded-full bg-white">
+        <View className="size-8 items-center justify-center rounded-full bg-primary">
           <SymbolView
             name={props.playing ? "pause.fill" : props.failed ? "arrow.clockwise" : "play.fill"}
             size={16}
-            tintColor={VOICE_BLUE}
+            tintColorClassName="accent-primary-foreground"
           />
         </View>
         <View>
@@ -140,7 +140,7 @@ function VoiceMessage(props: {
         onLongPress={props.onLongPress}
         className="h-full justify-center pl-2 pr-4 active:opacity-70"
       >
-        <Text className="font-t3-medium text-sm tabular-nums text-white" numberOfLines={1}>
+        <Text className="font-mesh-medium text-sm tabular-nums text-foreground" numberOfLines={1}>
           {timestamp(progress > 0 && progress < 1 ? (props.currentTime ?? 0) : props.duration)}
         </Text>
       </Pressable>
@@ -185,7 +185,7 @@ function InlineAudio(
   };
   useMediaAudioSessionHold(status.playing);
   const fullscreenVideoOpen = useFullscreenVideoOpen();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drops the play request on fullscreen video, finish or error, and pauses the player for fullscreen
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- drops the play request on fullscreen video, finish or error, and pauses the player for fullscreen
   useEffect(() => {
     if (fullscreenVideoOpen || status.didJustFinish || status.error) {
       // oxlint-disable-next-line react/set-state-in-effect -- Native completion and fullscreen takeover invalidate the pending playback request.
@@ -201,7 +201,7 @@ function InlineAudio(
     requestPlayback,
     onPlaybackActivityChange,
   ]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to AppState to pause audio in the background and releases the audio session on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to AppState to pause audio in the background and releases the audio session on cleanup
   useEffect(() => {
     active.current = true;
     const subscription = AppState.addEventListener("change", (state) => {
@@ -420,7 +420,7 @@ export function ThreadInlineFilePreview(props: PreviewProps) {
   }
   return (
     <View
-      className="my-1 overflow-hidden rounded-xl border border-border bg-card"
+      className="my-1 overflow-hidden rounded-[12px] bg-grouped-card"
       style={{ width: 280, maxWidth: "100%" }}
     >
       {player ?? (

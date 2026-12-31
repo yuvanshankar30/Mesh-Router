@@ -1,1 +1,1 @@
-export const T3_CODE_BRAND_MARK_SOURCE = require("../../assets/meshrouter/icon.png");
+export const MESHROUTER_BRAND_MARK_SOURCE = require("../../assets/meshrouter/icon.png");

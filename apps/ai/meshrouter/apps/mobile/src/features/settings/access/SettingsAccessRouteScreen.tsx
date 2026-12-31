@@ -10,9 +10,9 @@ import {
   otherClientsScope,
   otherClientsTargets,
   permissionsSummary,
-} from "@t3tools/client-runtime/access-matrix";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/access-matrix";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffectEvent, useLayoutEffect, useState } from "react";
 import { Pressable } from "react-native";
@@ -69,7 +69,7 @@ export function SettingsAccessRouteScreen({
     // Unfolding mounts the page anew, which must not undo a later pick in the filter.
     navigation.dispatch(CommonActions.setParams({ scope: undefined }));
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the link that opened the page sets the filter every Settings page shares
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the link that opened the page sets the filter every Settings page shares
   useLayoutEffect(() => {
     if (scope !== undefined) applyScope(scope);
   }, [scope]);
@@ -91,8 +91,8 @@ export function SettingsAccessRouteScreen({
           {environments.length === 1 && offline !== null
             ? messages(offline)
             : availableTargets.length === 0
-              ? gt`No connected environments.`
-              : gt`Use the filter above to select a connected environment.`}
+              ? gt`No connected computers.`
+              : gt`Use the filter above to select a connected computer.`}
         </Text>
       ) : (
         <>
@@ -124,8 +124,8 @@ export function SettingsAccessPermissionsRouteScreen() {
       {online.length === 0 ? (
         <Text className="px-2 text-base text-foreground-muted">
           {availableTargets.length === 0
-            ? gt`No connected environments.`
-            : gt`Use the filter above to select a connected environment.`}
+            ? gt`No connected computers.`
+            : gt`Use the filter above to select a connected computer.`}
         </Text>
       ) : (
         <PermissionTable environments={online} />
@@ -144,7 +144,7 @@ export function AccessPage(
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {props.children}
@@ -215,7 +215,7 @@ function NewPairingLink(props: { readonly environments: ReadonlyArray<AccessEnvi
   }
   return (
     <Menu
-      title={gt`Environment`}
+      title={gt`Computer`}
       actions={props.environments.map((environment) => ({
         id: environment.environmentId,
         title: environment.label,
@@ -291,7 +291,7 @@ function UnreadAccess(props: { readonly environments: ReadonlyArray<AccessEnviro
           onPress={() =>
             Dialog.alert(
               gt`Couldn't check who has access`,
-              errorDisplayMessage(failure?.error, messages) ?? gt`The environment request failed.`,
+              errorDisplayMessage(failure?.error, messages) ?? gt`The computer request failed.`,
               [
                 { text: gt`Close`, style: "cancel" },
                 { text: gt`Try again`, onPress: () => refreshAccess(environmentId) },

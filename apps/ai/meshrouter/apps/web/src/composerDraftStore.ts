@@ -7,7 +7,7 @@ import {
   clearComposerDraftHistory,
   clearComposerDraftHistoryWhere,
   forgetComposerDraftEditorState,
-} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
+} from "@meshrouter/client-runtime/composer-editor/draft-history-cache";
 import {
   clearPendingKeysWhere,
   hasPendingKeys,
@@ -18,39 +18,40 @@ import {
   movePreparingComposerImagesToThread,
 } from "./components/chat/preparingComposerImages";
 import { base64Bytes } from "./lib/base64";
-import { elementContextToPreviewAnnotation } from "@t3tools/client-runtime/preview/element-context";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { elementContextToPreviewAnnotation } from "@meshrouter/client-runtime/preview/element-context";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PastedTextAttachmentSource,
   SnapShotSource,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import {
   ResponseContextRecord,
   ElementContextDetails,
   ThreadContextRecord,
   EnvironmentContextRecord,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   PreviewAnnotationPayloadSchema,
   type PreviewAnnotationPayload,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   ProviderOptionSelection,
   ProviderOptionSelections,
-} from "@t3tools/contracts/model";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ThreadGroup, sameThreadGroup } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/model";
+import { OLD_CONTEXT_LINK, OLD_KEY } from "@meshrouter/contracts/legacyNames";
+import { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { ThreadGroup, sameThreadGroup } from "@meshrouter/contracts/orchestrationV2";
 import {
   defaultInstanceIdForDriver,
   ProviderInstanceId,
   ProviderDriverKind,
-} from "@t3tools/contracts/providerInstance";
-import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   lazyScopedThreadKeySet,
   parseScopedProjectKey,
@@ -59,7 +60,7 @@ import {
   scopeProjectRef,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
@@ -69,7 +70,7 @@ import {
   draftModelPickMatchesThread,
   normalizeCustomModelSlug,
   normalizeModelSlug,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -77,12 +78,12 @@ import * as Option from "effect/Option";
 import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import {
   type AttachmentAddition,
   insertInAddedOrder,
-} from "@t3tools/client-runtime/state/attachments";
-import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
+} from "@meshrouter/client-runtime/state/attachments";
+import { subscribeMovedThreadDrafts } from "@meshrouter/client-runtime/state/peerLinks";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { readThreadPreviewState } from "./previewStateStore";
 import {
@@ -108,7 +109,7 @@ import {
   ensureInlineContextReferences,
   formatInlineContextReference,
   removeInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import {
   fileContextReference,
   previewAnnotationContextId,
@@ -131,8 +132,8 @@ import {
   replaceComposerContextReferences,
   toComposerContextId,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
-import { UnifiedSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/shared/composerContextReferences";
+import { UnifiedSettings } from "@meshrouter/contracts/settings";
 
 const isElementContextDetails = Schema.is(ElementContextDetails);
 import { ReviewCommentContextSchema, type ReviewCommentContext } from "./reviewCommentContext";
@@ -145,7 +146,7 @@ const isSnapShotSource = Schema.is(SnapShotSource);
 const isPreviewAnnotationPayload = Schema.is(PreviewAnnotationPayloadSchema);
 const isResponseContextRecord = Schema.is(ResponseContextRecord);
 
-export const COMPOSER_DRAFT_STORAGE_KEY = "t3code:composer-drafts:v1";
+export const COMPOSER_DRAFT_STORAGE_KEY = `${OLD_KEY}:composer-drafts:v1` as const;
 const COMPOSER_DRAFT_STORAGE_VERSION = 9;
 const DraftThreadEnvModeSchema = Schema.Literals(["local", "worktree"]);
 export type DraftThreadEnvMode = typeof DraftThreadEnvModeSchema.Type;
@@ -2408,7 +2409,10 @@ function normalizePersistedDraftsByThreadId(
       }
     }
     const migratedPrompt = promptCandidate.replace(
-      /!?\[([^\]\r\n]*)\]\(t3-context:\/\/v1\/([a-z-]+)\/([^/()\r\n]+)\)/g,
+      new RegExp(
+        `!?\\[([^\\]\\r\\n]*)\\]\\(${OLD_CONTEXT_LINK}://v1/([a-z-]+)/([^/()\\r\\n]+)\\)`,
+        "g",
+      ),
       (source, label: string, kind: string, id: string) => {
         const contextId = contextIds.get(`${kind}/${id}`);
         return contextId ? formatInlineContextReference({ kind, contextId, label }) : source;

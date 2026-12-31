@@ -1,4 +1,4 @@
-import { AssetCreateUrlInput } from "@t3tools/contracts/assets";
+import { AssetCreateUrlInput } from "@meshrouter/contracts/assets";
 import {
   authScopeRequiredResponse,
   AuthAccessReadScope,
@@ -17,27 +17,30 @@ import {
   AuthTerminalReadScope,
   EnvironmentAuthorizationError,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   CLIENT_GUARDED_RPC_SCOPES,
   clientRpcRequiredScopes,
-} from "@t3tools/contracts/clientRpcPermissions";
-import type { DeviceListInput } from "@t3tools/contracts/device";
+} from "@meshrouter/contracts/clientRpcPermissions";
+import type { DeviceListInput } from "@meshrouter/contracts/device";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProjectMutation } from "@t3tools/contracts/project";
-import { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
-import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import { SecretRequestAnswerInput, SecretStorePastedInput } from "@t3tools/contracts/secretRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProjectMutation } from "@meshrouter/contracts/project";
+import { ProviderInstanceMutation } from "@meshrouter/contracts/providerInstance";
+import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@meshrouter/contracts/rpc";
+import {
+  SecretRequestAnswerInput,
+  SecretStorePastedInput,
+} from "@meshrouter/contracts/secretRequest";
 import {
   ServerSettingsPatch,
   requiredScopesForServerSettingsPatch,
   requiredScopesForProjectMutation,
-} from "@t3tools/contracts/settings";
-import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/settings";
+import { containsSecretReference } from "@meshrouter/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
@@ -111,6 +114,18 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   // Other agents' configs can name private URLs and commands; only someone who manages agents sees them.
   [WS_METHODS.toolsAgentMcpServers]: AuthProvidersManageScope,
+  [WS_METHODS.pluginsOverview]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsSearch]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsRegistrySearch]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsDetail]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsIcons]: AuthOrchestrationReadScope,
+  [WS_METHODS.pluginsRefresh]: AuthOrchestrationReadScope,
+  // What is installed and what its files run says more about the computer than the library does.
+  [WS_METHODS.pluginsInstalled]: AuthProvidersManageScope,
+  [WS_METHODS.pluginsInspect]: AuthProvidersManageScope,
+  [WS_METHODS.pluginsOptions]: AuthProvidersManageScope,
+  [WS_METHODS.pluginsSkillCheck]: AuthProvidersManageScope,
+  [WS_METHODS.pluginsChange]: AuthProvidersManageScope,
   [WS_METHODS.peerLinksList]: AuthAccessReadScope,
   // Names only, so a client that reads threads can open a linked environment's.
   [WS_METHODS.peerLinksNames]: AuthOrchestrationReadScope,
@@ -344,7 +359,8 @@ const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean =
   }
 };
 
-const requiredScopesForRpcCall = (
+/** Also for a route that sends the same command without a socket. */
+export const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
 ): ReadonlyArray<AuthEnvironmentScope> => {

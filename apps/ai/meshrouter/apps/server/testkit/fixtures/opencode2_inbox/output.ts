@@ -1,5 +1,6 @@
 import { assert } from "@effect/vitest";
-import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
+import { OLD_OPENCODE_MESSAGE } from "@meshrouter/contracts/legacyNames";
+import type { ProviderReplayTranscript } from "@meshrouter/contracts/orchestrationV2";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
 import {
@@ -58,6 +59,6 @@ export function assertOpenCode2InboxOutput(
   assert.deepEqual([shell?.status, shell?.runId], ["completed", first?.id]);
 
   for (const turn of [...turnOf(first), ...turnOf(queued)]) {
-    assert.match(turn.nativeTurnRef?.nativeId ?? "", /^msg_t3_turn_/);
+    assert.isTrue(turn.nativeTurnRef?.nativeId?.startsWith(`${OLD_OPENCODE_MESSAGE}turn_`));
   }
 }

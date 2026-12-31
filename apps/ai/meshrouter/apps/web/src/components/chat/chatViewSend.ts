@@ -1,23 +1,23 @@
-import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { CommandId, type EnvironmentId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   wasBootstrapThreadDeleted,
   wasBootstrapThreadNotCreated,
-} from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/errors";
 import * as Atom from "effect/reactivity/Atom";
 import { type M, getMessages, msg, plural, part } from "gt-react";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { readLocalApi } from "../../localApi";
 import {
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
 } from "../../lib/attachmentUploadQueue";
-import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
+import { findRevertCheckpoint } from "@meshrouter/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
 import { randomUUID } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -30,8 +30,8 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "../../composerDraftStore";
-import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
-import { createModelSelection } from "@t3tools/shared/model";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@meshrouter/shared/composerContextReferences";
+import { createModelSelection } from "@meshrouter/shared/model";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
 import {
@@ -61,7 +61,7 @@ import {
 } from "../../lib/composerContextRecords";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
-import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { formatInlineContextReference } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
@@ -107,7 +107,7 @@ export async function startFanoutThread(input: {
       throw new Error(
         m(
           msg(
-            "The previous request may have started. Open its thread to check before sending again.",
+            "The previous request may have started. Open its chat to check before sending again.",
           ),
         ),
       );
@@ -143,7 +143,7 @@ export async function startFanoutThread(input: {
                       ?.dialogs.confirm(
                         m(
                           msg(
-                            "The previous request may already be running. Check its thread first. Allow another send that could create a duplicate thread?",
+                            "The previous request may already be running. Check its chat first. Allow another send that could create a duplicate chat?",
                           ),
                         ),
                       )
@@ -163,7 +163,7 @@ export async function startFanoutThread(input: {
                 },
               },
               actionProps: {
-                children: m(msg("Open thread")),
+                children: m(msg("Open chat")),
                 onClick: () => input.openThread(retainedThreadId),
               },
             }
@@ -214,7 +214,7 @@ export async function rewindToMessage(input: {
       throw new Error(m(msg("Wait for attachments to finish preparing before rewinding.")));
     }
     const connection = readPreparedConnection(environmentId);
-    if (!connection) throw new Error(m(msg("The environment is not connected.")));
+    if (!connection) throw new Error(m(msg("The computer is not connected.")));
     const files = await prepareRevertedMessageAttachments({
       message,
       environmentId,
@@ -412,7 +412,7 @@ export async function rewindToMessage(input: {
     return { error: null, prompt: nextPrompt };
   } catch (error) {
     return {
-      error: error instanceof Error ? error.message : m(msg("Failed to revert thread state.")),
+      error: error instanceof Error ? error.message : m(msg("Failed to revert chat state.")),
     };
   }
 }
@@ -554,7 +554,7 @@ export function prepareTurnAttachments(input: {
         return uploaded;
       }
       if (attachment.type !== "image") {
-        throw new Error(m(msg("This server does not support file attachments.")));
+        throw new Error(m(msg("This computer does not support file attachments.")));
       }
       return {
         type: "image" as const,

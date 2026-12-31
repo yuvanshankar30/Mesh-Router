@@ -4,17 +4,17 @@ import {
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type TerminalWriteInput, DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { type TerminalWriteInput, DEFAULT_TERMINAL_ID } from "@meshrouter/contracts/terminal";
 import {
   createTerminalPasteSession,
   hostPlatformFromOs,
   resolveModifiedTerminalInput,
   type HostPlatform,
   type PendingModifier,
-} from "@t3tools/client-runtime/mobile-terminal-input";
-import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
+} from "@meshrouter/client-runtime/mobile-terminal-input";
+import { type KnownTerminalSession } from "@meshrouter/client-runtime/state/terminal";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppBar } from "../../components/ui/AppBar";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -360,8 +360,8 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
     return (
       <View className="flex-1 bg-screen">
         <EmptyState
-          title={gt`Thread unavailable`}
-          detail={gt`This terminal route needs an active thread and workspace.`}
+          title={gt`Chat unavailable`}
+          detail={gt`This terminal route needs an active chat and workspace.`}
         />
       </View>
     );
@@ -868,7 +868,7 @@ function ThreadTerminal(props: {
       <View className="flex-1 bg-screen">
         <EmptyState
           title={gt`Terminal unavailable`}
-          detail={gt`This thread does not have a workspace root yet, so there is nowhere to open a shell.`}
+          detail={gt`This chat does not have a workspace root yet, so there is nowhere to open a shell.`}
         />
       </View>
     );
@@ -932,7 +932,7 @@ function ThreadTerminal(props: {
               environmentLabel={
                 environment.presentation?.entry.target.label ??
                 selectedEnvironmentConnection?.environmentLabel ??
-                gt({ context: "fallback environment name" })`Environment`
+                gt({ context: "fallback environment name" })`Computer`
               }
               connection={
                 environment.presentation?.connection ?? {
@@ -990,6 +990,8 @@ function ThreadTerminal(props: {
                 style={{
                   flex: 1,
                   paddingBottom: terminalBottomInset,
+                  // Text would otherwise touch the edges of the phone.
+                  paddingHorizontal: Platform.OS === "ios" ? 8 : 0,
                 }}
               >
                 <View
@@ -1067,10 +1069,8 @@ function ThreadTerminal(props: {
                   offset={{ closed: 0, opened: 0 }}
                 >
                   <View
-                    className="border-t"
                     style={{
                       backgroundColor: terminalTheme.background,
-                      borderTopColor: terminalTheme.border,
                       minHeight: TERMINAL_ACCESSORY_HEIGHT,
                     }}
                   >
@@ -1092,6 +1092,9 @@ function ThreadTerminal(props: {
                             <ComposerToolbarButton
                               key={action.key}
                               active={active}
+                              className={
+                                active ? "border-transparent" : "border-transparent bg-secondary"
+                              }
                               label={action.label}
                               maxWidth={120}
                               minWidth={action.label.length > 1 ? 56 : 44}
@@ -1108,12 +1111,14 @@ function ThreadTerminal(props: {
                       </ComposerToolbarScroller>
                       <ComposerToolbarButton
                         accessibilityLabel={gt({ context: "verb" })`Paste`}
+                        className="border-transparent bg-secondary"
                         icon={{ ios: "doc.on.clipboard", android: "content_paste" }}
                         onPress={() => handlePaste(Clipboard.getStringAsync)}
                         showChevron={false}
                       />
                       <ComposerToolbarButton
                         accessibilityLabel={gt`Dismiss keyboard`}
+                        className="border-transparent bg-secondary"
                         icon={{ ios: "keyboard.chevron.compact.down", android: "keyboard_hide" }}
                         onPress={handleDismissKeyboard}
                         showChevron={false}

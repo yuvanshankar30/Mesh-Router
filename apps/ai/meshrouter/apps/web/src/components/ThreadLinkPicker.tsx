@@ -1,22 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopedProjectKey, scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { filterSearchableThreads } from "@meshrouter/client-runtime/state/thread-search";
 import {
   threadLinkCandidates,
   threadLinkMatcher,
   threadLinkPickerNotice,
-} from "@t3tools/client-runtime/thread-link-picker";
+} from "@meshrouter/client-runtime/thread-link-picker";
 import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type ThreadIssueLink, threadIssueKeysEqual } from "@t3tools/contracts/issue";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/client-runtime/thread-pull-requests";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { type ThreadIssueLink, threadIssueKeysEqual } from "@meshrouter/contracts/issue";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { useProjects } from "~/state/entities";
@@ -109,10 +110,11 @@ export function ThreadLinkPicker({
   onSelect: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const threads = useAtomValue(threadLinkPickerThreadsAtomFamily(environmentId));
   const projects = useProjects();
   const otherEnvironmentIds = useConnectedEnvironmentIds().filter((id) => id !== environmentId);
-  const environmentLabel = useEnvironmentLabel(environmentId) ?? gt`this environment`;
+  const environmentLabel = useEnvironmentLabel(environmentId) ?? gt`this computer`;
   const [query, setQuery] = useState("");
   // Mounts older settled threads matching the query, which shells may leave out.
   const localSearch = useThreadSearch([environmentId], query, { titlesOnly: true });
@@ -127,7 +129,7 @@ export function ThreadLinkPicker({
     projectNames.get(scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId)));
   const matches = threadLinkMatcher(query);
   const { candidates, matchesElsewhere } = threadLinkCandidates(threads, environmentId, (thread) =>
-    matches(`${thread.title} ${projectNameFor(thread) ?? ""}`),
+    matches(`${shownThreadTitle(thread.title, m)} ${projectNameFor(thread) ?? ""}`),
   );
   const notice = threadLinkPickerNotice({
     localPending: localSearch.isPending,
@@ -136,8 +138,8 @@ export function ThreadLinkPicker({
     matchesElsewhere,
   });
   return (
-    <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt`Choose a thread`}>
-      <CommandInput placeholder={gt`Search threads or projects...`} disabled={pending} />
+    <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt`Choose a chat`}>
+      <CommandInput placeholder={gt`Search chats or projects...`} disabled={pending} />
       <CommandList className="max-h-80 overflow-y-auto">
         {candidates.length === 0 ? (
           <div role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -148,22 +150,23 @@ export function ThreadLinkPicker({
             ) : notice === "elsewhere" ? (
               query.trim() === "" ? (
                 <T>
-                  No active threads on <Var>{environmentLabel}</Var>. Threads on other environments
-                  can't be linked here.
+                  No active chats on <Var>{environmentLabel}</Var>. Chats on other computers can't
+                  be linked here.
                 </T>
               ) : (
                 <T>
-                  No matching active threads on <Var>{environmentLabel}</Var>. Threads on other
-                  environments can't be linked here.
+                  No matching active chats on <Var>{environmentLabel}</Var>. Chats on other
+                  computers can't be linked here.
                 </T>
               )
             ) : (
-              <T>No active threads found.</T>
+              <T>No active chats found.</T>
             )}
           </div>
         ) : (
           candidates.map((thread) => {
             const linked = isLinked(thread);
+            const title = shownThreadTitle(thread.title, m);
             const projectName = projectNameFor(thread);
             return (
               <CommandItem
@@ -175,8 +178,8 @@ export function ThreadLinkPicker({
                 <PickerRowContent
                   icon={<MessageSquareIcon aria-hidden className="size-4 shrink-0" />}
                   title={
-                    <span className="truncate" dir={textDirection(thread.title)}>
-                      {thread.title || gt`Untitled thread`}
+                    <span className="truncate" dir={textDirection(title)}>
+                      {title || gt`Untitled chat`}
                     </span>
                   }
                   description={

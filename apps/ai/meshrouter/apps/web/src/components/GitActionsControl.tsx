@@ -1,29 +1,30 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { sourceControlInstallHintText } from "@meshrouter/client-runtime/contract-labels";
 import { mSource, msg, part, plural, T, useGT, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
+import { preloadRightPanelSurface } from "./chat/rightPanelSurfacePreload";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-} from "@t3tools/contracts/auth";
-import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { GitStackedAction, VcsStatusResult } from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/auth";
+import type { ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { GitStackedAction, VcsStatusResult } from "@meshrouter/contracts/git";
 import {
   SourceControlProviderKind,
   type SourceControlCloneProtocol,
   type SourceControlProviderDiscoveryItem,
   type SourceControlPublishRepositoryResult,
   type SourceControlRepositoryVisibility,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import { memo, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useDeadlinePassed } from "../hooks/useDeadline";
@@ -109,7 +110,7 @@ import { reviewEnvironment } from "~/state/review";
 import {
   branchChangesStatusRevision,
   revisionedQuery,
-} from "@t3tools/client-runtime/state/revisionedQuery";
+} from "@meshrouter/client-runtime/state/revisionedQuery";
 import {
   selectThreadBranchBaseRef,
   useDiffPanelSessionStore,
@@ -135,9 +136,9 @@ import { getSourceControlPresentation, sourceControlIcon } from "~/sourceControl
 import {
   isSourceControlProviderOffered,
   type OfferedSourceControlProviders,
-} from "@t3tools/client-runtime/operations/projects";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/operations/projects";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
 import { useOpenLink } from "~/browser/useOpenLink";
@@ -162,6 +163,8 @@ interface GitActionsViewProps {
   showChanges?: boolean;
   onOpenChanges?: () => void;
   workspaceMutationId?: string | null;
+  /** What to draw until the folder's Git status arrives; a repository when left out. */
+  isRepoBeforeStatus?: boolean | undefined;
 }
 
 interface GitActionsControlProps extends GitActionsViewProps {
@@ -444,8 +447,12 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const gt = useGT();
   const messages = useMessages();
   const openLink = useOpenLink(props.threadRef);
+  // Discovery runs each host's command-line tool on the computer, so only an opened dialog asks.
+  // The answer is kept after that, for the dialog's closing animation and the next opening.
+  const [opened, setOpened] = useState(props.open);
+  if (props.open && !opened) setOpened(true);
   const sourceControlDiscovery = useEnvironmentQuery(
-    props.environmentId === null
+    !opened || props.environmentId === null
       ? null
       : sourceControlEnvironment.discovery({
           environmentId: props.environmentId,
@@ -664,15 +671,21 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <SharedTooltipTrigger
-                        render={
-                          <Badge variant="warning">
-                            <T>Setup Required</T>
-                          </Badge>
-                        }
-                        label={readiness.hint ?? gt`This provider is not set up on this computer.`}
-                        align="end"
-                      />
+                      {sourceControlDiscovery.isPending && sourceControlDiscovery.data === null ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <SharedTooltipTrigger
+                          render={
+                            <Badge variant="warning">
+                              <T>Setup Required</T>
+                            </Badge>
+                          }
+                          label={
+                            readiness.hint ?? gt`This provider is not set up on this computer.`
+                          }
+                          align="end"
+                        />
+                      )}
                     </div>
                   );
                 }
@@ -978,6 +991,8 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   );
 }
 
+const preloadChanges = () => preloadRightPanelSurface("diff");
+
 interface FailedCommit {
   readonly message: string;
   readonly excludedFiles: ReadonlySet<string>;
@@ -1009,6 +1024,7 @@ function CheckoutGitActionsControl({
   showChanges = true,
   onOpenChanges,
   workspaceMutationId = null,
+  isRepoBeforeStatus = true,
 }: GitActionsControlProps) {
   const gt = useGT();
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
@@ -1067,7 +1083,7 @@ function CheckoutGitActionsControl({
   const sourceControlPresentation = getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const changeRequestTerminology = sourceControlPresentation.terminology;
   const SourceControlIcon = sourceControlPresentation.Icon;
-  const isRepo = gitStatus?.isRepo ?? true;
+  const isRepo = gitStatus?.isRepo ?? isRepoBeforeStatus;
   const hasPrimaryRemote = gitStatus?.hasPrimaryRemote ?? false;
   const gitStatusForActions = gitStatus;
   const ignoreWhitespaceSetting = useClientSettings((settings) => settings.diffIgnoreWhitespace);
@@ -1852,6 +1868,8 @@ function CheckoutGitActionsControl({
                 size="sm"
                 part="row"
                 disabled={!onOpenChanges}
+                onPointerEnter={preloadChanges}
+                onFocus={preloadChanges}
                 onClick={onOpenChanges}
               />
             }
@@ -2216,7 +2234,7 @@ function CheckoutGitActionsControl({
         </DialogPopup>
       </Dialog>
 
-      {/* Its discovery query should stop when the Git actions row that opens it is hidden. */}
+      {/* An opened dialog's discovery query should stop when the Git actions row is hidden. */}
       {showActions ? (
         <PublishRepositoryDialog
           open={isPublishDialogOpen}
@@ -2384,7 +2402,7 @@ export default function ThreadGitActionsControl({
   );
   const isProjectCloning = activeProjectClone !== null && activeProjectClone.phase !== "done";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists the draft thread branch when the live git status subscription reports a different branch
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- persists the draft thread branch when the live git status subscription reports a different branch
   useEffect(() => {
     if (isGitActionRunning || isSelectingWorktreeBase || activeServerThread || isProjectCloning) {
       return;

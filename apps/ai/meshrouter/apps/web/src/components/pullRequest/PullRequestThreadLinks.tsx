@@ -1,21 +1,21 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { visibleLinkedThreads } from "@meshrouter/client-runtime/state/threads";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
 import { MessageSquareIcon } from "lucide-react";
 import { useMessages, Select, msg, T, useGT, select, plural, part } from "gt-react";
 import { useState } from "react";
 
-import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
+import { threadPullRequestLinkMode } from "@meshrouter/client-runtime/thread-pull-request-compatibility";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { normalizeThreadPullRequestKey } from "@t3tools/client-runtime/thread-pull-requests";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { normalizeThreadPullRequestKey } from "@meshrouter/client-runtime/thread-pull-requests";
 import {
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
@@ -162,11 +162,11 @@ function EnabledPullRequestThreadLinks({
       ? gt`${plural(
           { count: linkedThreads.length },
           {
-            one: part`Linked from ${{ count: linkedThreads.length }} thread`,
-            other: part`Linked from ${{ count: linkedThreads.length }} threads`,
+            one: part`Linked from ${{ count: linkedThreads.length }} chat`,
+            other: part`Linked from ${{ count: linkedThreads.length }} chats`,
           },
         )}`
-      : gt`Linked threads`;
+      : gt`Linked chats`;
   return (
     <>
       {display === "count" && (linkedThreads.length > 0 || relations.error !== null) ? (
@@ -209,10 +209,10 @@ function EnabledPullRequestThreadLinks({
             <PullRequestGlyph.link aria-hidden className="size-3.5" />
           )}
           {linkedHere
-            ? gt`Unlink from this thread`
+            ? gt`Unlink from this chat`
             : currentThreadRef
-              ? gt`Link to this thread`
-              : gt`Link to thread`}
+              ? gt`Link to this chat`
+              : gt`Link to chat`}
         </MenuItem>
       ) : null}
       {display === "picker" ? (
@@ -224,7 +224,7 @@ function EnabledPullRequestThreadLinks({
                 <Select value={term} mr="merge request" cr="change request">
                   pull request
                 </Select>{" "}
-                to a thread
+                to a chat
               </T>
             </DialogTitle>
             <ThreadLinkPicker

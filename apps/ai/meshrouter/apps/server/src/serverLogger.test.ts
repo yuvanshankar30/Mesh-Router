@@ -2,7 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 
-import { ExternalLauncherBrowserSpawnError } from "@t3tools/contracts/editor";
+import { ExternalLauncherBrowserSpawnError } from "@meshrouter/contracts/editor";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -56,7 +56,7 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
     ),
   ).pipe(
     Layer.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-server-logger-test-" }).pipe(
+      ServerConfig.layerTest(process.cwd(), { prefix: "mesh-server-logger-test-" }).pipe(
         Layer.provide(NodeServices.layer),
         Layer.orDie,
       ),
@@ -135,6 +135,27 @@ describe("ServerLoggerLive", () => {
       assert.notInclude(body, "ticket-secret");
       assert.notInclude(body, "proof-secret");
     }),
+  );
+
+  it.effect(
+    "writes problems to stderr, which a background server keeps, and the rest to stdout",
+    () =>
+      Effect.gen(function* () {
+        yield* logInSpanThrough(
+          {},
+          Effect.logInfo("all is well").pipe(
+            Effect.andThen(Effect.logWarning("settings are broken", { file: "settings.json" })),
+            Effect.andThen(Effect.logError("cannot go on")),
+          ),
+        );
+        const out = (yield* TestConsole.logLines).join("\n");
+        const problems = (yield* TestConsole.errorLines).join("\n");
+        assert.include(out, "all is well");
+        assert.notInclude(out, "settings are broken");
+        assert.include(problems, "settings are broken");
+        assert.include(problems, "cannot go on");
+        assert.notInclude(problems, "all is well");
+      }).pipe(Effect.provide(TestConsole.layer)),
   );
 
   describe("startup pairing URL", () => {

@@ -1,5 +1,9 @@
-import { isLinkedThreadWorking, linkedThreadFailure } from "@t3tools/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import {
+  isLinkedThreadWorking,
+  linkedThreadFailure,
+} from "@meshrouter/client-runtime/linked-thread";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
@@ -94,7 +98,7 @@ export function LinkedThread(props: {
   const { surface, panelRef } = props;
   const gt = useGT();
   const m = useMessages();
-  const via = useEnvironmentLabel(surface.viaEnvironmentId) ?? gt`this environment`;
+  const via = useEnvironmentLabel(surface.viaEnvironmentId) ?? gt`this computer`;
   const { view, error, retry } = useLinkedThreadView(panelRef, surface, props.visible);
   const [turnItemSource] = useState(() => linkedThreadItemSource(surface));
   const label = surface.label;
@@ -107,7 +111,7 @@ export function LinkedThread(props: {
     autoConnectTried.add(surface.environmentId);
     void connection.connect();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
   useEffect(() => autoConnect(), []);
   const connect = async () => {
     const outcome = await connection.connect();
@@ -115,7 +119,7 @@ export function LinkedThread(props: {
       toastManager.add({
         type: "success",
         title: gt`Connected to ${{ label }}`,
-        description: gt`This device is paired with it and can use its threads.`,
+        description: gt`This device is paired with it and can use its chats.`,
       });
     }
   };
@@ -163,7 +167,7 @@ export function LinkedThread(props: {
   // A file or visual lives on the linked environment, which this client has no way to ask.
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
-      {gt`Open this thread on ${{ label }} to see this visual.`}
+      {gt`Open this chat on ${{ label }} to see this visual.`}
     </p>
   ));
   const working = projection !== null && isLinkedThreadWorking(projection);
@@ -184,8 +188,8 @@ export function LinkedThread(props: {
     >
       {props.renderHeader?.(
         linkedThreadTitle(
-          { title: projection?.thread.title || surface.title },
-          gt`Thread on ${{ label }}`,
+          { title: shownThreadTitle(projection?.thread.title || surface.title || "", m) },
+          gt`Chat on ${{ label }}`,
         ),
       )}
       {projection === null ? (

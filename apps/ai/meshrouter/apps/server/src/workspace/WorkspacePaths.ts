@@ -9,9 +9,9 @@ import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { routineSpan } from "@t3tools/shared/observability";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { routineSpan } from "@meshrouter/shared/observability";
 
 export class WorkspaceRootNotExistsError extends Schema.TaggedError<WorkspaceRootNotExistsError>()(
   "WorkspaceRootNotExistsError",
@@ -106,7 +106,7 @@ export class WorkspacePaths extends Context.Service<
       WorkspacePathOutsideRootError
     >;
   }
->()("t3/workspace/WorkspacePaths") {}
+>()("meshrouter/workspace/WorkspacePaths") {}
 
 const PROJECT_FILE_TIMEOUT_MS = 10_000;
 // A started file call can't be cancelled: in a folder macOS blocks it holds one of libuv's 4 threads.

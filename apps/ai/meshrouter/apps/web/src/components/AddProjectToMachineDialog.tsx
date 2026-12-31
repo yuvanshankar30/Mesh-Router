@@ -1,24 +1,24 @@
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { pastedSecretReferenceFiles } from "@meshrouter/client-runtime/secret-request";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useParams } from "@tanstack/react-router";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import {
   getAddProjectInitialQuery,
   getCloneDestinationPath,
   getCloneDirectoryPath,
   projectSubdirectory,
-} from "@t3tools/client-runtime/operations/projects";
-import { resolvePastedPath } from "@t3tools/shared/path";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ProjectIgnoredFile } from "@t3tools/contracts/project";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/operations/projects";
+import { resolvePastedPath } from "@meshrouter/shared/path";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { ProjectIgnoredFile } from "@meshrouter/contracts/project";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import {
   type CloneProtocol,
   cloneUrlForProtocol,
   cloneUrlProtocol,
   withoutRemoteUrlCredentials,
-} from "@t3tools/shared/cloneUrl";
+} from "@meshrouter/shared/cloneUrl";
 import { ArrowRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useMessages, T, useGT, Var, plural, part } from "gt-react";
@@ -233,7 +233,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const submit = async () => {
     if (!project || !target || submitting) return;
     if (destinationPath.trim().length === 0) {
-      setError(gt`Choose a folder on the other machine.`);
+      setError(gt`Choose a folder on the other computer.`);
       return;
     }
     setSubmitting(true);
@@ -296,7 +296,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         >
           <DialogHeader>
             <DialogTitle>
-              <T>Add to another machine</T>
+              <T>Add to another computer</T>
             </DialogTitle>
             <DialogDescription>
               <T>
@@ -314,7 +314,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     className="size-3.5 shrink-0"
                   />
                   <span className="truncate" dir={source ? textDirection(source.label) : undefined}>
-                    {source?.label ?? gt`This machine`}
+                    {source?.label ?? gt`This computer`}
                   </span>
                 </span>
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
@@ -322,7 +322,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 </span>
               </div>
               <div className="flex w-28 flex-col items-center gap-0.5 text-muted-foreground text-xs">
-                {/* oxlint-disable-next-line t3code/no-untranslated-copy -- git command name */}
+                {/* oxlint-disable-next-line meshrouter/no-untranslated-copy -- git command name */}
                 <span>git clone</span>
                 <span className="flex w-full items-center">
                   <span className="h-px flex-1 bg-border" />
@@ -351,7 +351,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     }}
                     items={targets.map((t) => ({ value: t.environmentId, label: t.label }))}
                   >
-                    <SelectTrigger size="sm" aria-label={gt`Machine to add the project to`}>
+                    <SelectTrigger size="sm" aria-label={gt`Computer to add the project to`}>
                       {target ? (
                         <EnvironmentMachineIcon kind={target.machine} className="size-3.5" />
                       ) : null}
@@ -377,7 +377,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                       className="truncate"
                       dir={target ? textDirection(target.label) : undefined}
                     >
-                      {target?.label ?? gt`No machine available`}
+                      {target?.label ?? gt`No computer available`}
                     </span>
                   </span>
                 )}
@@ -413,7 +413,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               <Label htmlFor={`${id}-path`}>
                 {target
                   ? gt`Folder on ${{ machine: target.label }}`
-                  : gt`Folder on the other machine`}
+                  : gt`Folder on the other computer`}
               </Label>
               <Input
                 id={`${id}-path`}
@@ -539,7 +539,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 ? gt`Starting…`
                 : target
                   ? gt`Clone to ${{ machine: target.label }}`
-                  : gt`Clone to machine`}
+                  : gt`Clone to computer`}
             </Button>
           </DialogFooter>
         </form>

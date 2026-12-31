@@ -1,5 +1,5 @@
-import { sortMatrixEnvironments } from "@t3tools/client-runtime/environment-matrix";
-import { installedProviderVersion } from "@t3tools/client-runtime/provider-status";
+import { sortMatrixEnvironments } from "@meshrouter/client-runtime/environment-matrix";
+import { installedProviderVersion } from "@meshrouter/client-runtime/provider-status";
 import {
   findProviderRow,
   openProviderPage,
@@ -8,7 +8,7 @@ import {
   providerEnvironmentState,
   type ProvidersEnvironment,
   providersReadOnlyNote,
-} from "@t3tools/client-runtime/providers-matrix";
+} from "@meshrouter/client-runtime/providers-matrix";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -41,14 +41,14 @@ export function SettingsProviderEnvironmentsRouteScreen({
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {row === undefined ? (
           <Text className="px-2 text-base text-foreground-muted">
             {online.length === 0
-              ? gt`Connect an environment to change its settings.`
-              : gt`This account is no longer set up on a connected environment.`}
+              ? gt`Connect a computer to change its settings.`
+              : gt`This account is no longer set up on a connected computer.`}
           </Text>
         ) : (
           <AccountEnvironments row={row} environments={environments} />
@@ -70,7 +70,7 @@ function AccountEnvironments(props: {
   return (
     <SettingsSection
       separated
-      title={gt`Environments`}
+      title={gt`Computers`}
       {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
     >
       {sortMatrixEnvironments(row, environments).map((environment) => {

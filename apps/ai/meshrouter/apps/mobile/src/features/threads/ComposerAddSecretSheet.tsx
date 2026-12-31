@@ -8,16 +8,16 @@ import {
   secretRequestPrivacyNote,
   secretRequestReference,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@meshrouter/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@meshrouter/client-runtime/state/server";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -127,13 +127,13 @@ export function ComposerAddSecretSheet(props: {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="always"
-        contentContainerClassName="gap-4 px-5 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[20px] pt-2 pb-8"
       >
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
           {secretRequestPrivacyNote({ delivery: "file" }, m)}
         </Text>
         <View className="gap-1.5">
-          <Text className="font-t3-medium text-sm text-foreground-muted">
+          <Text className="font-mesh-medium text-sm text-foreground-muted">
             {gt({ context: "noun, the secret's value" })`Value`}
           </Text>
           {sources.length > 0 ? (
@@ -200,7 +200,7 @@ export function ComposerAddSecretSheet(props: {
           )}
         </View>
         <View className="gap-1.5">
-          <Text className="font-t3-medium text-sm text-foreground-muted">
+          <Text className="font-mesh-medium text-sm text-foreground-muted">
             {gt({ context: "the secret's variable name" })`Name`}
           </Text>
           <TextInput

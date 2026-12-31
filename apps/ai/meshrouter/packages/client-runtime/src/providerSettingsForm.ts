@@ -1,15 +1,15 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { SecretReference } from "@t3tools/contracts/secretReference";
+import type { SecretReference } from "@meshrouter/contracts/secretReference";
 import {
   isSecretSetting,
   type ProviderSettingsFormAnnotation,
   type ProviderSettingsFormControl,
   type ProviderSettingsFormOption,
   type ProviderSettingsFormSchemaAnnotation,
-} from "@t3tools/contracts/settings";
-import { acceptsSecretReference } from "@t3tools/contracts/settingsSecretValue";
-import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+} from "@meshrouter/contracts/settings";
+import { acceptsSecretReference } from "@meshrouter/contracts/settingsSecretValue";
+import type { ProviderClientDefinition } from "@meshrouter/provider-core/client";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 import { type ArgumentRow, newArgumentRow } from "./argumentRows.ts";
@@ -99,7 +99,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Account folder", msg("Account folder")],
   ["Launch arguments", msg("Launch arguments")],
   ["Auto-compact after", msg("Auto-compact after")],
-  ["Compact idle threads", msg("Compact idle threads")],
+  ["Compact idle threads", msg("Compact idle chats")],
   ["Sign-in method", msg("Sign-in method")],
   ["API key", msg("API key")],
   ["Google Cloud project", msg("Google Cloud project")],
@@ -126,7 +126,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Extra arguments for codex app-server.", msg("Extra arguments for codex app-server.")],
   ["Extra arguments for claude.", msg("Extra arguments for claude.")],
   ["From 100,000 to 1,000,000 tokens.", msg("From 100,000 to 1,000,000 tokens.")],
-  ["For idle threads over 200,000 tokens.", msg("For idle threads over 200,000 tokens.")],
+  ["For idle threads over 200,000 tokens.", msg("For idle chats over 200,000 tokens.")],
   ["API key and Agent Platform charge per use.", msg("API key and Agent Platform charge per use.")],
   ["Gemini or Vertex AI express key.", msg("Gemini or Vertex AI express key.")],
   ["The project's ID, not its name.", msg("The project's ID, not its name.")],

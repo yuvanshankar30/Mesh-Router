@@ -7,8 +7,8 @@ import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -135,7 +135,7 @@ const day = (number: number) =>
   DateTime.toDateUtc(DateTime.makeUnsafe(`2026-01-0${number}T00:00:00Z`));
 
 beforeEach(() => {
-  root = NodeFS.realpathSync(NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-backup-")));
+  root = NodeFS.realpathSync(NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-backup-")));
   stateDir = NodePath.join(root, "data", "userdata");
   claudeHome = NodePath.join(root, "claude-home");
   codexHome = NodePath.join(root, "codex-home");
@@ -276,8 +276,17 @@ describe("chat backup", () => {
       "app/settings.json",
       "app/themes/key.txt",
       "claude/../projects/p/s.jsonl",
+      "api/a/pi/models.json",
+      "api/a/pi/auth.json",
+      "api/a/sessions/notes/s.jsonl",
     ]) {
       expect(isAllowedBackupPath(path), path).toBe(false);
+    }
+    for (const path of [
+      "api/a/pi/sessions/--work-demo--/2026-12-30T10-00-00-000Z_0199.jsonl",
+      "api/a/sessions/--work-demo--/2026-12-30T10-00-00-000Z_0199.jsonl",
+    ]) {
+      expect(isAllowedBackupPath(path), path).toBe(true);
     }
   });
 

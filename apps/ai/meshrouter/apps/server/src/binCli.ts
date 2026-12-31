@@ -1,9 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { cliVersionOutput } from "@t3tools/shared/cliRelease";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import { cliVersionOutput } from "@meshrouter/shared/cliRelease";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
-import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { backupCommand, restoreCommand } from "./cli/backup.ts";
 import type { browserCommand } from "./cli/browser.ts";
@@ -62,7 +61,7 @@ const layerCliRuntime = Layer.mergeAll(
 );
 
 const connectPublicConfigMissingMessage =
-  "T3 Connect commands are unavailable: this build is missing T3 Connect public configuration.";
+  "MeshRouter Connect commands are unavailable: this build is missing MeshRouter Connect public configuration.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {
@@ -73,12 +72,14 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription("T3 Connect is unavailable in builds without public configuration."),
+  Command.withDescription(
+    "MeshRouter Connect is unavailable in builds without public configuration.",
+  ),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["t3", "connect"],
+        commandPath: ["meshrouter", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -88,7 +89,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["t3"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: ["meshrouter"], errors: [] })),
   ),
 );
 
@@ -127,7 +128,6 @@ type LoadedCliSubcommand =
   | typeof acpMcpCallCommand
   | typeof startCommand
   | typeof serveCommand
-  | typeof appCommand
   | typeof pairCommand
   | typeof authCommand
   | typeof backupCommand
@@ -188,7 +188,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `t3`.",
+      description: "Same as `meshrouter`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
@@ -196,13 +196,8 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run MeshRouter in this terminal, with no browser.",
       description:
-        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: run `pair` for a code. A background install from apps/ai/ops has `link` for that.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
-    },
-    {
-      name: "app",
-      description: "Open a project in the running MeshRouter desktop app.",
-      load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
@@ -260,7 +255,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about MeshRouter. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+        "Send feedback about MeshRouter. To send from the CLI, set Agent feedback to Automatic in the MeshRouter phone app, Settings > Maintenance. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -288,18 +283,18 @@ function makeSubcommandEntries(
     {
       name: "update",
       description:
-        "Download a newer t3 and switch this machine to it, including the background service when one is installed.",
+        "Download a newer meshrouter and switch this machine to it, including the background service when one is installed.",
       load: () => import("./cli/update.ts").then((m) => m.updateCommand),
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: "Install this version as the `meshrouter` command.",
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
       name: "uninstall",
       description:
-        "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+        "Remove meshrouter from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
@@ -354,7 +349,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up MeshRouter Connect for this machine. Same as `meshrouter up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,
@@ -400,9 +395,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
+  return Command.make("meshrouter", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `pair` while it runs, or `link` of a background install (apps/ai/ops).",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

@@ -8,14 +8,14 @@ import {
   type FeedbackRequestItem,
   feedbackTraceLines,
   feedbackTraceSummary,
-} from "@t3tools/client-runtime/feedback-request";
+} from "@meshrouter/client-runtime/feedback-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { AgentFeedbackPreview } from "@t3tools/contracts/agentFeedback";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { AgentFeedbackPreview } from "@meshrouter/contracts/agentFeedback";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
 import { CheckIcon, ChevronDownIcon, LockIcon, MessageSquareIcon, MinusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
@@ -130,7 +130,7 @@ function PendingFeedbackRequest(props: {
       </div>
       <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
         <p className="min-w-0 px-1 text-xs text-muted-foreground">
-          <T>An agent wrote this report. Nothing leaves your machine. Dismiss it to continue.</T>
+          <T>An agent wrote this report. Nothing leaves your computer. Dismiss it to continue.</T>
         </p>
         <div className="px-1">
           <FeedbackPreview preview={feedbackCardPreview(props.item, false)} />
@@ -141,7 +141,7 @@ function PendingFeedbackRequest(props: {
           </p>
         ) : !canAnswer ? (
           <p className="px-1 text-xs text-muted-foreground">
-            <T>Only someone who can run agents on this machine can dismiss it.</T>
+            <T>Only someone who can run agents on this computer can dismiss it.</T>
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">

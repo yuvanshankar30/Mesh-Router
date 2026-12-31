@@ -1,6 +1,6 @@
-import { gateMountPath } from "@t3tools/shared/remote";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { gateMountPath } from "@meshrouter/shared/remote";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { isLocalLoopbackHost } from "@meshrouter/shared/hostClassification";
 import * as Option from "effect/Option";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -122,7 +122,7 @@ export function connectionStatusText(
       return resolve(msg("Connecting..."));
     case "reconnecting":
       if (connection.awaitingApproval) {
-        return error ?? resolve(msg("Waiting for approval on the host"));
+        return error ?? resolve(msg("Waiting for approval on that computer"));
       }
       return error
         ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error }}`)
@@ -152,7 +152,7 @@ export function connectionStatusTitle(
 }
 
 /**
- * The T3 Connect address wins whenever it is known: it works for agents anywhere, while the
+ * The MeshRouter Connect address wins whenever it is known: it works for agents anywhere, while the
  * connected route is often a LAN or loopback address. SSH routes ride a local forward that
  * disappears with the client, so they have no stable address.
  */

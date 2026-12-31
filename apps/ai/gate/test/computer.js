@@ -1,4 +1,4 @@
-// A stand-in T3 server.
+// A stand-in MeshRouter server. test/harness.ts puts the OLD_ names in front.
 const closes = [];
 const calls = [];
 /** What the other computer does when asked for its list: "refuse", "silent" or nothing, for an empty list. */
@@ -110,12 +110,21 @@ const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
 let monitorDown = false;
+/** How long its status takes. */
+let stall = 0;
+/** How many bytes of nothing come before its status and its chat list. */
+let pad = 0;
+const padded = (value) => reply(" ".repeat(pad) + JSON.stringify(value), "application/json");
+/** Everything this computer was asked since the last look. */
+const asked = [];
 
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     const headers = Object.fromEntries(request.headers);
     const path = url.pathname;
+    if (path === "/asked") return Response.json(asked.splice(0));
+    asked.push(`${request.method} ${path}${url.search}`);
     // Accepts the request and never answers, like a frozen server.
     if (headers.authorization === "Bearer frozen")
       await new Promise((resolve) => setTimeout(resolve, 60_000));
@@ -126,9 +135,28 @@ export default {
       monitorDown = url.search === "?on";
       return new Response("");
     }
+    if (path === "/stall") {
+      stall = Number(url.search.slice(1));
+      return new Response("");
+    }
+    // Packed when asked for, as a MeshRouter server packs a big answer.
+    if (path === "/packed") {
+      const body = new Blob([JSON.stringify({ asked: headers["accept-encoding"] })]).stream();
+      return headers["accept-encoding"] === "gzip"
+        ? new Response(body.pipeThrough(new CompressionStream("gzip")), {
+            headers: { "content-type": "application/json", "content-encoding": "gzip" },
+            encodeBody: "manual",
+          })
+        : new Response(body, { headers: { "content-type": "application/json" } });
+    }
     if (path === "/api/auth/session") {
+      if (stall) await new Promise((resolve) => setTimeout(resolve, stall));
       if (monitorDown) return new Response("private detail", { status: 503 });
-      return Response.json({ authenticated: !expired });
+      return padded({ authenticated: !expired });
+    }
+    if (path === "/pad") {
+      pad = Number(url.search.slice(1));
+      return new Response("");
     }
     if (expired && (path.startsWith("/api/") || path === "/ws"))
       return Response.json({ code: "auth_invalid" }, { status: 401 });
@@ -137,12 +165,13 @@ export default {
       if (path === "/api/preview/tunnel" && url.searchParams.get("port") === "1")
         return new Response("secret detail", {
           status: 404,
-          headers: { "x-t3-tunnel-port-refused": "secret detail" },
+          headers: { [`${OLD_X_HEADER}tunnel-port-refused`]: "secret detail" },
         });
       const [client, server] = Object.values(new WebSocketPair());
       server.binaryType = "arraybuffer";
       server.accept();
       server.addEventListener("message", (event) => {
+        asked.push(`message ${event.data}`);
         if (event.data === "headers")
           server.send(JSON.stringify({ path: path + url.search, headers }));
         else if (event.data === "close-me") server.close(4001, "bye");
@@ -167,16 +196,26 @@ export default {
       linked = url.search.slice(1);
       return new Response("");
     }
+    // A chat and a signed file link that only the computer with this token has made.
+    const mine = headers.authorization?.slice("Bearer ".length);
+    if (path === `/api/orchestration/threads/chat-${mine}/bounded`)
+      return Response.json({
+        projection: { thread: thread(`chat-${mine}`), runs: [], runtimeRequests: [], messages: [] },
+      });
+    if (path.startsWith("/api/assets/"))
+      return path === `/api/assets/signed-${mine}/note.txt`
+        ? reply(`note of ${mine}`, "text/plain")
+        : new Response("", { status: 403 });
     if (path === "/closes") return Response.json(closes);
     if (path === "/calls") return Response.json(calls.splice(0));
     if (path === "/api/orchestration/shell") {
-      if (headers["x-t3-orchestration-protocol"] !== "2") return new Response("", { status: 400 });
+      if (headers[OLD_PROTOCOL_HEADER] !== "2") return new Response("", { status: 400 });
       if (headers.authorization === "Bearer token-mac") {
         if (linked === "refuse") return new Response("", { status: 500 });
         if (linked === "silent") await new Promise((resolve) => setTimeout(resolve, 10_000));
         return Response.json({ projects: [], threads: [] });
       }
-      return Response.json({
+      return padded({
         projects: [{ id: "p1", title: "hello" }],
         threads: [
           thread("old", { updatedAt: "2026-12-25T10:00:00.000Z" }),
@@ -282,7 +321,7 @@ export default {
         },
       });
     if (path.startsWith("/api/orchestration/threads/")) return new Response("no", { status: 404 });
-    if (path === "/.well-known/t3/environment") return Response.json({});
+    if (path === `${OLD_WELL_KNOWN}environment`) return Response.json({});
     if (path === "/page.html")
       return reply("<script>1</script>", "text/html; charset=utf-8", {
         "content-security-policy": "sandbox allow-scripts allow-same-origin",
@@ -300,8 +339,8 @@ export default {
       return new Response("", { headers: { "x-meshrouter-signin": "1" } });
     if (path === "/noisy")
       return reply("ok", "text/plain", {
-        "set-cookie": "t3=1",
-        server: "t3",
+        "set-cookie": "meshrouter=1",
+        server: "meshrouter",
         "access-control-allow-origin": "*",
         "access-control-allow-credentials": "true",
         "clear-site-data": '"*"',

@@ -21,18 +21,18 @@ import {
   type ServerAuthSessionMethod,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   type AuthSessionId,
   type DpopFailureReason as DpopFailureReasonType,
   DpopFailureReason,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
-} from "@t3tools/contracts/environmentHttp";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
-import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
+} from "@meshrouter/contracts/environmentHttp";
+import { isLocalLoopbackHost } from "@meshrouter/shared/hostClassification";
+import { encodeOAuthScope } from "@meshrouter/shared/oauthScope";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -66,7 +66,7 @@ import { requestUrl } from "../requestUrl.ts";
 
 const DEFAULT_SESSION_SUBJECT = "cli-issued-session";
 export const INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT = "administrative-bootstrap";
-/** Sessions and pairing links T3 Connect minted for a device signed in to the linked account. */
+/** Sessions and pairing links MeshRouter Connect minted for a device signed in to the linked account. */
 export const CLOUD_CONNECT_SUBJECT = "cloud-connect";
 
 export interface IssuedPairingLink {
@@ -102,11 +102,17 @@ const RENEWABLE_ACCESS_TOKEN_TTL = Duration.hours(1);
 const RENEWABLE_SESSION_WINDOW = Duration.days(30);
 const PAIRING_LINK_SUBJECT = "one-time-token";
 
+// What an iPhone calls the key it makes here for its Apple Watch (watchComputers.ts in the phone app).
+const WATCH_LABEL = "Apple Watch";
+const WATCH_SUBJECT_PREFIX = "watch-of:";
+
+const watchSubject = (phone: AuthSessionId) => `${WATCH_SUBJECT_PREFIX}${phone}`;
+
 export interface McpClientSession {
   readonly sessionId: AuthSessionId;
   readonly label: string;
   readonly access: AuthMcpClientAccess;
-  /** Another T3 Code environment's link, whose work here stays within it. */
+  /** Another MeshRouter environment's link, whose work here stays within it. */
   readonly peerLink: boolean;
   /** When a peer link's session ends unless it is used again; the linking side keeps this. */
   readonly linkExpiresAt?: DateTime.Utc;
@@ -479,7 +485,7 @@ export const serverAuthInvalidRequestReason = (
 ): "invalid_scope" | "scope_not_granted" =>
   error._tag === "ServerAuthInvalidScopeError" ? "invalid_scope" : "scope_not_granted";
 
-/** The credential is fine, but the host has not approved this T3 Connect device yet. */
+/** The credential is fine, but the host has not approved this MeshRouter Connect device yet. */
 export class ServerAuthConnectApprovalPendingError extends Schema.TaggedError<ServerAuthConnectApprovalPendingError>()(
   "ServerAuthConnectApprovalPendingError",
   {},
@@ -574,7 +580,7 @@ export class EnvironmentAuth extends Context.Service<
       | ManagedLimits.ManagedPolicyRefusedError
     >;
     /**
-     * The one-time credential T3 Connect hands a device. With approval required, an untrusted
+     * The one-time credential MeshRouter Connect hands a device. With approval required, an untrusted
      * device key gets one that waits for approval, and keeps it across retries.
      */
     readonly issueConnectCredential: (input: {
@@ -713,7 +719,7 @@ export class EnvironmentAuth extends Context.Service<
       ServerAuthMcpApprovalCodeError | ServerAuthInternalError
     >;
   }
->()("t3/auth/EnvironmentAuth") {}
+>()("meshrouter/auth/EnvironmentAuth") {}
 
 type BootstrapExchangeResult = {
   readonly response: AuthBrowserSessionResult;
@@ -1010,7 +1016,7 @@ export const make = Effect.gen(function* () {
       Effect.withSpan("EnvironmentAuth.getSessionState"),
     );
 
-  // T3 Connect credential issuance, DPoP exchanges and device revocation take turns. Two mints
+  // MeshRouter Connect credential issuance, DPoP exchanges and device revocation take turns. Two mints
   // at once would open two requests with one code, and a revoke landing between an exchange
   // spending its credential and trusting the key would be undone by that exchange.
   const connectTrustLock = yield* Semaphore.make(1);
@@ -1109,7 +1115,7 @@ export const make = Effect.gen(function* () {
       readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly requiredScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly allowedSubject?: string;
-      /** Shown to approvers when the credential waits on T3 Connect device approval. */
+      /** Shown to approvers when the credential waits on MeshRouter Connect device approval. */
       readonly requestMetadata?: AuthClientMetadata;
     },
   ): Effect.Effect<
@@ -1201,7 +1207,7 @@ export const make = Effect.gen(function* () {
           requestMetadata,
           ...(requestedScopes !== undefined ? { requestedScopes } : {}),
         }).pipe(
-          // Every T3 Connect key that gets in is remembered, so turning approval on later
+          // Every MeshRouter Connect key that gets in is remembered, so turning approval on later
           // keeps the devices already in use and lists them for review.
           Effect.tap((grant) =>
             grant.subject === CLOUD_CONNECT_SUBJECT && input?.proofKeyThumbprint
@@ -1219,7 +1225,7 @@ export const make = Effect.gen(function* () {
               if (grantedScopes.length === 0) {
                 return yield* new ServerAuthScopeNotGrantedError({});
               }
-              // Only plain pairing links renew. T3 Connect, CLI, desktop and peer sessions keep
+              // Only plain pairing links renew. MeshRouter Connect, CLI, desktop and peer sessions keep
               // their own lifetimes, so unlinking Connect or rotating a credential still cuts off.
               const renewable =
                 input?.proofKeyThumbprint !== undefined &&
@@ -1508,7 +1514,9 @@ export const make = Effect.gen(function* () {
       subject:
         input?.purpose === "peer-link" && input.access
           ? `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${input.access}`
-          : "one-time-token",
+          : input?.label === WATCH_LABEL && callerSessionId !== undefined
+            ? watchSubject(callerSessionId)
+            : PAIRING_LINK_SUBJECT,
       ...(input?.label ? { label: input.label } : {}),
       ...(input?.access && input.purpose !== "peer-link" ? { mcpApproval: input.access } : {}),
     });
@@ -1569,11 +1577,30 @@ export const make = Effect.gen(function* () {
   const revokeClient: EnvironmentAuth["Service"]["revokeClient"] = Effect.fn(
     "EnvironmentAuth.revokeClient",
   )(function* (sessionId) {
-    // A T3 Connect device would otherwise mint itself a new session right away.
-    return yield* Option.match(yield* proofKeyOf(sessionId), {
-      onNone: () => revokeSession(sessionId),
-      onSome: revokeConnectDevice,
-    });
+    const proofKey = Option.getOrUndefined(yield* proofKeyOf(sessionId));
+    const failed = Effect.mapError(
+      (cause: unknown) => new ServerAuthSessionRevocationError({ cause }),
+    );
+    // A device key can hold several sessions, and they all end here.
+    const ended =
+      proofKey === undefined
+        ? [sessionId]
+        : (yield* sessions.listActive().pipe(failed))
+            .filter((session) => session.proofKeyThumbprint === proofKey)
+            .map((session) => session.sessionId);
+    // A MeshRouter Connect device would otherwise mint itself a new session right away.
+    const revoked = yield* proofKey === undefined
+      ? revokeSession(sessionId)
+      : revokeConnectDevice(proofKey);
+    // The key an iPhone made for its Apple Watch is on that iPhone too, so it ends with it.
+    const watches = new Set(ended.map(watchSubject));
+    for (const code of yield* bootstrapCredentials.listActive().pipe(failed)) {
+      if (watches.has(code.subject)) yield* bootstrapCredentials.revoke(code.id).pipe(failed);
+    }
+    for (const session of yield* sessions.listActive().pipe(failed)) {
+      if (watches.has(session.subject)) yield* revokeSession(session.sessionId);
+    }
+    return revoked;
   });
 
   const revokeClientSession: EnvironmentAuth["Service"]["revokeClientSession"] = Effect.fn(
@@ -1908,9 +1935,11 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
   if (!remoteAllowed) disallowed.add(LINK_PAIRED_SUBJECTS.link);
   if (!ManagedLimits.allowsConnect(policy)) disallowed.add(LINK_PAIRED_SUBJECTS.connect);
   if (disallowed.size === 0) return;
+  const isDisallowed = (subject: string) =>
+    disallowed.has(subject) || (!remoteAllowed && subject.startsWith(WATCH_SUBJECT_PREFIX));
   const sessions = (yield* stores.sessions.listActive()).filter(
     (session) =>
-      disallowed.has(session.subject) ||
+      isDisallowed(session.subject) ||
       // The startup link also pairs browsers on this machine; only a device elsewhere goes.
       (!remoteAllowed &&
         session.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT &&
@@ -1919,7 +1948,7 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
   );
   const links = (yield* stores.pairingLinks.listActive()).filter(
     (link) =>
-      disallowed.has(link.subject) ||
+      isDisallowed(link.subject) ||
       // Approval codes let an agent elsewhere sign in, as plain codes do.
       (!remoteAllowed && link.subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX)),
   );

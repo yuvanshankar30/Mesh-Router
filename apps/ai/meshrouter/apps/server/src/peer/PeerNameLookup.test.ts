@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The test serves a plain HTTP proxy.
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 
@@ -212,10 +213,10 @@ it("leaves a name to the proxy when the request goes through one", async () => {
   });
   try {
     const response = await peers.fetch(
-      "http://peer.tailnet.example:3773/.well-known/t3/environment",
+      `http://peer.tailnet.example:3773${OLD_WELL_KNOWN}environment`,
     );
     expect(await response.text()).toBe(
-      "proxied http://peer.tailnet.example:3773/.well-known/t3/environment",
+      `proxied http://peer.tailnet.example:3773${OLD_WELL_KNOWN}environment`,
     );
     expect(lookedUp).toEqual([]);
     // A name the proxy settings exclude is still looked up here, through the gate.

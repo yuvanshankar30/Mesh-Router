@@ -5,21 +5,26 @@ import {
   type ApiProviderCheckError,
   type ApiProviderModel,
   type CheckApiProviderInput,
-} from "@t3tools/contracts/apiProvider";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/apiProvider";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   type ApiProviderDefinition,
   type ApiProviderEndpointProblem,
+  apiProviderHarnesses,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
-import { readCustomModelEntries } from "@t3tools/shared/model";
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/shared/apiProviders";
+import { readCustomModelEntries } from "@meshrouter/shared/model";
+import {
+  isProviderAvailable,
+  type ServerConfig,
+  type ServerProvider,
+} from "@meshrouter/contracts/server";
 import { type M, mSource, msg, type Msg, part, plural } from "gt-i18n";
 
 import { providerNeedsInstall } from "./providerInstall.ts";
@@ -64,11 +69,37 @@ export const API_PROVIDER_GROUPS: ReadonlyArray<{
   { id: "custom", label: msg("Custom") },
 ];
 
-export const newApiAccountDraft = (providerId: string): ApiAccountDraft => {
+/** Whether a computer's server can run an API account on Pi. An older one has no such field. */
+export const apiAccountsRunOnPi = (
+  config: Pick<ServerConfig, "environment"> | null | undefined,
+): boolean => config?.environment.capabilities.apiAccountsOnPi === true;
+
+/** The programs to offer for a new or saved account, on a computer that may not know Pi. */
+export const apiAccountHarnesses = (
+  providerId: string,
+  onPi: boolean,
+): ReadonlyArray<ApiHarness> => {
+  const provider = getApiProvider(providerId);
+  if (!provider) return [];
+  return apiProviderHarnesses(provider).filter((harness) => harness !== "pi" || onPi);
+};
+
+/** The program a new account starts on. */
+export const defaultApiHarness = (providerId: string, onPi: boolean): ApiHarness => {
+  const provider = getApiProvider(providerId);
+  if (onPi && provider?.suggestedHarness) return provider.suggestedHarness;
+  return provider?.claudeAgent === null ? "codex" : "claudeAgent";
+};
+
+/** The program a saved account runs on. */
+export const apiHarnessOfAccount = (driver: string): ApiHarness =>
+  driver === "codex" || driver === "pi" ? driver : "claudeAgent";
+
+export const newApiAccountDraft = (providerId: string, onPi = false): ApiAccountDraft => {
   const provider = getApiProvider(providerId);
   return {
     providerId,
-    harness: provider?.claudeAgent === null ? "codex" : "claudeAgent",
+    harness: defaultApiHarness(providerId, onPi),
     // Local programs have a usual address, which the person can change.
     baseUrl: provider?.address === "editable" ? (provider.chatBaseUrl ?? "") : "",
     apiKey: "",
@@ -383,6 +414,19 @@ export const withApiAccountAddress = (
   };
 };
 
+/**
+ * The same account on another program: name, key and models stay. The last program's own settings
+ * are left behind, which the server makes sure of too.
+ */
+export const withApiAccountHarness = (
+  instance: ProviderInstanceConfig,
+  harness: ApiHarness,
+): ProviderInstanceConfig => ({
+  ...instance,
+  driver: ProviderDriverKind.make(harness),
+  config: { customModels: configRecord(instance).customModels ?? [] },
+});
+
 /** False when the administrator limits providers, which also turns API accounts off. */
 export const apiAccountsAllowed = (policy: ManagedPolicySummary | undefined): boolean =>
   policy?.limits?.providers?.allowedDrivers === undefined;
@@ -395,7 +439,7 @@ export const apiServiceName = (
 
 /** The program an API account runs on. */
 export const apiProgramName = (driver: string): string =>
-  driver === "codex" ? "Codex" : "Claude Code";
+  driver === "codex" ? "Codex" : driver === "pi" ? "Pi" : "Claude Code";
 
 /** Whether an API account's program was looked for and is not on its computer. */
 export const isApiProgramMissing = (provider: ServerProvider): boolean =>
@@ -422,5 +466,14 @@ export const apiProgramInstaller = (
       )
     : undefined;
 
-export const apiHarnessLabel = (driver: ProviderDriverKind, resolve: M = mSource): string =>
-  resolve(driver === "codex" ? msg("through Codex") : msg("through Claude Code"));
+export const apiHarnessLabel = (
+  driver: ProviderDriverKind | ApiHarness,
+  resolve: M = mSource,
+): string =>
+  resolve(
+    driver === "codex"
+      ? msg("through Codex")
+      : driver === "pi"
+        ? msg("through Pi")
+        : msg("through Claude Code"),
+  );

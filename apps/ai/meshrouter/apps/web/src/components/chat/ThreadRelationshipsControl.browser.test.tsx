@@ -1,7 +1,7 @@
 import "~/index.css";
-import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadFamily } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { EnvironmentId, NodeId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadFamily } from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -109,7 +109,7 @@ vi.mock(import("../../state/use-atom-command"), () => ({
       : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
 }));
 
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 
 import { render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
@@ -166,9 +166,9 @@ it.each([["merge", "Could not merge back"]])(
 
     const runAction = async () => {
       if (action === "merge") {
-        await screen.getByRole("button", { name: "Merge back to source conversation" }).click();
+        await screen.getByRole("button", { name: "Merge back to source chat" }).click();
       } else {
-        await screen.getByRole("button", { name: "More thread actions" }).click();
+        await screen.getByRole("button", { name: "More chat actions" }).click();
         await page.getByRole("menuitem", { name: "Disconnect agent session" }).click();
       }
     };
@@ -187,12 +187,32 @@ it.each([["merge", "Could not merge back"]])(
       );
     });
     if (action === "disconnect") {
-      await expect
-        .element(screen.getByRole("button", { name: "More thread actions" }))
-        .toBeEnabled();
+      await expect.element(screen.getByRole("button", { name: "More chat actions" })).toBeEnabled();
     }
   },
 );
+
+it("says New chat when the chat to merge into has no title", async () => {
+  setup();
+  state.relatedShells = [
+    { id: "source", environmentId, title: "New thread", lineage: {}, forkedFrom: null },
+  ];
+  await using screen = await render(
+    <ToastProvider timeout={0}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={threadId}
+        showLineage
+        showSideChats
+      />
+    </ToastProvider>,
+    { router: "/environment/fork" },
+  );
+
+  await expect
+    .element(screen.getByRole("button", { name: "Merge back to New chat" }))
+    .toBeVisible();
+});
 
 it("waits for the title lookup before showing a transfer whose thread has no shell", async () => {
   setup();
@@ -332,7 +352,7 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
   const remoteChild = {
     environmentId: EnvironmentId.make("linked"),
     threadId: ThreadId.make("remote-thread"),
-    label: "Linked machine",
+    label: "Linked computer",
   };
   const task = (id: string, status: string, startedAt: string, completedAt: string | null) => ({
     id: NodeId.make(id),

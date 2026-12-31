@@ -1,4 +1,4 @@
-import { deadlineStore, minuteTick } from "@t3tools/client-runtime/clock";
+import { deadlineStore, minuteTick } from "@meshrouter/client-runtime/clock";
 import { useState, useSyncExternalStore } from "react";
 
 /** Re-renders once when `deadlineMs` (epoch ms) is reached; `null` never passes. */
@@ -20,6 +20,28 @@ export function useNowAfter(deadlineMs: number | null): number {
   // the first reading. React discards this render and re-runs with the update.
   if (snapshot.deadlineMs !== deadlineMs || snapshot.passed !== passed) setSnapshot(readNow);
   return snapshot.nowMs;
+}
+
+/**
+ * `Date.now()` captured at mount and re-read whenever the earliest pending
+ * timestamp in `deadlines` passes, so callers with future cutoffs do not
+ * subscribe to a minute tick.
+ */
+export function useNowAfterDeadlines(deadlines: ReadonlyArray<number>): number {
+  const [clockMs, setClockMs] = useState(() => Date.now());
+  let nextDeadline: number | null = null;
+  for (const deadline of deadlines) {
+    if (Number.isFinite(deadline) && deadline > clockMs) {
+      if (nextDeadline === null || deadline < nextDeadline) {
+        nextDeadline = deadline;
+      }
+    }
+  }
+  const passed = useDeadlinePassed(nextDeadline);
+  if (passed) {
+    setClockMs((current) => Math.max(Date.now(), nextDeadline ?? current));
+  }
+  return clockMs;
 }
 
 /**

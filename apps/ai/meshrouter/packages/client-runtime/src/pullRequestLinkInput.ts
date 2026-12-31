@@ -1,5 +1,5 @@
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
+import { canonicalizeGitCafePullRequestUrl } from "@meshrouter/source-control-definitions/registry";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";
 import { mSource, msg } from "gt-i18n";
@@ -93,7 +93,7 @@ export function resolveLinkPullRequestInput(
     if (!input.hasProject({ ...url, url: parsed })) {
       return {
         error: resolve(
-          msg`No project in this environment can read ${{ host: url.host }}/${{ repository: url.repository }}.`,
+          msg`No project on this computer can read ${{ host: url.host }}/${{ repository: url.repository }}.`,
         ),
       };
     }
@@ -112,7 +112,7 @@ export function resolveLinkPullRequestInput(
     return {
       error: resolve(
         msg(
-          "Paste the full pull request URL; this thread has no repository to resolve the number against.",
+          "Paste the full pull request URL; this chat has no repository to resolve the number against.",
         ),
       ),
     };

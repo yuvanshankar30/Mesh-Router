@@ -1,9 +1,12 @@
-import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import {
+  hasSignInTerminal,
+  withSignInSetup,
+} from "@meshrouter/provider-core/server/terminalSignIn";
 import { makeOpenCodeSignIn } from "./auth.ts";
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
-import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import { resolveProviderProbeTimeoutMs } from "@meshrouter/provider-core/server/snapshotProbe";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
+import { settingsSecretLiteral } from "@meshrouter/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
@@ -13,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -28,21 +32,21 @@ import {
   loadProviderModule,
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
-} from "@t3tools/provider-core/server/lazyAdapter";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+} from "@meshrouter/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
+import * as ProviderLatestVersions from "@meshrouter/provider-core/server/ProviderLatestVersions";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { AgentScope } from "@meshrouter/shared/AgentScope";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
 import type * as OpenCodeAdapter from "./adapter.ts";
 import { OpenCode2ProviderCapabilities, OpenCodeProviderCapabilities } from "./capabilities.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
-import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import type { ProviderTextGeneration } from "@meshrouter/provider-core/server/textGeneration";
+import { ProviderDriverError } from "@meshrouter/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
-import { withUsageAccess, workspaceUsage } from "@t3tools/provider-core/server/usageLimits";
+import { withUsageAccess, workspaceUsage } from "@meshrouter/provider-core/server/usageLimits";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
 import { loadOpenCode2Catalog, loadOpenCode2DirectoryCatalog } from "./openCode2Catalog.ts";
 import {
@@ -63,7 +67,7 @@ import {
   withOpenCode2Catalog,
   type OpenCode2Model,
 } from "./status.ts";
-import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
+import { makeManagedServerProvider } from "@meshrouter/provider-core/server/managedProvider";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import {
   makeOpenCodeRuntimeProbe,
@@ -78,15 +82,15 @@ import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
+} from "@meshrouter/provider-core/server/driver";
+import { withInstanceIdentity } from "@meshrouter/provider-core/server/instanceIdentity";
 import {
   inheritedProviderCredentialNames,
   openCodeAccountFolder,
   withoutVariables,
-} from "@t3tools/provider-core/server/accountFolder";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
+} from "@meshrouter/provider-core/server/accountFolder";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import { providerProbeEnvironment } from "@meshrouter/provider-core/server/snapshotProbe";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
   makeCachedProviderMaintenanceResolution,
@@ -94,15 +98,17 @@ import {
   makePackageManagedProviderMaintenanceResolver,
   normalizeCommandPath,
   resolveProviderMaintenanceCapabilitiesEffect,
-} from "@t3tools/provider-core/server/maintenanceResolver";
+} from "@meshrouter/provider-core/server/maintenanceResolver";
 import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
   type ProviderSnapshotSettings,
-} from "@t3tools/provider-core/server/snapshotSettings";
+} from "@meshrouter/provider-core/server/snapshotSettings";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
+// Commands arrive with the skills unless an MCP server is slow, so a scan hardly waits for them.
+const LATE_COMMANDS_WAIT_MS = 1_000;
 
 // A loopback server runs on this environment, but can outlive its CLI installation.
 // Its reported version may therefore differ from the installed executable after an update.
@@ -465,14 +471,14 @@ export const OpenCodeDriver: ProviderDriver<
         connection.events,
         loadOpenCode2DirectoryCatalog(connection.client, machineDirectory(connection)),
       );
-    // Locations whose scan T3 saw end on the current server; a scan is announced only once.
+    // Locations whose scan MeshRouter saw end on the current server; a scan is announced only once.
     let scans = { url: "", scanned: new Set<string>() };
     // Skills that appear after a location's scan, such as a new SKILL.md or an MCP server's skills,
     // are announced by another skill.updated.
     const skillRescans = yield* Queue.unbounded<string, Cause.Done>();
     yield* Effect.addFinalizer(() => Queue.end(skillRescans));
     const skillUpdates = new Map<string, number>();
-    // Locations T3 has listed, by the cwd the registry asked for.
+    // Locations MeshRouter has listed, by the cwd the registry asked for.
     const listed = new Map<string, string>();
     const driverScope = yield* Effect.scope;
     // A configured server keeps one connection, so a dropped event stream is resubscribed on read.
@@ -583,7 +589,7 @@ export const OpenCodeDriver: ProviderDriver<
             stream._tag === "None" || seen.has(directory),
             processEnv,
           );
-          // A location loaded before T3 watched never announces its scan; wait for it only once.
+          // A location loaded before MeshRouter watched never announces its scan; wait for it only once.
           seen.add(directory);
           listed.set(directory, cwd);
           // The listener rescans a listed location itself; a first read may miss what it announced.
@@ -655,7 +661,7 @@ export const OpenCodeDriver: ProviderDriver<
       return limits !== undefined && legacy.unavailable?.reason === "unsupported" ? limits : legacy;
     }).pipe(
       // Each inner stage (version probe, server startup/verify, usage HTTP reads) bounds itself,
-      // so cold starts and T3CODE_OPENCODE_PROBE_TIMEOUT_MS overrides are not cut off at 10s.
+      // so cold starts and MESHROUTER_OPENCODE_PROBE_TIMEOUT_MS overrides are not cut off at 10s.
       Effect.catch(() =>
         Effect.map(DateTime.now, (now) => ({
           checkedAt: DateTime.formatIso(now),
@@ -710,44 +716,12 @@ export const OpenCodeDriver: ProviderDriver<
     // flush more than one 64KB pipe buffer to a non-TTY stdout, so the piped output arrives
     // truncated and unparseable — which degrades to an empty skill list and poisons the workspace
     // snapshot the `$` picker reads.
-    const loadWorkspaceInventory = (
-      client: Parameters<typeof OpenCodeRuntime.loadOpenCodeCommands>[0],
+    const withWorkspaceClient = <A, E>(
+      cwd: string,
+      use: (
+        client: Parameters<typeof OpenCodeRuntime.loadOpenCodeCommands>[0],
+      ) => Effect.Effect<A, E>,
     ) =>
-      Effect.all(
-        {
-          skills: openCodeRuntime.loadOpenCodeSkills(client),
-          commandInventory: OpenCodeRuntime.loadOpenCodeCommands(client).pipe(
-            Effect.timeoutOption(resolveProviderProbeTimeoutMs("opencode", 10_000, processEnv)),
-            Effect.map((commands) => ({
-              commands: Option.getOrElse(commands, () => []),
-              slashCommandsPending: Option.isNone(commands),
-            })),
-            // SDK errors leave command discovery to the provider's health.
-            Effect.orElseSucceed(() => ({
-              commands: [],
-              slashCommandsPending: undefined,
-            })),
-          ),
-          // A project's opencode.jsonc can define its own providers.
-          models: OpenCodeRuntime.loadOpenCodeProviderCatalog(client).pipe(
-            Effect.timeoutOption("10 seconds"),
-            Effect.map(
-              Option.flatMapNullishOr((catalog) =>
-                openCodeProviderModels(effectiveConfig, catalog),
-              ),
-            ),
-            Effect.orElseSucceed(() => Option.none<ReadonlyArray<ServerProviderModel>>()),
-          ),
-        },
-        { concurrency: "unbounded" },
-      ).pipe(
-        Effect.map(({ skills, commandInventory, models }) => ({
-          skills,
-          models,
-          ...commandInventory,
-        })),
-      );
-    const loadWorkspaceForCwd = (cwd: string) =>
       effectiveConfig.serverUrl.trim().length > 0
         ? Effect.scoped(
             Effect.gen(function* () {
@@ -767,7 +741,7 @@ export const OpenCodeDriver: ProviderDriver<
                   ? { serverPassword: effectiveConfig.serverPassword }
                   : {}),
               });
-              return yield* loadWorkspaceInventory(client);
+              return yield* use(client);
             }),
           )
         : serverOwner.withServer((server) =>
@@ -779,8 +753,82 @@ export const OpenCodeDriver: ProviderDriver<
                   ? { serverPassword: server.serverPassword }
                   : {}),
               })
-              .pipe(Effect.flatMap(loadWorkspaceInventory)),
+              .pipe(Effect.flatMap(use)),
           );
+    // OpenCode 1 lists a folder's commands only once every MCP server there has answered or given
+    // up, 30 seconds for one that hangs. Hanging up on that read makes the server refuse the list
+    // for that folder from then on. So the read runs on behind the scan, and one that ends after
+    // its scan asks for another, which the warm server answers at once.
+    const commandReads = new Map<
+      string,
+      {
+        readonly fiber: Fiber.Fiber<
+          Effect.Success<ReturnType<typeof OpenCodeRuntime.loadOpenCodeCommands>>,
+          OpenCodeRuntime.OpenCodeRuntimeError
+        >;
+        missed: boolean;
+      }
+    >();
+    const readCommands = (cwd: string) =>
+      Effect.uninterruptible(
+        Effect.gen(function* () {
+          const running = commandReads.get(cwd);
+          if (running) return running;
+          const fiber = yield* withWorkspaceClient(cwd, OpenCodeRuntime.loadOpenCodeCommands).pipe(
+            Effect.interruptible,
+            Effect.onExit((exit) => {
+              const missed = commandReads.get(cwd)?.missed === true;
+              commandReads.delete(cwd);
+              return missed && Exit.isSuccess(exit) ? Queue.offer(skillRescans, cwd) : Effect.void;
+            }),
+            Effect.forkIn(driverScope),
+          );
+          const read = { fiber, missed: false };
+          commandReads.set(cwd, read);
+          return read;
+        }),
+      );
+    // A read left behind its scan must not keep a server that has to go.
+    const closeIdleServer = Effect.suspend(() =>
+      Fiber.interruptAll([...commandReads.values()].map((read) => read.fiber)),
+    ).pipe(Effect.andThen(serverOwner.closeIdle));
+    const loadWorkspaceForCwd = (cwd: string) =>
+      withWorkspaceClient(cwd, (client) =>
+        Effect.gen(function* () {
+          const read = yield* readCommands(cwd);
+          const { skills, models } = yield* Effect.all(
+            {
+              skills: openCodeRuntime.loadOpenCodeSkills(client),
+              // A project's opencode.jsonc can define its own providers.
+              models: OpenCodeRuntime.loadOpenCodeProviderCatalog(client).pipe(
+                Effect.timeoutOption("10 seconds"),
+                Effect.map(
+                  Option.flatMapNullishOr((catalog) =>
+                    openCodeProviderModels(effectiveConfig, catalog),
+                  ),
+                ),
+                Effect.orElseSucceed(() => Option.none<ReadonlyArray<ServerProviderModel>>()),
+              ),
+            },
+            { concurrency: "unbounded" },
+          );
+          const commandInventory = yield* Fiber.join(read.fiber).pipe(
+            Effect.timeoutOption(
+              resolveProviderProbeTimeoutMs("opencode", LATE_COMMANDS_WAIT_MS, processEnv),
+            ),
+            Effect.map((commands) => {
+              if (Option.isNone(commands)) read.missed = true;
+              return {
+                commands: Option.getOrElse(commands, () => []),
+                slashCommandsPending: Option.isNone(commands),
+              };
+            }),
+            // SDK errors leave command discovery to the provider's health.
+            Effect.orElseSucceed(() => ({ commands: [], slashCommandsPending: undefined })),
+          );
+          return { skills, models, ...commandInventory };
+        }),
+      );
 
     const serverUrl = effectiveConfig.serverUrl.trim();
     const afterUpdate =
@@ -929,7 +977,7 @@ export const OpenCodeDriver: ProviderDriver<
               })
               .pipe(Effect.ignore),
           // A running server has read the old sign-ins.
-          onChanged: serverOwner.closeIdle.pipe(
+          onChanged: closeIdleServer.pipe(
             Effect.andThen(openCode2Server.closeIdle),
             Effect.andThen(snapshot.refresh),
             Effect.ignoreCause({ log: true }),
@@ -1054,7 +1102,7 @@ export const OpenCodeDriver: ProviderDriver<
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
       // On Windows a running server locks the executable the installer must replace.
-      beforeUpdate: Effect.all([serverOwner.closeIdle, openCode2Server.closeIdle], {
+      beforeUpdate: Effect.all([closeIdleServer, openCode2Server.closeIdle], {
         concurrency: "unbounded",
         discard: true,
       }),

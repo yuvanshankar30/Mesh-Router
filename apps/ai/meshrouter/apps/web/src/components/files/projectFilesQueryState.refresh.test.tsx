@@ -1,7 +1,7 @@
-import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
-import { AuthFilesystemReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProjectReadFileError, type ProjectReadFileResult } from "@t3tools/contracts/project";
+import type { OptimisticProjectFile } from "@meshrouter/client-runtime/state/projects";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProjectReadFileError, type ProjectReadFileResult } from "@meshrouter/contracts/project";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -133,12 +133,12 @@ describe("project query refresh", () => {
       const query = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
       expect(projectMocks.readFile).not.toHaveBeenCalled();
       expect(query.data).toBeNull();
-      expect(query.error).toBe("This connection cannot read host files.");
+      expect(query.error).toBe("This connection cannot read files on the computer.");
       expect(query.isPending).toBe(false);
       const entries = useProjectEntriesQuery(environmentId, "/repo");
       expect(projectMocks.listEntries).not.toHaveBeenCalled();
       expect(entries.data).toBeNull();
-      expect(entries.error).toBe("This connection cannot read host files.");
+      expect(entries.error).toBe("This connection cannot read files on the computer.");
       expect(entries.isPending).toBe(false);
     } finally {
       registry.dispose();

@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect has no free-space query.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   type HostDiskSnapshot,
   type HostPressure,
@@ -12,10 +12,10 @@ import {
   CALM_HOST_PRESSURE,
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
-} from "@t3tools/contracts/resourceTelemetry";
-import * as AgentScope from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+} from "@meshrouter/contracts/resourceTelemetry";
+import * as AgentScope from "@meshrouter/shared/AgentScope";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsPowerShellPath } from "@meshrouter/shared/windowsSystem";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -47,7 +47,7 @@ export class HostResources extends Context.Service<
     /** The latest pressure, sampling once when nobody listens. */
     readonly readPressure: Effect.Effect<HostPressure>;
   }
->()("t3/resourceTelemetry/HostResources") {}
+>()("meshrouter/resourceTelemetry/HostResources") {}
 
 interface HostCpuSample {
   readonly times: {
@@ -73,7 +73,7 @@ export const HostSystemProbes = Context.Reference<{
   readonly freemem: () => number;
   readonly loadavg: () => ReadonlyArray<number>;
   readonly availableParallelism: () => number;
-}>("t3/resourceTelemetry/HostResources/HostSystemProbes", {
+}>("meshrouter/resourceTelemetry/HostResources/HostSystemProbes", {
   defaultValue: () => ({
     statfs: (path) => NodeFSP.statfs(path),
     realpath: (path) => NodeFSP.realpath(path),
@@ -250,7 +250,7 @@ const cpuPsiLevel = (previous: HostPressureLevel, cpuSome: number) =>
 
 /**
  * Waiting work counts as CPU overload only while the CPUs are nearly all busy, with the same
- * hysteresis. Load also counts disk waits, and host PSI also counts a cgroup outside T3 held at
+ * hysteresis. Load also counts disk waits, and host PSI also counts a cgroup outside MeshRouter held at
  * its own cpu.max.
  */
 function whileCpusBusy(
@@ -273,7 +273,7 @@ function diskLevel(previous: HostPressureLevel, free: number, total: number): Ho
 
 /**
  * `full` means every task waited. The agents slice is throttled first, so it gets looser
- * thresholds. Host PSI also rises for a cgroup outside T3 stalled at its own limit, so it counts
+ * thresholds. Host PSI also rises for a cgroup outside MeshRouter stalled at its own limit, so it counts
  * only while memory is short. An unreadable kind keeps its level.
  */
 export function nextPressureLevels(
@@ -377,7 +377,7 @@ const MAX_IN_FLIGHT_OPTIONAL_PROBES = 1;
 export interface DiscoveredMount {
   readonly mount: string;
   readonly label?: string;
-  readonly isT3Storage: boolean;
+  readonly isMeshStorage: boolean;
   readonly isWslDrive?: boolean;
 }
 
@@ -458,12 +458,12 @@ const prefersMountCandidate = (
 
 /**
  * Local storage mounts from Linux `/proc/self/mountinfo`, deduplicated across bind mounts and
- * btrfs subvolumes. Matches `t3Dirs` before deduplicating so a bind mount such as
- * `~/.t3 -> /work/.t3` maps back to `/work`.
+ * btrfs subvolumes. Matches `meshDirs` before deduplicating so a bind mount such as
+ * `~/.meshrouter -> /work/.meshrouter` maps back to `/work`.
  */
 export function parseLinuxMounts(
   mountInfo: string,
-  t3Dirs: ReadonlyArray<string>,
+  meshDirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   interface RawLinuxMount {
     readonly mount: string;
@@ -505,14 +505,14 @@ export function parseLinuxMounts(
   }
   const visible = [...visibleByMount.values()];
 
-  const t3Keys = new Set<string>();
-  for (const dir of t3Dirs) {
+  const meshKeys = new Set<string>();
+  for (const dir of meshDirs) {
     let deepest: RawLinuxMount | null = null;
     for (const entry of visible) {
       if (!posixPathContains(entry.mount, dir)) continue;
       if (deepest === null || entry.mount.length > deepest.mount.length) deepest = entry;
     }
-    if (deepest !== null) t3Keys.add(deepest.key);
+    if (deepest !== null) meshKeys.add(deepest.key);
   }
 
   const kept = new Map<string, RawLinuxMount>();
@@ -520,9 +520,9 @@ export function parseLinuxMounts(
     if (!LINUX_STORAGE_FS_TYPES.has(entry.fsType) && !entry.isWslDrive) continue;
     if (/^\/dev\/(?:loop|zram|ram|sr)\d*/.test(entry.source)) continue;
     if (entry.options.includes("ro") && entry.mount !== "/") continue;
-    const isT3 = t3Keys.has(entry.key);
+    const isMesh = meshKeys.has(entry.key);
     if (
-      !isT3 &&
+      !isMesh &&
       !posixPathContains("/run/media", entry.mount) &&
       LINUX_IGNORED_MOUNT_PREFIXES.some((prefix) => posixPathContains(prefix, entry.mount))
     ) {
@@ -536,7 +536,7 @@ export function parseLinuxMounts(
 
   return [...kept.values()].map((entry) => ({
     mount: entry.mount,
-    isT3Storage: t3Keys.has(entry.key),
+    isMeshStorage: meshKeys.has(entry.key),
     ...(entry.isWslDrive ? { isWslDrive: true } : {}),
   }));
 }
@@ -555,7 +555,7 @@ const darwinMountDedupKey = (device: string, fsType: string) => {
  */
 export function parseDarwinMounts(
   output: string,
-  t3Dirs: ReadonlyArray<string>,
+  meshDirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   interface RawDarwinMount {
     readonly device: string;
@@ -583,14 +583,14 @@ export function parseDarwinMounts(
     });
   }
 
-  const t3Keys = new Set<string>();
-  for (const dir of t3Dirs) {
+  const meshKeys = new Set<string>();
+  for (const dir of meshDirs) {
     let deepest: RawDarwinMount | null = null;
     for (const entry of parsed) {
       if (!posixPathContains(entry.mount, dir)) continue;
       if (deepest === null || entry.mount.length > deepest.mount.length) deepest = entry;
     }
-    if (deepest !== null) t3Keys.add(deepest.key);
+    if (deepest !== null) meshKeys.add(deepest.key);
   }
 
   const kept = new Map<string, RawDarwinMount>();
@@ -599,8 +599,8 @@ export function parseDarwinMounts(
     if (!entry.flags.has("local")) continue;
     if (entry.flags.has("nobrowse")) continue;
     if (entry.flags.has("read-only") && entry.mount !== "/") continue;
-    const isT3 = t3Keys.has(entry.key);
-    if (entry.mount !== "/" && !entry.mount.startsWith("/Volumes/") && !isT3) continue;
+    const isMesh = meshKeys.has(entry.key);
+    if (entry.mount !== "/" && !entry.mount.startsWith("/Volumes/") && !isMesh) continue;
     const existing = kept.get(entry.key);
     if (
       existing === undefined ||
@@ -617,7 +617,7 @@ export function parseDarwinMounts(
     return {
       mount: entry.mount,
       ...(volumeName ? { label: volumeName } : {}),
-      isT3Storage: t3Keys.has(entry.key),
+      isMeshStorage: meshKeys.has(entry.key),
     };
   });
 }
@@ -626,12 +626,12 @@ const windowsDriveLetter = (path: string) => /^([A-Za-z]):/.exec(path.trim())?.[
 
 function buildWindowsMounts(
   drives: ReadonlyArray<WindowsFixedDrive>,
-  t3Dirs: ReadonlyArray<string>,
+  meshDirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
-  const t3Letters = new Set<string>();
-  for (const dir of t3Dirs) {
+  const meshLetters = new Set<string>();
+  for (const dir of meshDirs) {
     const letter = windowsDriveLetter(dir);
-    if (letter) t3Letters.add(letter);
+    if (letter) meshLetters.add(letter);
   }
   const kept = new Map<string, DiscoveredMount>();
   for (const drive of drives) {
@@ -643,7 +643,7 @@ function buildWindowsMounts(
     kept.set(letter, {
       mount: `${letter}:\\`,
       ...(rawLabel ? { label: rawLabel } : {}),
-      isT3Storage: t3Letters.has(letter),
+      isMeshStorage: meshLetters.has(letter),
     });
   }
   return [...kept.values()];
@@ -652,7 +652,7 @@ function buildWindowsMounts(
 /** Local fixed drives from PowerShell `[System.IO.DriveInfo]::GetDrives()` TSV output. */
 function parseWindowsDrives(
   output: string,
-  t3Dirs: ReadonlyArray<string>,
+  meshDirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   const drives: Array<WindowsFixedDrive> = [];
   for (const rawLine of output.split(/\r?\n/)) {
@@ -662,7 +662,7 @@ function parseWindowsDrives(
     const label = tab === -1 ? "" : rawLine.slice(tab + 1).trim();
     drives.push({ mount, label });
   }
-  return buildWindowsMounts(drives, t3Dirs);
+  return buildWindowsMounts(drives, meshDirs);
 }
 
 function cgroupNumber(text: string, pattern: RegExp): number | null {
@@ -788,7 +788,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   });
 
   // libuv cannot cancel started `statfs`/`realpath` calls; keep separate bounded budgets for primary
-  // T3 storage (2) and optional discovery (1) so total probes stay below libuv's 4-worker default.
+  // MeshRouter storage (2) and optional discovery (1) so total probes stay below libuv's 4-worker default.
   type StatfsResult = {
     readonly blocks: number;
     readonly bsize: number;
@@ -883,12 +883,12 @@ const make = Effect.fn("makeHostResources")(function* () {
     );
   };
 
-  const t3DiskDirs = [...new Set([config.baseDir, config.worktreesDir])];
+  const meshDiskDirs = [...new Set([config.baseDir, config.worktreesDir])];
 
   // The volume under the most pressure decides, so a severe small volume is not hidden by a larger one.
   const diskSpace = Effect.gen(function* () {
     const previous = (yield* Ref.get(levels)).disk;
-    const volumes = yield* Effect.forEach(t3DiskDirs, (dir) => readDiskSpace(dir), {
+    const volumes = yield* Effect.forEach(meshDiskDirs, (dir) => readDiskSpace(dir), {
       concurrency: MAX_IN_FLIGHT_PRIMARY_PROBES,
     });
     return pickWorstDiskSpace(previous, volumes);
@@ -896,7 +896,7 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const resolvedStorageDirs = new Map<string, string>();
 
-  // Resolve symlinked storage dirs (e.g. `~/.t3 -> /work/.t3`) once per discovery TTL before matching mounts.
+  // Resolve symlinked storage dirs (e.g. `~/.meshrouter -> /work/.meshrouter`) once per discovery TTL before matching mounts.
   const resolveStorageDir = (directory: string) =>
     Effect.promise<string | null>(() => {
       if (
@@ -927,7 +927,7 @@ const make = Effect.fn("makeHostResources")(function* () {
     );
 
   const discoverSubprocessMounts = Effect.fn("HostResources.discoverMounts")(function* () {
-    const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
+    const resolvedDirs = yield* Effect.forEach(meshDiskDirs, resolveStorageDir, { concurrency: 1 });
     if (platform === "darwin") {
       const output = yield* spawner
         .string(ChildProcess.make("/sbin/mount", [], { stdin: "ignore", stderr: "ignore" }))
@@ -980,7 +980,9 @@ const make = Effect.fn("makeHostResources")(function* () {
   const discoverMounts = Effect.gen(function* () {
     if (platform === "linux") {
       // Read Linux mountinfo fresh so unmounted drives disappear immediately instead of probing their parent.
-      const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
+      const resolvedDirs = yield* Effect.forEach(meshDiskDirs, resolveStorageDir, {
+        concurrency: 1,
+      });
       return parseLinuxMounts(yield* readFile("/proc/self/mountinfo"), resolvedDirs);
     }
     // Await from a scope-owned fiber: the sample deadline would otherwise interrupt the lookup, so a
@@ -991,19 +993,21 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const sampleDisks = Effect.gen(function* () {
     const previous = (yield* Ref.get(levels)).disk;
-    const primaryStats = yield* Effect.forEach(t3DiskDirs, (dir) => readDiskSpace(dir), {
+    const primaryStats = yield* Effect.forEach(meshDiskDirs, (dir) => readDiskSpace(dir), {
       concurrency: MAX_IN_FLIGHT_PRIMARY_PROBES,
     });
     const disk = pickWorstDiskSpace(previous, primaryStats);
-    const statsByPath = new Map(t3DiskDirs.map((dir, index) => [dir, primaryStats[index] ?? null]));
+    const statsByPath = new Map(
+      meshDiskDirs.map((dir, index) => [dir, primaryStats[index] ?? null]),
+    );
     let mounts: ReadonlyArray<DiscoveredMount> = [];
-    // Reserve primary slots strictly for `t3DiskDirs`; run all optional discovery and mount probes
-    // (T3-first) under one shared deadline so slow drives never starve pressure checks or the 5 s RPC.
+    // Reserve primary slots strictly for `meshDiskDirs`; run all optional discovery and mount probes
+    // (MeshRouter-first) under one shared deadline so slow drives never starve pressure checks or the 5 s RPC.
     yield* Effect.gen(function* () {
       const discovered = yield* discoverMounts;
       mounts = [
-        ...discovered.filter((entry) => entry.isT3Storage),
-        ...discovered.filter((entry) => !entry.isT3Storage),
+        ...discovered.filter((entry) => entry.isMeshStorage),
+        ...discovered.filter((entry) => !entry.isMeshStorage),
       ].slice(0, MAX_REPORTED_DISKS);
       const optionalMounts = mounts
         .filter((entry) => !statsByPath.has(entry.mount))
@@ -1030,13 +1034,13 @@ const make = Effect.fn("makeHostResources")(function* () {
         ...(entry.label ? { label: entry.label } : {}),
         freeBytes: stats.free,
         totalBytes: stats.total,
-        ...(entry.isT3Storage ? { isT3Storage: true } : {}),
+        ...(entry.isMeshStorage ? { isMeshStorage: true } : {}),
         ...(entry.isWslDrive ? { isWslDrive: true } : {}),
       });
     }
     disks.sort((left, right) => {
-      const t3Delta = Number(right.isT3Storage === true) - Number(left.isT3Storage === true);
-      if (t3Delta !== 0) return t3Delta;
+      const meshDelta = Number(right.isMeshStorage === true) - Number(left.isMeshStorage === true);
+      if (meshDelta !== 0) return meshDelta;
       if (right.totalBytes !== left.totalBytes) return right.totalBytes - left.totalBytes;
       return left.mount.localeCompare(right.mount);
     });
@@ -1126,7 +1130,7 @@ const make = Effect.fn("makeHostResources")(function* () {
         ? probes.loadavg()[0]! / Math.max(1, probes.availableParallelism())
         : null;
     const previous = yield* Ref.get(levels);
-    // Host PSI also counts tasks a cgroup outside T3 holds back at its own cpu.max, so a level it
+    // Host PSI also counts tasks a cgroup outside MeshRouter holds back at its own cpu.max, so a level it
     // would raise is checked against the CPUs and the quotas the server itself has.
     const cgroup =
       cpuSome !== null && cpuPsiLevel(previous.cpu, cpuSome) !== "none"

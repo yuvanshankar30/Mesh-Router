@@ -1,4 +1,4 @@
-import { changeRequestReferenceAutolinker } from "@t3tools/client-runtime/pull-request-references";
+import { changeRequestReferenceAutolinker } from "@meshrouter/client-runtime/pull-request-references";
 import { describe, expect, it } from "vite-plus/test";
 
 import { nativePullRequestMarkdown } from "./pullRequestAutolinks";
@@ -10,8 +10,8 @@ const github = changeRequestReferenceAutolinker({
 
 describe("nativePullRequestMarkdown", () => {
   it("links the host's references in prose", () => {
-    expect(nativePullRequestMarkdown("Closes #123, see @julius", github, false).markdown).toBe(
-      "Closes [#123](https://github.com/team/repo/issues/123), see [@julius](https://github.com/julius)",
+    expect(nativePullRequestMarkdown("Closes #123, see @jordan", github, false).markdown).toBe(
+      "Closes [#123](https://github.com/team/repo/issues/123), see [@jordan](https://github.com/jordan)",
     );
   });
 

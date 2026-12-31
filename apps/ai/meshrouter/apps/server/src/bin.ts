@@ -1,10 +1,13 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The service launcher starts before the CLI runtime.
+import "./oldEnvironment.ts";
+
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
 import { isEntrypoint } from "./entrypoint.ts";
+import { startWorkerThreads } from "./workerThreads.ts";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
 async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
@@ -52,12 +55,12 @@ if (
     runtimeMain: import.meta.main,
   })
 ) {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- The bootstrap runs before the CLI runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- The bootstrap runs before the CLI runtime.
   if (process.platform === "linux") {
     // Write /proc/self/comm instead of setting process.title so /proc/self/cmdline and
     // `ps -ww -o args=` keep the full command line for SSH tunnel checks and monitors.
     try {
-      NodeFS.writeFileSync("/proc/self/comm", "t3");
+      NodeFS.writeFileSync("/proc/self/comm", "meshrouter");
     } catch {}
   }
 
@@ -80,6 +83,8 @@ if (
     const { run } = await import("@effect/platform-node-shared/NodeChildProcessProxy");
     run();
   } else {
+    // Helpers such as `__document-text` and `acp-mcp-call` are short-lived and serve no clients.
+    if (!/^(?:__|acp-mcp-)/.test(process.argv[2] ?? "")) startWorkerThreads();
     const { runCliCommand } = await loadCliMain();
     await runCliCommand();
   }

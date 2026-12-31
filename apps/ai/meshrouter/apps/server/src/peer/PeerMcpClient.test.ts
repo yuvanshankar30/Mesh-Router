@@ -1,5 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
+import { OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import { TOOL } from "@meshrouter/contracts/names";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -27,7 +29,9 @@ import * as PeerMcpClient from "./PeerMcpClient.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 
 const Result = Schema.Struct({ modes: Schema.String });
+const OLD_TOOL_NAME = `${OLD_TOOL}probe`;
 const toolkit = Toolkit.make(
+  Tool.make(OLD_TOOL_NAME, { description: "What an older computer serves.", success: Result }),
   Tool.make("probe", {
     description: "Returns this request's mode limits.",
     success: Result,
@@ -127,6 +131,7 @@ it.effect("reuses an initialized session before its first call finishes", () =>
       );
       const handlers = McpToolAccess.toLayer(toolkit, {
         probe: McpToolAccess.reads(() => modes),
+        [OLD_TOOL_NAME]: McpToolAccess.reads(() => Effect.succeed({ modes: "old" })),
         hold: McpToolAccess.reads(() =>
           Deferred.succeed(entered, undefined).pipe(
             Effect.andThen(Deferred.await(release)),
@@ -164,6 +169,16 @@ it.effect("reuses an initialized session before its first call finishes", () =>
       ).toEqual({ modes: "approval-required/plan" });
       // One tool POST; no second initialize or initialized notification.
       expect((yield* Ref.get(b.bearers)).length - before).toBe(1);
+      // An older computer knows our tools by their old names only.
+      expect(
+        yield* client.call({
+          environmentId: box.environmentId,
+          tool: `${TOOL}probe`,
+          arguments: {},
+          limits: { runtimeMode: "approval-required", interactionMode: "plan" },
+          success: Result,
+        }),
+      ).toEqual({ modes: "old" });
       yield* Deferred.succeed(release, undefined);
       expect(yield* Fiber.join(held)).toEqual({ modes: "auto/default" });
     }),
@@ -175,6 +190,7 @@ it.effect("keeps the expiry the peer answers with, so a used link outlives its f
     Effect.gen(function* () {
       const handlers = McpToolAccess.toLayer(toolkit, {
         probe: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
+        [OLD_TOOL_NAME]: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
         hold: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
       });
       const box = descriptorOf("environment-box", "Box");

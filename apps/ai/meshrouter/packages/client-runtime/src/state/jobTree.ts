@@ -1,6 +1,6 @@
 /** The agents of a chat's whole job: its helpers, their helpers, and so on. No React. */
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { NodeId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   canStopNativeSubagentsForRun,
   helperLink,
@@ -12,11 +12,11 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
+import { backgroundWorkHoldsCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { mSource, type M } from "gt-i18n";
 
@@ -100,6 +100,39 @@ export function resumesAfterLimit(
     settings?.usageLimitRecoveryMode === "handover" &&
     settings.usageLimitHandoverAccounts.length > 0 &&
     (shell.usageLimitResetAt == null || Date.parse(shell.usageLimitResetAt) > nowMs)
+  );
+}
+
+/** Whether "Stop whole job" should be offered: active lead/helpers, or any agent that resumes after a usage limit. */
+export function canStopWholeJob(input: {
+  readonly leadUnreachable: boolean;
+  readonly leadShell: EnvironmentThreadShell | null;
+  readonly job: JobTree;
+  readonly runningCount: number;
+  readonly settingsByEnvironment: ReadonlyMap<
+    ScopedThreadRef["environmentId"],
+    Pick<ServerSettings, "usageLimitRecoveryMode" | "usageLimitHandoverAccounts"> | undefined
+  >;
+  readonly nowMs: number;
+}): boolean {
+  if (input.leadUnreachable || input.leadShell === null) return false;
+  if (jobLeadOverviewRow(input.leadShell).active || input.runningCount > 0) return true;
+  if (input.job.nodes.some(isJobNodeWorking)) return true;
+  if (
+    resumesAfterLimit(
+      input.leadShell.source,
+      input.settingsByEnvironment.get(input.leadShell.environmentId),
+      input.nowMs,
+    )
+  ) {
+    return true;
+  }
+  return input.job.nodes.some(({ thread }) =>
+    resumesAfterLimit(
+      thread.source,
+      input.settingsByEnvironment.get(thread.environmentId),
+      input.nowMs,
+    ),
   );
 }
 

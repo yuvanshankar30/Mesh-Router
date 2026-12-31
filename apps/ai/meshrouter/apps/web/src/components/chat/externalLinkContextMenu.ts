@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ContextMenuItem } from "@meshrouter/contracts/ipc";
 import { type M, getMessages, msg } from "gt-react";
 
 type ExternalLinkContextMenuAction =
@@ -48,8 +48,8 @@ function externalLinkContextMenuItems(
       id: options.threadLinkAction,
       label:
         options.threadLinkAction === "link-to-thread"
-          ? m(msg("Link to thread"))
-          : m(msg("Unlink from thread")),
+          ? m(msg("Link to chat"))
+          : m(msg("Unlink from chat")),
     },
     ...items,
   ];

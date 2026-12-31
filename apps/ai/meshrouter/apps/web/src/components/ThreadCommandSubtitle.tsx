@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import { T } from "gt-react";
 import { FolderGit2Icon, FolderIcon, GitBranchIcon } from "lucide-react";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
@@ -114,7 +114,7 @@ export function ThreadCommandSubtitle(props: {
             <CommandPaletteMetaDot />
           ) : null}
           <span className="max-w-max flex-1 truncate">
-            <T>Current thread</T>
+            <T>Current chat</T>
           </span>
         </>
       ) : null}

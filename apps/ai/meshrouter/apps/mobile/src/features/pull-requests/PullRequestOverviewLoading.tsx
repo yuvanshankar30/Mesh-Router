@@ -1,6 +1,6 @@
 import { Chip } from "../../components/ui/Chip";
 import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
-import type { PullRequestListEntry, PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import type { PullRequestListEntry, PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 import { PullRequestCardGroup, PullRequestCardRow } from "./PullRequestControls";
@@ -94,7 +94,7 @@ export function PullRequestOverviewLoading({
                 : undefined
           }
         />
-        <View className="border-t border-border-subtle p-3">
+        <View className="p-3">
           <View className="h-11 rounded-xl bg-subtle-strong" />
         </View>
       </PullRequestCardGroup>

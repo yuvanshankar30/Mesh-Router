@@ -1,5 +1,9 @@
-import { languageSearchTerms } from "@t3tools/client-runtime/locales";
-import { foldSearchQuery, rankSearchItems, scoreSearchTerms } from "@t3tools/shared/paletteSearch";
+import { languageSearchTerms } from "@meshrouter/client-runtime/locales";
+import {
+  foldSearchQuery,
+  rankSearchItems,
+  scoreSearchTerms,
+} from "@meshrouter/shared/paletteSearch";
 import { mSource, msg, type Msg } from "gt-react-native";
 
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
@@ -17,13 +21,18 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`connect`,
   ],
   SettingsEnvironments: [
+    msg({ context: "settings search keyword" })`environments`,
+    msg({ context: "settings search keyword" })`computers`,
+    msg({ context: "settings search keyword" })`add computer`,
     msg({ context: "settings search keyword" })`servers`,
     msg({ context: "settings search keyword" })`connections`,
     msg({ context: "settings search keyword" })`pair`,
     msg({ context: "settings search keyword" })`add environment`,
     msg({ context: "settings search keyword" })`remote`,
     msg({ context: "settings search keyword" })`linked environments`,
+    msg({ context: "settings search keyword" })`linked computers`,
     msg({ context: "settings search keyword" })`link machine`,
+    msg({ context: "settings search keyword" })`link computer`,
     "tailscale",
   ],
   SettingsAccess: [
@@ -74,9 +83,12 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`final answers only`,
   ],
   SettingsThreadRows: [
+    msg({ context: "settings search keyword" })`thread rows`,
+    msg({ context: "settings search keyword" })`chat rows`,
     msg("Swipe actions"),
     msg("Full swipe"),
     msg({ context: "settings search keyword" })`thread list`,
+    msg({ context: "settings search keyword" })`chat list`,
     msg({ context: "settings search keyword" })`customize`,
     msg({ context: "settings search keyword" })`layout`,
     msg({ context: "settings search keyword" })`sidebar`,
@@ -85,6 +97,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`worktree`,
     msg({ context: "settings search keyword" })`project name`,
     msg({ context: "settings search keyword" })`environment`,
+    msg({ context: "settings search keyword" })`computer`,
     msg({ context: "settings search keyword" })`machine`,
     msg({ context: "settings search keyword" })`pull request`,
     msg({ context: "settings search keyword" })`issues`,
@@ -122,6 +135,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`transcription model`,
     msg({ context: "settings search keyword" })`this device`,
     msg({ context: "settings search keyword" })`environment`,
+    msg({ context: "settings search keyword" })`computer`,
     msg({ context: "settings search keyword" })`on-device`,
     msg({ context: "settings search keyword" })`audio input`,
     msg({ context: "settings search keyword" })`preferred microphone`,
@@ -180,11 +194,15 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`sidebar`,
     msg({ context: "settings search keyword" })`working section`,
     msg({ context: "settings search keyword" })`new threads`,
+    msg({ context: "settings search keyword" })`new chats`,
     msg({ context: "settings search keyword" })`last project`,
   ],
   SettingsThreads: [
+    msg({ context: "settings search keyword" })`threads`,
+    msg({ context: "settings search keyword" })`chats`,
     msg("Auto-settle"),
     msg({ context: "settings search keyword" })`new threads`,
+    msg({ context: "settings search keyword" })`new chats`,
     msg({ context: "settings search keyword" })`default workspace`,
     msg({ context: "settings search keyword" })`default permissions`,
     msg({ context: "settings search keyword" })`access`,
@@ -201,6 +219,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`usage limits`,
     msg({ context: "settings search keyword" })`auto-resume`,
     msg({ context: "settings search keyword" })`thread behavior`,
+    msg({ context: "settings search keyword" })`chat behavior`,
   ],
   SettingsFollowUp: [
     msg({ context: "settings search keyword" })`follow-ups`,
@@ -208,7 +227,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`steer`,
     msg({ context: "settings search keyword" })`while the agent is running`,
     msg("Opening threads"),
+    msg("Opening chats"),
     msg("Open threads at your last message"),
+    msg("Open chats at your last message"),
     msg({ context: "settings search keyword" })`attachments`,
     msg({ context: "settings search keyword" })`resize image attachments`,
     msg({ context: "settings search keyword" })`image resizing`,
@@ -256,6 +277,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`default branch`,
     msg({ context: "settings search keyword" })`automatically pull`,
     msg({ context: "settings search keyword" })`clone into host folders`,
+    msg({ context: "settings search keyword" })`clone into folders on the computer`,
     "ghq",
   ],
   SettingsWorktrees: [
@@ -269,7 +291,6 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsLabs: [
     msg({ context: "settings search keyword" })`beta`,
-    msg({ context: "settings search keyword" })`boring sidebar`,
     msg({ context: "settings search keyword" })`group by project`,
     msg({ context: "settings search keyword" })`project folders`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
@@ -282,11 +303,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`provider updates`,
     msg({ context: "settings search keyword" })`restart`,
     msg({ context: "settings search keyword" })`manage environments`,
+    msg({ context: "settings search keyword" })`manage computers`,
   ],
   SettingsAbout: [
     msg({ context: "settings search keyword" })`version`,
     msg({ context: "settings search keyword" })`diagnostics`,
     msg({ context: "settings search keyword" })`client storage`,
+    msg("Storage on this phone"),
     msg({ context: "settings search keyword" })`cache`,
     msg({ context: "settings search keyword" })`legal`,
     msg({ context: "settings search keyword" })`privacy`,

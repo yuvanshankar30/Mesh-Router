@@ -2,28 +2,31 @@ import {
   type ApiAccountCheck,
   type ApiAccountDraft,
   apiAccountCheckInput,
+  apiAccountHarnesses,
   apiAccountCheckMessage,
   apiAccountProblems,
+  apiAccountsRunOnPi,
   apiProgramMissingText,
-  apiProgramName,
   newApiAccountId,
   newApiAccountInstance,
   suggestedApiAccountName,
   withFoundModels,
-} from "@t3tools/client-runtime/api-accounts";
+} from "@meshrouter/client-runtime/api-accounts";
 import { useAtomValue } from "@effect/atom-react";
-import { missingApiProgramNote } from "@t3tools/client-runtime/new-provider";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { ApiHarness } from "@t3tools/contracts/apiProvider";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { missingApiProgramNote } from "@meshrouter/client-runtime/new-provider";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
 import {
   accountUsesSmallestContextWindow,
   type ApiProviderDefinition,
   getApiProvider,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import { msg, useGT, useMessages } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type Ref, useId, useRef, useState } from "react";
@@ -38,11 +41,12 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardPanel } from "../ui/wizard";
+import { ApiHarnessChoice } from "./ApiHarnessChoice";
 import { ApiModelPicker } from "./ApiModelPicker";
+import { PiInstallHint } from "./PiInstallHint";
 import { SecretInput } from "./SecretInput";
 import { useApiProviderCheck } from "./useApiProviderCheck";
 
@@ -56,11 +60,13 @@ export function ApiProviderMark({
   providerId,
   name,
   harness,
+  accentColor,
   className,
 }: {
   readonly providerId: string;
   readonly name: string;
   readonly harness?: string | undefined;
+  readonly accentColor?: string | undefined;
   readonly className?: string;
 }) {
   return (
@@ -68,6 +74,8 @@ export function ApiProviderMark({
       driverKind={ProviderDriverKind.make(harness ?? "claudeAgent")}
       displayName={name}
       apiProviderId={providerId}
+      accentColor={accentColor}
+      showBadge={harness === "pi" || Boolean(accentColor)}
       iconClassName={className ?? "size-5"}
     />
   );
@@ -168,59 +176,6 @@ export function CheckButton({
   );
 }
 
-function HarnessChoice({
-  provider,
-  value,
-  note,
-  onChange,
-}: {
-  readonly provider: ApiProviderDefinition;
-  readonly value: ApiHarness;
-  /** That the chosen program is not on the computer. */
-  readonly note: string | null;
-  readonly onChange: (value: ApiHarness) => void;
-}) {
-  const gt = useGT();
-  const both = provider.claudeAgent !== null && provider.codex !== null;
-  const title = gt`Run it with`;
-  return (
-    <div className="grid gap-1.5">
-      <span className="text-sm font-medium text-foreground">{title}</span>
-      {both ? (
-        <RadioGroup
-          aria-label={title}
-          value={value}
-          onValueChange={(next) => onChange(next === "codex" ? "codex" : "claudeAgent")}
-          className="grid grid-cols-2"
-        >
-          {(["claudeAgent", "codex"] as const).map((harness) => (
-            <label
-              key={harness}
-              className="flex cursor-pointer items-center gap-3 rounded-xl border border-border/60 bg-card/40 p-3 text-sm font-medium text-foreground has-data-checked:border-primary has-data-checked:bg-primary/8"
-            >
-              <Radio value={harness} />
-              {apiProgramName(harness)}
-            </label>
-          ))}
-        </RadioGroup>
-      ) : (
-        <p className="text-sm text-foreground">
-          {apiProgramName(value)}
-          <span className="ms-2 text-xs text-muted-foreground">
-            {gt`${{ program: apiProgramName(value === "codex" ? "claudeAgent" : "codex") }} can't use this provider.`}
-          </span>
-        </p>
-      )}
-      {both ? (
-        <p className="text-xs text-muted-foreground">{gt`To use both, add this provider twice.`}</p>
-      ) : null}
-      <p role="status" className="text-xs text-warning-foreground empty:hidden">
-        {note}
-      </p>
-    </div>
-  );
-}
-
 export type ApiAccountSaveAttempt = (
   instanceId: ProviderInstanceId,
   phase: "started" | "failed",
@@ -270,6 +225,8 @@ export function AddApiAccountStep({
   const hasKey = draft.apiKey.trim() !== "";
   const checkable = canManage && problems.address === null && (!provider.keyRequired || hasKey);
   const canCheck = checkable && check.state !== "checking";
+  const onPi = apiAccountsRunOnPi(config);
+  const harnesses = apiAccountHarnesses(provider.id, onPi);
   const programNote = missingApiProgramNote(
     { providers: providers ?? [], config, label: environmentLabel },
     draft.harness,
@@ -340,7 +297,12 @@ export function AddApiAccountStep({
       <WizardPanel>
         <form id={`${id}-form`} noValidate className="grid min-w-0 gap-4" onSubmit={submit}>
           <div className="flex items-center gap-3">
-            <ApiProviderMark providerId={provider.id} name={provider.name} className="size-6" />
+            <ApiProviderMark
+              providerId={provider.id}
+              name={provider.name}
+              harness={draft.harness}
+              className="size-6"
+            />
             <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">
               {provider.name}
             </h3>
@@ -401,16 +363,31 @@ export function AddApiAccountStep({
             />
           </Field>
 
-          <HarnessChoice
+          <ApiHarnessChoice
             provider={provider}
+            harnesses={harnesses}
             value={draft.harness}
-            note={programNote === null ? null : m(programNote)}
+            environmentLabel={environmentLabel}
+            runsOnPi={config === null || onPi}
             onChange={(harness) => {
               edit({ harness });
               // The answer was for the other program, and the key is often pasted first.
               if (checkable && (hasKey || check.state !== "idle")) runCheck({ ...draft, harness });
             }}
-          />
+          >
+            {harnesses.length > 1 ? (
+              <p className="text-xs text-muted-foreground">
+                {gt`To use more than one, add this provider again.`}
+              </p>
+            ) : null}
+            {programNote === null ? null : draft.harness === "pi" ? (
+              <PiInstallHint environmentId={environmentId} environmentLabel={environmentLabel} />
+            ) : (
+              <p role="status" className="text-xs text-warning-foreground">
+                {m(programNote)}
+              </p>
+            )}
+          </ApiHarnessChoice>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <CheckButton

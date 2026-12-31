@@ -11,22 +11,22 @@ import * as NodeZlib from "node:zlib";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { mergeUsage } from "@t3tools/shared/usageMerge";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { mergeUsage } from "@meshrouter/shared/usageMerge";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts/providerInstance";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
+} from "@meshrouter/contracts/providerInstance";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
 import {
   UsageDay,
   UsageReadError,
   type UsageSource,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/usage";
 import * as Duration from "effect/Duration";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -52,17 +52,17 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as CodexUsageHistory from "./CodexUsageHistory.ts";
-import * as CursorAccountReader from "@t3tools/provider-cursor/server/CursorAccountReader";
-import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsageAccounts";
+import * as CursorAccountReader from "@meshrouter/provider-cursor/server/CursorAccountReader";
+import * as CursorUsageAccounts from "@meshrouter/provider-cursor/server/CursorUsageAccounts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as AntigravityUsage from "../provider/Drivers/AntigravityUsage.ts";
 import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { totalTokens, type UsageRecord } from "@t3tools/provider-core/server/usage";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import { totalTokens, type UsageRecord } from "@meshrouter/provider-core/server/usage";
 import * as UsageService from "./UsageService.ts";
-import { MuseUsageHome } from "@t3tools/provider-muse/server";
+import { MuseUsageHome } from "@meshrouter/provider-muse/server";
 import { SCAN_CACHE_FILE_NAME } from "./usageScanCache.ts";
 
 const encodeUnknownJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -1152,6 +1152,64 @@ describe("UsageService", () => {
       }),
   );
 
+  it.effect("counts a Pi API account's own chats, not the person's own Pi's", () =>
+    Effect.gen(function* () {
+      const { home, settings } = yield* setup;
+      const id = ProviderInstanceId.make("api-deepseek");
+      yield* Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const write = (agentDir: string, output: number) =>
+          Effect.promise(async () => {
+            const dir = NodePath.join(agentDir, "sessions", "--work--");
+            await NodeFSP.mkdir(dir, { recursive: true });
+            await NodeFSP.writeFile(
+              NodePath.join(dir, "s.jsonl"),
+              [
+                { type: "session", id: `session-${output}` },
+                {
+                  type: "message",
+                  id: `message-${output}`,
+                  timestamp: "2026-08-01T10:00:00Z",
+                  message: {
+                    role: "assistant",
+                    provider: "meshrouter",
+                    model: "some-model",
+                    usage: { input: 1, output },
+                  },
+                },
+              ]
+                .map((line) => encodeUnknownJsonString(line) + "\n")
+                .join(""),
+            );
+          });
+        yield* write(NodePath.join(home, "pi"), 100);
+        yield* write(NodePath.join(stateDir, "api-accounts", id, "pi"), 7);
+        const service = yield* UsageService.make;
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 7);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          layerService({
+            prefix: "usage-pi-api-account",
+            home,
+            settings: {
+              ...settings,
+              providerInstances: {
+                ...settings.providerInstances,
+                [id]: {
+                  driver: ProviderDriverKind.make("pi"),
+                  enabled: true,
+                  apiProvider: { id: "deepseek" },
+                  config: {},
+                },
+              },
+            },
+          }),
+        ),
+      );
+    }),
+  );
+
   it.effect(
     "counts Copilot calls once across forks and prices tokens independently of premium requests",
     () =>
@@ -1606,63 +1664,65 @@ describe("UsageService", () => {
       }),
   );
 
-  it.effect("reads the Cursor account of an API key or T3 sign-in instead of a CLI login", () =>
-    Effect.gen(function* () {
-      const { settings, home } = yield* setup;
-      const signIn = new TextEncoder().encode(
-        encodeUnknownJsonString({
-          version: 1,
-          backendUrl: "https://api2.cursor.sh",
-          apiKey: "signed-in-key",
-          createdAtMs: 0,
-        }),
-      );
-      yield* Effect.promise(async () => {
-        await NodeFSP.mkdir(NodePath.join(home, ".cursor"), { recursive: true });
-        await NodeFSP.writeFile(
-          NodePath.join(home, ".cursor", "auth.json"),
-          '{"accessToken":"stale-cli-token"}',
+  it.effect(
+    "reads the Cursor account of an API key or MeshRouter sign-in instead of a CLI login",
+    () =>
+      Effect.gen(function* () {
+        const { settings, home } = yield* setup;
+        const signIn = new TextEncoder().encode(
+          encodeUnknownJsonString({
+            version: 1,
+            backendUrl: "https://api2.cursor.sh",
+            apiKey: "signed-in-key",
+            createdAtMs: 0,
+          }),
         );
-      });
-      for (const [index, testCase] of [
-        { environment: { CURSOR_API_KEY: "environment-key" }, stored: Option.none() },
-        { environment: {}, stored: Option.some(signIn) },
-        { environment: {}, stored: Option.none() },
-      ].entries()) {
-        const cursor = makeFakeCursor();
-        const summary = yield* Effect.gen(function* () {
-          if (Option.isSome(testCase.stored)) {
-            const host = yield* ProviderHost.ProviderHost;
-            const credentials = yield* host.credentials(
-              "cursor",
-              ProviderInstanceId.make("cursor"),
-            );
-            yield* credentials.set(testCase.stored.value);
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(NodePath.join(home, ".cursor"), { recursive: true });
+          await NodeFSP.writeFile(
+            NodePath.join(home, ".cursor", "auth.json"),
+            '{"accessToken":"stale-cli-token"}',
+          );
+        });
+        for (const [index, testCase] of [
+          { environment: { CURSOR_API_KEY: "environment-key" }, stored: Option.none() },
+          { environment: {}, stored: Option.some(signIn) },
+          { environment: {}, stored: Option.none() },
+        ].entries()) {
+          const cursor = makeFakeCursor();
+          const summary = yield* Effect.gen(function* () {
+            if (Option.isSome(testCase.stored)) {
+              const host = yield* ProviderHost.ProviderHost;
+              const credentials = yield* host.credentials(
+                "cursor",
+                ProviderInstanceId.make("cursor"),
+              );
+              yield* credentials.set(testCase.stored.value);
+            }
+            const service = yield* makeWithCursor(cursor.read);
+            return yield* service.readSummary({ ...WINDOW, awaitRefresh: true });
+          }).pipe(
+            Effect.provide(
+              layerService({
+                prefix: `usage-service-cursor-api-key-${index}`,
+                home,
+                settings: withDefaultInstances(settings, "cursor"),
+                platform: "darwin",
+                environment: testCase.environment,
+              }),
+            ),
+          );
+          if (index === 2) {
+            assert.deepStrictEqual(cursor.state.credentials, []);
+            assert.isUndefined(cursorSource(summary));
+            continue;
           }
-          const service = yield* makeWithCursor(cursor.read);
-          return yield* service.readSummary({ ...WINDOW, awaitRefresh: true });
-        }).pipe(
-          Effect.provide(
-            layerService({
-              prefix: `usage-service-cursor-api-key-${index}`,
-              home,
-              settings: withDefaultInstances(settings, "cursor"),
-              platform: "darwin",
-              environment: testCase.environment,
-            }),
-          ),
-        );
-        if (index === 2) {
-          assert.deepStrictEqual(cursor.state.credentials, []);
-          assert.isUndefined(cursorSource(summary));
-          continue;
+          assert.deepStrictEqual(cursor.state.credentials, [
+            { kind: "apiKey", apiKey: index === 0 ? "environment-key" : "signed-in-key" },
+          ]);
+          assert.strictEqual(cursorSource(summary)?.status, "ok");
         }
-        assert.deepStrictEqual(cursor.state.credentials, [
-          { kind: "apiKey", apiKey: index === 0 ? "environment-key" : "signed-in-key" },
-        ]);
-        assert.strictEqual(cursorSource(summary)?.status, "ok");
-      }
-    }),
+      }),
   );
 
   it.effect(
@@ -1795,72 +1855,74 @@ describe("UsageService", () => {
       }),
   );
 
-  it.effect("reads Antigravity history from the default instance's T3-managed profile", () =>
-    Effect.gen(function* () {
-      const { settings, home } = yield* setup;
-      const prefix = "usage-service-antigravity-default-profile-test";
-      const stateDir = NodePath.join(home, prefix, "userdata");
-      const conversations = NodePath.join(
-        stateDir,
-        "providers",
-        "antigravity",
-        // sha256("antigravity"), the default instance's profile key.
-        "ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
-        "antigravity-acp",
-        "conversations",
-      );
-      yield* Effect.promise(() => writeAntigravityStep(conversations));
-      yield* Effect.gen(function* () {
-        assert.strictEqual((yield* ServerConfig.ServerConfig).stateDir, stateDir);
-        const service = yield* UsageService.make;
-        const summary = yield* service.readSummary(WINDOW);
-        const root = yield* Effect.promise(() => NodeFSP.realpath(conversations));
-        const ag = summary.sources.filter((s) => s.fingerprint.provider === "antigravity");
-        assert.deepStrictEqual(
-          ag.find((s) => s.fingerprint.resolvedHomePath === root)?.instanceIds,
-          [ProviderInstanceId.make("antigravity")],
+  it.effect(
+    "reads Antigravity history from the default instance's MeshRouter-managed profile",
+    () =>
+      Effect.gen(function* () {
+        const { settings, home } = yield* setup;
+        const prefix = "usage-service-antigravity-default-profile-test";
+        const stateDir = NodePath.join(home, prefix, "userdata");
+        const conversations = NodePath.join(
+          stateDir,
+          "providers",
+          "antigravity",
+          // sha256("antigravity"), the default instance's profile key.
+          "ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32",
+          "antigravity-acp",
+          "conversations",
         );
-        assert.deepStrictEqual(
-          ag.find((s) => s.fingerprint.resolvedHomePath.endsWith("antigravity"))?.instanceIds,
-          [ProviderInstanceId.make("antigravity"), ProviderInstanceId.make("work")],
-        );
-        assert.include(
-          summary.sources
-            .filter((source) => source.fingerprint.provider === "antigravity")
-            .map((source) => source.fingerprint.resolvedHomePath),
-          root,
-        );
-        assert.strictEqual(
-          summary.buckets
-            .filter((bucket) => bucket.provider === "antigravity" && bucket.sourcePath === root)
-            .reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0),
-          7,
-        );
-      }).pipe(
-        Effect.provide(
-          layerService({
-            prefix,
-            home,
-            settings: withDefaultInstances(
-              {
-                ...settings,
-                providerInstances: {
-                  ...settings.providerInstances,
-                  [ProviderInstanceId.make("work")]: {
-                    driver: ProviderDriverKind.make("antigravity"),
+        yield* Effect.promise(() => writeAntigravityStep(conversations));
+        yield* Effect.gen(function* () {
+          assert.strictEqual((yield* ServerConfig.ServerConfig).stateDir, stateDir);
+          const service = yield* UsageService.make;
+          const summary = yield* service.readSummary(WINDOW);
+          const root = yield* Effect.promise(() => NodeFSP.realpath(conversations));
+          const ag = summary.sources.filter((s) => s.fingerprint.provider === "antigravity");
+          assert.deepStrictEqual(
+            ag.find((s) => s.fingerprint.resolvedHomePath === root)?.instanceIds,
+            [ProviderInstanceId.make("antigravity")],
+          );
+          assert.deepStrictEqual(
+            ag.find((s) => s.fingerprint.resolvedHomePath.endsWith("antigravity"))?.instanceIds,
+            [ProviderInstanceId.make("antigravity"), ProviderInstanceId.make("work")],
+          );
+          assert.include(
+            summary.sources
+              .filter((source) => source.fingerprint.provider === "antigravity")
+              .map((source) => source.fingerprint.resolvedHomePath),
+            root,
+          );
+          assert.strictEqual(
+            summary.buckets
+              .filter((bucket) => bucket.provider === "antigravity" && bucket.sourcePath === root)
+              .reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0),
+            7,
+          );
+        }).pipe(
+          Effect.provide(
+            layerService({
+              prefix,
+              home,
+              settings: withDefaultInstances(
+                {
+                  ...settings,
+                  providerInstances: {
+                    ...settings.providerInstances,
+                    [ProviderInstanceId.make("work")]: {
+                      driver: ProviderDriverKind.make("antigravity"),
+                    },
                   },
                 },
-              },
-              "antigravity",
-            ),
-          }),
-        ),
-      );
-    }),
+                "antigravity",
+              ),
+            }),
+          ),
+        );
+      }),
   );
 
   it.effect(
-    "does not count a denied Antigravity instance's T3-managed profile beside an allowed one",
+    "does not count a denied Antigravity instance's MeshRouter-managed profile beside an allowed one",
     () =>
       Effect.gen(function* () {
         const { settings, home } = yield* setup;
@@ -2797,7 +2859,7 @@ describe("UsageService", () => {
             await NodeFSP.mkdir(`${cachePath}.stale`);
             await NodeFSP.utimes(`${cachePath}.stale`, 0, 0);
             await NodeFSP.mkdir(`${cachePath}.active`);
-            const abandonedWrite = NodePath.join(stateDir, "t3-write-abandoned");
+            const abandonedWrite = NodePath.join(stateDir, "mesh-write-abandoned");
             await NodeFSP.mkdir(abandonedWrite);
             await NodeFSP.writeFile(NodePath.join(abandonedWrite, "contents.tmp"), "partial");
             await NodeFSP.utimes(abandonedWrite, 0, 0);
@@ -2819,7 +2881,7 @@ describe("UsageService", () => {
           );
           assert.deepStrictEqual(
             (yield* Effect.promise(() => NodeFSP.readdir(stateDir))).filter((name) =>
-              name.startsWith("t3-write-"),
+              name.startsWith("mesh-write-"),
             ),
             [],
           );
@@ -3067,7 +3129,7 @@ describe("UsageService", () => {
       );
 
       let orphanedAt: number | undefined;
-      // oxlint-disable-next-line t3code/no-polling-loop-in-tests -- Fixed-count scheduler interruption matrix; each iteration exercises a different interruption point.
+      // oxlint-disable-next-line meshrouter/no-polling-loop-in-tests -- Fixed-count scheduler interruption matrix; each iteration exercises a different interruption point.
       for (let interruptAt = 1; interruptAt <= 31; interruptAt += 1) {
         const tasks: Array<() => void> = [];
         const dispatcher: Scheduler.SchedulerDispatcher = {

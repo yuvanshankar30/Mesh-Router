@@ -1,5 +1,5 @@
-import type { HomeWidgetError } from "@t3tools/contracts/homeWidget";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { HomeWidgetError } from "@meshrouter/contracts/homeWidget";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as HomeWidgets from "../../../homeWidgets.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -15,7 +15,7 @@ const toFailure = (error: HomeWidgetError) =>
 const linkedCallers = { refused: "change this environment's Home Screen widgets" } as const;
 
 export const layer = McpToolAccess.toLayer(HomeWidgetToolkit, {
-  t3_widget_set: McpToolAccess.writes(
+  mesh_widget_set: McpToolAccess.writes(
     ({ id, title, elements }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -27,13 +27,13 @@ export const layer = McpToolAccess.toLayer(HomeWidgetToolkit, {
       }),
     { linkedCallers },
   ),
-  t3_widget_list: McpToolAccess.reads(() =>
+  mesh_widget_list: McpToolAccess.reads(() =>
     HomeWidgets.HomeWidgetService.pipe(
       Effect.flatMap((widgets) => widgets.list()),
       Effect.mapError(toFailure),
     ),
   ),
-  t3_widget_delete: McpToolAccess.writes(
+  mesh_widget_delete: McpToolAccess.writes(
     ({ id }) =>
       HomeWidgets.HomeWidgetService.pipe(
         Effect.flatMap((widgets) => widgets.delete(id)),

@@ -5,7 +5,7 @@ import type {
   AdvertisedEndpointReachability,
   AdvertisedEndpointSource,
   AdvertisedEndpointStatus,
-} from "@t3tools/contracts/remoteAccess";
+} from "@meshrouter/contracts/remoteAccess";
 
 import { gateMountPath } from "./remote.ts";
 

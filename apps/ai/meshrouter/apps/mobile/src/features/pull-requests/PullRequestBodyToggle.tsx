@@ -35,13 +35,13 @@ export function PullRequestBodyToggle(props: {
         style={expanded ? undefined : { position: "absolute", bottom: 0 }}
         className="min-h-[44px] self-center justify-center active:opacity-70"
       >
-        <View className="flex-row items-center gap-1.5 rounded-full border border-foreground/15 bg-grouped-card px-3 py-1">
+        <View className="flex-row items-center gap-1.5 rounded-full bg-secondary px-3 py-1">
           <SymbolView
             name={expanded ? "arrow.up" : "arrow.down"}
             size={12}
             tintColorClassName="accent-foreground"
           />
-          <Text className="text-sm font-t3-medium text-foreground">
+          <Text className="text-sm font-mesh-medium text-foreground">
             {expanded ? gt`Show less` : gt`Show more`}
           </Text>
         </View>

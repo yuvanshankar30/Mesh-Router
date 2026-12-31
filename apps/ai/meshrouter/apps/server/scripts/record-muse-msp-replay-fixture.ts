@@ -8,7 +8,7 @@ import { createUuidV7Mint } from "@muse-code/sdk";
 import type {
   ProviderReplayEntry,
   ProviderReplayTranscript,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -27,14 +27,14 @@ import {
   museRecordLabel,
   MuseOrchestratorReplayHarness,
 } from "../src/orchestration-v2/Adapters/MuseAdapter.testkit.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import {
   makeMuseEnvironment,
   museLaunch,
   museServeArgs,
   museWorkspaceRoot,
   parseMuseVersion,
-} from "@t3tools/provider-muse/testing";
+} from "@meshrouter/provider-muse/testing";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
 import { ORCHESTRATOR_REPLAY_FIXTURES } from "../testkit/fixtures/index.ts";
 import { materializeFixtureInput } from "../testkit/fixtures/shared.ts";
@@ -45,7 +45,7 @@ import {
 import {
   checkpointWorkspace,
   makeCheckpointWorkspace,
-} from "@t3tools/provider-testing/replayWorkspace";
+} from "@meshrouter/provider-testing/replayWorkspace";
 
 const CLOCK_TICK = Duration.millis(20);
 
@@ -64,8 +64,8 @@ if (fixture === undefined || variant === undefined) {
   throw new Error(`Pass --scenario with a fixture that registers Muse: ${names.join(", ")}`);
 }
 
-const museBinary = process.env.T3_MUSE_BIN ?? "muse";
-// Match T3's launch so Windows needs no T3_MUSE_BIN for `muse.cmd`.
+const museBinary = process.env.MESH_MUSE_BIN ?? "muse";
+// Match MeshRouter's launch so Windows needs no MESH_MUSE_BIN for `muse.cmd`.
 const museStart = Effect.runSync(museLaunch(museBinary));
 const home = process.env.HOME ?? "";
 

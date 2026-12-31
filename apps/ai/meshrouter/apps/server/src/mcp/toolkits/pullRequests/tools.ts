@@ -1,10 +1,10 @@
-import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { GitCommandFailureReason, GitManagerFailureReason } from "@t3tools/contracts/git";
+import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { GitCommandFailureReason, GitManagerFailureReason } from "@meshrouter/contracts/git";
 import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-} from "@t3tools/contracts/orchestratorMcp";
-import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@meshrouter/contracts/previewAutomation";
 import {
   PullRequestCheck,
   PullRequestCommentKind,
@@ -18,16 +18,16 @@ import {
   PullRequestState,
   PullRequestUnavailableError,
   PullRequestVisibility,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import {
   PullRequestReviewGuide,
   PullRequestReviewGuideRun,
-} from "@t3tools/contracts/pullRequestReviewGuide";
-import { SourceControlFailureReason } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/pullRequestReviewGuide";
+import { SourceControlFailureReason } from "@meshrouter/contracts/sourceControl";
 import {
   PullRequestWatchUntil,
   ThreadPullRequestLinkSource,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
@@ -144,7 +144,7 @@ export class PullRequestProjectNotFoundError extends Schema.TaggedError<PullRequ
   { repository: Schema.String },
 ) {
   override get message(): string {
-    return `No project in this environment is a checkout of ${this.repository}, so its pull requests cannot be read here. Add one with t3_project_create.`;
+    return `No project in this environment is a checkout of ${this.repository}, so its pull requests cannot be read here. Add one with mesh_project_create.`;
   }
 }
 
@@ -298,7 +298,7 @@ export const CHILD_PULL_REQUEST_REPORT_NEXT =
 
 /** Small models link despite the standing instructions, but act on what a call just returned. */
 export const OPENED_PULL_REQUEST_NEXT =
-  "MeshRouter linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then t3_thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
+  "MeshRouter linked this PR to the thread, so do not call link_pull_request. If the user wants this thread open after merges, make both calls before merging: unlink_pull_request, then mesh_thread_organize unsettle. If they want no PR links, call unlink_pull_request.";
 
 export const LinkPullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
@@ -326,7 +326,7 @@ export type LinkPullRequestsResult = typeof LinkPullRequestsResult.Type;
 
 /** A PR opened from a CLI never shows OPENED_PULL_REQUEST_NEXT. */
 export const UNLINKED_PULL_REQUEST_NEXT =
-  "Do not link it again. Its merge can still settle this thread: if the user wants the thread open, call t3_thread_organize unsettle before merging.";
+  "Do not link it again. Its merge can still settle this thread: if the user wants the thread open, call mesh_thread_organize unsettle before merging.";
 
 export const UnlinkPullRequestResult = Schema.Struct({
   host: Schema.String,

@@ -1,9 +1,10 @@
-import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
-import { tokenName, type Computer } from "./settings.ts";
+import { type Env, type GateConfig, LIMITS } from "./config.ts";
+import { tokenNames, type Computer } from "./settings.ts";
 import { COMPUTER_CSP, json, secure } from "./http.ts";
+import { OLD_CONNECT_API } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 
 /**
- * T3 server paths the browser may not reach: the gate replaces its sign-in, and the rest create
+ * MeshRouter server paths the browser may not reach: the gate replaces its sign-in, and the rest create
  * credentials or are meant for outsiders. See README.md before changing.
  */
 export const BLOCKED_PATHS = [
@@ -13,7 +14,7 @@ export const BLOCKED_PATHS = [
   "/api/auth/pairing-token",
   "/api/auth/connect-devices/approve",
   "/api/peer-link",
-  "/api/t3-connect",
+  OLD_CONNECT_API,
   "/api/connect/link-proof",
   "/api/connect/relay-config",
   "/api/guest",
@@ -24,14 +25,17 @@ export const BLOCKED_PATHS = [
 ];
 
 export type Target =
-  | { ok: true; id: string; path: string }
+  | { ok: true; computer: Computer; path: string }
   | { ok: false; status: number; error: string };
 
-/** Splits /env/<id>/rest and refuses anything that could mean another path to the computer. */
+/**
+ * Splits /env/<id>/rest and refuses anything that could mean another path to the computer.
+ * `computers` are the caller's own.
+ */
 export function target(pathname: string, search: string, computers: readonly Computer[]): Target {
   const match = /^\/env\/([^/]*)(\/.*)?$/.exec(pathname);
-  const id = computers.find((known) => known.id === match?.[1])?.id;
-  if (!id) return { ok: false, status: 404, error: "unknown_computer" };
+  const found = computers.find((known) => known.id === match?.[1]);
+  if (!found) return { ok: false, status: 404, error: "unknown_computer" };
   const rest = match?.[2] ?? "/";
   const bad = { ok: false, status: 400, error: "bad_path" } as const;
   if (/%2f|%5c|%00|\/\/|\\/i.test(rest)) return bad;
@@ -44,12 +48,12 @@ export function target(pathname: string, search: string, computers: readonly Com
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused.
   if (/[\u0000-\u001f\\]/.test(decoded)) return bad;
   if (decoded.split("/").some((segment) => segment === "." || segment === "..")) return bad;
-  // The T3 router ignores letter case and a trailing slash, and ";" may end a path.
+  // The MeshRouter router ignores letter case and a trailing slash, and ";" may end a path.
   const lower = decoded.toLowerCase();
   const forms = [lower, lower.split(";", 1)[0] ?? ""].map((form) => form.replace(/\/+$/, ""));
   if (BLOCKED_PATHS.some((p) => forms.some((form) => form === p || form.startsWith(`${p}/`))))
     return { ok: false, status: 403, error: "blocked" };
-  return { ok: true, id, path: rest + search };
+  return { ok: true, computer: found, path: rest + search };
 }
 
 const DROPPED_REQUEST =
@@ -64,15 +68,19 @@ export function requestHeaders(incoming: Headers, token: string): Headers {
     if (!DROPPED_REQUEST.test(name)) headers.append(name, value);
   }
   headers.set("authorization", `Bearer ${token}`);
-  headers.set("accept-encoding", "identity");
+  // Big reads cross the computer's home upload line, so a browser or app that takes gzip gets it
+  // from the computer itself. The gate's own reads send no headers here and get plain text.
+  const gzip = /\bgzip\b/.test(incoming.get("accept-encoding") ?? "");
+  headers.set("accept-encoding", gzip ? "gzip" : "identity");
   return headers;
 }
 
-export function computer<E extends Env>(config: GateConfig<E>, env: E, id: string) {
-  const entry = settingsOf(env)?.computers.find((computer) => computer.id === id);
-  if (!entry) return null;
-  const token = env[tokenName(entry)];
-  const send = config.computer(env, id);
+/** Takes the entry, not its id: a request can only have got one from `computersOf`. */
+export function computer<E extends Env>(config: GateConfig<E>, env: E, entry: Computer) {
+  const token = tokenNames(entry)
+    .map((name) => env[name])
+    .find(Boolean);
+  const send = config.computer(env, entry.id);
   return token && send ? { token, send } : null;
 }
 
@@ -96,9 +104,9 @@ export async function proxy<E extends Env>(
   config: GateConfig<E>,
   env: E,
   request: Request,
-  { id, path }: { id: string; path: string },
+  { computer: entry, path }: { computer: Computer; path: string },
 ): Promise<Response> {
-  const upstream = computer(config, env, id);
+  const upstream = computer(config, env, entry);
   if (!upstream) return offline();
   const init: RequestInit = {
     method: request.method,
@@ -122,7 +130,7 @@ export async function proxy<E extends Env>(
   }
   const location = headers.get("location");
   if (location !== null) {
-    const rewritten = rewriteLocation(location, id, path);
+    const rewritten = rewriteLocation(location, entry.id, path);
     if (rewritten === null) {
       await response.body?.cancel();
       return json(502, { error: "redirect_refused" });
@@ -140,11 +148,12 @@ export async function proxy<E extends Env>(
   } else {
     headers.set("content-security-policy", theirs ? `${theirs}, ${COMPUTER_CSP}` : COMPUTER_CSP);
   }
+  // No `encodeBody: "manual"`: the runtime would then unpack the computer's body and send it on
+  // still labelled gzip. Left alone, a packed body passes through as it is.
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
-    ...(headers.has("content-encoding") ? { encodeBody: "manual" as const } : {}),
   });
 }
 

@@ -13,8 +13,8 @@ xcrun --sdk watchos swiftc -emit-sil -wmo -o /dev/null -module-name Watch -swift
 build() {
   xcrun swiftc -j 2 -swift-version 6 -default-isolation MainActor -warnings-as-errors \
     -target arm64-apple-macosx15.0 "$@" \
-    Sources/Gate.swift Sources/Blocks.swift Sources/Model.swift Sources/Dictation.swift "${engine[@]}" \
-    ../mobile/modules/meshrouter-watch/ios/PhoneAnswer.swift
+    Sources/Gate.swift Sources/Direct.swift Sources/Blocks.swift Sources/Model.swift Sources/Dictation.swift "${engine[@]}" \
+    ../mobile/modules/meshrouter-watch/ios/{PhoneAnswer,PhoneComputers}.swift
 }
 build -o build/test/run Tests/main.swift
 build/test/run

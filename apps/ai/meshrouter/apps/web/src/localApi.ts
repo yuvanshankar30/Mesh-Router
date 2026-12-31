@@ -3,12 +3,13 @@ import type {
   ContextMenuItem,
   ContextMenuSource,
   LocalApi,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 import { getMessages, msg } from "gt-react";
 
-import { isWebUrl } from "@t3tools/shared/url";
+import { isWebUrl } from "@meshrouter/shared/url";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
+import { macFolderPicker } from "./lib/macFolder";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 
 let cachedApi: LocalApi | undefined;
@@ -17,7 +18,7 @@ export function createLocalApi(): LocalApi {
   return {
     dialogs: {
       pickFolder: async (options) => {
-        if (!window.desktopBridge) return null;
+        if (!window.desktopBridge) return (await macFolderPicker()?.(options?.initialPath)) ?? null;
         return window.desktopBridge.pickFolder(options);
       },
       confirm: async (message, options?: ConfirmDialogOptions) => {

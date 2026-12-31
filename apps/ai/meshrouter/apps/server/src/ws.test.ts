@@ -1,15 +1,16 @@
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bind an isolated WebSocket negotiation fixture.
 import * as NodeHttp from "node:http";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+} from "@meshrouter/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@meshrouter/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@meshrouter/provider-core/server/textGenerationOperations";
+import * as FeatureFlags from "@meshrouter/shared/FeatureFlags";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
@@ -17,7 +18,7 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   type AuthAccessStreamEvent,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   AuthSessionId,
   CheckpointId,
@@ -32,14 +33,14 @@ import {
   TurnItemId,
   ProviderSessionId,
   RunId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
-} from "@t3tools/contracts/environment";
-import { GitManagerError } from "@t3tools/contracts/git";
-import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/contracts/environment";
+import { GitManagerError } from "@meshrouter/contracts/git";
+import type { ProviderOptionDescriptor } from "@meshrouter/contracts/model";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ThreadFamily,
@@ -54,16 +55,16 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
-import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@meshrouter/contracts/providerUsageLimits";
+import { CALM_HOST_PRESSURE } from "@meshrouter/contracts/resourceTelemetry";
 import {
   WS_METHODS,
   WsRpcGroup,
   WsServerRefreshProvidersRpc,
   WsSubscribeServerConfigRpc,
-} from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/rpc";
 import {
   ServerConfigStreamEvent,
   applyServerProviderDeltas,
@@ -71,18 +72,18 @@ import {
   expandProviderModelCapabilities,
   serverConfigSnapshotDigest,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   ServerSettingsUpdateResult,
   applyServerSettingsWirePatch,
-} from "@t3tools/contracts/settings";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/settings";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
+} from "@meshrouter/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -93,6 +94,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -139,7 +141,7 @@ import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { USAGE_LIMITS_COMMAND } from "@meshrouter/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
 
 import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
@@ -422,7 +424,7 @@ const makeServerConfigRpcLayer = (id: string, scopes: ReadonlyArray<AuthEnvironm
 
 const makeLayerConfigSources = () => {
   const base = ServerEnvironment.layerIdentity.pipe(
-    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-config-" })),
+    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "mesh-ws-config-" })),
   );
   const platform = Layer.mergeAll(
     FeatureFlags.layer,
@@ -456,6 +458,7 @@ const makeLayerConfigSources = () => {
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
         refresh: Effect.void,
+        automaticRefresh: Effect.void,
         consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
       }),
     ),
@@ -484,7 +487,7 @@ const makeLayerConfigSources = () => {
       resolveSettledFileManagerRevealKind: () => Effect.undefined,
     }),
     overrideService(ManagedProjectFolders.ManagedProjectFolders, {
-      scratchRoot: Effect.succeedNone,
+      quickScratchRoot: Effect.succeedNone,
       settledScratchRoot: Effect.succeedNone,
       namedProjectsRoot: process.cwd(),
     }),
@@ -524,7 +527,7 @@ const ReplayTestLayer = Layer.mergeAll(
   OrchestrationEventStore.layer,
   ThreadViewers.layer,
   CommandOutputHub.layer,
-).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-replay-" })));
+).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "mesh-ws-replay-" })));
 
 const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
   Effect.gen(function* () {
@@ -1671,7 +1674,13 @@ it.live.each([
       }),
       layerTestAnalytics,
     ).pipe(Layer.provide(Layer.fresh(layerConfigSources)));
-    const route = Ws.makeWsRoute(() => RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS));
+    let opsPerTurn = 0;
+    const route = Ws.makeWsRoute(() =>
+      Scheduler.MaxOpsBeforeYield.pipe(
+        Effect.tap((ops) => Effect.sync(() => (opsPerTurn = ops))),
+        Effect.andThen(RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS)),
+      ),
+    );
     const context = yield* Layer.build(
       HttpRouter.serve(route, { disableListenLog: true }).pipe(
         Layer.provideMerge(
@@ -1692,7 +1701,7 @@ it.live.each([
           new WebSocket(
             `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
             {
-              origin: "t3code://app",
+              origin: `${OLD_DESKTOP_SCHEME}://app`,
             },
           ),
       ),
@@ -1706,6 +1715,8 @@ it.live.each([
         }),
     );
     assert.equal(socket.extensions, extensions);
+    // Below this a chat list waits dozens of turns behind other work on a busy server.
+    assert.equal(opsPerTurn, 16_384);
   }).pipe(Effect.scoped),
 );
 
@@ -1990,10 +2001,15 @@ it.effect.each([
     }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
 );
 
-it.effect(
-  "subscribeServerConfig with discoveryDeltas emits compact discoveryUpdated events and delivers late scratch-root recovery",
-  () =>
+it.effect.each([
+  { known: "no", scratchFolder: undefined },
+  { known: "an old", scratchFolder: "/meshrouter/old-scratch" },
+  { known: "the current", scratchFolder: "/meshrouter/scratch" },
+])(
+  "subscribeServerConfig with discoveryDeltas emits compact discoveryUpdated events and corrects $known scratch root",
+  ({ scratchFolder }) =>
     Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
       const finishEditors = yield* Deferred.make<void>();
       const finishRemote = yield* Deferred.make<void>();
       const finishDirect = yield* Deferred.make<void>();
@@ -2034,9 +2050,9 @@ it.effect(
           }),
         ),
         overrideService(ManagedProjectFolders.ManagedProjectFolders, {
-          scratchRoot: Effect.succeedNone,
+          quickScratchRoot: Effect.succeed(Option.fromUndefinedOr(scratchFolder)),
           settledScratchRoot: Deferred.await(finishScratch).pipe(
-            Effect.as(Option.some("/t3/scratch")),
+            Effect.as(Option.some("/meshrouter/scratch")),
           ),
           namedProjectsRoot: process.cwd(),
         }),
@@ -2070,7 +2086,7 @@ it.effect(
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
-      assert.isUndefined(snapshot.config.scratchWorkspaceRoot);
+      assert.equal(snapshot.config.scratchWorkspaceRoot, scratchFolder);
       const snapshotBytes = JSON.stringify(snapshot).length;
       yield* acknowledge;
 
@@ -2114,9 +2130,15 @@ it.effect(
       assert.isBelow(deltaBytes, snapshotBytes * 0.25);
 
       yield* Deferred.succeed(finishScratch, undefined);
+      if (scratchFolder === "/meshrouter/scratch") {
+        yield* settings.updateSettings({ defaultAutoPull: false });
+        assert.equal((yield* Queue.take(responses)).type, "settingsUpdated");
+        yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+        return;
+      }
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
-      assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
+      assert.equal(recovered.config.scratchWorkspaceRoot, "/meshrouter/scratch");
       assert.deepEqual(recovered.config.observability.telemetry, off);
       assert.isFalse(recovered.config.observability.relayTracingAllowed);
       yield* acknowledge;
@@ -2263,6 +2285,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           ? { snapshotForCwd: () => Effect.die("snapshotForCwd is not called in this test") }
           : {}),
       });
+    const hubReads: Array<string> = [];
     const configRpcServices = Layer.mergeAll(
       layerServerConfigRpcServices("config-test"),
       overrideService(ProviderRegistry.ProviderRegistry, {
@@ -2272,6 +2295,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         ),
         refresh: () => Effect.sync(() => registryProviders),
         refreshWorkspaceSnapshot: () => Effect.sync(() => registryProviders),
+        refreshUsageLimits: () => Effect.sync(() => registryProviders),
       }),
       overrideService(ProjectService.ProjectService, {
         workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
@@ -2285,7 +2309,8 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         UsageLimitSources.UsageLimitSources.of({
           current: Effect.succeed([]),
           streamChanges: Stream.make([]),
-          refresh: Effect.void,
+          refresh: Effect.sync(() => void hubReads.push("fresh")),
+          automaticRefresh: Effect.sync(() => void hubReads.push("automatic")),
           consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
         }),
       ),
@@ -2499,6 +2524,19 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.notEqual(redescribed.payload.providers[0]?.catalogDigest, digest);
     yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
 
+    // An automatic limits ask shares the hubs' last reading; only a fresh one reads them again.
+    for (const fresh of [false, true]) {
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId(`limits-${String(fresh)}`),
+        tag: WS_METHODS.serverRefreshProviders,
+        payload: { limitsOnly: true, fresh },
+        headers: Headers.empty,
+      });
+      assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+    }
+    assert.deepEqual(hubReads, ["automatic", "fresh"]);
+
     // A caller that only waits for a machine refresh gets no provider list back.
     yield* server.write(0, {
       _tag: "Request",
@@ -2698,6 +2736,7 @@ it.effect(
               ),
             ),
             refresh: Effect.void,
+            automaticRefresh: Effect.void,
             consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
           }),
         ),
@@ -3261,7 +3300,7 @@ it.effect(
       const t0 = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
       const t1 = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
       const t2 = DateTime.makeUnsafe("2026-10-13T00:00:02.000Z");
-      const t3 = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
+      const third = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
       const t4 = DateTime.makeUnsafe("2026-10-13T00:00:04.000Z");
       const threadId = ThreadId.make("thread:text-deltas-resume");
       const projectId = ProjectId.make("project:text-deltas-resume");
@@ -3404,18 +3443,18 @@ it.effect(
       });
       yield* persistEvent({
         type: "message.updated",
-        occurredAt: t3,
-        payload: makeReply("Hello, world", true, t3),
+        occurredAt: third,
+        payload: makeReply("Hello, world", true, third),
       });
       yield* persistEvent({
         type: "turn-item.updated",
-        occurredAt: t3,
-        payload: makeReplyItem("Hello, world", true, t3),
+        occurredAt: third,
+        payload: makeReplyItem("Hello, world", true, third),
       });
       const replayEndSequence = yield* persistEvent({
         type: "turn-item.updated",
-        occurredAt: t3,
-        payload: makeToolItem("item:resume-tool-3", 4, t3),
+        occurredAt: third,
+        payload: makeToolItem("item:resume-tool-3", 4, third),
       });
 
       // Live tail events arriving after resume completes the turn.
@@ -3641,11 +3680,11 @@ it.effect.each([
       `;
       const identity = isRepository
         ? ({
-            canonicalKey: "github.com/t3/idle",
+            canonicalKey: "github.com/meshrouter/idle",
             locator: {
               source: "git-remote",
               remoteName: "origin",
-              remoteUrl: "git@github.com:t3/idle",
+              remoteUrl: "git@github.com:meshrouter/idle",
             },
           } as const)
         : null;
@@ -4756,7 +4795,7 @@ it.effect(
         parentCheckpointId: null,
         ordinalWithinScope: 1,
         appRunOrdinal: 1,
-        ref: CheckpointRef.make("refs/t3/1"),
+        ref: CheckpointRef.make("refs/meshrouter/1"),
         status: "ready",
         files: [{ path: "src/index.ts", kind: "modified", additions: 10, deletions: 2 }],
         capturedAt: now,

@@ -1,5 +1,6 @@
-import type { VcsStatusRemoteResult, VcsStatusResult } from "@t3tools/contracts/git";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { VcsStatusRemoteResult, VcsStatusResult } from "@meshrouter/contracts/git";
+import { OLD_BRANCH, OLD_BRANCH_PREFIX } from "@meshrouter/contracts/legacyNames";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,6 +12,7 @@ import {
   normalizeGitRemoteUrl,
   parseGitRemoteRepository,
   parseOriginUrlFromGitConfig,
+  pullRequestBranchName,
   refSearchMatches,
   resolveAutoFeatureBranchName,
   sanitizeFeatureBranchName,
@@ -19,20 +21,20 @@ import {
 
 describe("normalizeGitRemoteUrl", () => {
   it("canonicalizes equivalent GitHub remotes across protocol variants", () => {
-    expect(normalizeGitRemoteUrl("git@github.com:T3Tools/T3Code.git")).toBe(
-      "github.com/t3tools/t3code",
+    expect(normalizeGitRemoteUrl("git@github.com:Acme/MeshRouter.git")).toBe(
+      "github.com/acme/meshrouter",
     );
-    expect(normalizeGitRemoteUrl("https://github.com/T3Tools/T3Code.git")).toBe(
-      "github.com/t3tools/t3code",
+    expect(normalizeGitRemoteUrl("https://github.com/Acme/MeshRouter.git")).toBe(
+      "github.com/acme/meshrouter",
     );
-    expect(normalizeGitRemoteUrl("ssh://git@github.com/T3Tools/T3Code")).toBe(
-      "github.com/t3tools/t3code",
+    expect(normalizeGitRemoteUrl("ssh://git@github.com/Acme/MeshRouter")).toBe(
+      "github.com/acme/meshrouter",
     );
-    expect(normalizeGitRemoteUrl("https://github.com/T3Tools/T3Code.git?view=compact")).toBe(
-      "github.com/t3tools/t3code",
+    expect(normalizeGitRemoteUrl("https://github.com/Acme/MeshRouter.git?view=compact")).toBe(
+      "github.com/acme/meshrouter",
     );
-    expect(normalizeGitRemoteUrl("https://github.com/T3Tools/T3Code.git#section")).toBe(
-      "github.com/t3tools/t3code",
+    expect(normalizeGitRemoteUrl("https://github.com/Acme/MeshRouter.git#section")).toBe(
+      "github.com/acme/meshrouter",
     );
     expect(normalizeGitRemoteUrl("https://code.example.test/team/%C3%84pp.git")).toBe(
       normalizeGitRemoteUrl("git@code.example.test:team/Äpp.git"),
@@ -46,11 +48,11 @@ describe("normalizeGitRemoteUrl", () => {
   });
 
   it("preserves nested group paths for providers like GitLab", () => {
-    expect(normalizeGitRemoteUrl("git@gitlab.com:T3Tools/platform/T3Code.git")).toBe(
-      "gitlab.com/t3tools/platform/t3code",
+    expect(normalizeGitRemoteUrl("git@gitlab.com:MeshRouter/platform/MeshRouter.git")).toBe(
+      "gitlab.com/meshrouter/platform/meshrouter",
     );
-    expect(normalizeGitRemoteUrl("https://gitlab.com/T3Tools/platform/T3Code.git")).toBe(
-      "gitlab.com/t3tools/platform/t3code",
+    expect(normalizeGitRemoteUrl("https://gitlab.com/MeshRouter/platform/MeshRouter.git")).toBe(
+      "gitlab.com/meshrouter/platform/meshrouter",
     );
   });
 
@@ -165,12 +167,12 @@ describe("parseOriginUrlFromGitConfig", () => {
       '[remote "upstream"]',
       "\turl = https://github.com/other/repo.git",
       '[remote "origin"]',
-      "\turl = git@github.com:pingdotgg/t3code.git",
+      "\turl = git@github.com:acme/meshrouter.git",
       "\tfetch = +refs/heads/*:refs/remotes/origin/*",
       '[branch "main"]',
       "\tremote = origin",
     ].join("\n");
-    expect(parseOriginUrlFromGitConfig(config)).toBe("git@github.com:pingdotgg/t3code.git");
+    expect(parseOriginUrlFromGitConfig(config)).toBe("git@github.com:acme/meshrouter.git");
   });
 
   it("forgets only the remote whose URL list Git resets", () => {
@@ -259,10 +261,25 @@ describe("isTemporaryWorktreeBranch", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/DEADBEEF`)).toBe(true);
   });
 
+  it("matches the ones made under every prefix there has been", () => {
+    for (const prefix of ["meshrouter", OLD_BRANCH_PREFIX, OLD_BRANCH.slice(0, -1)]) {
+      expect(isTemporaryWorktreeBranch(`${prefix}/deadbeef`)).toBe(true);
+      expect(isTemporaryWorktreeBranch(`${prefix}-deadbeef`)).toBe(true);
+    }
+  });
+
   it("rejects non-temporary refName names", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/feature/demo`)).toBe(false);
     expect(isTemporaryWorktreeBranch("main")).toBe(false);
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/deadbeef-extra`)).toBe(false);
+  });
+});
+
+describe("pullRequestBranchName", () => {
+  it("keeps using a branch checked out under the old prefix", () => {
+    const old = `${OLD_BRANCH}pr-7/fix`;
+    expect(pullRequestBranchName(7, "fix", ["main"])).toBe("meshrouter/pr-7/fix");
+    expect(pullRequestBranchName(7, "fix", ["main", old])).toBe(old);
   });
 });
 
@@ -371,7 +388,7 @@ describe("formatGeneratedBranchName", () => {
     expect(
       formatGeneratedBranchName("feat/Add Search", {
         mode: "semantic",
-        prefix: "t3code",
+        prefix: "meshrouter",
         instructions: "",
       }),
     ).toBe("feat/add-search");

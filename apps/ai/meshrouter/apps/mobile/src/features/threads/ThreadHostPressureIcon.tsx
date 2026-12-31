@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { hostPressureCulprit, hostPressureRanking } from "@t3tools/contracts/resourceTelemetry";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { hostPressureCulprit, hostPressureRanking } from "@meshrouter/contracts/resourceTelemetry";
 import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
@@ -38,11 +38,11 @@ export function useThreadHostPressureNote(
   return rankedBy === "memory"
     ? {
         title: gt`Low on memory`,
-        detail: gt`Using ${{ usage }} while this machine is low on memory. Stopping it helps the rest.`,
+        detail: gt`Using ${{ usage }} while this computer is low on memory. Stopping it helps the rest.`,
       }
     : {
-        title: gt`Machine overloaded`,
-        detail: gt`Using ${{ usage }} while this machine is overloaded. Stopping it helps the rest.`,
+        title: gt`Computer overloaded`,
+        detail: gt`Using ${{ usage }} while this computer is overloaded. Stopping it helps the rest.`,
       };
 }
 

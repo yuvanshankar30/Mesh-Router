@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Runs the Cloudflare tunnel only while T3 Code answers on this Mac. It only ever GETs one
-// URL of T3 Code; it never starts, stops or signals it.
+// Runs the Cloudflare tunnel only while MeshRouter answers on this Mac. It only ever GETs one
+// URL of MeshRouter; it never starts, stops or signals it.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { get } from "node:http";
+import path from "node:path";
+import { parseEnv } from "node:util";
 
 // cloudflared runs under this shell. Its stdin is a pipe from the watcher: the pipe closes when
 // the watcher asks for a stop or dies in any way, so cloudflared cannot be left behind.
@@ -18,6 +20,13 @@ while kill -0 "$child" 2>/dev/null; do wait "$child"; status=$?; done
 kill "$reader" 2>/dev/null
 exit "\${status:-0}"
 `;
+
+// Beside this file once installed, and one folder up in the repo.
+const names = ["old-names.env", "../old-names.env"]
+  .map((file) => path.join(import.meta.dirname, file))
+  .find(existsSync);
+if (!names) throw new Error("old-names.env is missing. Run install again.");
+const { OLD_WELL_KNOWN } = parseEnv(readFileSync(names, "utf8"));
 
 const config = {
   port: 3773,
@@ -50,7 +59,7 @@ const probe = () =>
       {
         host: "127.0.0.1",
         port: config.port,
-        path: "/.well-known/t3/environment",
+        path: `${OLD_WELL_KNOWN}environment`,
         agent: false,
         signal: AbortSignal.timeout(config.timeoutMs),
       },
@@ -135,12 +144,12 @@ async function tick() {
   misses = answered ? 0 : misses + 1;
   if (answered && !online) {
     online = true;
-    log(`T3 Code is running on port ${config.port}`);
+    log(`MeshRouter is running on port ${config.port}`);
   } else if (online && misses >= 2) {
     online = false;
     failures = 0;
     nextStartAt = 0;
-    log("T3 Code stopped");
+    log("MeshRouter stopped");
   }
   if (!online) stop();
   else if (answered && !child && Date.now() >= nextStartAt) start();

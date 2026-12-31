@@ -1,11 +1,11 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   PullRequestAction,
   PullRequestMergeMethod,
   PullRequestRef,
   PullRequestUpdateMethod,
-} from "@t3tools/contracts/pullRequest";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/contracts/pullRequest";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -157,7 +157,7 @@ export function PullRequestCheckoutMenu({
               <T>In a separate worktree</T>
             </span>
             <span className="text-xs text-muted-foreground">
-              <T>Its own folder and thread. Nothing you have open moves.</T>
+              <T>Its own folder and chat. Nothing you have open moves.</T>
             </span>
           </span>
         </MenuItem>

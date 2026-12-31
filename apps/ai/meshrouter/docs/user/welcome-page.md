@@ -1,9 +1,9 @@
 # Welcome page
 
-The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
+The Welcome page runs on a fresh local installation to help you verify an agent, and optionally import existing projects and chats. Only one ready agent is required to start.
 
-- Reopen it anytime from **Settings → About → Welcome page → Open**.
-- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
+- Reopen it anytime at `/welcome` on the website.
+- To import more projects later, open `/welcome` again and choose **Import projects and their chats**.
 
 ## Agents
 
@@ -18,31 +18,30 @@ Claude Code, Codex, and Antigravity are always listed first. Other agents on the
 Codex on another device shows a code instead: copy it, then enter it on the page that **Open** shows. **Other ways to sign in** lists other methods, such as an API key, and a terminal. **Cancel** stops the agent's install or sign-in.
 
 - **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
-- **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
+- **Older computers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
 - **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.
-- **Desktop CLI**: Click **Add to PATH** if the `t3` command isn't yet on your shell `PATH`.
 - **From a chat**: When an agent is not installed or not signed in, its banner offers **Set up**, which opens this page with that agent's setup started.
 
-Projects and the phone open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
+Projects open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
 
 ## Phone
 
-Select **Set up** to scan the QR code for iOS or Android, then pair with a code from **Settings → Sharing & access**.
+The Welcome page has no phone step. To connect a phone, open the account menu and choose **Connect a phone**.
 
-## Projects and conversation import
+## Projects and chat import
 
 MeshRouter scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
-- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `t3 project add ~`, and it appears in **Review all** with its conversations.
+- Git repositories active in the last 30 days with at least three chats are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
+- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `meshrouter project add ~`, and it appears in **Review all** with its chats.
 - Codex chats kept in its scratch folder count toward their Codex project.
-- Conversations active in the last 30 days are imported so you can continue them in MeshRouter.
+- Chats active in the last 30 days are imported so you can continue them in MeshRouter.
 
 ### Import limits
 
-Conversation import is best-effort:
+Chat import is best-effort:
 
 - Keeps the first user prompt and the most recent visible user/assistant messages (up to 200 messages total), omitting tool activity and attachments.
-- Brings the subagents of a Claude Code conversation (the latest 100) as finished threads under it, each with its task and replies. Agents of a Claude Code workflow are left out.
+- Brings the subagents of a Claude Code chat (the latest 100) as finished chats under it, each with its task and replies. Agents of a Claude Code workflow are left out.
 - Skips malformed/empty sessions, files over 4 GiB, sessions over 32 MiB of kept text/metadata, or sessions with over 100,000 records.
-- Each import pass reads up to 100 conversations and 4 GiB per project. Reopen the Welcome page and select the project in **Review all** to continue importing a larger batch; already-imported conversations are skipped.
+- Each import pass reads up to 100 chats and 4 GiB per project. Reopen the Welcome page and select the project in **Review all** to continue importing a larger batch; already-imported chats are skipped.

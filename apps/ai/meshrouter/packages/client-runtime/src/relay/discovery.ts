@@ -3,12 +3,12 @@ import { translatableDetail } from "../errors/translatable.ts";
 import type {
   RelayClientEnvironmentRecord,
   RelayEnvironmentStatusResponse,
-} from "@t3tools/contracts/relay";
-import { decodeRelayJwt } from "@t3tools/shared/relayJwt";
+} from "@meshrouter/contracts/relay";
+import { decodeRelayJwt } from "@meshrouter/shared/relayJwt";
 import {
   RelayEnvironmentConnectScope,
   RelayEnvironmentStatusScope,
-} from "@t3tools/contracts/relay";
+} from "@meshrouter/contracts/relay";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -53,7 +53,7 @@ export class RelayEnvironmentDiscovery extends Context.Service<
     readonly state: SubscriptionRef.SubscriptionRef<RelayEnvironmentDiscoveryState>;
     readonly refresh: Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/relay/discovery/RelayEnvironmentDiscovery") {}
+>()("@meshrouter/client-runtime/relay/discovery/RelayEnvironmentDiscovery") {}
 
 export const EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE: RelayEnvironmentDiscoveryState = {
   environments: new Map(),
@@ -81,7 +81,7 @@ function validateStatus(
     return Effect.fail(
       new ConnectionBlockedError({
         reason: "configuration",
-        ...translatableDetail(msg("Relay returned status for a different environment.")),
+        ...translatableDetail(msg("Relay returned status for a different computer.")),
       }),
     );
   }
@@ -93,7 +93,7 @@ function validateStatus(
     return Effect.fail(
       new ConnectionBlockedError({
         reason: "configuration",
-        ...translatableDetail(msg("Relay returned status for a different environment endpoint.")),
+        ...translatableDetail(msg("Relay returned status for a different computer endpoint.")),
       }),
     );
   }
@@ -104,7 +104,7 @@ function validateStatus(
     return Effect.fail(
       new ConnectionBlockedError({
         reason: "configuration",
-        ...translatableDetail(msg("Relay returned a descriptor for a different environment.")),
+        ...translatableDetail(msg("Relay returned a descriptor for a different computer.")),
       }),
     );
   }
@@ -218,7 +218,7 @@ export const make = Effect.fn("RelayEnvironmentDiscovery.make")(function* (
       const live = result.success.descriptor;
       yield* updateEnvironment(generation, environment.environmentId, (current) => ({
         ...current,
-        // T3 Connect keeps the name from the last link; the host's signed answer has its current one.
+        // MeshRouter Connect keeps the name from the last link; the host's signed answer has its current one.
         environment: live === undefined ? environment : { ...environment, label: live.label },
         availability: result.success.status,
         status: Option.some(result.success),

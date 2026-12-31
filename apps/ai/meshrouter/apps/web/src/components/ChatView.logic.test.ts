@@ -1,7 +1,7 @@
-import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
+import { BearerConnectionTarget } from "@meshrouter/client-runtime/connection";
 import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
-import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
+import { findRevertCheckpoint } from "@meshrouter/client-runtime/state/thread-checkpoints";
+import { rewindFileRestore } from "@meshrouter/client-runtime/state/thread-repositories";
 import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
 import {
@@ -19,7 +19,7 @@ import {
 import {
   environmentContextRecord,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import {
   planComposerTurn,
   deriveAvailableRevertTurnCounts,
@@ -47,18 +47,18 @@ import {
   ProviderThreadId,
   ThreadId,
   RunId,
-} from "@t3tools/contracts/baseSchemas";
-import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
-import { ComposerContextId } from "@t3tools/contracts/composerContext";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/baseSchemas";
+import { ChatAttachmentId } from "@meshrouter/contracts/chatAttachment";
+import { ComposerContextId } from "@meshrouter/contracts/composerContext";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { canSwitchEnvironmentOff, resolveThreadErrorBanner } from "./ChatView.logic";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import {
   ensureInlineContextReferences,
   formatInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -383,6 +383,80 @@ describe("resolveComposerProviderSelection", () => {
       resolveComposerProviderSelection({ ...input, candidateInstanceIds: [api.instanceId] })
         .selectedProviderEntry,
     ).toBe(api);
+  });
+
+  it.each([
+    ["codex", "pi"],
+    ["pi", "codex"],
+  ])("uses the new program after an API account moves from %s to %s", (previous, current) => {
+    const api = entry(current, "api-openrouter", {
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const thread = importedThread(api.instanceId);
+    expect(
+      deriveLockedProvider({
+        thread: {
+          ...thread,
+          runtime: {
+            ...readySession,
+            providerName: ProviderDriverKind.make(previous),
+            providerInstanceId: api.instanceId,
+          },
+        },
+        selectedProvider: null,
+        threadProvider: api.instanceId,
+        providers: [api.snapshot],
+      }),
+    ).toBe(current);
+  });
+
+  it.each(["removed", "disabled"])(
+    "requires a choice after a started chat's account is %s",
+    (state) => {
+      const account = entry("pi", "api-openrouter", {
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+        enabled: false,
+      });
+      const other = entry("pi", "api-other", {
+        apiProvider: { id: "deepseek", name: "DeepSeek" },
+        models: catalogModels,
+      });
+      const input = {
+        entries: state === "removed" ? [other] : [account, other],
+        lockedProvider: null,
+        lockedInstanceId: account.instanceId,
+        threadStarted: true,
+      };
+      const selection = resolveComposerProviderSelection({
+        ...input,
+        candidateInstanceIds: [account.instanceId],
+      });
+      expect(selection.selectedProviderEntry?.instanceId).toBeUndefined();
+      expect(selection.unavailableProviderInstanceId).toBe(account.instanceId);
+      expect(selection.compatibleEntries).toContain(other);
+      expect(
+        resolveComposerProviderSelection({
+          ...input,
+          candidateInstanceIds: [other.instanceId, account.instanceId],
+        }).selectedProviderEntry,
+      ).toBe(other);
+    },
+  );
+
+  it("keeps a started chat's own account when the pick runs on another program", () => {
+    const own = entry("pi", "api-openrouter", {
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const picked = entry("codex");
+    expect(
+      resolveComposerProviderSelection({
+        entries: [picked, own],
+        threadStarted: true,
+        candidateInstanceIds: [picked.instanceId, own.instanceId],
+        lockedProvider: own.driverKind,
+        lockedInstanceId: own.instanceId,
+      }).selectedProviderEntry,
+    ).toBe(own);
   });
 
   it("keeps the session driver authoritative over instance and draft selections", () => {
@@ -1368,5 +1442,62 @@ describe("canSwitchEnvironmentOff", () => {
     });
     expect(canSwitchEnvironmentOff(target, false)).toBe(true);
     expect(canSwitchEnvironmentOff(target, true)).toBe(false);
+  });
+});
+
+describe("checkout Git memory", () => {
+  const computer = EnvironmentId.make("computer-1");
+  const KEY = "meshrouter:checkout-is-repo";
+  /** A fresh copy of the module, as after a reload of the page. */
+  const reload = async () => {
+    vi.resetModules();
+    return await import("./ChatView.logic");
+  };
+  const stubStorage = (initial?: string) => {
+    const items = new Map(initial === undefined ? [] : [[KEY, initial]]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+      },
+    });
+    return { items, [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  };
+
+  it("draws a folder without Git right after a reload, and never acts on that", async () => {
+    using _storage = stubStorage();
+    const before = await reload();
+    before.rememberCheckoutIsRepo(computer, "/work/notes", false);
+    expect(before.recallCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+
+    const after = await reload();
+    expect(after.recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+    expect(after.recallDrawnCheckoutIsRepo(computer, "/work/other")).toBeUndefined();
+    expect(after.recallCheckoutIsRepo(computer, "/work/notes")).toBeUndefined();
+  });
+
+  it("keeps the newest 200 folders", async () => {
+    using _storage = stubStorage();
+    const { rememberCheckoutIsRepo } = await reload();
+    for (let index = 0; index < 200; index++) {
+      rememberCheckoutIsRepo(computer, `/work/${index}`, false);
+    }
+    rememberCheckoutIsRepo(computer, "/work/0", true);
+    rememberCheckoutIsRepo(computer, "/work/200", false);
+
+    const { recallDrawnCheckoutIsRepo } = await reload();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/0")).toBe(true);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/1")).toBeUndefined();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/2")).toBe(false);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/200")).toBe(false);
+  });
+
+  it("ignores a broken save", async () => {
+    using storage = stubStorage('{"not":"a list"}');
+    const { recallDrawnCheckoutIsRepo, rememberCheckoutIsRepo } = await reload();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBeUndefined();
+    rememberCheckoutIsRepo(computer, "/work/notes", false);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+    expect(storage.items.get(KEY)).toContain("/work/notes");
   });
 });

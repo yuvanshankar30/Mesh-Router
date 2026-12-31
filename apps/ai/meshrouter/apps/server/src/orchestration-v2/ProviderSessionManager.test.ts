@@ -2,31 +2,34 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { ThreadToolOverrides, McpServerProjectOverrides } from "@t3tools/contracts/agentTools";
+import type {
+  ThreadToolOverrides,
+  McpServerProjectOverrides,
+} from "@meshrouter/contracts/agentTools";
 import {
   EnvironmentId,
   EventId,
   ProjectId,
   ThreadId,
   type ProviderSessionId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   missingWorkspaceMessage,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   ServerSettingsError,
   type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -43,18 +46,20 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpServer from "effect/http/HttpServer";
 import * as SqlClient from "effect/sql/SqlClient";
+import { CALM_HOST_PRESSURE } from "@meshrouter/contracts/resourceTelemetry";
 
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as MeshProjectFileLoader from "../project/MeshProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -66,7 +71,7 @@ import { normalizeCodexThreadLoadModelSelection } from "./Adapters/CodexAdapter.
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -82,7 +87,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
 const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
@@ -695,6 +700,21 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   });
 });
 
+const layerHostMemory = (availableShare: Ref.Ref<number>) =>
+  Layer.succeed(HostResources.HostResources, {
+    read: Effect.map(Ref.get(availableShare), (share) => ({
+      sampledAt: 0,
+      cpuUtilization: null,
+      cpuCount: 8,
+      availableMemoryBytes: share * 16 * 1024 ** 3,
+      totalMemoryBytes: 16 * 1024 ** 3,
+      diskFreeBytes: null,
+      diskTotalBytes: null,
+    })),
+    pressure: Stream.empty,
+    readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+  });
+
 function layerTest(input: {
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
@@ -750,6 +770,8 @@ function layerTest(input: {
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
   readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
+  /** A host memory reading, as the share of memory still available. */
+  readonly availableMemory?: Ref.Ref<number>;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -833,7 +855,7 @@ function layerTest(input: {
       : layerPausingMcpRegistry(input.pauseResolve);
   const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
     Layer.provide(RepositoryIdentityResolver.layer),
-    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))),
+    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(MeshProjectFileLoader.layer))),
     Layer.provideMerge(WorkspacePaths.layer),
   );
   const layerTestProjectService = RuntimeLayer.layerProjectService.pipe(
@@ -888,6 +910,7 @@ function layerTest(input: {
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
+          ...(input.availableMemory === undefined ? [] : [layerHostMemory(input.availableMemory)]),
           ...(input.toolCallSweepGate === undefined
             ? []
             : [layerGatedToolCallSweepProjectionStore(input.toolCallSweepGate)]),
@@ -2067,6 +2090,59 @@ it.effect.each([
     }),
 );
 
+it.effect("ProviderSessionManagerV2 keeps the newest three idle sessions warm", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const availableMemory = yield* Ref.make(0.5);
+    const capabilities = {
+      ...CodexCapabilities,
+      sessions: {
+        ...CodexCapabilities.sessions,
+        supportsMultipleProviderThreadsPerSession: false,
+      },
+      turns: { ...CodexCapabilities.turns, supportsNativeResume: true },
+    };
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const open = Effect.fnUntraced(function* (name: string) {
+        const threadId = ThreadId.make(`thread-warm-${name}`);
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+          ],
+        });
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        yield* TestClock.adjust("1 second");
+        return providerSessionId;
+      });
+      const oldest = yield* open("a");
+      const newer = [yield* open("b"), yield* open("c"), yield* open("d")];
+      const live = Effect.forEach([oldest, ...newer], (id) => manager.isLive(id));
+
+      yield* TestClock.adjust("3 minutes");
+      assert.deepEqual(yield* live, [false, true, true, true]);
+      yield* TestClock.adjust("8 minutes");
+      assert.deepEqual(yield* live, [false, true, true, true]);
+      yield* TestClock.adjust("1 minute");
+      assert.deepEqual(yield* live, [false, false, false, false]);
+
+      // Short memory closes a warm session before its twelve minutes end.
+      const last = yield* open("e");
+      yield* TestClock.adjust("3 minutes");
+      assert.isTrue(yield* manager.isLive(last));
+      yield* Ref.set(availableMemory, 0.05);
+      yield* TestClock.adjust("30 seconds");
+      assert.isFalse(yield* manager.isLive(last));
+    }).pipe(Effect.provide(layerTest({ state, capabilities, availableMemory })));
+  }),
+);
+
 it.effect.each(["completed", "stalled"] as const)(
   "ProviderSessionManagerV2 defers idle release for a background compaction up to the pin limit (%s)",
   (outcome) =>
@@ -2445,9 +2521,9 @@ it.effect("a pull request watch started by the current run counts as a pending w
                 pullRequests: [
                   {
                     host: "github.com",
-                    repository: "pingdotgg/t3code",
+                    repository: "acme/meshrouter",
                     number: 1,
-                    url: "https://github.com/pingdotgg/t3code/pull/1",
+                    url: "https://github.com/acme/meshrouter/pull/1",
                     source: "agent",
                     linkedAt: later,
                     snapshot: null,
@@ -3716,7 +3792,7 @@ it.effect("ProviderSessionManagerV2 sends the feedback mode with every turn it s
           Layer.provide(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
-                T3CODE_TELEMETRY_HOST: "https://feedback.example",
+                MESHROUTER_TELEMETRY_HOST: "https://feedback.example",
               }),
             ),
           ),

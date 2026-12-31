@@ -1,11 +1,11 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import { AuthAccessTokenType, connectDeviceVerificationCode } from "@t3tools/contracts/auth";
-import { type ClientConnectionMethod, EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { RelayEnvironmentConnectScope } from "@t3tools/contracts/relay";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import { AuthAccessTokenType, connectDeviceVerificationCode } from "@meshrouter/contracts/auth";
+import { type ClientConnectionMethod, EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import { RelayEnvironmentConnectScope } from "@meshrouter/contracts/relay";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { withRelayClientTracing } from "@meshrouter/shared/relayTracing";
 import {
   exchangeRemoteDpopAccessToken,
   type RemoteEnvironmentAuthError,
@@ -135,7 +135,7 @@ export class RemoteEnvironmentAuthorization extends Context.Service<
       readonly directConnection?: DirectDpopConnection;
     }) => Effect.Effect<void, ConnectionAttemptError>;
   }
->()("@t3tools/client-runtime/authorization/service/RemoteEnvironmentAuthorization") {}
+>()("@meshrouter/client-runtime/authorization/service/RemoteEnvironmentAuthorization") {}
 
 const CACHED_ENDPOINT_SOCKET_TIMEOUT_MS = 3_000;
 const DPOP_AUTHORIZATION_TIMEOUT_MS = 30_000;
@@ -347,7 +347,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
     new ConnectionBlockedError({
       reason: "authentication",
       ...translatableDetail(
-        msg("Your cloud sign-in changed. Sign in again to authorize the environment."),
+        msg("Your cloud sign-in changed. Sign in again to authorize the computer."),
       ),
     });
 
@@ -452,7 +452,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
             () =>
               new ConnectionBlockedError({
                 reason: "configuration",
-                ...translatableDetail(msg("Could not create the environment authorization proof.")),
+                ...translatableDetail(msg("Could not create the computer authorization proof.")),
               }),
           ),
         );
@@ -499,7 +499,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
         () =>
           new ConnectionBlockedError({
             reason: "configuration",
-            ...translatableDetail(msg("Could not load the environment authorization key.")),
+            ...translatableDetail(msg("Could not load the computer authorization key.")),
           }),
       ),
       Effect.withSpan("environment.authorization.dpopKey.resolve"),
@@ -591,7 +591,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
               Effect.fail(
                 new ConnectionTransientError({
                   reason: "timeout",
-                  ...translatableDetail(msg("Timed out renewing the environment credential.")),
+                  ...translatableDetail(msg("Timed out renewing the computer credential.")),
                 }),
               ),
           }),
@@ -649,9 +649,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
             url: environmentEndpointUrl(connection.httpBaseUrl, "/oauth/token"),
           })
           .pipe(
-            Effect.mapError(
-              proofError(msg("Could not create the environment authorization proof.")),
-            ),
+            Effect.mapError(proofError(msg("Could not create the computer authorization proof."))),
           );
         const access = yield* exchangeRemoteDpopAccessToken({
           httpBaseUrl: connection.httpBaseUrl,
@@ -825,7 +823,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
         return yield* mapDpopSocketError(cachedSocket.failure, connectionMethod);
       }
       // An unreachable direct address says nothing about the token, so keep
-      // it for the T3 Connect route rather than forcing a relay round trip.
+      // it for the MeshRouter Connect route rather than forcing a relay round trip.
       if (endpoint !== undefined && cachedSocket.failure._tag !== "EnvironmentAuthInvalidError") {
         return yield* mapDpopSocketError(cachedSocket.failure, connectionMethod);
       }
@@ -884,7 +882,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
       const direct = input.directConnection;
       let expiresAtEpochMs = input.expiresAtEpochMs;
       let now = yield* Clock.currentTimeMillis;
-      // Past expiry the server has closed a T3 Connect socket. A direct socket stays open for
+      // Past expiry the server has closed a MeshRouter Connect socket. A direct socket stays open for
       // its session's whole renewal window, so it keeps retrying until a blocked credential.
       while (direct !== undefined || now < expiresAtEpochMs) {
         // getDpopToken reuses a cached token until it is within the skew of expiry.

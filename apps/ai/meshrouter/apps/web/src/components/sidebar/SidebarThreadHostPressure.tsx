@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { hostPressureCulprit, hostPressureRanking } from "@t3tools/contracts/resourceTelemetry";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { hostPressureCulprit, hostPressureRanking } from "@meshrouter/contracts/resourceTelemetry";
 import { useGT } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 
@@ -24,8 +24,8 @@ function useThreadHostPressureNote(environmentId: EnvironmentId, threadId: Threa
   if (agent === null || !connected) return null;
   const usage = hostPressureAgentUsage(gt, agent, rankedBy);
   return rankedBy === "memory"
-    ? gt`Using ${{ usage }} while this machine is low on memory. Stopping it helps the rest.`
-    : gt`Using ${{ usage }} while this machine is overloaded. Stopping it helps the rest.`;
+    ? gt`Using ${{ usage }} while this computer is low on memory. Stopping it helps the rest.`
+    : gt`Using ${{ usage }} while this computer is overloaded. Stopping it helps the rest.`;
 }
 
 /** Marks a thread whose agent is among the heaviest on a machine short on memory or CPU. */

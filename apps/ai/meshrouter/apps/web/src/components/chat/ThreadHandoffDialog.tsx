@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { defaultHandoffTarget } from "@t3tools/client-runtime/state/peerLinks";
+import { defaultHandoffTarget } from "@meshrouter/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
@@ -86,7 +86,7 @@ function ThreadHandoffDialog({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not move the thread to ${{ machine: chosen.label }}`,
+          title: gt`Could not move the chat to ${{ machine: chosen.label }}`,
           ...(error instanceof Error ? { description: error.message } : {}),
         }),
       );
@@ -103,12 +103,12 @@ function ThreadHandoffDialog({
       <DialogPopup className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            <T>Continue on another machine</T>
+            <T>Continue on another computer</T>
           </DialogTitle>
           <DialogDescription>
             <T>
-              The thread moves with its conversation and its code, including commits you have not
-              pushed and uncommitted changes. This copy becomes read-only.
+              The chat moves with its messages and its code, including commits you have not pushed
+              and uncommitted changes. This copy becomes read-only.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -116,7 +116,7 @@ function ThreadHandoffDialog({
           {targets.data === null && targets.error === null ? (
             <p className="flex items-center gap-2 text-muted-foreground text-sm">
               <Spinner size="sm" />
-              <T>Asking linked machines…</T>
+              <T>Asking linked computers…</T>
             </p>
           ) : targets.data === null ? (
             <p role="alert" className="text-destructive text-sm">
@@ -124,11 +124,11 @@ function ThreadHandoffDialog({
             </p>
           ) : options.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              {gt`This machine has no linked machines.`}
+              {gt`This computer has no linked computers.`}
             </p>
           ) : (
             <RadioGroup
-              aria-label={gt`Machine to continue on`}
+              aria-label={gt`Computer to continue on`}
               value={chosen?.environmentId ?? ""}
               onValueChange={(value) => setPicked(value as EnvironmentId)}
             >
@@ -179,7 +179,7 @@ function ThreadHandoffDialog({
             {project.clone
               ? gt`Add project and move`
               : chosen === undefined
-                ? gt`Move thread`
+                ? gt`Move chat`
                 : gt`Move to ${{ machine: chosen.label }}`}
           </Button>
         </DialogFooter>

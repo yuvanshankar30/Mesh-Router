@@ -1,28 +1,33 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
-import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { sessionTypeFromChoice } from "@t3tools/client-runtime/session-types";
+import { orderPinnedEnvironmentsFirst } from "@meshrouter/client-runtime/state/presentation";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { sessionTypeFromChoice } from "@meshrouter/client-runtime/session-types";
 import { mSource, msg, useMessages } from "gt-react-native";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-import { normalizeSelectionOptions, trimMessageText } from "@t3tools/shared/model";
+import { resolveNewThreadModelSelection } from "@meshrouter/shared/usageLimits";
+import { normalizeSelectionOptions, trimMessageText } from "@meshrouter/shared/model";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { type EnvironmentId, CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
-import type { ProviderOptionSelection } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  type EnvironmentId,
+  CommandId,
+  MessageId,
+  ThreadId,
+} from "@meshrouter/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@meshrouter/contracts/environment";
+import type { ProviderOptionSelection } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
 import {
   type RuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
-} from "@t3tools/contracts/providerPolicy";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
-import { isTriagePrompt, replaceTriagePlaybookLink } from "@t3tools/shared/triagePrompt";
+} from "@meshrouter/contracts/providerPolicy";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { threadContextsOutsideEnvironment } from "@meshrouter/shared/composerContextReferences";
+import { isTriagePrompt, replaceTriagePlaybookLink } from "@meshrouter/shared/triagePrompt";
 import * as Arr from "effect/Array";
 import * as Function from "effect/Function";
 
@@ -75,13 +80,13 @@ import {
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import { availableScratchWorkspaceRoot } from "@meshrouter/client-runtime/operations/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { readRefExists, type VcsRef } from "@t3tools/client-runtime/state/vcs";
+} from "@meshrouter/client-runtime/state/runtime";
+import { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import { readRefExists, type VcsRef } from "@meshrouter/client-runtime/state/vcs";
 import {
   buildHomeProjectScopes,
   sortHomeProjectScopes,
@@ -117,7 +122,7 @@ import {
   resolveWorktreeRepositorySelection,
   type WorktreeRepositoryChoice,
   type WorktreeRepositorySelection,
-} from "@t3tools/client-runtime/state/thread-repositories";
+} from "@meshrouter/client-runtime/state/thread-repositories";
 
 type WorkspaceMode = "local" | "worktree";
 
@@ -368,7 +373,7 @@ export function NewTaskFlowProvider(
     props.active !== false && selectedProject !== null
       ? `${flowKey}:${scopedProjectKey(selectedProject.environmentId, selectedProject.id)}`
       : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- this provider keeps the t3.json query mounted between drafts, so a failed read is retried when navigation opens a draft or its project changes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- this provider keeps the meshrouter.json query mounted between drafts, so a failed read is retried when navigation opens a draft or its project changes
   useEffect(() => {
     if (openFlowProject !== null) retryFailedProjectFile();
   }, [openFlowProject]);
@@ -712,11 +717,11 @@ export function NewTaskFlowProvider(
     if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        messages(msg("Could not switch machine")),
+        messages(msg("Could not switch computer")),
         errorDisplayMessage(error, messages) ??
           (triage?._tag === "Failure"
-            ? messages(msg("The server could not prepare triage."))
-            : messages(msg("The folder for threads without a project could not be created."))),
+            ? messages(msg("The computer could not prepare triage."))
+            : messages(msg("The folder for chats without a project could not be created."))),
       );
     }
     return false;
@@ -984,11 +989,11 @@ export function NewTaskFlowProvider(
   const offersNoRepositoryChoice =
     workspaceMode === "worktree" && worktreeRepositoryChoices?.length === 0;
   const refreshRepositoryChoices = useEffectEvent(refreshWorktreeRepositoryChoices);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered, as a repository may have had its first commit since
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a hidden repository picker has nothing to press; re-read the folders when it is offered, as a repository may have had its first commit since
   useEffect(() => {
     if (offersNoRepositoryChoice) refreshRepositoryChoices();
   }, [offersNoRepositoryChoice]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the app's return to re-read folders changed outside the app, whatever workspace mode the draft holds
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes to the app's return to re-read folders changed outside the app, whatever workspace mode the draft holds
   useEffect(() => {
     if (!awaitsRepositoryChoice) return;
     return subscribeAppActive(() => refreshRepositoryChoices());

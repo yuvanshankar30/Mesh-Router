@@ -1,57 +1,56 @@
-# CLI reference (`t3`)
+# CLI reference (`meshrouter`)
 
-> The install and update commands on this page get upstream T3 Code. MeshRouter has no published releases: to run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md).
+> MeshRouter has no published releases, so the install and update commands of `meshrouter` do not apply: to run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md) and use the [install scripts](../../../ops/README.md).
 
-The `t3` command runs and manages MeshRouter servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
+The `meshrouter` command runs and manages MeshRouter servers, background services, remote access, chats, workflows, and diagnostics. Run `meshrouter --help` or `meshrouter <command> --help` for full flags.
 
-MeshRouter runs from source and installs no `t3` command. Where this page shows `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`. See [Command line](./install.md#command-line).
+MeshRouter runs from source and installs no `meshrouter` command. Where this page shows `meshrouter`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`. See [Command line](./install.md#command-line).
 
 ## Running and connecting
 
-| Command                  | Description                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                          |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
-| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                             |
-| `t3 up`                  | Interactive setup for remote access (LAN) plus background service (`--lan`, `--no-lan`, `--yes`).            |
-| `t3 status`              | Show how other devices can reach this host (`--json`).                                                       |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
+| Command                                  | Description                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `meshrouter [path]` / `meshrouter start` | Start a foreground server and open the web app (optionally in a project directory).                          |
+| `meshrouter serve`                       | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
+| `meshrouter up`                          | Interactive setup for remote access (LAN) plus background service (`--lan`, `--no-lan`, `--yes`).            |
+| `meshrouter status`                      | Show how other devices can reach this computer (`--json`).                                                   |
+| `meshrouter pair`                        | Generate a one-time pairing URL / QR code (`--tailscale`, `--address URL`, `--scope <scope>`).               |
 
 ## Background service and updates
 
-| Command        | Description                                                                                                                                         |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update`    | Refuses to run: published releases are MeshRouter. See [Updating MeshRouter](./updating.md).                                                        |
-| `t3 install`   | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
-| `t3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
+| Command                | Description                                                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `meshrouter service`   | Manage the background service (`status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). `install` refuses: use `meshrouter.sh install` or, on Windows, `meshrouter.ps1 install` from the [install scripts](../../../ops/README.md). |
+| `meshrouter update`    | Refuses to run: MeshRouter publishes no releases. See [Updating MeshRouter](./updating.md).                                                                                                                                                                                          |
+| `meshrouter install`   | Does not apply: MeshRouter installs no `meshrouter` command. Use the same [install scripts](../../../ops/README.md).                                                                                                                                                                 |
+| `meshrouter uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.meshrouter/userdata` and `service.env`).                                                                                                                                                                 |
 
-## Threads, projects, and workflows
+## Chats, projects, and workflows
 
-| Command       | Description                                                                                                                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--local`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `t3 project`  | Manage projects on the host (e.g. `t3 project add <path> --track <folder>`).                                                                                                                                                                                |
-| `t3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                      |
+| Command               | Description                                                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `meshrouter thread`   | Script chats on this computer (`start`, `send`, `show`, `configure`, `settle`, `unsettle`, `list`; supports `--wait`, `--json`, `--worktree`, `--local`, `--provider`, `--model`, `--option`). See [Scripts](./outside-agents.md#scripts-mesh-thread). |
+| `meshrouter project`  | Manage projects on this computer (e.g. `meshrouter project add <path> --track <folder>`).                                                                                                                                                              |
+| `meshrouter workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                                                 |
 
-## Environments, auth, themes, and policy
+## Computers, auth, themes, and policy
 
-| Command          | Description                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `t3 auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                    |
-| `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
-| `t3 policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                               |
+| Command                  | Description                                                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `meshrouter environment` | Name this computer on every device (`meshrouter environment name "Big Box"`, `--reset`), or link peer computers (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
+| `meshrouter auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                      |
+| `meshrouter theme`       | Manage computer themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#computer-themes).                                                                                |
+| `meshrouter policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                                 |
 
 ## Diagnostics and maintenance
 
-| Command            | Description                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `t3 backup`        | Back up this computer's chats (`--out`, `--keep`). See [Back up and restore](./backup-and-restore.md).     |
-| `t3 restore`       | Check a backup (`--check`) and restore it into a new or empty folder (`<backup> --into <folder>`).         |
-| `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
-| `t3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
-| `t3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
-| `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `t3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the MeshRouter triage playbook.            |
-| `t3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+| Command                    | Description                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `meshrouter backup`        | Back up this computer's chats (`--out`, `--keep`). See [Back up and restore](./backup-and-restore.md).     |
+| `meshrouter restore`       | Check a backup (`--check`) and restore it into a new or empty folder (`<backup> --into <folder>`).         |
+| `meshrouter doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
+| `meshrouter browser setup` | One-time Linux setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.        |
+| `meshrouter browser open`  | Open a URL in the chat's built-in browser or the default browser; Linux terminals use it as `BROWSER`.     |
+| `meshrouter trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
+| `meshrouter triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the MeshRouter triage playbook.            |
+| `meshrouter feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |

@@ -1,20 +1,21 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import { resolveProviderInstanceDisplayName } from "@meshrouter/client-runtime/state/provider-instance-display";
 import {
   isActiveSubagentStatus,
   workflowMemberCachedLabel,
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
-import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
+import type { ThreadSubagentOverviewRow } from "@meshrouter/client-runtime/state/thread-subagents";
+import { ThreadId, type EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@meshrouter/contracts/orchestrationV2";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
+import { formatDuration, formatLiveDuration } from "@meshrouter/shared/orchestrationTimingCopy";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -60,6 +61,7 @@ export function ThreadWorkflowGroup(props: {
   const { group } = props;
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   // Members run on the workflow's provider instance.
   const provider = useSubagentProvider(props.environmentId, props.subagent);
   const [localSelected, setLocalSelected] = useState<string | null>(null);
@@ -74,6 +76,10 @@ export function ThreadWorkflowGroup(props: {
   const label = group.workflow.workflowName ?? group.workflow.title;
   const { statusLabel, tone } = resolveSubagentRowPresentation(props.subagent, false, m);
   const stop = useSubagentStop({ environmentId: props.environmentId, subagent: props.subagent });
+  const workflowTokens =
+    group.workflow.usage?.totalTokens == null
+      ? null
+      : formatTokens(group.workflow.usage.totalTokens, locale);
 
   return (
     <ListSection>
@@ -90,13 +96,15 @@ export function ThreadWorkflowGroup(props: {
         title={label}
         meta={
           <>
-            <Text
-              textRole="label"
-              className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[tone])}
-            >
+            <Text textRole="label" className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[tone])}>
               {statusLabel}
             </Text>
             <WorkflowElapsed timing={group.workflow} />
+            {workflowTokens !== null ? (
+              <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
+                {gt`· ${{ tokens: workflowTokens }} tokens`}
+              </Text>
+            ) : null}
           </>
         }
         onPress={
@@ -160,8 +168,8 @@ export function ThreadWorkflowGroup(props: {
       {open === undefined ? null : open.members.length === 0 ? (
         <Text
           textRole="footnote"
-          className="border-border py-3 pr-4 text-foreground-muted"
-          style={{ borderTopWidth: StyleSheet.hairlineWidth, paddingLeft: TREE_TEXT_INSET }}
+          className="py-3 pr-4 text-foreground-muted"
+          style={{ paddingLeft: TREE_TEXT_INSET }}
         >
           <T>No agents yet</T>
         </Text>
@@ -173,11 +181,7 @@ export function ThreadWorkflowGroup(props: {
             memberThreadId === null ? undefined : props.memberDescendants?.get(memberThreadId);
           const hasDescendants = descendants !== undefined && descendants.length > 0;
           return (
-            <View
-              key={member.id}
-              className="border-border"
-              style={{ borderTopWidth: StyleSheet.hairlineWidth }}
-            >
+            <View key={member.id}>
               <WorkflowMemberRow
                 environmentId={props.environmentId}
                 member={member}
@@ -209,6 +213,7 @@ function WorkflowMemberRow(props: {
   const { member } = props;
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const threadId = member.childThreadId === null ? null : ThreadId.make(member.childThreadId);
   const shell = useThreadShell(
     threadId === null ? null : scopeThreadRef(props.environmentId, threadId),
@@ -231,18 +236,20 @@ function WorkflowMemberRow(props: {
     ? resolveProviderInstanceDisplayName(props.provider.provider)
     : null;
   const cached = member.cached ? workflowMemberCachedLabel(m) : null;
+  const memberTokens =
+    member.usage?.totalTokens == null ? null : formatTokens(member.usage.totalTokens, locale);
   return (
     <TreeRow
       level={0}
       stem={props.stem}
       wrapMeta
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} />}
       title={presentation.title}
       meta={
         <>
           <Text
             textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>
@@ -256,6 +263,11 @@ function WorkflowMemberRow(props: {
               </Text>
             </>
           )}
+          {memberTokens !== null ? (
+            <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
+              {gt`· ${{ tokens: memberTokens }} tokens`}
+            </Text>
+          ) : null}
           {providerName !== null || labels.length > 0 ? (
             <>
               <MetaSeparator />
@@ -268,9 +280,9 @@ function WorkflowMemberRow(props: {
               <SymbolView
                 name={{ ios: "bolt.fill", android: "bolt" }}
                 size={11}
-                tintColorClassName="accent-adaptive-amber-700-300"
+                tintColorClassName="accent-icon-muted"
               />
-              <Text textRole="label" className="text-adaptive-amber-700-300">
+              <Text textRole="label" className="text-foreground-muted">
                 {metadata.speed}
               </Text>
             </View>
@@ -310,13 +322,14 @@ function WorkflowMemberRow(props: {
         presentation.title,
         presentation.statusLabel,
         ...(cached === null ? [] : [cached]),
+        ...(memberTokens === null ? [] : [gt`· ${{ tokens: memberTokens }} tokens`]),
         ...(providerName === null ? [] : [providerName]),
         ...labels,
         ...(metadata.speed === null ? [] : [metadata.speed]),
         ...(error === null ? [] : [error]),
       ].join(", ")}
       accessibilityHint={
-        shell !== null ? gt`Opens this agent's thread` : gt`Its thread is not available yet`
+        shell !== null ? gt`Opens this agent's chat` : gt`Its chat is not available yet`
       }
     />
   );

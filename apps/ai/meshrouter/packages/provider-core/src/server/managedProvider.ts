@@ -1,9 +1,9 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   ServerSettingsError,
-} from "@t3tools/contracts/settings";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+} from "@meshrouter/contracts/settings";
+import { resolveServerBackgroundActivitySettings } from "@meshrouter/shared/backgroundActivitySettings";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -73,9 +73,12 @@ const ENRICHMENT_REFRESH_TIMEOUT = Duration.seconds(25);
  * True inside a `checkProvider` whose failure over a ready provider is discarded for a recheck.
  * A provider that also records check results in its own state must leave that failure out of it.
  */
-export const DeferringFailedCheck = Context.Reference<boolean>("t3/provider/DeferringFailedCheck", {
-  defaultValue: () => false,
-});
+export const DeferringFailedCheck = Context.Reference<boolean>(
+  "meshrouter/provider/DeferringFailedCheck",
+  {
+    defaultValue: () => false,
+  },
+);
 
 type UsageLimitsProbeResult =
   | ServerProvider["usageLimits"]
@@ -748,14 +751,18 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   );
 
   // Probes spawn provider CLIs; starting them during server startup slows the first client load.
-  yield* (host.awaitServerReady ?? Effect.void).pipe(
-    Effect.andThen(
-      // Read under the lock, so a settings check in flight cannot be overwritten with older settings.
-      refreshSemaphore.withPermits(1)(
-        Ref.get(settingsRef).pipe(
-          Effect.flatMap((settings) => applySnapshotBase(settings, { forceRefresh: true })),
-        ),
+  // Read under the lock, so a settings check in flight cannot be overwritten with older settings.
+  const runFirstCheck = refreshSemaphore
+    .withPermits(1)(
+      Ref.get(settingsRef).pipe(
+        Effect.flatMap((settings) => applySnapshotBase(settings, { forceRefresh: true })),
       ),
+    )
+    .pipe(Effect.ignoreCause({ log: true }));
+  yield* (host.awaitServerReady ?? Effect.void).pipe(
+    Effect.andThen(Ref.get(snapshotStateRef)),
+    Effect.flatMap(({ snapshot }) =>
+      host.paceFirstCheck ? host.paceFirstCheck(snapshot, runFirstCheck) : runFirstCheck,
     ),
     Effect.ignoreCause({ log: true }),
     Effect.ensuring(Deferred.succeed(firstCheck, undefined)),

@@ -1,4 +1,4 @@
-import type { IssueDetail, IssueEvent, ThreadIssueLink } from "@t3tools/contracts/issue";
+import type { IssueDetail, IssueEvent, ThreadIssueLink } from "@meshrouter/contracts/issue";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -9,7 +9,7 @@ export function issueKeyIncludesScope({ scope, displayKey }: IssueKeyFields) {
   return displayKey.startsWith(`${scope}-`);
 }
 
-export function issueDisplayKey(issue: IssueKeyFields) {
+function issueDisplayKey(issue: IssueKeyFields) {
   return issueKeyIncludesScope(issue) ? issue.displayKey : `${issue.scope} ${issue.displayKey}`;
 }
 

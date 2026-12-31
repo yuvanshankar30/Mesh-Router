@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { selectProjectGroupingSettings } from "@meshrouter/client-runtime/state/project-grouping";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/models";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@meshrouter/contracts/composerContext";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { useProjectIconFallbacks } from "~/state/projects";
@@ -54,7 +55,10 @@ export function ThreadContextChip(props: {
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const iconFallbacks = useProjectIconFallbacks(project, groupingSettings);
-  const title = shellTitle || metadata?.title.trim() || props.record.title;
+  const title = shownThreadTitle(
+    shellTitle || metadata?.title.trim() || props.record.title,
+    useMessages(),
+  );
   const navigate = useNavigate();
   const view = useOwnerWindow();
   return (
@@ -84,7 +88,7 @@ export function ThreadContextChip(props: {
                 draggable={false}
               />
             }
-            aria-label={gt`Thread, ${{ title }}`}
+            aria-label={gt`Chat, ${{ title }}`}
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >

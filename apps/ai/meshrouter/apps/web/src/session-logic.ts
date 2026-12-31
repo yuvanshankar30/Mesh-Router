@@ -1,8 +1,11 @@
-import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
+import type {
+  ThreadStructure,
+  ThreadStructureRuntime,
+} from "@meshrouter/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
-import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
-import type { AssetResource } from "@t3tools/contracts/assets";
-import type { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { resolveThreadWorkingStartedAt } from "@meshrouter/client-runtime/state/models";
+import type { AssetResource } from "@meshrouter/contracts/assets";
+import type { RunId, ThreadId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2Checkpoint,
   OrchestrationV2ExecutionNode,
@@ -11,41 +14,44 @@ import type {
   OrchestrationV2RunAttempt,
   OrchestrationV2TurnItem,
   OrchestrationV2RunStatus,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import type {
   ToolActivitySurface,
   ToolActivityIcon,
   ToolActivitySource,
-} from "@t3tools/contracts/providerRuntime";
-import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
-import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
-import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
-import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
-import type { McpAppReference } from "@t3tools/shared/mcpApp";
+} from "@meshrouter/contracts/providerRuntime";
+import { extractToolActivityPresentation } from "@meshrouter/client-runtime/work-log/tool-presentation";
+import { classifyToolActivity, collectToolFilePaths } from "@meshrouter/shared/toolActivity";
+import { formatReadToolLabel, formatSearchToolLabel } from "@meshrouter/shared/toolActivityCopy";
+import type { HtmlRenderReference } from "@meshrouter/shared/htmlRender";
+import { turnItemDetailRevision } from "@meshrouter/client-runtime/work-log/item-detail";
+import type { McpAppReference } from "@meshrouter/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
-} from "@t3tools/shared/toolOutput";
+} from "@meshrouter/shared/toolOutput";
 import {
   contextCompactionLabel,
   providerErrorPresentation,
   workEntryIndicatesToolFailure,
-} from "@t3tools/client-runtime/work-log/presentation";
-import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
-import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/work-log/presentation";
+import type { ThreadCheckpointSummary } from "@meshrouter/client-runtime/state/thread-checkpoints";
+import type { ThreadHistoryGapSeam } from "@meshrouter/client-runtime/state/threads";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
-} from "@t3tools/client-runtime/state/thread-requests";
-import type { ThreadRunSummary, ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
-import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/client-runtime/state/thread-requests";
+import type {
+  ThreadRunSummary,
+  ThreadRuntimeSummary,
+} from "@meshrouter/client-runtime/state/shell";
+import { threadRuntimeHasInterruptibleRun } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
-} from "@t3tools/client-runtime/state/turn-item-presentation";
+} from "@meshrouter/client-runtime/state/turn-item-presentation";
 
 import {
   isImageAttachment,
@@ -60,7 +66,7 @@ import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
 
-export { workEntryDisplayIndicatesToolFailure } from "@t3tools/client-runtime/work-log/presentation";
+export { workEntryDisplayIndicatesToolFailure } from "@meshrouter/client-runtime/work-log/presentation";
 
 export type WorkLogToolLifecycleStatus =
   | "idle"
@@ -71,7 +77,7 @@ export type WorkLogToolLifecycleStatus =
   | "stopped";
 
 export interface WorkLogEntry {
-  readonly questionAnswer?: import("@t3tools/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@meshrouter/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly runId?: RunId | null;
@@ -390,7 +396,7 @@ function projectedWorkEntry(
     case "thread_created":
       return {
         ...common,
-        label: resolve(msg("Created thread")),
+        label: resolve(msg("Created chat")),
       };
     case "compaction":
       return {

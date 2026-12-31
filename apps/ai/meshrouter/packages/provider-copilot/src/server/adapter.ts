@@ -1,6 +1,7 @@
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { mcpServerVariableRecord } from "@meshrouter/contracts/agentTools";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ProviderFailure,
@@ -10,28 +11,31 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { parseElicitationForm } from "@t3tools/provider-acp/server/elicitationForm";
-import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { parseElicitationForm } from "@meshrouter/provider-acp/server/elicitationForm";
+import { providerMessageTextWithAttachmentPaths } from "@meshrouter/provider-core/server/attachmentPrompt";
 import {
   makeProviderFailure,
   makeProviderRetryTurnItem,
-} from "@t3tools/provider-core/server/failure";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import { SESSION_TYPE_UNSURE, sessionTypeUpdate } from "@t3tools/provider-core/server/sessionTypes";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+} from "@meshrouter/provider-core/server/failure";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
+import { meshOrchestrationSystemPrompt } from "@meshrouter/provider-core/server/orchestrationInstructions";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import { randomUuidV4 } from "@meshrouter/provider-core/server/randomUuid";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
+import {
+  SESSION_TYPE_UNSURE,
+  sessionTypeUpdate,
+} from "@meshrouter/provider-core/server/sessionTypes";
+import type { ManagedServerProvider } from "@meshrouter/provider-core/server/snapshot";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
+import { AgentScope } from "@meshrouter/shared/AgentScope";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -74,7 +78,7 @@ import {
   copilotQuestion,
   copilotQuestionAnswer,
   describeCopilotApproval,
-  T3_MCP_SERVER,
+  MESH_MCP_SERVER,
   USER_ANSWER,
 } from "./requests.ts";
 import {
@@ -120,7 +124,7 @@ const STEER_SETTLE_DELAY = "10 seconds";
 const MAX_HELD_NOTICES = 10;
 
 const BACKGROUND_WAIT_INSTRUCTIONS =
-  'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. It returns at once, and you are woken when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
+  'To wait for a background shell you started (tests, a build), call `mesh_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. It returns at once, and you are woken when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
 
 const RESUME_PROMPT = "Continue from where you left off.";
 
@@ -251,7 +255,7 @@ interface ModelRetry {
   readonly retry: OrchestrationV2ProviderRetry;
 }
 
-/** Work Copilot began by itself, held until T3 starts the run that shows it. */
+/** Work Copilot began by itself, held until MeshRouter starts the run that shows it. */
 interface CopilotWake {
   readonly held: Array<ThreadInput>;
   offered: boolean;
@@ -293,7 +297,7 @@ interface ThreadState {
   policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   turn: ActiveTurn | null;
   wake: CopilotWake | null;
-  /** Work T3 gave up on is still winding down; its output belongs to no run. */
+  /** Work MeshRouter gave up on is still winding down; its output belongs to no run. */
   discarding: "reply" | "reply-and-idle" | null;
   readonly droppedSteers: Set<string>;
   readonly agents: Map<string, CopilotSubagent>;
@@ -471,7 +475,7 @@ function mcpServers(session: McpProviderSession.McpProviderSessionConfig): McpSe
           },
     ]),
     [
-      T3_MCP_SERVER,
+      MESH_MCP_SERVER,
       {
         type: "http",
         url: session.endpoint,
@@ -532,7 +536,7 @@ function knownCommand(known: ReadonlyArray<string>, name: string): string | unde
 
 /**
  * A skill or one of Copilot's commands is a prompt only its runtime can write out, so it is asked to.
- * T3 composers insert `$name`; `/name` is Copilot's own form and counts only at the start.
+ * MeshRouter composers insert `$name`; `/name` is Copilot's own form and counts only at the start.
  */
 const expandCommands = Effect.fnUntraced(function* (session: CopilotSessionHandle, text: string) {
   const command = /^\s*\/(\S+)(?:\s+([\s\S]*))?$/u.exec(text);
@@ -590,7 +594,7 @@ const forgetToldSessionType = (state: ThreadState) => {
 // Continuations and manual compactions have a stored event instead of a user prompt.
 const EVENT_TURN_PREFIX = "wake:";
 
-/** Root events that mean the agent is working, seen while no T3 run is. */
+/** Root events that mean the agent is working, seen while no MeshRouter run is. */
 const WORK_EVENTS: ReadonlySet<CopilotEvent["type"]> = new Set([
   "assistant.turn_start",
   "assistant.message",
@@ -657,7 +661,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         ),
         ...workspaceEnvironment(input.runtimePolicy, options.environment),
         // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
-        T3CODE_THREAD_ID: input.threadId,
+        ...withBothEnvNames({ MESHROUTER_THREAD_ID: input.threadId }),
       };
       const client = yield* sdk
         .open({ binaryPath: options.binaryPath, environment, cwd, threadId: input.threadId })
@@ -931,7 +935,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       });
 
       let usageReadAt = 0;
-      /** A turn spends the allowance, which T3 otherwise reads only every few minutes. */
+      /** A turn spends the allowance, which MeshRouter otherwise reads only every few minutes. */
       const refreshUsageLimits = Effect.gen(function* () {
         const { onUsageLimits } = options;
         const now = yield* DateTime.now;
@@ -1303,7 +1307,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       ) {
         const agent = state.agents.get(agentId);
         if (event.type === "subagent.started") {
-          // An agent can start its own; T3 shows them all under the run.
+          // An agent can start its own; MeshRouter shows them all under the run.
           const { parentId } = event.data;
           const turn =
             (parentId === undefined ? undefined : state.agentTurns.get(parentId)) ?? state.turn;
@@ -1658,7 +1662,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         });
       };
 
-      /** Holds what Copilot does while no run is active, and asks T3 for a run once it works. */
+      /** Holds what Copilot does while no run is active, and asks MeshRouter for a run once it works. */
       const holdForWake = Effect.fnUntraced(function* (state: ThreadState, held: ThreadInput) {
         const type = held.type === "event" ? held.event.type : undefined;
         const works = type === undefined || WORK_EVENTS.has(type);
@@ -1705,7 +1709,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         );
       });
 
-      /** Copilot settled a request without T3's answer, so nobody waits for one any more. */
+      /** Copilot settled a request without MeshRouter's answer, so nobody waits for one any more. */
       const dismissRequest = Effect.fnUntraced(function* (state: ThreadState, nativeId: string) {
         yield* cancelRequests(({ request }) => request.nativeRequestId === nativeId);
         const held = state.wake?.held ?? [];
@@ -1988,7 +1992,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             return false;
           switch (promptRequest?.kind) {
             case "mcp":
-              return promptRequest.serverName === T3_MCP_SERVER;
+              return promptRequest.serverName === MESH_MCP_SERVER;
             // Accepting edits leaves the folder out of Copilot's own list, which would open it to writes.
             case "read":
               return isAttachment(promptRequest.resolvedPath ?? promptRequest.path);
@@ -2010,7 +2014,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           // Experimental mode runs a repository's own Copilot extensions without asking.
           extensions: { requireRepositoryTrust: true },
           ...(autoTier === undefined ? {} : { github: { capi: { autoTier } } }),
-          clientName: "t3-code",
+          clientName: "meshrouter",
           workingDirectory: config.cwd,
           enableConfigDiscovery: true,
           systemMessage: { mode: "append", content: config.systemMessage },
@@ -2112,7 +2116,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             onElicitationRequest: async (
               request: CopilotElicitation,
             ): Promise<CopilotElicitationResult> => {
-              // T3 Code's own tools ask for approval this way, and only the user can give it.
+              // MeshRouter's own tools ask for approval this way, and only the user can give it.
               const own = await runPromise(
                 mcpSessions.findApprovalRequest(state.appThreadId, request.message),
               );
@@ -2260,7 +2264,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
 
       /** The runtime lets two processes write one session, and each then misses the other's turns. */
       const awaitClosedElsewhere = Effect.fnUntraced(function* (state: ThreadState) {
-        // T3's own previous process for this thread can still be closing.
+        // MeshRouter's own previous process for this thread can still be closing.
         const open = yield* isOpenElsewhere(state).pipe(
           Effect.repeat({
             while: (inUse) => inUse,
@@ -2302,7 +2306,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             yield* copilotCall("user.settings.get", () => client.settings()),
           ),
           systemMessage: [
-            t3OrchestrationSystemPrompt(
+            meshOrchestrationSystemPrompt(
               mcp !== undefined,
               mcp?.capabilities?.has("device") === true,
               mcp?.capabilities?.has("preview") === true,

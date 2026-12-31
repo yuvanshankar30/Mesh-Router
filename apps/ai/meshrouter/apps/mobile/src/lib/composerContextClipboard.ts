@@ -1,34 +1,37 @@
-import { requireNativeModule } from "expo";
 import { getMessages, msg } from "gt-react-native";
-import { translatableError } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { translatableError } from "@meshrouter/client-runtime/errors";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import {
   type ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
-} from "@t3tools/contracts/composerContext";
-import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
+} from "@meshrouter/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@meshrouter/contracts/composerContextClipboard";
 import {
   decodeComposerContextClipboardHtml,
   decodeComposerContextFragment,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
+} from "@meshrouter/shared/composerContextClipboard";
 import {
   threadContextsOutsideEnvironment,
   threadLinkContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+} from "@meshrouter/shared/composerContextReferences";
+import {
+  executeAtomQuery,
+  squashAtomCommandFailure,
+} from "@meshrouter/client-runtime/state/runtime";
+import { resolveAssetUrl } from "@meshrouter/client-runtime/state/assets";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
 import { environmentSession } from "../state/session";
 import { environmentThreadShells } from "../state/threads";
 import { workspaceConnections } from "../state/workspace";
+import { composerClipboard } from "../native/composerClipboard";
 import { downloadAttachmentForPreview } from "./attachmentDownload";
 import { notifyClipboardWriteStart } from "./clipboardWriteObserver";
 import {
@@ -54,16 +57,6 @@ function checkAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new Error("Context import cancelled");
 }
 
-const nativeClipboard = () =>
-  requireNativeModule<{
-    writeContextClipboard: (text: string, fragment: string) => Promise<void>;
-    attachContextClipboard?: (
-      text: string,
-      fragment: string,
-      expectedText?: string,
-    ) => Promise<void>;
-  }>("T3ComposerEditor");
-
 export function writeComposerContextClipboard(
   text: string,
   fragment: ComposerContextClipboardFragment,
@@ -74,7 +67,7 @@ export function writeComposerContextClipboard(
     return Promise.reject(
       translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
-  return nativeClipboard().writeContextClipboard(text, encoded);
+  return composerClipboard().writeContextClipboard(text, encoded);
 }
 
 /** Attaches context metadata to the current clipboard entry while preserving rich representations. */
@@ -89,7 +82,7 @@ export function attachComposerContextClipboard(
     return Promise.reject(
       translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
-  const clipboard = nativeClipboard();
+  const clipboard = composerClipboard();
   if (clipboard.attachContextClipboard) {
     return clipboard.attachContextClipboard(text, encoded, expectedText ?? text);
   }
@@ -238,7 +231,7 @@ async function importAttachment(
   const connection = appAtomRegistry.get(
     environmentSession.preparedConnectionValueAtom(environmentId),
   );
-  if (Option.isNone(connection)) throw new Error(m(msg("Reconnect to the source environment")));
+  if (Option.isNone(connection)) throw new Error(m(msg("Reconnect to the source computer")));
   const result = await executeAtomQuery(
     appAtomRegistry,
     assetEnvironment.createUrl({

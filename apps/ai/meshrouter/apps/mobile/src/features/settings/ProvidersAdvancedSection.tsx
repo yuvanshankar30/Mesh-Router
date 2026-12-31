@@ -7,10 +7,10 @@ import {
   statusCheckOptions,
   statusCheckPatch,
   statusCheckTargets,
-} from "@t3tools/client-runtime/provider-advanced";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { idleCompactionPatch, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/provider-advanced";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
+import { idleCompactionPatch, type ServerSettingsPatch } from "@meshrouter/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -45,7 +45,7 @@ export function ProvidersAdvancedSection({
     <SettingsSection
       title={gt({ context: "settings section" })`Advanced`}
       separated
-      footer={gt`For Claude threads over 200,000 tokens. “Before cache expires” is in beta.`}
+      footer={gt`For Claude chats over 200,000 tokens. “Before cache expires” is in beta.`}
     >
       <ScopedSettingSwitch
         label={gt`Automatic updates`}
@@ -63,7 +63,7 @@ export function ProvidersAdvancedSection({
         }
       />
       <ScopedSettingChoice
-        label={gt`Compact idle threads`}
+        label={gt`Compact idle chats`}
         targets={idleCompactionTargets(online)}
         options={idleCompactionOptions(online)}
         text={(mode) => idleCompactionShortLabel(mode, m)}

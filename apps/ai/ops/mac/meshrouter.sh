@@ -1,15 +1,20 @@
 #!/bin/bash
 # MeshRouter on this Mac, one command each. Chats and projects are never deleted.
 #   meshrouter.sh install     checks what is needed, then builds, installs and starts it
+#                             (--website: also asks for the tunnel token a website needs.
+#                             --lan, --tailscale, --address URL: ends with a code for a phone)
 #   meshrouter.sh update      gets the newest version of main and installs it
 #   meshrouter.sh undo        goes back to the version before (run it again to go forward)
 #   meshrouter.sh status      shows the version, server, tunnel and gate token
+#   meshrouter.sh link        shows a code and link for a phone or another computer
+#                             (--tailscale or --address URL, or first: lan on)
+#   meshrouter.sh lan on|off  lets phones on your network reach this Mac, or stops that (off at first)
 #   meshrouter.sh renew [ID]  gives the gate a new token for this Mac (ID: its name there, mac)
 #   meshrouter.sh uninstall   removes the program (--remove-token: the tunnel token too)
 # Every one is safe to run again. install, update and undo back up the chats before the version
-# changes, and restart the server, which stops agents that are working right then. A MeshRouter
-# service that this script did not set up is left alone: install, update, undo and uninstall stop
-# and say so, unless --replace is given.
+# changes. Those and lan restart the server, which stops agents that are working right then. A
+# MeshRouter service that this script did not set up is left alone: install, update, undo, lan and
+# uninstall stop and say so, unless --replace is given.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,12 +26,8 @@ note="$runner/switch.note"
 agents="$HOME/Library/LaunchAgents"
 port=47821
 domain="gui/$(id -u)"
-replace=
-
-stop() { echo "$1" >&2; exit 1; }
-answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; }
-version() { cat "$1/meshrouter-version" 2>/dev/null || echo "unknown version"; }
-gate_token() { "$runner/MeshRouter" "$here/../gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$runner/t3" "${@:2}"; }
+this="this Mac"
+. "$here/../unix.sh"
 
 check_needs() {
   local missing=() found copy free
@@ -45,9 +46,12 @@ check_needs() {
     need "Node 26 or newer from https://nodejs.org/en/download (found: ${found:-none})"
   fi
   pnpm --version >/dev/null 2>&1 || need "pnpm. Run: npm install -g pnpm@12.26.0 (put sudo in front if it says permission denied)"
-  found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
-  [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
-    need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  # Only a website has a tunnel.
+  if [ -n "$website" ] || [ -f "$app/tunnel-token" ]; then
+    found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
+    [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
+      need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  fi
   free=$(df -g "$HOME" | awk 'NR == 2 { print $4 }')
   [ "$free" -ge 8 ] || need "8 GB of free disk space (found: $free GB)"
   launchctl print "$domain" >/dev/null 2>&1 || need "You to be signed in at its own screen, so background programs can start"
@@ -65,33 +69,17 @@ check_needs() {
     echo "Note: no agent program was found. Install Claude Code, Codex, OpenCode or Antigravity too."
 }
 
-ask_tunnel_token() {
-  [ ! -f "$app/tunnel-token" ] && [ -t 0 ] || return 0
-  local text
-  echo
-  echo "Tunnel token: lets the MeshRouter site reach this Mac. In the Cloudflare dashboard, make a"
-  echo "tunnel for this Mac and copy the install command it shows. See apps/ai/ops/README.md."
-  read -rsp "Paste it here (nothing shows), or press Return to do this later: " text
-  echo
-  [ -n "$text" ] || return 0
-  text=$(grep -oE 'eyJ[A-Za-z0-9+/=_-]{20,}' <<<"$text" | tail -1) ||
-    stop "That is not a tunnel token (they start with eyJ). Run install again to retry."
-  mkdir -p "$app"
-  chmod 700 "$app"
-  (umask 077 && printf '%s\n' "$text" >"$app/tunnel-token")
-}
-
 # Once a day, opens a message when the gate's token is in its last week.
 install_reminder() {
   local label=com.example.meshrouter.token plist value
   plist="$agents/$label.plist"
-  cp "$here/../gate-token.mjs" "$app/gate-token.mjs"
+  cp "$here/../gate-token.mjs" "$here/../old-names.env" "$app/"
   plutil -create xml1 "$plist"
   plutil -insert Label -string "$label" "$plist"
   plutil -insert MeshRouterInstall -bool true "$plist"
   plutil -insert StartCalendarInterval -json '{"Hour": 10, "Minute": 0}' "$plist"
   plutil -insert ProgramArguments -array "$plist"
-  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$runner/t3"; do
+  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$data"; do
     plutil -insert ProgramArguments -string "$value" -append "$plist"
   done
   launchctl bootout "$domain/$label" 2>/dev/null || true
@@ -155,185 +143,76 @@ replace_services() {
   done
 }
 
-# Backs up the chats before the version changes, with the first of the given servers that has the
-# command: the newer one first, which has the newer backup and can read an older database.
-backup_chats() {
-  local node="$runner/MeshRouter" server help
-  # install-runner.sh does the same when run by hand. This also covers putting a version back.
-  export MESHROUTER_BACKED_UP=1
-  [ -d "$runner/t3" ] || return 0
-  [ -x "$node" ] || node=node
-  for server in "$@"; do
-    [ -f "$server" ] || continue
-    # A version without the command prints other help. Without --help it would start a server.
-    help=$("$node" "$server" backup --help </dev/null 2>/dev/null) || true
-    [[ $help == *--keep* ]] || continue
-    echo "Backing up the chats first."
-    # The same accounts the service sees, whatever this Terminal has set.
-    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$runner/t3" </dev/null ||
-      stop "The backup failed, so the installed version was not changed."
-    return 0
-  done
-  stop "Neither version can back up the chats, so the installed version was not changed."
-}
+# Whether the service lets the network in. The file runner/lan is only the choice for the next time
+# the service is written. A service from before has only the old names.
+server_plist="$agents/com.example.meshrouter.server.plist"
+lan_named() { [ "$(plutil -extract "EnvironmentVariables.$1LAN" raw -o - "$server_plist" 2>/dev/null)" = true ]; }
+lan_open() { lan_named MESHROUTER_ || lan_named "$OLD_ENV"; }
 
-# Puts back the version that ran before the change noted in switch.note, and starts it.
-way_back() {
-  local old from='' dir
-  read -r old <"$note"
-  for dir in "$runner/app" "$runner/app.old" "$runner/app.new"; do
-    [ ! -d "$dir" ] || [ "$(version "$dir")" != "$old" ] || { from=$dir; break; }
+# Closes a service that lets the network in, whatever else went wrong.
+close_lan() {
+  lan_open || return 0
+  launchctl bootout "$domain/com.example.meshrouter.server" 2>/dev/null || true
+  local start
+  for start in MESHROUTER_ "$OLD_ENV"; do
+    ! lan_named "$start" ||
+      { plutil -insert "EnvironmentVariables.${start}HOST" -string 127.0.0.1 "$server_plist" &&
+        plutil -remove "EnvironmentVariables.${start}LAN" "$server_plist"; } || break
   done
-  [ -n "$from" ] || return 1
-  if [ "$from" = "$runner/app.new" ]; then
-    rm -rf "$runner/app"
-    mv "$from" "$runner/app"
-    from=$runner/app
+  if ! lan_open; then
+    for _ in 1 2 3 4 5; do launchctl bootstrap "$domain" "$server_plist" 2>/dev/null && break; sleep 1; done
+  else
+    rm -f "${server_plist:?}"
   fi
-  export MESHROUTER_BACKED_UP=1
-  # The server's own copy of Node does, so a missing or changed Node cannot stop this.
-  MESHROUTER_NODE="$([ -x "$runner/MeshRouter" ] && echo "$runner/MeshRouter")" \
-    "$here/install-runner.sh" "$from"
 }
 
-# The version before did not start either: says how to go back to the chats as they were.
-explain_restore() {
-  local old new backup='' dir newer=''
-  { read -r old; read -r new; read -r backup || true; } <"$note"
-  for dir in "$runner/app" "$runner/app.old"; do
-    [ ! -d "$dir" ] || [ "$(version "$dir")" != "$new" ] || newer=$dir
-  done
-  echo "Version $old did not start. Your chats are safe. See $runner/server.log" >&2
-  [ -n "$backup" ] && [ -n "$newer" ] || stop "No backup from before the change was noted."
-  echo "If it can't open chats that $new upgraded, go back to the backup from before the change." >&2
-  echo "What was written since stays in t3.upgraded. Run:" >&2
-  # Stopped first, or the service would make a new t3 folder while it is being restored.
-  printf '  launchctl bootout %q\n' "$domain/com.example.meshrouter.server" >&2
-  printf '  mv %q %q\n' "$runner/t3" "$runner/t3.upgraded" >&2
-  printf '  %q %q restore %q --into %q\n' "$runner/MeshRouter" "$newer/dist/bin.mjs" \
-    "$runner/t3.upgraded/${backup#"$runner/t3/"}" "$runner/t3" >&2
-  stop "Then run meshrouter.sh install, and sign in to your accounts again."
-}
-
-# An install or undo that stopped halfway left a note. The next run finishes going back first.
-finish_way_back() {
-  [ -f "$note" ] || return 0
-  local old new
-  { read -r old; read -r new; } <"$note"
-  echo "An earlier change from $old to $new stopped halfway. Going back to $old."
-  replace_services "$1"
-  way_back || explain_restore
-  stop "Version $old is back. Run this again to make the change."
-}
+stop_server_step() { printf '  launchctl bootout %q\n' "$domain/com.example.meshrouter.server"; }
 
 install() {
   refuse_other_services all
   # Before anything that can refuse to go on: the service may be down.
   finish_way_back all
   check_needs
+  # The daily reminder runs from here even when no tunnel is set up.
+  mkdir -p "$app"
+  chmod 700 "$app"
   ask_tunnel_token
-  local new work had=
-  # Only changes to the app itself make a new version.
-  new=$(git -C "$source" log -1 --format='%h (%cs)' -- .)
-  [ -z "$(git -C "$source" status --porcelain -- .)" ] || new="$new with local changes"
-  [ ! -d "$runner/app" ] || had=$(version "$runner/app")
-  if [ "$new" = "$had" ] && [[ $new != *changes ]]; then
-    echo "Version $new is already built. Setting up its services again."
-    work="$runner"
-  else
-    echo "Building version $new. This takes a few minutes."
-    work=$(mktemp -d)
-    # Not quoted into the trap's text: the path may hold any character.
-    built=$work
-    trap 'rm -rf "$built"' EXIT
-    (
-      cd "$source" &&
-        pnpm install --frozen-lockfile &&
-        MESHROUTER_GATE=0 pnpm build &&
-        pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts "$work/app"
-    ) || stop "The build failed. The installed version was not changed."
-    echo "$new" >"$work/app/meshrouter-version"
-    backup_chats "$work/app/dist/bin.mjs" "$runner/app/dist/bin.mjs"
-  fi
+  build
   replace_services all
-  "$here/install-runner.sh" "$work/app" || go_back "$had" "$new"
+  start_version
   if [ -f "$app/tunnel-token" ]; then
     "$here/install.sh" --node "$runner/MeshRouter"
-  else
-    echo "No tunnel yet, so only this Mac can reach the server. Run install again to add it."
+  elif [ -f "$runner/lan" ]; then
+    echo "Phones on your network can reach it. To stop that: meshrouter.sh lan off"
   fi
   install_reminder
   echo "Installed version $new."
-  gate_token check || true
-}
-
-# After a new version did not start: puts the one before back, and stops with a failure either way.
-go_back() {
-  local had=$1 new=$2
-  [ -f "$note" ] || stop "Version $new did not start. Your chats are safe. See $runner/server.log"
-  echo "Version $new did not start, so $had is being put back." >&2
-  way_back || explain_restore
-  stop "The update failed. Still on version $had. Your chats are safe."
-}
-
-undo() {
-  refuse_other_services ours
-  finish_way_back ours
-  [ -d "$runner/app.old" ] || stop "There is no earlier version to go back to."
-  local from to
-  from=$(version "$runner/app")
-  to=$(version "$runner/app.old")
-  backup_chats "$runner/app/dist/bin.mjs" "$runner/app.old/dist/bin.mjs"
-  replace_services ours
-  if "$here/install-runner.sh" "$runner/app.old"; then
-    echo "Now on version $to. Your chats are kept. Run undo again to return to $from."
-    return
-  fi
-  echo "Version $to did not start, so $from is being put back." >&2
-  way_back || explain_restore
-  stop "Still on version $from. A common reason: an older version can't open chats that a newer one has upgraded."
+  check_gate_token
+  offer_code
 }
 
 status() {
   [ -d "$runner/app" ] || stop "MeshRouter is not installed."
   echo "version:    $(version "$runner/app")"
+  echo "folder:     $data"
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi
-  gate_token check || true
+  if lan_open; then echo "lan:        on"; else echo "lan:        off"; fi
+  check_gate_token
   if [ -f "$app/config.json" ]; then "$here/status.sh"; else echo "tunnel:     not installed"; fi
-}
-
-# Updates come from main only, so a half-finished branch never becomes the installed version.
-update() {
-  local branch changes
-  refuse_other_services all
-  finish_way_back all
-  branch=$(git -C "$here" symbolic-ref --short -q HEAD) || branch=
-  [ "$branch" = main ] ||
-    stop "Nothing was changed. Update installs only main, and this copy is on ${branch:-no branch}."
-  changes=$(git -C "$here" status --porcelain) || stop "Nothing was changed. Git could not read this copy."
-  [ -z "$changes" ] ||
-    stop "Nothing was changed. Update needs a clean copy, and this one has changes of its own."
-  git -C "$here" pull --ff-only || stop "Getting the newest version failed. Nothing was installed."
-  # The new script takes over, because this file may just have changed.
-  exec "$here/meshrouter.sh" install ${replace:+--replace}
 }
 
 action=${1:-}
 [ $# -eq 0 ] || shift
-args=()
-for arg; do
-  case $arg in
-    --replace) replace=1 ;;
-    *) args+=("$arg") ;;
-  esac
-done
+read_args "$@"
 case $action in
   install) install ;;
   update) update ;;
   undo) undo ;;
   status) status ;;
+  link) link ;;
+  lan) lan "${args[0]:-}" ;;
   renew)
     [ -d "$runner/app" ] || stop "Install MeshRouter first."
     gate_token renew "${args[0]:-mac}" ;;
@@ -341,6 +220,7 @@ case $action in
     refuse_other_services ours
     replace_services ours
     "$here/uninstall.sh" ${args[@]+"${args[@]}"}
-    echo "Your chats and projects are still in $runner. Installing again picks them up." ;;
+    echo "Your chats and projects are still in $runner. Installing again picks them up."
+    tailscale_note ;;
   *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "$0" >&2; exit 2 ;;
 esac

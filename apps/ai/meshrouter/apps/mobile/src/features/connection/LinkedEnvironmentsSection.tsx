@@ -1,10 +1,10 @@
 import { useGT, plural, part } from "gt-react-native";
 import { RegistryContext } from "@effect/atom-react";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { peerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
+import { offersLinkedEnvironments } from "@meshrouter/client-runtime/link-request";
+import { peerLinkHealth } from "@meshrouter/client-runtime/state/peerLinks";
 import { useFocusEffect } from "@react-navigation/native";
-import { AuthAccessReadScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthAccessReadScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
@@ -64,7 +64,7 @@ export function LinkedEnvironmentsSection(props: {
   if (!supported || links.error || !links.data || links.data.links.length === 0) return null;
   const now = DateTime.makeUnsafe(nowMs);
   return (
-    <View className="mt-5 gap-3">
+    <View className="mt-[24px] gap-3">
       <SettingsSection title={gt`Linked from ${{ environment: props.environmentLabel }}`}>
         {links.data.links.map((link) => {
           const health = peerLinkHealth(link, now);
@@ -86,7 +86,9 @@ export function LinkedEnvironmentsSection(props: {
                     : gt`Reachable`;
           return (
             <View key={link.environmentId} className="gap-0.5 p-4">
-              <Text className="text-base font-t3-bold text-foreground">{link.label}</Text>
+              <Text textRole="rowTitle" className="text-foreground">
+                {link.label}
+              </Text>
               <Text
                 className={
                   health.kind === "reachable" && health.expiresInDays === null

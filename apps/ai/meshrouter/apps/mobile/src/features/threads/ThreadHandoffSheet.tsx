@@ -2,8 +2,8 @@ import { useNavigation, type StaticScreenProps } from "@react-navigation/native"
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -23,7 +23,7 @@ import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 
-const TITLE = msg("Continue on another machine");
+const TITLE = msg("Continue on another computer");
 
 type HandoffTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -64,7 +64,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     }
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`Could not move the thread.`);
+    setError(failure instanceof Error ? failure.message : gt`Could not move the chat.`);
   };
 
   const options = targets.data?.options ?? [];
@@ -86,8 +86,8 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     >
       <Text className="pb-2 text-sm leading-normal text-foreground-secondary">
         <T>
-          The thread moves with its conversation and its code, including commits you have not pushed
-          and uncommitted changes. This copy becomes read-only.
+          The chat moves with its messages and its code, including commits you have not pushed and
+          uncommitted changes. This copy becomes read-only.
         </T>
       </Text>
       {outboxWaiting ? (
@@ -97,11 +97,11 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       ) : null}
       {targets.data === null ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          {targets.error ?? gt`Asking linked machines…`}
+          {targets.error ?? gt`Asking linked computers…`}
         </Text>
       ) : options.length === 0 ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          <T>This machine has no linked machines. Link one in Settings on desktop or web.</T>
+          <T>This computer has no linked computers. Link one in Settings on desktop or web.</T>
         </Text>
       ) : (
         options.map((option) => {
@@ -119,15 +119,15 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
                 if (option.projectSelectionRequired) setPicked(option.environmentId);
                 else void choose(option.environmentId);
               }}
-              className="border-b border-border py-3.5 active:opacity-70 disabled:opacity-50"
+              className="py-3.5 active:opacity-70 disabled:opacity-50"
             >
-              <Text className="text-base font-t3-bold text-foreground">
+              <Text className="text-row-title text-foreground">
                 {starting === option.environmentId
                   ? gt`Moving to ${{ machine: option.label }}…`
                   : option.label}
               </Text>
               {option.reason === null ? null : (
-                <Text className="text-xs text-foreground-muted">{option.reason}</Text>
+                <Text className="text-row-detail text-foreground-muted">{option.reason}</Text>
               )}
             </Pressable>
           );

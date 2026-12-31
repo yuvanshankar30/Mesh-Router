@@ -7,15 +7,15 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import type {
   IssueTrackerCredential,
   StandaloneIssueTrackerApi,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
+} from "@meshrouter/source-control-core/server/IssueTracker";
+import * as IssueTrackerHost from "@meshrouter/source-control-core/server/IssueTrackerHost";
 
 import * as JiraApi from "./JiraApi.ts";
 import * as JiraIssueTracker from "./JiraIssueTracker.ts";
 
 const STORED: IssueTrackerCredential = {
   token: "tok_stored",
-  fields: { site: "acme", email: "julius@acme.test" },
+  fields: { site: "acme", email: "jordan@acme.test" },
 };
 
 const user = (accountId: string, displayName: string) => ({
@@ -24,8 +24,8 @@ const user = (accountId: string, displayName: string) => ({
   emailAddress: `${displayName.toLowerCase()}@acme.test`,
   avatarUrls: { "48x48": `https://avatars.test/${accountId}` },
 });
-const JULIUS = user("acc_julius", "Julius");
-const THEO = user("acc_theo", "Theo");
+const JULIUS = user("acc_julius", "Jordan");
+const THEO = user("acc_theo", "Tara");
 
 const status = (name: string, category: string) => ({ name, statusCategory: { key: category } });
 const TODO = status("To Do", "new");
@@ -120,7 +120,7 @@ const listInput = {
   ...target,
   state: "open",
   involvement: "all",
-  viewer: "Julius",
+  viewer: "Jordan",
   limit: 30,
   sort: "updated",
 } as const;
@@ -143,7 +143,7 @@ describe("JiraIssueTracker", () => {
         fields: { site: "https://other.atlassian.net/jira/software", email: "j@acme.test" },
       });
       expect(probe).toEqual({
-        account: "Julius",
+        account: "Jordan",
         workspace: "other.atlassian.net",
         scopes: [{ key: "ENG", name: "Engineering" }],
       });
@@ -184,7 +184,7 @@ describe("JiraIssueTracker", () => {
       const page = yield* api.listIssues({
         ...listInput,
         involvement: "assigned",
-        assignee: "Theo",
+        assignee: "Tara",
         labels: ["bug"],
         query: "12",
         sort: "created",
@@ -197,12 +197,12 @@ describe("JiraIssueTracker", () => {
           displayKey: "ENG-2",
           title: "Issue ENG-2",
           url: "https://acme.atlassian.net/browse/ENG-2",
-          author: { login: "Julius", name: "Julius", avatarUrl: "https://avatars.test/acc_julius" },
+          author: { login: "Jordan", name: "Jordan", avatarUrl: "https://avatars.test/acc_julius" },
           state: { category: "closed", name: "Done" },
           createdAt: "2026-07-01T08:00:00.000Z",
           updatedAt: "2026-07-02T10:00:00.000Z",
           closedAt: "2026-07-03T00:00:00.000Z",
-          assignees: [{ login: "Theo", name: "Theo", avatarUrl: "https://avatars.test/acc_theo" }],
+          assignees: [{ login: "Tara", name: "Tara", avatarUrl: "https://avatars.test/acc_theo" }],
           labels: [{ name: "bug", color: null }],
           commentCount: 0,
         },
@@ -239,7 +239,7 @@ describe("JiraIssueTracker", () => {
                       { field: "status", fromString: "Done", toString: "In Progress" },
                       { field: "resolution", fromString: "Done", toString: null },
                       { field: "labels", fromString: "old bug", toString: "bug new" },
-                      { field: "assignee", fromString: "Julius", toString: "Theo" },
+                      { field: "assignee", fromString: "Jordan", toString: "Tara" },
                       { field: "summary", fromString: "Was", toString: "Issue ENG-7" },
                       { field: "Rank", fromString: "", toString: "Ranked higher" },
                     ],
@@ -283,7 +283,7 @@ describe("JiraIssueTracker", () => {
       expect(detail).toMatchObject({
         key: "ENG-7",
         body: "Body",
-        viewer: "Julius",
+        viewer: "Jordan",
         commentCount: 51,
         commentsCursor: "1",
         state: { category: "open", name: "In Progress" },
@@ -312,8 +312,8 @@ describe("JiraIssueTracker", () => {
         ["reopened", "In Progress"],
         ["labeled", "new"],
         ["unlabeled", "old"],
-        ["unassigned", "Julius"],
-        ["assigned", "Theo"],
+        ["unassigned", "Jordan"],
+        ["assigned", "Tara"],
         ["renamed", "Issue ENG-7"],
       ]);
     }),
@@ -379,7 +379,7 @@ describe("JiraIssueTracker", () => {
         title: "New",
         body: "Hello",
         labels: ["bug"],
-        assignees: ["theo@acme.test"],
+        assignees: ["tara@acme.test"],
       });
       expect(created).toEqual({
         key: "ENG-9",
@@ -424,7 +424,6 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
-  // https://github.com/pingdotgg/t3code/pull/38003#issuecomment-7101618257
   it.effect(
     "posts a service desk comment as an internal note unless it replies to the customer",
     () =>

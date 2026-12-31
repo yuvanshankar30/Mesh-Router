@@ -1,8 +1,9 @@
 import { isDraftThreadRoute } from "./thread-route-state";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { ListRow } from "../../components/ui/ListRow";
 import { NavigationRow } from "../../components/ui/NavigationRow";
 import { AppBar } from "../../components/ui/AppBar";
 import {
@@ -16,18 +17,17 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   groupIconFallbacks,
   pickableProjectGroups,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+} from "@meshrouter/client-runtime/state/project-grouping";
+import { isScratchProject } from "@meshrouter/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, useWindowDimensions, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
-import { lineLimit } from "../../lib/lineLimit";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { Button } from "../../components/ui/Button";
@@ -56,6 +56,8 @@ import { isGateApp } from "../../gate/isGateApp";
 import { useNoComputersText } from "../../gate/UnseenComputers";
 
 type NewTaskRouteParams = {
+  /** The new chat this picker was opened for; the draft it starts keeps the id. */
+  readonly requestId?: string;
   readonly incomingShareId?: string | string[];
   /** An existing draft whose project is gone; the chosen project takes it over. */
   readonly draftId?: string | string[];
@@ -77,16 +79,16 @@ function deriveProjectEmptyState(
 } {
   if (catalogState.isLoadingConnections) {
     return {
-      title: resolve(msg("Loading environments")),
-      detail: resolve(msg("Checking saved environments on this device.")),
+      title: resolve(msg("Loading computers")),
+      detail: resolve(msg("Checking saved computers on this device.")),
       loading: true,
     };
   }
 
   if (!catalogState.hasConnections) {
     return {
-      title: resolve(msg("No environments connected")),
-      detail: isGateApp ? noComputers : resolve(msg("Add an environment before creating a task.")),
+      title: resolve(msg("No computers connected")),
+      detail: isGateApp ? noComputers : resolve(msg("Add a computer before creating a task.")),
       loading: false,
     };
   }
@@ -102,13 +104,11 @@ function deriveProjectEmptyState(
       title:
         catalogState.connectionState === "unsupported"
           ? resolve(msg("Client not supported"))
-          : resolve(msg("Environment unavailable")),
+          : resolve(msg("Computer unavailable")),
       detail:
         runtimeConnectionErrorText(catalogState, resolve) ??
         resolve(
-          msg(
-            "The saved environment is offline. Check the URL or start the environment, then retry.",
-          ),
+          msg("The saved computer is offline. Check the URL or start the computer, then retry."),
         ),
       loading: false,
     };
@@ -120,15 +120,15 @@ function deriveProjectEmptyState(
     catalogState.connectionError === null
   ) {
     return {
-      title: resolve(msg("Connecting to environment")),
-      detail: resolve(msg("Loading projects from the saved environment.")),
+      title: resolve(msg("Connecting to computer")),
+      detail: resolve(msg("Loading projects from the saved computer.")),
       loading: true,
     };
   }
 
   return {
     title: resolve(msg("No projects found")),
-    detail: resolve(msg("The connected environment did not report any projects.")),
+    detail: resolve(msg("The connected computer did not report any projects.")),
     loading: false,
   };
 }
@@ -177,7 +177,6 @@ function NewTaskHeader(props: {
 export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRouteParams | undefined>) {
   const gt = useGT();
   const m = useMessages();
-  const { fontScale } = useWindowDimensions();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
   const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
@@ -308,6 +307,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
+          requestId: route.params?.requestId,
         },
       },
     });
@@ -332,7 +332,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         Dialog.alert(
           gt`Could not start without a project`,
           errorDisplayMessage(error, m) ??
-            gt`The folder for threads without a project could not be created.`,
+            gt`The folder for chats without a project could not be created.`,
         );
       }
       return;
@@ -341,7 +341,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     if (pendingScratchRef.current === request) pendingScratchRef.current = null;
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigates to the incoming share's reserved destination draft once its project loads and the screen is focused
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- navigates to the incoming share's reserved destination draft once its project loads and the screen is focused
   useEffect(() => {
     const destination = incomingShare?.destination;
     if (!destination) {
@@ -395,7 +395,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
             gap: Platform.OS === "android" ? 8 : 12,
             paddingBottom: Math.max(insets.bottom, 18) + 18,
             paddingHorizontal: Platform.OS === "android" ? 16 : 20,
-            paddingTop: Platform.OS === "android" ? 16 : 8,
+            paddingTop: 16,
             ...(Platform.OS === "android" && visibleScopes.length === 0
               ? { flexGrow: 1, justifyContent: "center" as const }
               : {}),
@@ -422,42 +422,13 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               </View>
             ) : (
               <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`No project`}
+                <ListRow
+                  icon="text.bubble"
+                  label={gt`No project`}
+                  description={gt`Start a task without a project`}
                   disabled={!canStartScratch}
                   onPress={() => void startScratch()}
-                  className={cn(
-                    "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-                    !canStartScratch && "opacity-45",
-                  )}
-                >
-                  <View className="h-7 w-7 items-center justify-center">
-                    <SymbolView
-                      name="text.bubble"
-                      size={18}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  </View>
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-base font-t3-bold leading-snug">
-                      <T>No project</T>
-                    </Text>
-                    <Text
-                      className="text-xs leading-snug text-foreground-muted"
-                      numberOfLines={lineLimit(1, fontScale)}
-                    >
-                      <T>Start a task without a project</T>
-                    </Text>
-                  </View>
-                  <SymbolView
-                    name="chevron.right"
-                    size={14}
-                    tintColorClassName="accent-chevron"
-                    type="monochrome"
-                  />
-                </Pressable>
+                />
               </View>
             )
           ) : null}
@@ -472,18 +443,18 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               {projectEmptyState.loading ? (
                 <AppActivityIndicator colorClassName="accent-icon-muted" />
               ) : null}
-              <Text className="text-center text-lg font-t3-bold text-foreground">
+              <Text className="text-center text-lg font-mesh-medium text-foreground">
                 {projectEmptyState.title}
               </Text>
               <Text className="text-center text-sm leading-normal text-foreground-muted">
                 {projectEmptyState.detail}
               </Text>
-              {isGateApp && !catalogState.hasReadyEnvironment ? null : Platform.OS === "android" ? (
+              {Platform.OS === "android" ? (
                 <>
                   <View>
                     <Button
                       label={
-                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
+                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add computer`
                       }
                       tone="primary"
                       onPress={() =>
@@ -506,7 +477,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               ) : !catalogState.hasReadyEnvironment ? (
                 <View className="mt-1">
                   <Button
-                    label={gt`Add environment`}
+                    label={gt`Add computer`}
                     tone="primary"
                     onPress={() => navigation.navigate("ConnectionsNew")}
                   />
@@ -534,7 +505,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
             </View>
           ) : visibleScopes.length === 0 ? (
             <View className="items-center gap-2 px-6 py-8">
-              <Text className="text-center text-lg font-t3-bold text-foreground">
+              <Text className="text-center text-lg font-mesh-medium text-foreground">
                 <T>No matching projects</T>
               </Text>
               <Text className="text-center text-sm leading-normal text-foreground-muted">
@@ -550,7 +521,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   : "overflow-hidden rounded-[24px] bg-grouped-card"
               }
             >
-              {visibleScopes.map((scope, scopeIndex) => {
+              {visibleScopes.map((scope) => {
                 const hasMultipleProjects = scope.projects.length > 1;
                 const selectionTarget = getProjectScopeSelectionTarget(
                   scope,
@@ -595,58 +566,35 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   );
                 }
                 return (
-                  <View
+                  <ListRow
                     key={scope.key}
-                    className={cn(scopeIndex > 0 && "border-t border-border-subtle")}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={scope.title}
-                      disabled={reservedDestinationProject !== null}
-                      onPress={() => chooseProject(selectionTarget)}
-                      className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5"
-                    >
-                      <View className="h-7 w-7 items-center justify-center">
-                        <ProjectFavicon
-                          environmentId={scope.representative.environmentId}
-                          faviconPath={scope.representative.faviconPath}
-                          projectIcon={scope.representative.projectIcon}
-                          size={20}
-                          projectTitle={scope.representative.title}
-                          workspaceRoot={scope.representative.workspaceRoot}
-                          fallbackProjects={groupIconFallbacks(
-                            scope.projects,
-                            scope.representative,
-                          )}
-                        />
-                      </View>
-                      <View className="min-w-0 flex-1">
-                        <Text className={cn("text-base leading-snug", "font-t3-bold")}>
-                          {scope.title}
-                        </Text>
-                        <Text
-                          className="text-xs leading-snug text-foreground-muted"
-                          ellipsizeMode="middle"
-                          numberOfLines={lineLimit(1, fontScale)}
-                        >
-                          {hasMultipleProjects
-                            ? gt`${plural(
-                                { count: scope.projects.length },
-                                {
-                                  other: part`${{ count: scope.projects.length }} workspaces`,
-                                },
-                              )}`
-                            : selectionTarget.workspaceRoot}
-                        </Text>
-                      </View>
-                      <SymbolView
-                        name="chevron.right"
-                        size={14}
-                        tintColorClassName="accent-chevron"
-                        type="monochrome"
+                    label={scope.title}
+                    description={
+                      hasMultipleProjects
+                        ? gt`${plural(
+                            { count: scope.projects.length },
+                            {
+                              other: part`${{ count: scope.projects.length }} workspaces`,
+                            },
+                          )}`
+                        : selectionTarget.workspaceRoot
+                    }
+                    oneLine
+                    descriptionEllipsizeMode="middle"
+                    disabled={reservedDestinationProject !== null}
+                    onPress={() => chooseProject(selectionTarget)}
+                    leading={
+                      <ProjectFavicon
+                        environmentId={scope.representative.environmentId}
+                        faviconPath={scope.representative.faviconPath}
+                        projectIcon={scope.representative.projectIcon}
+                        size={20}
+                        projectTitle={scope.representative.title}
+                        workspaceRoot={scope.representative.workspaceRoot}
+                        fallbackProjects={groupIconFallbacks(scope.projects, scope.representative)}
                       />
-                    </Pressable>
-                  </View>
+                    }
+                  />
                 );
               })}
             </View>

@@ -21,14 +21,15 @@ if name == "caffeinate":
     os.execvp(args[1], args[1:])
 elif name == "xcodebuild":
     if "-version" in args: print("Xcode %s\nBuild version 1" % scene["xcode"])
-    elif "-showsdks" in args: print("iOS 27 -sdk iphoneos27.3\nwatchOS 27 -sdk watchos27.3")
+    elif "-showsdks" in args: print("iOS 27 -sdk iphoneos27.3" + scene["watchos"])
     elif value("-scheme") == "MeshRouterWatch":
         if scene["watch_build"]: fail(scene["watch_build"])
     elif scene["build"]: fail(scene["build"])
     elif scene["no_account"] and "-allowProvisioningUpdates" in args: fail("error: No Accounts: Add a new account")
     else:
         env = os.environ
-        app_id, group = env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"]
+        app_id, group = env["MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID"]
+        gate = env.get("MESHROUTER_GATE_URL", "https://meshrouter.example.com")
         app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
         common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}
         def part(path, info, rights, devices):
@@ -40,13 +41,13 @@ elif name == "xcodebuild":
                 {"ExpirationDate": datetime.datetime(2030, 1, 8), "ProvisionedDevices": devices}))
         shared = {"com.apple.security.application-groups": [group], "keychain-access-groups": ["T." + group]}
         known = ["PHONE-UDID"] + ([] if scene["watch_build"] else ["WATCH-UDID"])
-        part(app, {"CFBundleIdentifier": app_id, "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "NSCameraUsageDescription": "x",
+        part(app, {"CFBundleIdentifier": app_id, "MeshRouterGateURL": gate, "NSCameraUsageDescription": "x",
                    "UIBackgroundModes": ["audio"], "MinimumOSVersion": "18.0"}, {**shared, **scene["rights"]}, known)
         part(app / "PlugIns/MeshRouterKeyboard.appex", {"CFBundleIdentifier": app_id + ".keyboard", "NSExtension": {
             "NSExtensionPointIdentifier": "com.apple.keyboard-service",
             "NSExtensionAttributes": {"RequestsOpenAccess": scene["full_access"]}}}, shared, known)
         if env.get("MESHROUTER_NO_WATCH") != "1": part(app / "Watch/MeshRouterWatch.app", {"CFBundleIdentifier": app_id + ".watchkitapp", "MinimumOSVersion": "10.0",
-            "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "WKCompanionAppBundleIdentifier": app_id}, {}, known)
+            "MeshRouterGateURL": gate, "WKCompanionAppBundleIdentifier": app_id}, {}, known)
         (app / "main.jsbundle").write_bytes(b"x" * 1_000_001)
 elif name == "xcrun":
     if args[1:3] == ["list", "devices"]:
@@ -65,7 +66,7 @@ elif name == "ioreg": print(scene["usb"])
 elif name == "curl":
     pathlib.Path(value("-o")).write_text(scene["site"][1]); print(scene["site"][0], end="")
 '''
-TOOLS = "caffeinate xcodebuild xcrun defaults security codesign df ioreg curl pod node".split()
+TOOLS = "caffeinate xcodebuild xcrun defaults security codesign df ioreg curl pod pnpm node".split()
 
 
 def device(kind, udid, **changes):
@@ -102,7 +103,7 @@ class Install(unittest.TestCase):
                       "devices": [device("iPhone", "SIMULATED", fidelity="simulated"), device("iPhone", PHONE),
                                   device("appleWatch", WATCH)],
                       "xcode_settings": teams(TEAM), "watch_build": "", "build": "", "install": "", "launch": "",
-                      "rights": {}, "full_access": True, "blind": False,
+                      "rights": {}, "full_access": True, "blind": False, "watchos": "\nwatchOS 27 -sdk watchos27.3",
                       "certificates": "", "no_account": False}
 
     def run_it(self, *args, env=None, **scene):
@@ -128,7 +129,13 @@ class Install(unittest.TestCase):
         self.assertEqual(self.saved.read_text(), f"site={SITE}\napp={APP}\nteam={TEAM}\n")
         builds = [line for line in self.calls.splitlines() if line.startswith("xcodebuild -workspace")]
         self.assertEqual([("MeshRouterWatch" in b, f"id={PHONE}" in b) for b in builds], [(True, False), (False, True)])
+        # Both builds leave out the names of functions, a quarter of the app.
+        self.assertTrue(all("DEPLOYMENT_POSTPROCESSING=YES" in b for b in builds), builds)
         self.assertIn(f"process launch --device {PHONE} {APP}", self.calls)
+        # A server update left the iPhone app's packages alone, so they are fetched before the project is made.
+        calls = self.calls.splitlines()
+        self.assertLess(calls.index("pnpm install --frozen-lockfile"),
+                        calls.index("expo prebuild --platform ios --no-install --clean"), self.calls)
         # Seven days later: the same, without the settings.
         code, out = self.run_it(env={})
         self.assertEqual(code, 0, out)
@@ -202,6 +209,49 @@ class Install(unittest.TestCase):
         self.stops("placeholder", env={"MESHROUTER_APP_ID": "com.example.meshrouter", "MESHROUTER_GATE_URL": SITE})
         self.stops("https://host", env={"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": "http://meshrouter.test"})
         self.stops("MESHROUTER_APP_ID", env={})
+
+    def test_installs_with_no_website(self):
+        code, out = self.run_it(env={"MESHROUTER_APP_ID": APP})
+        self.assertEqual(code, 0, out)
+        self.assertIn("No website", out)
+        self.assertIn("Add a computer", out)
+        self.assertNotIn("Your site", out)
+        self.assertNotIn("curl", self.calls)
+        # The Watch app works with the computers added on the iPhone, so it is installed too.
+        self.assertIn("Installed on the Watch.", out)
+        self.assertIn("site=\n", self.saved.read_text())
+
+    def test_without_a_website_a_kept_project_is_kept(self):
+        settings = {"MESHROUTER_APP_ID": APP}
+        code, out = self.run_it("build", env=settings)
+        self.assertEqual(code, 0, out)
+        code, out = self.run_it(env={**settings, "MESHROUTER_KEEP_PROJECT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("Using the project as it is", out)
+        self.assertNotIn("expo prebuild", self.calls)
+        # The website is built in, so with one it is another project.
+        code, out = self.run_it(env={**settings, "MESHROUTER_GATE_URL": SITE, "MESHROUTER_KEEP_PROJECT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("expo prebuild", self.calls)
+
+    def test_without_the_watch_app_no_watch_parts_are_asked_for(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_NO_WATCH": "1"}
+        self.stops("watchOS parts", watchos="")
+        code, out = self.run_it(env=settings, watchos="")
+        self.assertEqual(code, 0, out)
+        out = self.stops("Signing & Capabilities", env=settings, build='error: Provisioning profile '
+                         '"x" doesn\'t match the entitlements file\'s value for the com.apple.security.application-groups')
+        self.assertNotIn("MeshRouterWatch", out)
+
+    def test_an_empty_site_forgets_the_remembered_one(self):
+        code, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        code, out = self.run_it(env={"MESHROUTER_GATE_URL": ""})
+        self.assertEqual(code, 0, out)
+        self.assertIn("No website", out)
+        self.assertIn("site=\n", self.saved.read_text())
+        code, out = self.run_it(env={})
+        self.assertIn("No website", out)
 
     def test_keeps_the_app_id_and_team_of_the_first_install(self):
         self.saved.parent.mkdir(parents=True)

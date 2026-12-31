@@ -14,7 +14,7 @@ export function WorkspaceSidebarColumn(props: {
   const m = useMessages();
   const options = {
     ...pageRoute(),
-    ...getCompactBrandHeaderOptions({ fontSize: 18, fontWeight: "800" }, m),
+    ...getCompactBrandHeaderOptions({ fontSize: 18, fontWeight: "600" }, m),
   };
   return (
     <View

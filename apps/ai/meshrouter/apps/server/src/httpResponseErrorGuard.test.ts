@@ -1,5 +1,6 @@
 // Exercise the raw Node HTTP boundary before Effect attaches serving handlers.
 // oxlint-disable effecttsgo/node-builtin-import
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -245,10 +246,10 @@ describe("rejectRequestsUntilServing", () => {
     expect(startup.headers["cache-control"]).toBe("no-store");
     expect(startup.headers["content-security-policy"]).toContain("default-src 'none'");
     progress = { current: 3, total: 7 };
-    const step = await fetchResponse(port, "/.well-known/t3/environment");
+    const step = await fetchResponse(port, `${OLD_WELL_KNOWN}environment`);
     expect(JSON.parse(step.body)).toEqual({ status: "starting", migration: progress });
     progress = null;
-    const finished = await fetchResponse(port, "/.well-known/t3/environment");
+    const finished = await fetchResponse(port, `${OLD_WELL_KNOWN}environment`);
     expect(JSON.parse(finished.body)).toEqual({ status: "starting", migration: null });
     const finishingPage = await fetchResponse(port, "/", false, "text/html");
     expect(finishingPage.body).not.toContain("Finishing update");

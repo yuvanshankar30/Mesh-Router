@@ -4,17 +4,17 @@ import {
   useComposerDraftModelState,
 } from "../../composerDraftStore";
 import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { type UnifiedSettings } from "@t3tools/contracts/settings";
+import { type UnifiedSettings } from "@meshrouter/contracts/settings";
 import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
 import { resolveComposerProviderSelection } from "../ChatView.logic";
 
@@ -59,6 +59,7 @@ export function useComposerProviderModel(
   );
   const selection = resolveComposerProviderSelection({
     entries: providerInstanceEntries,
+    threadStarted,
     manualAccountIds,
     candidateInstanceIds: [
       draftModelSelectionApplies(draftModelState, threadStarted)
@@ -86,7 +87,7 @@ export function useComposerProviderModel(
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
   const selectedModel =
-    selection.selectedProviderEntry === undefined && manualAccountIds
+    selection.selectedProviderEntry === undefined && (manualAccountIds || threadStarted)
       ? NO_PROVIDER_MODEL_SELECTION.model
       : modelState.selectedModel;
   const composerProviderState = getComposerProviderState({

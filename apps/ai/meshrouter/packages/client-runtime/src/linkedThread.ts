@@ -1,11 +1,11 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadStreamItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { PeerLinkClientPairingResult } from "@t3tools/contracts/peerLink";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { PeerLinkClientPairingResult } from "@meshrouter/contracts/peerLink";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -152,10 +152,10 @@ export function linkedThreadFailure(
   if (!hasStringField(error, "_tag") || error._tag !== "PeerLinkThreadReadError") {
     // An environment from before this read answers with an unknown method.
     return {
-      title: resolve(msg`Could not read this thread through ${{ via }}`),
+      title: resolve(msg`Could not read this chat through ${{ via }}`),
       detail:
         serverMessage ||
-        resolve(msg`${{ via }} may need an update before it can read linked threads.`),
+        resolve(msg`${{ via }} may need an update before it can read linked chats.`),
       retryable: true,
     };
   }
@@ -165,17 +165,17 @@ export function linkedThreadFailure(
   switch (reason) {
     case "disabled":
       return {
-        title: resolve(msg`Linked environments is off on ${{ via }}`),
+        title: resolve(msg`Linked computers is off on ${{ via }}`),
         // Older versions turn links off in Labs; newer ones only by policy, which names itself.
         detail:
           serverMessage ||
-          resolve(msg`Turn it on for ${{ via }} to read threads on the machines it links to.`),
+          resolve(msg`Turn it on for ${{ via }} to read chats on the computers it links to.`),
         retryable,
       };
     case "unknown_link":
       return {
         title: resolve(msg`${{ via }} is no longer linked to ${{ label }}`),
-        detail: resolve(msg`Link it again on ${{ via }} to read its threads from here.`),
+        detail: resolve(msg`Link it again on ${{ via }} to read its chats from here.`),
         retryable,
       };
     case "expired":
@@ -192,7 +192,7 @@ export function linkedThreadFailure(
       };
     case "thread_not_found":
       return {
-        title: resolve(msg`This thread is no longer on ${{ label }}`),
+        title: resolve(msg`This chat is no longer on ${{ label }}`),
         detail: resolve(msg("It may have been deleted there.")),
         retryable,
       };

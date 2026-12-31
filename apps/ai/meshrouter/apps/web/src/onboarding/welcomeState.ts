@@ -1,5 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 /**
  * A computer's project choices on the Welcome page. They are stored until setup finishes, so a
@@ -17,4 +18,4 @@ export type WelcomeImportSelection = typeof WelcomeImportSelection.Type;
 export const StoredWelcomeImportSelection = Schema.NullOr(WelcomeImportSelection);
 
 export const welcomeImportSelectionKey = (environmentId: EnvironmentId) =>
-  `t3code:welcome-import-selection:${environmentId}`;
+  `${OLD_KEY}:welcome-import-selection:${environmentId}`;

@@ -1,3 +1,5 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
+
 export type PreviewAction =
   | "toggle-panel"
   | "refresh"
@@ -9,7 +11,7 @@ export type PreviewAction =
   | "reset-zoom"
   | "find";
 
-const EVENT_NAME = "t3code:preview-action";
+const EVENT_NAME = `${OLD_KEY}:preview-action` as const;
 
 /**
  * An action for the right panel of one window: `view`, which is this page's unless a thread

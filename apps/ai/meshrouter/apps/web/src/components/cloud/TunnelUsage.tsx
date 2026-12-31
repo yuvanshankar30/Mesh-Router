@@ -1,4 +1,4 @@
-import { T3CHAT_PLAN_TUNNEL_LIMITS } from "@t3tools/contracts/relay";
+import { PARTNER_CHAT_PLAN_TUNNEL_LIMITS } from "@meshrouter/contracts/relay";
 import { TriangleAlertIcon } from "lucide-react";
 import { mSource, msg, T, useGT } from "gt-react";
 import type { ReactNode } from "react";
@@ -9,29 +9,30 @@ import { cn } from "../../lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import { PARTNER_SUBSCRIPTION } from "@meshrouter/contracts/legacyNames";
 
 // Above this, one slot per tunnel is too thin to read, so the bar fills instead.
 const MAX_SEGMENTS = 10;
 
-export const T3CHAT_SUBSCRIPTION_URL = "https://t3.chat/settings/subscription";
+export const PARTNER_CHAT_SUBSCRIPTION_URL = PARTNER_SUBSCRIPTION;
 
 /** Components pass `useMessages()` so the copy follows a language switch. */
 export function tunnelUpgradeCopy(
   upgrade: Exclude<ManagedTunnelUpgrade, null>,
   resolve: MessageResolver = mSource,
 ): string {
-  const { pro, premier } = T3CHAT_PLAN_TUNNEL_LIMITS;
+  const { pro, premier } = PARTNER_CHAT_PLAN_TUNNEL_LIMITS;
   switch (upgrade) {
     case "link":
       return resolve(
-        msg`Link T3 Chat Pro for up to ${{ pro }} tunnels, or Premier for up to ${{ premier }}.`,
+        msg`Link partner chat Pro for up to ${{ pro }} tunnels, or Premier for up to ${{ premier }}.`,
       );
     case "pro":
       return resolve(
-        msg`Upgrade to T3 Chat Pro for up to ${{ pro }} tunnels, or Premier for up to ${{ premier }}.`,
+        msg`Upgrade to partner chat Pro for up to ${{ pro }} tunnels, or Premier for up to ${{ premier }}.`,
       );
     case "premier":
-      return resolve(msg`Upgrade to T3 Chat Premier for up to ${{ premier }} tunnels.`);
+      return resolve(msg`Upgrade to partner chat Premier for up to ${{ premier }} tunnels.`);
   }
 }
 
@@ -101,25 +102,27 @@ export function TunnelUsageMeter({
 /** Shown when the relay refuses a new tunnel because the account is at its cap. */
 export function TunnelLimitAlert({
   upgrade,
-  onLinkT3Chat,
+  onLinkPartnerChat,
   onManageTunnels,
 }: {
   readonly upgrade: ManagedTunnelUpgrade;
-  readonly onLinkT3Chat: (() => void) | null;
+  readonly onLinkPartnerChat: (() => void) | null;
   readonly onManageTunnels: (() => void) | null;
 }) {
   const gt = useGT();
   const action =
-    upgrade === "link" && onLinkT3Chat ? (
-      <Button size="sm" onClick={onLinkT3Chat}>
-        <T>Link T3 Chat</T>
+    upgrade === "link" && onLinkPartnerChat ? (
+      <Button size="sm" onClick={onLinkPartnerChat}>
+        <T>Link partner chat</T>
       </Button>
     ) : upgrade === "pro" || upgrade === "premier" ? (
       <Button
         size="sm"
-        render={<a href={T3CHAT_SUBSCRIPTION_URL} target="_blank" rel="noopener noreferrer" />}
+        render={
+          <a href={PARTNER_CHAT_SUBSCRIPTION_URL} target="_blank" rel="noopener noreferrer" />
+        }
       >
-        <T>Upgrade on T3 Chat</T>
+        <T>Upgrade on partner chat</T>
       </Button>
     ) : onManageTunnels ? (
       <Button size="sm" variant="outline" onClick={onManageTunnels}>
@@ -134,10 +137,10 @@ export function TunnelLimitAlert({
       </AlertTitle>
       <AlertDescription>
         {upgrade === "link"
-          ? gt`Switch to Tailscale or get more tunnels by linking your T3 Chat sub (sorry!)`
+          ? gt`Switch to Tailscale or get more tunnels by linking your partner chat sub (sorry!)`
           : upgrade
-            ? gt`Switch to Tailscale or get more tunnels by upgrading your T3 Chat sub (sorry!)`
-            : gt`Switch to Tailscale or deregister an environment you no longer use (sorry!)`}
+            ? gt`Switch to Tailscale or get more tunnels by upgrading your partner chat sub (sorry!)`
+            : gt`Switch to Tailscale or deregister a computer you no longer use (sorry!)`}
       </AlertDescription>
       {action ? <AlertAction>{action}</AlertAction> : null}
     </Alert>

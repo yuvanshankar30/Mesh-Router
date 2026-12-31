@@ -1,3 +1,4 @@
+import { OLD_MCP_APP_KEY } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -14,7 +15,7 @@ export default Effect.gen(function* () {
     UPDATE orchestration_v2_projection_turn_items
     SET inline_work_output = 1
     WHERE type = 'dynamic_tool' AND (
-      payload_json LIKE '%htmlRender%' OR payload_json LIKE '%t3McpApp%'
+      payload_json LIKE '%htmlRender%' OR payload_json LIKE ${`%${OLD_MCP_APP_KEY}%`}
       OR payload_json LIKE '%"viewedImagePath"%'
       OR payload_json LIKE '%"toolName":"%delegate_task"%'
       OR payload_json LIKE '%"toolName":"%send_to_user"%'

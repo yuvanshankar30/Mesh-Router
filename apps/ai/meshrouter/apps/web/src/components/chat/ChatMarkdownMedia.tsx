@@ -1,17 +1,17 @@
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import { mediaFileReference, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
+import { mediaFileReference, mediaUrlReference } from "@meshrouter/client-runtime/media-reference";
 import type {
   AssetImageDimensions,
   AssetResource,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import {
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,
   resolveWorkspaceFilePath,
-} from "@t3tools/shared/path";
+} from "@meshrouter/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import {
@@ -32,7 +32,7 @@ import {
 } from "../../assets/assetUrls";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
-import { DRIVE_COLON } from "@t3tools/shared/markdownClipboard";
+import { DRIVE_COLON } from "@meshrouter/shared/markdownClipboard";
 import { rightPanelHostRef, useRightPanelStore } from "../../rightPanelStore";
 import { readProject, readThreadShell } from "../../state/entities";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
@@ -538,7 +538,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     assetUrl.reason === "missing-file-access" &&
     fallbackSrc === undefined;
   const unavailableDetail = missingFileAccess
-    ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+    ? gt`This connection cannot read files on the computer. Pair again with a new link to view it.`
     : undefined;
   const src =
     assetUrl._tag === "Success"

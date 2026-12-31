@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
+import { issueWriteAccess } from "@meshrouter/client-runtime/issue-presentation";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { IssueDetail, IssueLabel, IssueState } from "@t3tools/contracts/issue";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { IssueDetail, IssueLabel, IssueState } from "@meshrouter/contracts/issue";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { View } from "react-native";
@@ -63,7 +63,7 @@ export function useIssueAccess(params: IssueParams, detail: IssueDetail | null |
     blocked: connected
       ? canWrite
         ? access.blocked
-        : messages(msg("This device isn't allowed to change source control on this environment."))
+        : messages(msg("This device isn't allowed to change source control on this computer."))
       : messages(msg("Reconnect to make changes.")),
   };
 }

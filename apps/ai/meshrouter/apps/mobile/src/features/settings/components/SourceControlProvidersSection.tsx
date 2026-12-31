@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { isSourceControlProviderOffered } from "@t3tools/client-runtime/operations/projects";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { isSourceControlProviderOffered } from "@meshrouter/client-runtime/operations/projects";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   readHostCredentialSettings,
   sourceControlClients,
@@ -10,9 +10,9 @@ import {
   type SourceControlDefinition,
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
-} from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/client-runtime/source-control-clients";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@meshrouter/contracts/settingsSecretValue";
 import * as Option from "effect/Option";
 import { useNavigation } from "@react-navigation/native";
 import { type M, msg, useGT, useMessages } from "gt-react-native";
@@ -229,7 +229,7 @@ export function SourceControlTokenForm(props: {
       />
       <Text className="text-xs text-foreground-muted">
         {savedHosts.length === 0
-          ? gt`No token saved; the server uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
+          ? gt`No token saved; the computer uses ${{ envVar: credentials.tokenEnvVar }} or the ${{ cliName: credentials.cliName }} login.`
           : gt`Saved for ${{ hosts: savedHosts.join(", ") }}.`}
       </Text>
       {failure ? (
@@ -326,9 +326,7 @@ export function SourceControlHostFieldsForm(props: {
         <View key={field.key} className="gap-1.5">
           {field.secret ? (
             <>
-              <Text className="text-2xs font-t3-bold tracking-[0.8px] text-foreground-muted">
-                {field.label.toUpperCase()}
-              </Text>
+              <Text className="text-sm text-foreground-muted">{field.label}</Text>
               <SecretTextInput
                 accessibilityLabel={field.label}
                 placeholder={

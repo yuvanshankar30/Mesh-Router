@@ -4,11 +4,12 @@ import {
   ASSISTANT_CITATION_MAX_ID_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   AssistantCitation,
-} from "@t3tools/contracts/assistantCitations";
+} from "@meshrouter/contracts/assistantCitations";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { OLD_CITATION_LINK } from "@meshrouter/contracts/legacyNames";
 
-const CITATION_PROTOCOL = "t3-citation:";
+const CITATION_PROTOCOL = `${OLD_CITATION_LINK}:` as const;
 const CITATION_HREF_PREFIX = `${CITATION_PROTOCOL}//v1/`;
 // Percent encoding needs up to nine characters per UTF-16 code unit; 1k covers keys and offsets.
 export const MAX_CITATION_HREF_LENGTH =

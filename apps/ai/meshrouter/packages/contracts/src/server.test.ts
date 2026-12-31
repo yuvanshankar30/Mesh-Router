@@ -1,3 +1,4 @@
+import { OLD_SESSION_COOKIE } from "./legacyNames.ts";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
@@ -558,7 +559,7 @@ describe("model capability profiles", () => {
             policy: "loopback-browser",
             bootstrapMethods: [],
             sessionMethods: ["browser-session-cookie"],
-            sessionCookieName: "t3_session",
+            sessionCookieName: OLD_SESSION_COOKIE,
           },
           cwd: "/tmp",
           keybindingsConfigPath: "/tmp/keybindings.json",
@@ -858,7 +859,7 @@ describe("sparse ServerSettings wire encoding", () => {
         policy: "loopback-browser",
         bootstrapMethods: [],
         sessionMethods: ["browser-session-cookie"],
-        sessionCookieName: "t3_session",
+        sessionCookieName: OLD_SESSION_COOKIE,
       },
       cwd: "/tmp",
       keybindingsConfigPath: "/tmp/keybindings.json",
@@ -892,7 +893,7 @@ describe("sparse ServerSettings wire encoding", () => {
       policy: "loopback-browser" as const,
       bootstrapMethods: [] as const,
       sessionMethods: ["browser-session-cookie" as const],
-      sessionCookieName: "t3_session",
+      sessionCookieName: OLD_SESSION_COOKIE,
     },
     cwd: "/tmp",
     keybindingsConfigPath: "/tmp/keybindings.json",

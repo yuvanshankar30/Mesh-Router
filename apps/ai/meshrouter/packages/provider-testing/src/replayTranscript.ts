@@ -1,9 +1,10 @@
+import { OLD_APP_NAME, OLD_MUSE_CLIENT } from "@meshrouter/contracts/legacyNames";
 import {
   ProviderReplayEntry,
   ProviderReplayNdjsonRecord,
   ProviderReplayTranscript,
   type ProviderReplayTranscriptHeader,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -86,6 +87,30 @@ export function materializeReplayTranscriptWorkspace(
   };
 }
 
+// These agents still get the old name (they may choose the model list by it). The recordings hold the new one.
+const CLIENT_NAMES: Readonly<Record<string, { readonly name: string; readonly title: string }>> = {
+  codex: { name: OLD_APP_NAME, title: OLD_APP_NAME },
+  muse: { name: OLD_MUSE_CLIENT, title: OLD_APP_NAME },
+};
+
+function materializeClientName(transcript: ProviderReplayTranscript): ProviderReplayTranscript {
+  const names = CLIENT_NAMES[transcript.provider];
+  if (names === undefined) return transcript;
+  return {
+    ...transcript,
+    entries: transcript.entries.map((entry) => {
+      if (entry.type !== "expect_outbound") return entry;
+      const frame = entry.frame as {
+        readonly method?: unknown;
+        readonly params?: { readonly clientInfo?: object };
+      };
+      if (frame.method !== "initialize" || frame.params?.clientInfo === undefined) return entry;
+      const clientInfo = { ...frame.params.clientInfo, ...names };
+      return { ...entry, frame: { ...frame, params: { ...frame.params, clientInfo } } };
+    }),
+  };
+}
+
 const decodeReplayRecord = Schema.decodeUnknownSync(
   Schema.fromJsonString(ProviderReplayNdjsonRecord),
 );
@@ -152,10 +177,7 @@ export function decodeProviderReplayNdjson(
       entries.push(record);
     }
 
-    return decodeTranscript({
-      ...metadata,
-      entries,
-    });
+    return materializeClientName(decodeTranscript({ ...metadata, entries }));
   });
 }
 

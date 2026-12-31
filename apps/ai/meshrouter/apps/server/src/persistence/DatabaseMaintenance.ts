@@ -1,5 +1,5 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -82,7 +82,7 @@ class DatabaseRepairExpiredError extends Schema.TaggedError<DatabaseRepairExpire
   { path: Schema.String },
 ) {
   override get message() {
-    return "The repair request expired. Request a new repair in Settings.";
+    return "The repair request expired. Ask for a new one in the MeshRouter phone app, Settings > Maintenance.";
   }
 }
 
@@ -152,7 +152,7 @@ type ReclaimRequest = RepairTarget & {
 
 // Only the server run that accepted the request may act on it. A crash drops the request.
 export const ReclaimOnExit = Context.Reference<Deferred.Deferred<ReclaimRequest> | null>(
-  "t3/persistence/DatabaseMaintenance/ReclaimOnExit",
+  "meshrouter/persistence/DatabaseMaintenance/ReclaimOnExit",
   { defaultValue: () => null },
 );
 
@@ -206,7 +206,7 @@ export class DatabaseMaintenance extends Context.Service<
       | LegacyDatabaseHasUnmigratedRecordsError
     >;
   }
->()("t3/persistence/DatabaseMaintenance") {}
+>()("meshrouter/persistence/DatabaseMaintenance") {}
 
 const isDomainError = Schema.is(
   Schema.Union([
@@ -510,7 +510,7 @@ const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")
             .writeFileString(
               failure,
               error._tag === "DatabaseInUseError"
-                ? "Another program kept the database open. Close other MeshRouter apps and t3 commands on this machine, then try again."
+                ? "Another program kept the database open. Close other MeshRouter apps and meshrouter commands on this machine, then try again."
                 : error.message,
             )
             .pipe(

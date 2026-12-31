@@ -4,6 +4,8 @@ import type * as Stream from "effect/Stream";
 
 export type ConnectionWakeup =
   | "application-active"
+  // A web tab back after a moment: probed like "application-active", with nothing asked again.
+  | "application-active-brief"
   | "application-active-probe"
   | "application-active-long"
   | "application-focused"
@@ -13,6 +15,7 @@ export type ConnectionWakeup =
 function isApplicationActiveWakeup(reason: ConnectionWakeup): boolean {
   return (
     reason === "application-active" ||
+    reason === "application-active-brief" ||
     reason === "application-active-probe" ||
     reason === "application-active-long"
   );
@@ -47,7 +50,7 @@ export class ConnectionWakeups extends Context.Service<
   {
     readonly changes: Stream.Stream<ConnectionWakeup>;
   }
->()("@t3tools/client-runtime/connection/wakeups/ConnectionWakeups") {}
+>()("@meshrouter/client-runtime/connection/wakeups/ConnectionWakeups") {}
 
 const make = (service: ConnectionWakeups["Service"]) => ConnectionWakeups.of(service);
 

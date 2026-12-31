@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { databaseReclaimMinutes, type DatabaseStorageStatus } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { databaseReclaimMinutes, type DatabaseStorageStatus } from "@meshrouter/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
@@ -41,7 +41,7 @@ export function DatabaseStorageNotice({
       footer={
         recommendations.every((recommendation) => recommendation.reclaimable)
           ? gt`These databases still hold space freed by history cleanup.`
-          : gt`These databases still hold space freed by history cleanup. If a machine shows a command, run it there. It restarts the background service. Quit the desktop app first if it hosts the environment.`
+          : gt`These databases still hold space freed by history cleanup. If a computer shows a command, run it there. It restarts the background service. Quit the desktop app first if it runs MeshRouter there.`
       }
     >
       {recommendations.map(({ environmentId, status, reclaimable }) => {

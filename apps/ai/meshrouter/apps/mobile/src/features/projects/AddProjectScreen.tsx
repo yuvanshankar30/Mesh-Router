@@ -1,4 +1,4 @@
-import { errorDisplayMessage, type MarkedText } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, type MarkedText } from "@meshrouter/client-runtime/errors";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import * as Dialog from "../../components/ui/Dialog";
@@ -35,39 +35,39 @@ import {
   sortAddProjectProviderSources,
   type OfferedSourceControlProviders,
   type AddProjectRemoteSource,
-} from "@t3tools/client-runtime/operations/projects";
+} from "@meshrouter/client-runtime/operations/projects";
 import {
   connectionStatusText,
   type EnvironmentConnectionPhase,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
   filterFilesystemBrowseEntries,
   getFilesystemBrowsePath,
   resolveFilesystemReadAccess,
-} from "@t3tools/client-runtime/state/filesystem";
+} from "@meshrouter/client-runtime/state/filesystem";
 import {
   appendBrowsePathSegment,
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
   isWindowsPlatform,
-} from "@t3tools/client-runtime/state/projects";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/projects";
+import { resolvePastedPath } from "@meshrouter/shared/path";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   CommandId,
   ProjectId,
   type EnvironmentId,
   type TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import {
   StackActions,
   useNavigation,
@@ -100,7 +100,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { SourceControlIcon } from "./SourceControlIcon";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -111,7 +111,7 @@ import {
   useRemoteEnvironmentRuntime,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { chooserDraftKey } from "./AddProjectScreen.logic";
+import { chooserDraftKey, chooserRequestId } from "./AddProjectScreen.logic";
 import { readNewTaskFlowState } from "../threads/new-task-flow-state";
 import {
   createNewTaskDraft,
@@ -119,7 +119,6 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { isGateApp } from "../../gate/isGateApp";
 
 interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
@@ -188,8 +187,8 @@ function SectionTitle(props: { readonly children: string }) {
     <Text
       className={
         Platform.OS === "android"
-          ? "px-4 text-sm font-t3-medium text-primary-text"
-          : "px-1 text-2xs font-t3-bold tracking-[0.7px] uppercase text-foreground-muted"
+          ? "px-4 text-sm font-mesh-medium text-primary-text"
+          : "px-1 text-row-detail text-foreground-muted"
       }
     >
       {props.children}
@@ -268,7 +267,6 @@ function ListRow(props: {
   readonly icon: ReactNode;
   readonly disabled?: boolean;
   readonly selected?: boolean;
-  readonly isFirst?: boolean;
   readonly right?: ReactNode;
   readonly onPress?: () => void;
 }) {
@@ -293,7 +291,6 @@ function ListRow(props: {
       onPress={props.onPress}
       className={cn(
         "bg-grouped-card px-3.5 py-2.5 active:opacity-70",
-        !props.isFirst && "border-t border-border-subtle",
         props.disabled && "opacity-[0.45]",
       )}
     >
@@ -308,9 +305,10 @@ function ListRow(props: {
           {props.icon}
         </View>
         <View className="flex-1 gap-0.5">
-          <Text className="text-base leading-snug font-t3-bold">{props.title}</Text>
+          <Text className="text-base leading-snug font-mesh-medium">{props.title}</Text>
           {props.subtitle ? (
-            <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={2}>
+            // Four lines, so a hint that says what to install is read to its end.
+            <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={4}>
               {props.subtitle}
             </Text>
           ) : null}
@@ -446,7 +444,7 @@ function useBrowsePathInput(
     return committed;
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator on unmount so in-flight browses do not commit
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- invalidates the browse navigation coordinator on unmount so in-flight browses do not commit
   useEffect(
     () => () => {
       browseNavigation.invalidate();
@@ -561,19 +559,17 @@ function EmptyEnvironmentState() {
 
   return (
     <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
-      <Text className="text-center text-lg font-t3-bold">{gt`Environment unavailable`}</Text>
+      <Text className="text-center text-lg font-mesh-medium">{gt`Computer unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
-        {gt`Start or reconnect an environment before adding a project.`}
+        {gt`Start or reconnect a computer before adding a project.`}
       </Text>
-      {isGateApp ? null : (
-        <View className="mt-1">
-          <Button
-            label={gt`Add environment`}
-            tone="primary"
-            onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
-          />
-        </View>
-      )}
+      <View className="mt-1">
+        <Button
+          label={gt`Add computer`}
+          tone="primary"
+          onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
+        />
+      </View>
     </View>
   );
 }
@@ -583,7 +579,6 @@ function SourceControlRow(props: {
   readonly selectedEnvironmentId: EnvironmentId;
   readonly ready: boolean;
   readonly hint: string;
-  readonly isFirst: boolean;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -613,9 +608,7 @@ function SourceControlRow(props: {
     );
 
   if (!props.ready) {
-    return (
-      <ListRow title={title} subtitle={props.hint} icon={icon} disabled isFirst={props.isFirst} />
-    );
+    return <ListRow title={title} subtitle={props.hint} icon={icon} disabled />;
   }
 
   return (
@@ -623,7 +616,6 @@ function SourceControlRow(props: {
       title={title}
       subtitle={subtitle}
       icon={icon}
-      isFirst={props.isFirst}
       onPress={() =>
         navigation.dispatch(
           StackActions.push("AddProjectRepository", {
@@ -668,9 +660,9 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
 
       {environmentOptions.length > 1 || (selectedEnvironment !== null && !isConnected) ? (
         <>
-          <SectionTitle>{gt`Environments`}</SectionTitle>
+          <SectionTitle>{gt`Computers`}</SectionTitle>
           <ListSection>
-            {environmentOptions.map((environment, index) => (
+            {environmentOptions.map((environment) => (
               <EnvironmentOptionRow
                 key={environment.environmentId}
                 environment={environment}
@@ -684,7 +676,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 }
                 selected={environment.environmentId === selectedEnvironment?.environmentId}
                 disabled={!canCreateProjectInEnvironment(environment.connectionState)}
-                isFirst={index === 0}
                 right={
                   environment.environmentId === selectedEnvironment?.environmentId ? (
                     <SymbolView
@@ -718,7 +709,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                     type="monochrome"
                   />
                 }
-                isFirst
                 onPress={() =>
                   navigation.dispatch(
                     StackActions.push("AddProjectNew", {
@@ -743,7 +733,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                   type="monochrome"
                 />
               }
-              isFirst={selectedEnvironment.newProjectsRoot === null}
               disabled={!isConnected || !canCreateProject}
               onPress={() =>
                 navigation.dispatch(
@@ -772,9 +761,9 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                     ? gt`This connection cannot clone projects.`
                     : readiness(candidate).ready
                       ? addProjectRemoteSourcePathHint(candidate, messages)
-                      : (readiness(candidate).hint ?? "")
+                      : // The hint marks commands in backticks, which plain text shows as they are.
+                        (readiness(candidate).hint ?? "").replaceAll("`", "")
                 }
-                isFirst={false}
               />
             ))}
           </ListSection>
@@ -836,9 +825,16 @@ function useOpenNewTaskDraft() {
         projectId: params.projectId,
       }).catch(() => false));
     if (!isActiveRoute(navigation, originRoute)) return;
+    const requestId = chooserRequestId(navigation.getState()?.routes ?? []);
     selectDetail({
       name: "Thread",
-      params: { draft: carried ? { ...params, draftId: chooserDraft } : params },
+      params: {
+        draft: {
+          ...params,
+          ...(carried ? { draftId: chooserDraft } : {}),
+          ...(requestId ? { requestId } : {}),
+        },
+      },
     });
   };
 }
@@ -1024,7 +1020,7 @@ export function AddProjectRepositoryScreen(props: {
   const gt = useGT();
   const messages = useMessages();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the repository lookup when its screen unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- cancels the repository lookup when its screen unmounts
   useEffect(() => () => pendingLookup.current?.abort(), []);
 
   const changeRepositoryInput = (nextInput: string) => {
@@ -1190,7 +1186,7 @@ function FolderBrowser(props: {
       <SectionTitle>{gt`Browse folders`}</SectionTitle>
       {!canReadFiles && !fileAccess.isPending ? (
         <ErrorBanner
-          message={fileAccess.error ?? gt`This connection cannot browse host folders.`}
+          message={fileAccess.error ?? gt`This connection cannot browse folders on the computer.`}
         />
       ) : null}
       {browseState.error === null ? null : isMissingCloneParentBrowseFailure({
@@ -1220,7 +1216,6 @@ function FolderBrowser(props: {
                 type="monochrome"
               />
             }
-            isFirst
             right={null}
             onPress={() => {
               if (browsePath.parentPath) {
@@ -1231,7 +1226,7 @@ function FolderBrowser(props: {
             }}
           />
         ) : null}
-        {visibleBrowseEntries.map((entry, index) => (
+        {visibleBrowseEntries.map((entry) => (
           <ListRow
             key={entry.fullPath}
             title={entry.name}
@@ -1243,7 +1238,6 @@ function FolderBrowser(props: {
                 type="monochrome"
               />
             }
-            isFirst={index === 0 && !browsePath.canBrowseUp}
             right={null}
             onPress={() => {
               void props.navigateToBrowsePath({
@@ -1306,7 +1300,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     environmentOptions.length > 1 || (environment === null && environmentOptions.length > 0);
   const machineRows = showMachines ? (
     <ListSection>
-      {environmentOptions.map((option, index) => {
+      {environmentOptions.map((option) => {
         const selected = option.environmentId === environment?.environmentId;
         return (
           <ListRow
@@ -1321,7 +1315,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             }
             selected={selected}
             disabled={isSubmitting}
-            isFirst={index === 0}
             right={
               selected ? (
                 <SymbolView
@@ -1430,7 +1423,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             onSubmitEditing={() => void submit()}
           />
           {pathPreview !== null ? (
-            <Text className="px-1 text-sm leading-snug text-foreground-muted" numberOfLines={2}>
+            // Never cut: the end of the path is the folder being made.
+            <Text className="px-1 text-sm leading-snug text-foreground-muted">
               {trimmedName.length > 0
                 ? showMachines
                   ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
@@ -1457,7 +1451,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                     colorClassName="accent-icon"
                   />
                 }
-                isFirst
                 right={
                   <ThemedSwitch
                     accessibilityLabel={gt`Create private repository on ${{ provider: publishTarget.definition.label }}`}
@@ -1518,7 +1511,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                   type="monochrome"
                 />
               }
-              isFirst
               onPress={() =>
                 navigation.canGoBack()
                   ? navigation.goBack()
@@ -1630,7 +1622,7 @@ export function AddProjectLocalFolderScreen(props: {
             <ErrorBanner
               message={
                 workspace
-                  ? gt`This connection cannot change threads.`
+                  ? gt`This connection cannot change chats.`
                   : gt`This connection cannot add projects.`
               }
             />
@@ -1858,8 +1850,12 @@ export function AddProjectDestinationScreen(props: {
       {error ? <ErrorBanner message={error} /> : null}
       {repositoryTitle ? (
         <View className="rounded-[24px] bg-grouped-card px-4 py-3">
-          <Text className="text-base font-t3-bold">{repositoryTitle}</Text>
-          <Text className="mt-0.5 text-xs text-foreground-muted" numberOfLines={2}>
+          <Text className="text-base font-mesh-medium">{repositoryTitle}</Text>
+          <Text
+            className="mt-0.5 text-xs text-foreground-muted"
+            numberOfLines={2}
+            ellipsizeMode="middle"
+          >
             {remoteUrl}
           </Text>
         </View>

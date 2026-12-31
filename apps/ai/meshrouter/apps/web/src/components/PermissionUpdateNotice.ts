@@ -1,5 +1,5 @@
-import { sessionHasLegacyPermissions } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { sessionHasLegacyPermissions } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -11,6 +11,7 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
 import { environmentSession } from "../state/session";
 import { toastManager } from "./ui/toast";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 interface LegacyPermissionEnvironment {
   readonly environmentId: EnvironmentId;
@@ -38,7 +39,7 @@ const unscopedEnvironmentIdsAtom = Atom.make((get) =>
 ).pipe(Atom.withLabel("web-unscoped-permission-environment-ids"));
 
 const dismissalKey = (environmentId: EnvironmentId) =>
-  `t3code:permission-update:v1:${environmentId}`;
+  `${OLD_KEY}:permission-update:v1:${environmentId}`;
 
 /** Shows the notice and returns a withdraw that closes it without recording a dismissal. */
 function showPermissionNotice(

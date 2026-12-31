@@ -9,16 +9,21 @@ import {
   EnvironmentThemeId,
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
-} from "@t3tools/contracts/server";
-import type { DefaultAppearancePreference, ServerSettingsError } from "@t3tools/contracts/settings";
-import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
-import type { StoredSidebarRowLayout } from "@t3tools/shared/sidebarRowLayout";
-import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
+} from "@meshrouter/contracts/server";
+import type {
+  DefaultAppearancePreference,
+  ServerSettingsError,
+} from "@meshrouter/contracts/settings";
+import { fromJsonStringPretty } from "@meshrouter/shared/schemaJson";
+import type { StoredSidebarRowLayout } from "@meshrouter/shared/sidebarRowLayout";
+import { themeCssLoadsRemoteFiles } from "@meshrouter/shared/themeCss";
 import {
   MOBILE_DEFAULT_THEME_ID,
+  savedThemeId,
+  shownThemeId,
   MOBILE_THEME_IDS,
   UNPUBLISHABLE_THEME_IDS,
-} from "@t3tools/shared/themePalettes";
+} from "@meshrouter/shared/themePalettes";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -113,7 +118,7 @@ export const acquireThemePublishLock = Effect.fn("EnvironmentTheme.acquirePublis
     Effect.tryPromise({
       try: () =>
         lock(themesDir, {
-          lockfilePath: NodePath.join(themesDir, ".t3-theme-publish.lock"),
+          lockfilePath: NodePath.join(themesDir, ".mesh-theme-publish.lock"),
           stale: 60_000,
           onCompromised: () => {
             compromised = true;
@@ -189,7 +194,7 @@ export class EnvironmentThemeService extends Context.Service<
     /** Subscribes before reading to retain changes during connection. */
     readonly streamChanges: Stream.Stream<ReadonlyArray<EnvironmentTheme>>;
   }
->()("t3/environmentTheme/EnvironmentThemeService") {}
+>()("meshrouter/environmentTheme/EnvironmentThemeService") {}
 
 /** True when anything, a dangling symlink included, is at the path. */
 const pathIsTaken = (filePath: string): boolean => {
@@ -505,7 +510,14 @@ const make = Effect.gen(function* () {
   const apply: EnvironmentThemeService["Service"]["apply"] = Effect.fn(
     "EnvironmentThemeService.apply",
   )(function* (input) {
-    const { themeId, appearance, sidebarRowLayout } = input;
+    const { appearance, sidebarRowLayout } = input;
+    const themeId =
+      input.themeId === undefined || input.theme !== undefined
+        ? input.themeId
+        : savedThemeId(
+            input.themeId,
+            (yield* refresh).themes.map(({ id }) => id),
+          );
     const theme = "theme" in input ? input.theme : undefined;
     if (themeId !== undefined && !isEnvironmentThemeId(themeId)) {
       return yield* new EnvironmentThemeRefusedError({ themeId, problem: INVALID_ID });
@@ -542,7 +554,7 @@ const make = Effect.gen(function* () {
             return yield* new EnvironmentThemeRefusedError({
               themeId,
               problem: "is not a built-in or published theme.",
-              known,
+              known: known.map(shownThemeId),
             });
           }
           return yield* select;

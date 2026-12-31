@@ -72,7 +72,7 @@ export interface NetServiceShape {
 }
 
 export class NetService extends Context.Service<NetService, NetServiceShape>()(
-  "@t3tools/shared/Net/NetService",
+  "@meshrouter/shared/Net/NetService",
 ) {}
 
 /** @public */
@@ -150,8 +150,10 @@ export const make = () => {
       socket.once("error", () => {
         settle(false);
       });
+      // On a busy computer the limit can pass before the loop has read a connection that is
+      // already made. Timers run first, so let what has arrived be read before giving up.
       socket.once("timeout", () => {
-        settle(false);
+        setImmediate(settle, false);
       });
 
       return Effect.sync(() => {

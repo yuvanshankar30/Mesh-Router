@@ -1,8 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@meshrouter/contracts/composerContext";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { collectInlineContextIds } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
 
 /** Compare user content, including edited image bytes, without treating upload metadata as an edit. */
@@ -73,25 +73,25 @@ export function loadBalancingSendWarning(
 ) {
   if (input.pending) {
     return {
-      title: resolve(msg("Checking machine resources")),
+      title: resolve(msg("Checking computer resources")),
       description: resolve(
-        msg("Resource checks are still running. You can choose a machine in the composer."),
+        msg("Resource checks are still running. You can choose a computer in the composer."),
       ),
     };
   }
   const noMachineReadsEveryThread =
     input.threadContexts.length > 0 && environmentsReadingEveryThread(input).length === 0;
   return {
-    title: resolve(msg("Choose a machine to continue")),
+    title: resolve(msg("Choose a computer to continue")),
     description: noMachineReadsEveryThread
       ? resolve(
           msg(
-            "No machine can read every attached thread. Choose a machine in the composer or remove the threads.",
+            "No computer can read every attached chat. Choose a computer in the composer or remove the chats.",
           ),
         )
       : resolve(
           msg(
-            "No eligible machine has available resources. Choose a machine in the composer to override.",
+            "No eligible computer has available resources. Choose a computer in the composer to override.",
           ),
         ),
   };

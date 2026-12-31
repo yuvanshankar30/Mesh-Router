@@ -1,12 +1,12 @@
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts/environment";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/environment";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@meshrouter/contracts/server";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -73,7 +73,7 @@ function localStatusLabel(
       ? resolve(msg("downloading"))
       : resolve(msg`downloading ${{ percent: Math.floor(local.percent) }}%`);
   }
-  return resolve(msg("restarts after the servers"));
+  return resolve(msg("restarts after the computers"));
 }
 
 export function SidebarUpdateCapsule({

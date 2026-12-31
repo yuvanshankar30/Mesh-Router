@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { createModelSelection } from "@t3tools/shared/model";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { createModelSelection } from "@meshrouter/shared/model";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -82,6 +82,30 @@ const makeFakePi = (
     });
     return { spawner, received };
   });
+
+it.effect("asks an API account for its own model that is named default", () =>
+  Effect.gen(function* () {
+    const pi = yield* makeFakePi(JSON.stringify({ subject: "Update README", body: "" }));
+    const textGeneration = yield* makePiTextGeneration(
+      { enabled: true, binaryPath: "pi", launchArgs: "", customModels: [] },
+      { MESHROUTER_API_ACCOUNT: "1" },
+    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, pi.spawner));
+    yield* textGeneration.generateCommitMessage({
+      cwd: process.cwd(),
+      branch: "main",
+      stagedSummary: "M README.md",
+      stagedPatch: "diff --git a/README.md b/README.md",
+      modelSelection: createModelSelection(ProviderInstanceId.make("api-example"), "default"),
+    });
+    assert.deepInclude(
+      pi.received.find((record) => record["type"] === "set_model")!,
+      {
+        provider: "meshrouter",
+        modelId: "default",
+      },
+    );
+  }),
+);
 
 it.effect("runs Pi offline, since the process is stopped as soon as it answers", () =>
   Effect.gen(function* () {

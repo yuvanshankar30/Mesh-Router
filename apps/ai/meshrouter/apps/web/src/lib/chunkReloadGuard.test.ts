@@ -1,3 +1,4 @@
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -43,7 +44,7 @@ describe("reloadOnceForChunkLoadError", () => {
 
 describe("isChunkLoadError", () => {
   it.each([
-    ["Failed to fetch dynamically imported module: t3code://app/assets/a.js", true],
+    [`Failed to fetch dynamically imported module: ${OLD_DESKTOP_SCHEME}://app/assets/a.js`, true],
     ["Unable to preload CSS for /assets/route.css", true],
     ["Cannot read properties of undefined", false],
   ])("%s", (message, expected) => {

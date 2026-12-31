@@ -2,13 +2,13 @@ import { msg, T, useGT, useMessages } from "gt-react-native";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
-import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
+import { scheduledTaskDestinationRows } from "@meshrouter/client-runtime/scheduled-task-destination";
 import {
   scheduledTaskBaseBranches,
   scheduledTaskWorktreeBaseRef,
-} from "@t3tools/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
-import { sanitizeNewRefName } from "@t3tools/shared/git";
+} from "@meshrouter/client-runtime/scheduled-task-worktree";
+import { trimAsciiWhitespace } from "@meshrouter/contracts/baseSchemas";
+import { sanitizeNewRefName } from "@meshrouter/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
@@ -33,7 +33,7 @@ function MissingTaskDraft() {
   const gt = useGT();
   return (
     <SettingsScreen title={gt`Scheduled task`}>
-      <Text className="p-5 text-base text-foreground-muted">
+      <Text className="p-4 text-base text-foreground-muted">
         <T>Open a scheduled task form first.</T>
       </Text>
     </SettingsScreen>
@@ -175,7 +175,7 @@ export function ScheduledTaskBranchPickerRouteScreen() {
   );
 }
 
-const THREAD_SEARCH_PLACEHOLDER = msg("Search threads, including older ones");
+const THREAD_SEARCH_PLACEHOLDER = msg("Search chats, including older ones");
 
 export function ScheduledTaskThreadPickerRouteScreen() {
   const gt = useGT();
@@ -193,8 +193,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     value: query,
     onChangeText: setQuery,
     placeholder: m(THREAD_SEARCH_PLACEHOLDER),
-    accessibilityLabel: gt`Search threads`,
-    clearAccessibilityLabel: gt`Clear thread search`,
+    accessibilityLabel: gt`Search chats`,
+    clearAccessibilityLabel: gt`Clear chat search`,
     mode: "inline" as const,
     compactToolbar: true,
   };
@@ -215,7 +215,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     projectId,
     current: threadId === null ? null : { id: threadId, title: currentLabel },
     query,
-    untitledTitle: gt`Untitled thread`,
+    untitledTitle: gt`Untitled chat`,
+    resolve: m,
   });
 
   return (
@@ -241,8 +242,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
             : Math.max(insets.bottom, 16) + 16,
         }}
         ListEmptyComponent={
-          <Text className="p-5 text-center text-sm text-foreground-muted">
-            <T>No matching threads</T>
+          <Text className="p-4 text-center text-sm text-foreground-muted">
+            <T>No matching chats</T>
           </Text>
         }
         renderItem={({ item, index }) => (

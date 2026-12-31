@@ -1,5 +1,5 @@
-import type { DeviceToolVersions } from "@t3tools/contracts/device";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { DeviceToolVersions } from "@meshrouter/contracts/device";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -134,7 +134,7 @@ export function deviceToolUpdatePolicy(
   return outdated.length > 0
     ? resolve(
         msg(
-          "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
+          "Update pending. Required tools will install automatically when next used. The computer needs network access; an older install is not used as a fallback.",
         ),
       )
     : resolve(
@@ -144,5 +144,5 @@ export function deviceToolUpdatePolicy(
       );
 }
 export const deviceToolUpdateOwnership = msg(
-  "This environment's MeshRouter server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "MeshRouter on this computer chooses device tool versions for itself and its SSH hosts. Update MeshRouter there to receive newer tool versions; updating only your browser or phone app does not update another computer.",
 );

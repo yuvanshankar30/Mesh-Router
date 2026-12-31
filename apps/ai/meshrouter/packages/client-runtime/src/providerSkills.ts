@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProjectReadFileResult } from "@t3tools/contracts/project";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@meshrouter/contracts/project";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   isProviderWorkspaceSnapshotCurrent,
   isProviderWorkspaceSnapshotPending,
@@ -8,11 +8,11 @@ import {
   type ServerProvider,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as Atom from "effect/reactivity/Atom";
 
 import { deadlineStore } from "./clock.ts";
-import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
+import { maskMarkdownFrontmatter } from "@meshrouter/shared/markdownFrontmatter";
 import { getProviderClient } from "./providerClients.ts";
 import type { RetainedSkillMentions } from "./state/environmentServers.ts";
 import { type AtomCommand, runAtomCommand } from "./state/runtime.ts";
@@ -281,7 +281,8 @@ function planProviderWorkspaceSnapshotRefresh(
   const pending = Boolean(snapshot && isProviderWorkspaceSnapshotPending(snapshot));
   // Losing a snapshot (the server dropped it) lifts both the TTL and the retry
   // cooldown so the scan happens at once.
-  const lost = previous.hadSnapshot && !hasSnapshot;
+  const lost =
+    (previous.hadSnapshot && !hasSnapshot) || (previous.snapshotPending && snapshot === undefined);
   const requestedAt = lost ? null : previous.requestedAt;
   const retryNotBefore =
     lost || (previous.retryNotBefore !== null && now >= previous.retryNotBefore)

@@ -1,9 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CommandId, EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { VcsProcessSpawnError, VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CommandId, EventId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { VcsProcessSpawnError, VcsProcessTimeoutError } from "@meshrouter/contracts/vcs";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -128,7 +128,7 @@ const withScratch = <A, E>(
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const baseDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-managed-folders-" });
+    const baseDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-managed-folders-" });
     return yield* body({ baseDir }).pipe(Effect.provide(layer(baseDir, options)));
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
@@ -169,6 +169,44 @@ it.effect("offers a Scratch folder when Git is not installed", () =>
       }),
     },
   ),
+);
+
+it.effect("answers a connecting client without waiting for a stuck Git check", () =>
+  Effect.gen(function* () {
+    const gitStarted = yield* Deferred.make<void>();
+    let stuck = true;
+    const stuckAtStartup = Layer.effect(
+      VcsProcess.VcsProcess,
+      Effect.map(
+        VcsProcess.VcsProcess,
+        (real) =>
+          ({
+            run: (input) =>
+              stuck
+                ? Deferred.succeed(gitStarted, undefined).pipe(Effect.andThen(Effect.never))
+                : real.run(input),
+          }) satisfies VcsProcess.VcsProcess["Service"],
+      ),
+    ).pipe(Layer.provide(VcsProcess.layer), Layer.provide(NodeServices.layer));
+    yield* withScratch(
+      ({ baseDir }) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+          const quick = yield* Effect.forkChild(scratch.quickScratchRoot);
+          yield* Deferred.await(gitStarted);
+          yield* TestClock.adjust("200 millis");
+          assert.isTrue(Option.isNone(yield* Fiber.join(quick)));
+
+          stuck = false;
+          const root = Option.some(path.resolve(baseDir, "scratch"));
+          assert.deepEqual(yield* scratch.settledScratchRoot, root);
+          stuck = true;
+          assert.deepEqual(yield* scratch.quickScratchRoot, root);
+        }),
+      { vcsProcess: stuckAtStartup },
+    );
+  }),
 );
 
 it.effect("waits out timed-out Git checks until Git answers", () =>
@@ -250,7 +288,7 @@ it.effect("keeps the same Scratch project and thread folders after the data fold
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-moved-home-" });
+    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-moved-home-" });
     const oldBaseDir = path.join(home, "old");
     const newBaseDir = path.join(home, "new");
     yield* fileSystem.makeDirectory(oldBaseDir);
@@ -340,7 +378,7 @@ it.effect("leaves the Scratch project alone when the data folder moves into a Gi
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-moved-checkout-" });
+    const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-moved-checkout-" });
     const oldBaseDir = path.join(home, "old");
     const checkout = path.join(home, "checkout");
     const newBaseDir = path.join(checkout, "data");
@@ -495,7 +533,7 @@ const withGitEnv = <A, E, R>(
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const emptyConfig = yield* fileSystem.makeTempFileScoped({ prefix: "t3-gitconfig-" });
+    const emptyConfig = yield* fileSystem.makeTempFileScoped({ prefix: "mesh-gitconfig-" });
     const hostEnv: NodeJS.ProcessEnv = { ...(yield* HostProcess.Environment) };
     for (const key of GIT_IDENTITY_KEYS) delete hostEnv[key];
     return yield* effect.pipe(

@@ -2,7 +2,7 @@ import {
   BUILT_IN_SESSION_TYPES,
   type BuiltInSessionType,
   type CustomSessionType,
-} from "@t3tools/contracts/sessionType";
+} from "@meshrouter/contracts/sessionType";
 import { type Msg, msg } from "gt-i18n";
 
 /** Normal is the absence of a session type; pickers need a value for it. */

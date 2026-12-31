@@ -1,4 +1,4 @@
-import type { ServerProvider, ServerProviderSignInEnd } from "@t3tools/contracts/server";
+import type { ServerProvider, ServerProviderSignInEnd } from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

@@ -26,7 +26,7 @@ import type { AppRouter } from "./router";
 
 function AppNotifications({ router }: { readonly router: AppRouter }) {
   const m = useStableCallback(useMessages());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep notification history and shortcut registrations across language changes.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Keep notification history and shortcut registrations across language changes.
   useEffect(() => {
     const stop = [
       installChatRouteCommands(router, m),
@@ -49,7 +49,7 @@ function AppNotifications({ router }: { readonly router: AppRouter }) {
 function FullscreenExitHint() {
   const gt = useGT();
   const [visible, setVisible] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Listen for native window fullscreen transitions.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Listen for native window fullscreen transitions.
   useEffect(() => {
     let timer: number | undefined;
     const onGuestExit = () => onFullscreenChange(true);

@@ -1,9 +1,9 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { type ProviderAuthMethod, ProviderSetupError } from "@t3tools/contracts/providerSetup";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { type ProviderAuthMethod, ProviderSetupError } from "@meshrouter/contracts/providerSetup";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as PtyAdapter from "@meshrouter/shared/PtyAdapter";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

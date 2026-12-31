@@ -1,15 +1,14 @@
 # MeshRouter app rules
 
-MeshRouter is an unofficial fork based on the T3 Code source (MIT; see `LICENSE`). It is not made,
-endorsed or supported by the T3 Code team. Keep the credit, the licence and `TRADEMARK.md`.
+MeshRouter is MIT (see `LICENSE`). Keep `third-party-licenses/base-code.txt` and its entry in
+`third-party-licenses.config.json`: the law needs them.
 
 It prompts coding agents from a browser, Mac, iPhone or Apple Watch. `apps/server` is a Node
 WebSocket server that wraps the provider CLIs. The hosted copy puts a Cloudflare Worker
 (`../gate`) in front for sign-in and to proxy to each computer.
 
 Read the root [AGENTS.md](../../../AGENTS.md) first: repo layout, checks, branch and pull request
-rules, and what never goes in. This file covers the app only. The `CONTRIBUTING.md` here is T3
-Code's upstream file; this repo's guide is the root [CONTRIBUTING.md](../../../CONTRIBUTING.md).
+rules, and what never goes in. This file covers the app only.
 
 ## Surfaces and code
 
@@ -22,9 +21,9 @@ MeshRouter is for Apple devices and the browser. There is no Android app and no 
 - `packages/contracts`: Effect/Schema wire contracts. `packages/shared`: shared runtime utilities.
   `packages/client-runtime`: connection and domain state shared by web and mobile.
 
-Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo (see
-`SNAPSHOT.md`). The hosted site is served by our own gate, not T3 Code's. The gate blocks T3
-Connect routes and the apps turn T3 Connect off.
+Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo. The
+hosted site is served by our own gate. The gate blocks MeshRouter Connect routes and the apps turn MeshRouter
+Connect off.
 
 ## Hit every surface
 
@@ -54,8 +53,10 @@ A change works on every surface it touches. Before calling a feature or fix done
 - Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies
   `/api`, `/ws`, `/oauth` and `/.well-known`. Setting them bakes localhost into the bundle and
   silently breaks every remote browser.
-- Never write to a live data folder. Chats and settings live in `~/.t3` unless `T3CODE_HOME` is
-  set. For tests use a copy and its own folder, e.g. `T3CODE_HOME=~/.meshrouter`.
+- Never write to a live data folder. Chats and settings live in `~/.meshrouter`, or in the folder of
+  an install from before that name (`OLD_FOLDER` in `packages/contracts/src/legacyNames.ts`), unless
+  `MESHROUTER_HOME` is set. For tests use a copy and its own folder, e.g.
+  `MESHROUTER_HOME=~/.meshrouter-test`.
 - Never kill by name or pattern (`pkill -f`, `kill` on a matched path). Kill only a PID you
   started.
 - Start dev servers and builds in your own shell, so they exit with it. Never detach them.
@@ -92,7 +93,6 @@ parts of `checks.sh` your change touches, from the repo root:
 `iphone`) need a Mac with Xcode. Do not run `./checks.sh all` unless asked. Name
 in the pull request which parts you ran and their result.
 
-- `vp run check:changed` does not work here: it needs T3 Code files this repo leaves out.
 - Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin. Use `pnpm check` or
   `pnpm run check --no-fmt <paths>`; only `effect-tsgo vp check` loads the Effect build of Oxlint.
 - For a faster loop, run tests in the owning package: `cd apps/server`, `apps/web` or
@@ -117,7 +117,7 @@ Read the matching doc before changing code in that area.
 | Providers & ACP                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |
 | Auth, MCP, guest links, assets, security   | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                                       |
 | Remote routes, peer links, previews        | [05_remote.md](docs/internals/05_remote.md)                                                                                                                                                       |
-| T3 Connect & relay                         | [06_t3-connect.md](docs/internals/06_t3-connect.md)                                                                                                                                               |
+| MeshRouter Connect & relay                 | [06_meshrouter-connect.md](docs/internals/06_meshrouter-connect.md)                                                                                                                               |
 | Server updates & crash recovery            | [07_server-updates.md](docs/internals/07_server-updates.md)                                                                                                                                       |
 | Telemetry & analytics                      | [08_product-analytics.md](docs/internals/08_product-analytics.md)                                                                                                                                 |
 | Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                                                                                                               |

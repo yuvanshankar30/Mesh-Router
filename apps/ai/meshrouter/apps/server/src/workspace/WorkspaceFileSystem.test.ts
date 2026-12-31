@@ -16,16 +16,18 @@ import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "./WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
+import { fileContentRevision } from "@meshrouter/shared/fileContentRevision";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
 
 const whitespaceFilePaths =
   HostProcess.Platform.defaultValue() === "win32"
     ? [" report.txt"]
     : [" report.txt", "report.txt ", "\treport.txt\t", " "];
 
-const UNKNOWN_WORKSPACE_PREFIX = "t3code-unknown-workspace-";
+const UNKNOWN_WORKSPACE_PREFIX = "meshrouter-unknown-workspace-";
 const layerKnownWorkspacesTest = Layer.succeed(
   KnownWorkspaces.KnownWorkspaces,
   KnownWorkspaces.KnownWorkspaces.of({
@@ -43,7 +45,7 @@ const layerTest = WorkspaceFileSystem.layer.pipe(
   Layer.provideMerge(WorkspacePaths.layer),
   Layer.provideMerge(
     ServerConfig.ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-workspace-files-test-",
+      prefix: "mesh-workspace-files-test-",
     }),
   ),
   Layer.provideMerge(NodeServices.layer),
@@ -52,7 +54,7 @@ const layerTest = WorkspaceFileSystem.layer.pipe(
 const makeTempDir = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   return yield* fileSystem.makeTempDirectoryScoped({
-    prefix: "t3code-workspace-files-",
+    prefix: "meshrouter-workspace-files-",
   });
 });
 
@@ -391,11 +393,34 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
 
           const missing = yield* workspaceFileSystem.readFile({
             cwd,
-            relativePath: "_files/missing/t3.json",
+            relativePath: "_files/missing/meshrouter.json",
             allowMissing: true,
           });
           expect(missing.exists).toBe(false);
         }),
+    );
+
+    it.effect("answers for the project file's old name in the same read", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        const read = () =>
+          workspaceFileSystem.readFile({
+            cwd,
+            relativePath: MESH_PROJECT_FILE_NAME,
+            allowMissing: true,
+          });
+
+        // The name says that both were looked for.
+        expect(yield* read()).toMatchObject({ relativePath: OLD_PROJECT_FILE, exists: false });
+        yield* writeTextFile(cwd, OLD_PROJECT_FILE, "old\n");
+        expect(yield* read()).toMatchObject({ relativePath: OLD_PROJECT_FILE, contents: "old\n" });
+        yield* writeTextFile(cwd, MESH_PROJECT_FILE_NAME, "new\n");
+        expect(yield* read()).toMatchObject({
+          relativePath: MESH_PROJECT_FILE_NAME,
+          contents: "new\n",
+        });
+      }),
     );
 
     it.effect("drops a multibyte character split by the read limit", () =>

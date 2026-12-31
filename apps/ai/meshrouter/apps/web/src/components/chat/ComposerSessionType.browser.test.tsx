@@ -1,4 +1,4 @@
-import { sessionTypeChoices } from "@t3tools/client-runtime/session-types";
+import { sessionTypeChoices } from "@meshrouter/client-runtime/session-types";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -29,7 +29,7 @@ function Picker(props: { initial: string }) {
           ),
           problems: [
             {
-              path: "/home/me/.t3/session-types/broken.md",
+              path: "/home/me/.meshrouter/session-types/broken.md",
               message: "No text.",
               source: "computer",
             },

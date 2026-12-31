@@ -15,7 +15,7 @@ import {
   type McpServerDraft,
   type McpServerFormMode,
   type McpVariableDraft,
-} from "@t3tools/client-runtime/mcp-server-form";
+} from "@meshrouter/client-runtime/mcp-server-form";
 import {
   environmentFormChoice,
   environmentFormFixedNote,
@@ -23,7 +23,7 @@ import {
   settleFormSave,
   startFormSave,
   toggleFormEnvironment,
-} from "@t3tools/client-runtime/environment-form";
+} from "@meshrouter/client-runtime/environment-form";
 import {
   saveServerDraftTo,
   toolFormDraft,
@@ -31,8 +31,8 @@ import {
   toolNames,
   sameServerDraft,
   type ToolFormChoice,
-} from "@t3tools/client-runtime/tools-matrix";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/tools-matrix";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
@@ -241,7 +241,7 @@ export function McpServerSheet(props: {
               mode.kind === "import"
                 ? gt`Every agent gets it from MeshRouter. The agent's own config stays as it is.`
                 : listed.length > 1
-                  ? gt`Every agent on the environments you choose gets it.`
+                  ? gt`Every agent on the computers you choose gets it.`
                   : m(
                       mode.kind === "edit" && mode.projectId
                         ? PROJECT_AGENTS_NOTE
@@ -249,7 +249,7 @@ export function McpServerSheet(props: {
                     ),
               ...(mode.kind === "copy" && transportHasStoredSecrets(mode.transport)
                 ? [
-                    gt`Secrets stay on the environment that has them, so enter them again for this one.`,
+                    gt`Secrets stay on the computer that has them, so enter them again for this one.`,
                   ]
                 : []),
               ...(mode.kind === "import" && mode.server.dropped.length > 0
@@ -297,7 +297,7 @@ export function McpServerSheet(props: {
             }}
           >
             <ListSection
-              title={gt`Environments`}
+              title={gt`Computers`}
               separated
               problem={environmentProblem}
               {...(fixedNote === null ? {} : { footer: m(fixedNote) })}
@@ -492,7 +492,7 @@ function VariablePage(props: {
           value={variable.name}
           keyboard="verbatim"
           disabled={fixed}
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- example names, which stay English
+          // oxlint-disable-next-line meshrouter/no-untranslated-copy -- example names, which stay English
           placeholder={http ? "Authorization" : "API_KEY"}
           onChangeText={(name) => props.onChange({ name })}
         />

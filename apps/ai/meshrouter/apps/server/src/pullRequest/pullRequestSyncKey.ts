@@ -1,7 +1,7 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
-import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
+import type { PullRequestRef } from "@meshrouter/contracts/pullRequest";
+import type { ThreadPullRequestKey } from "@meshrouter/contracts/threadPullRequest";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { normalizeThreadPullRequestKey } from "../sourceControl/threadPullRequests.ts";
 

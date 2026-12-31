@@ -1,14 +1,14 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
-import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
-import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
+import type { DesktopUpdateChannel } from "@meshrouter/contracts/ipc";
+import { managedUpdatesDenial } from "@meshrouter/client-runtime/contract-labels";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { environmentSession } from "~/state/session";
 import {
@@ -16,26 +16,26 @@ import {
   splitMoreInfoLink,
   type ServerUpdateStage,
   type ServerUpdateState,
-} from "@t3tools/client-runtime/state/server";
+} from "@meshrouter/client-runtime/state/server";
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { CircleArrowUpIcon } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { type M, mSource, msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { serverEnvironment, updateOutdatedServer } from "~/state/server";
+import { serverEnvironment } from "~/state/server";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useServerConfigs } from "~/state/entities";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { environmentPresentations } from "~/state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
-import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
+import { crossesReleaseTrack } from "@meshrouter/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -89,7 +89,7 @@ function CrossTrackNote() {
 }
 
 function updateFailureMessage(error: unknown, m: M): string {
-  return thrownErrorMessage(error, m) ?? m(msg("Server update failed."));
+  return thrownErrorMessage(error, m) ?? m(msg("Computer update failed."));
 }
 
 /** Renders a server update error, turning a trailing `More info: https://...` into a link. */
@@ -200,7 +200,7 @@ export function useServerUpdate() {
         description:
           selfUpdate === "desktop-managed"
             ? m(msg`Desktop app relaunched on ${{ version: result.value.targetVersion }}.`)
-            : m(msg`Reconnected on t3@${{ version: result.value.targetVersion }}.`),
+            : m(msg`Reconnected on meshrouter@${{ version: result.value.targetVersion }}.`),
       });
     }
     return { status: "updated" };
@@ -242,7 +242,7 @@ export function ServerUpdatesAction({
       if (desktopTargets.length > 0) {
         const confirmed =
           (await requestConfirmDialog(
-            gt`Update the MeshRouter desktop apps on ${{ servers: desktopTargets.map((target) => target.serverLabel).join(", ") }}? They will close and relaunch on those machines.`,
+            gt`Update the MeshRouter desktop apps on ${{ servers: desktopTargets.map((target) => target.serverLabel).join(", ") }}? They will close and relaunch on those computers.`,
             { initialFocus: "confirm" },
           )) ?? true;
         if (!confirmed) return;
@@ -340,7 +340,7 @@ export function ServerUpdateAction({
     if (isDesktopAppUpdate) {
       const confirmed =
         (await requestConfirmDialog(
-          gt`Update the MeshRouter desktop app that runs the ${{ serverLabel }}? It will close and relaunch on that machine.`,
+          gt`Update the MeshRouter desktop app that runs the ${{ serverLabel }}? It will close and relaunch on that computer.`,
           { initialFocus: "confirm" },
         )) ?? true;
       if (!confirmed) {
@@ -357,7 +357,7 @@ export function ServerUpdateAction({
     });
   };
 
-  // MeshRouter publishes no packages: `npx t3` would start upstream T3 Code instead.
+  // MeshRouter publishes no packages: never run it with `npx`.
   const refusal = updatesDenial ?? (selfUpdate === null ? messages(rebuildNote) : undefined);
   if (refusal !== undefined) {
     return appearance === "icon" ? (
@@ -374,7 +374,7 @@ export function ServerUpdateAction({
   if (selfUpdate === "desktop-managed" && !desktopAppUpdate) {
     return (
       <span className="text-muted-foreground text-xs">
-        <T>Update the desktop app on that machine to update this server.</T>
+        <T>Update the desktop app on that computer to update it.</T>
       </span>
     );
   }
@@ -414,62 +414,6 @@ export function ServerUpdateAction({
       onClick={() => void handleUpdate()}
     >
       {actionLabel}
-    </Button>
-  );
-}
-
-/** Read the host descriptor's version because the host never delivers server config. */
-export function OutdatedServerUpdateAction({
-  environmentId,
-  serverLabel,
-  fromVersion,
-  targetVersion,
-  switchedOn,
-  label,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly serverLabel: string;
-  readonly fromVersion: string | undefined;
-  readonly targetVersion: string;
-  readonly switchedOn: boolean;
-  readonly label?: string;
-}) {
-  const m = useMessages();
-  const gt = useGT();
-  const update = useAtomCommand(updateOutdatedServer, { reportFailure: false });
-  const handleUpdate = async () => {
-    if (pendingUpdateEnvironmentIds.has(environmentId)) return;
-    pendingUpdateEnvironmentIds.add(environmentId);
-    const result = await update({
-      environmentId,
-      input: { targetVersion },
-      ...(fromVersion === undefined ? {} : { fromVersion }),
-    });
-    pendingUpdateEnvironmentIds.delete(environmentId);
-    if (result._tag === "Failure") {
-      if (isAtomCommandInterrupted(result)) return;
-      toastManager.add(
-        serverUpdateErrorToast(
-          m(msg`${{ serverLabel }} update failed`),
-          updateFailureMessage(squashAtomCommandFailure(result), m),
-        ),
-      );
-      return;
-    }
-    toastManager.add({
-      type: "success",
-      title: m(msg`${{ serverLabel }} updated`),
-      ...(switchedOn
-        ? { description: m(msg`Reconnected on t3@${{ version: result.value.targetVersion }}.`) }
-        : {}),
-    });
-  };
-  if (fromVersion !== undefined && crossesReleaseTrack(fromVersion, targetVersion)) {
-    return <CrossTrackNote />;
-  }
-  return (
-    <Button size="xs" variant="outline" onClick={() => void handleUpdate()}>
-      {label ?? gt({ context: "verb, updates the server" })`Update`}
     </Button>
   );
 }

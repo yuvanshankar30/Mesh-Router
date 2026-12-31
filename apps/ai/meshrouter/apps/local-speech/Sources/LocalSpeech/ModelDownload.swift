@@ -61,11 +61,11 @@ public final class ModelDownload: Sendable {
 
     public var state: State {
         if let state = job.with({ $0.state }) { return state }
-        return FileManager.default.fileExists(atPath: mark.path) ? .ready : .missing(present)
+        return FileManager.default.fileExists(atPath: mark.path) ? .ready : .missing(bytesHere)
     }
 
-    /// Bytes of finished files and of the one half done.
-    private var present: Int {
+    /// Bytes of finished files and of the one half done, whatever the state.
+    public var bytesHere: Int {
         files.files.reduce(0) { sum, file in
             let done = Self.size(place(file)) ?? Self.size(part(file)) ?? 0
             return sum + min(done, file.size)
@@ -79,8 +79,8 @@ public final class ModelDownload: Sendable {
             return job.number
         }
         guard let number, state != .ready else { return }
-        guard freeSpace() >= Self.neededSpace - present else { return settle(number, .noSpace) }
-        tell(number, .downloading(present), always: true)
+        guard freeSpace() >= Self.neededSpace - bytesHere else { return settle(number, .noSpace) }
+        tell(number, .downloading(bytesHere), always: true)
         let ending = job.with { $0.ending }
         let task = Task { [self] in
             await ending?.value

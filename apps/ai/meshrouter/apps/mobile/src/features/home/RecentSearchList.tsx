@@ -3,6 +3,7 @@ import {
   I18nManager,
   Platform,
   Pressable,
+  useWindowDimensions,
   type Insets,
   type StyleProp,
   type ViewStyle,
@@ -12,6 +13,7 @@ import {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "./useThreadSearchHistory";
 
@@ -24,10 +26,11 @@ export function RecentSearchList(props: {
   readonly contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
   const { queries, clear } = useThreadSearchHistory();
   if (!props.active || queries.length === 0) return null;
 
-  const horizontalPadding = Platform.OS === "ios" && props.surface !== "drawer" ? 30 : 20;
+  const horizontalPadding = Platform.OS === "ios" && props.surface !== "drawer" ? 24 : 20;
   // Android paints the drawer with the screen color, so only other drawers need thread-hover.
   const pressedClassName =
     props.surface === "drawer" && Platform.OS !== "android"
@@ -63,12 +66,13 @@ export function RecentSearchList(props: {
               flexDirection: "row",
               alignItems: "center",
               gap: 12,
-              minHeight: 38,
+              minHeight: 44,
               paddingHorizontal: horizontalPadding,
+              paddingVertical: 8,
             }}
           >
             <AppText
-              numberOfLines={1}
+              numberOfLines={lineLimit(1, fontScale)}
               className={cn(
                 "flex-1 text-base",
                 props.surface === "drawer"
@@ -79,6 +83,8 @@ export function RecentSearchList(props: {
               {query}
             </AppText>
             <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
               style={{
                 opacity: 0.6,
                 ...(I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : undefined),

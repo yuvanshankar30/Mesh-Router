@@ -5,11 +5,18 @@ import {
   type SidebarRowLayout,
   type SidebarRowLine,
   type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@meshrouter/client-runtime/thread-row-layout";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffectEvent, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { View } from "react-native";
+import {
+  Fragment,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
+import { StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
@@ -207,116 +214,122 @@ export function ThreadRowLayoutLanes(props: {
         const target = drag?.target?.line === line ? drag.target : null;
         const refusesDrag = line === "hidden" && dragged?.id === "title";
         return (
-          <View
-            key={line}
-            ref={(view) => {
-              if (view) lanes.current.set(line, view);
-              else lanes.current.delete(line);
-            }}
-            className={cn(
-              "flex-row gap-2.5 py-3 pl-4 pr-3.5",
-              lineIndex > 0 && "border-t border-border-subtle",
-              target && "bg-primary/10",
-              refusesDrag && "opacity-50",
-            )}
-          >
-            <Text className="w-[58px] pt-1.5 text-sm text-foreground-muted">
-              {lineLabels[line]}
-            </Text>
-            <View className="min-w-0 flex-1 flex-row flex-wrap gap-1.5">
-              {tokens.length === 0 ? (
-                <Text className="py-1.5 text-sm text-foreground-tertiary">
-                  {line === "hidden"
-                    ? gt`Drag an item here to hide it.`
-                    : gt({ context: "empty thread row line" })`Drag an item here.`}
-                </Text>
-              ) : null}
-              {tokens.map((token, shownIndex) => {
-                const found = findSidebarRowToken(layout, token.key);
-                const index = found?.index ?? 0;
-                const label = itemLabel(token);
-                const lifted = drag?.key === token.key;
-                const lineMoves = (["top", "middle", "bottom"] as const).filter(
-                  (other) => other !== line,
-                );
-                const canHide = line !== "hidden" && token.id !== "title";
-                return (
-                  <LaneChip
-                    key={token.key}
-                    onView={(view) => {
-                      if (view) chips.current.set(token.key, view);
-                      else chips.current.delete(token.key);
-                    }}
-                    lifted={lifted}
-                    accessibilityLabel={label}
-                    accessibilityValue={lineLabels[line]}
-                    accessibilityActions={[
-                      ...(line !== "hidden" && shownIndex > 0
-                        ? [{ name: "earlier", label: gt`Move ${{ item: label }} earlier` }]
-                        : []),
-                      ...(line !== "hidden" && shownIndex < tokens.length - 1
-                        ? [{ name: "later", label: gt`Move ${{ item: label }} later` }]
-                        : []),
-                      ...lineMoves.map((other) => ({
-                        name: other,
-                        label: gt`Move ${{ item: label }} to ${{ line: lineLabels[other] }}`,
-                      })),
-                      ...(token.form
-                        ? [{ name: "form", label: gt`Show ${{ item: label }} as` }]
-                        : []),
-                      ...(canHide
-                        ? [
-                            {
-                              name: "hidden",
-                              label:
-                                token.id === "spacer"
-                                  ? gt`Remove ${{ item: label }}`
-                                  : gt`Hide ${{ item: label }}`,
-                            },
-                          ]
-                        : []),
-                    ]}
-                    onAccessibilityAction={(action) => {
-                      if (props.disabled || !found) return;
-                      if (action === "form") {
-                        props.onChooseForm(token);
-                        return;
+          <Fragment key={line}>
+            {lineIndex > 0 ? (
+              <View
+                className="ml-[16px] bg-border-subtle"
+                style={{ height: StyleSheet.hairlineWidth }}
+              />
+            ) : null}
+            <View
+              ref={(view) => {
+                if (view) lanes.current.set(line, view);
+                else lanes.current.delete(line);
+              }}
+              className={cn(
+                "flex-row gap-2.5 py-3 pl-4 pr-3.5",
+                target && "bg-primary/10",
+                refusesDrag && "opacity-50",
+              )}
+            >
+              <Text className="w-[58px] pt-1.5 text-sm text-foreground-muted">
+                {lineLabels[line]}
+              </Text>
+              <View className="min-w-0 flex-1 flex-row flex-wrap gap-1.5">
+                {tokens.length === 0 ? (
+                  <Text className="py-1.5 text-sm text-foreground-tertiary">
+                    {line === "hidden"
+                      ? gt`Drag an item here to hide it.`
+                      : gt({ context: "empty thread row line" })`Drag an item here.`}
+                  </Text>
+                ) : null}
+                {tokens.map((token, shownIndex) => {
+                  const found = findSidebarRowToken(layout, token.key);
+                  const index = found?.index ?? 0;
+                  const label = itemLabel(token);
+                  const lifted = drag?.key === token.key;
+                  const lineMoves = (["top", "middle", "bottom"] as const).filter(
+                    (other) => other !== line,
+                  );
+                  const canHide = line !== "hidden" && token.id !== "title";
+                  return (
+                    <LaneChip
+                      key={token.key}
+                      onView={(view) => {
+                        if (view) chips.current.set(token.key, view);
+                        else chips.current.delete(token.key);
+                      }}
+                      lifted={lifted}
+                      accessibilityLabel={label}
+                      accessibilityValue={lineLabels[line]}
+                      accessibilityActions={[
+                        ...(line !== "hidden" && shownIndex > 0
+                          ? [{ name: "earlier", label: gt`Move ${{ item: label }} earlier` }]
+                          : []),
+                        ...(line !== "hidden" && shownIndex < tokens.length - 1
+                          ? [{ name: "later", label: gt`Move ${{ item: label }} later` }]
+                          : []),
+                        ...lineMoves.map((other) => ({
+                          name: other,
+                          label: gt`Move ${{ item: label }} to ${{ line: lineLabels[other] }}`,
+                        })),
+                        ...(token.form
+                          ? [{ name: "form", label: gt`Show ${{ item: label }} as` }]
+                          : []),
+                        ...(canHide
+                          ? [
+                              {
+                                name: "hidden",
+                                label:
+                                  token.id === "spacer"
+                                    ? gt`Remove ${{ item: label }}`
+                                    : gt`Hide ${{ item: label }}`,
+                              },
+                            ]
+                          : []),
+                      ]}
+                      onAccessibilityAction={(action) => {
+                        if (props.disabled || !found) return;
+                        if (action === "form") {
+                          props.onChooseForm(token);
+                          return;
+                        }
+                        if (action === "earlier" || action === "later") {
+                          edit((current) =>
+                            moveSidebarRowToken(
+                              current,
+                              token.key,
+                              line,
+                              index + (action === "earlier" ? -1 : 1),
+                            ),
+                          );
+                          return;
+                        }
+                        if (LINES.some((other) => other === action)) {
+                          edit((current) =>
+                            moveSidebarRowToken(
+                              current,
+                              token.key,
+                              action as SidebarRowLine,
+                              Number.POSITIVE_INFINITY,
+                            ),
+                          );
+                        }
+                      }}
+                      onPress={
+                        token.form && !props.disabled ? () => props.onChooseForm(token) : undefined
                       }
-                      if (action === "earlier" || action === "later") {
-                        edit((current) =>
-                          moveSidebarRowToken(
-                            current,
-                            token.key,
-                            line,
-                            index + (action === "earlier" ? -1 : 1),
-                          ),
-                        );
-                        return;
-                      }
-                      if (LINES.some((other) => other === action)) {
-                        edit((current) =>
-                          moveSidebarRowToken(
-                            current,
-                            token.key,
-                            action as SidebarRowLine,
-                            Number.POSITIVE_INFINITY,
-                          ),
-                        );
-                      }
-                    }}
-                    onPress={
-                      token.form && !props.disabled ? () => props.onChooseForm(token) : undefined
-                    }
-                    onDragStart={() => startDrag(token.key)}
-                    onDragMove={(dx, dy) => moveDrag(token.key, dx, dy)}
-                    onDragEnd={(dx, dy, cancelled) => endDrag(token.key, dx, dy, cancelled)}
-                  >
-                    <LayoutChip token={token} content={props.sample} />
-                  </LaneChip>
-                );
-              })}
+                      onDragStart={() => startDrag(token.key)}
+                      onDragMove={(dx, dy) => moveDrag(token.key, dx, dy)}
+                      onDragEnd={(dx, dy, cancelled) => endDrag(token.key, dx, dy, cancelled)}
+                    >
+                      <LayoutChip token={token} content={props.sample} />
+                    </LaneChip>
+                  );
+                })}
+              </View>
             </View>
-          </View>
+          </Fragment>
         );
       })}
       {insertion ? (
@@ -342,7 +355,7 @@ export function ThreadRowLayoutLanes(props: {
             <LayoutChip token={dragged} content={props.sample} />
           </View>
           <View className="rounded-full bg-foreground px-2.5 py-1 shadow-md">
-            <Text className="text-xs font-t3-bold text-screen">{itemLabel(dragged)}</Text>
+            <Text className="text-xs font-mesh-medium text-screen">{itemLabel(dragged)}</Text>
           </View>
         </Reanimated.View>
       ) : null}
@@ -436,7 +449,7 @@ function LayoutChip(props: {
         style={{ maxWidth: token.id === "title" ? 170 : 150 }}
       >
         {token.id === "title" ? (
-          <Text className="shrink font-t3-medium text-foreground" numberOfLines={1}>
+          <Text className="shrink font-mesh-medium text-foreground" numberOfLines={1}>
             {content.title}
           </Text>
         ) : (

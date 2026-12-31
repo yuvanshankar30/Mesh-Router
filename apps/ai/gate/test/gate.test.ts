@@ -1,8 +1,12 @@
 import { writeFile } from "node:fs/promises";
+import { get as httpGet, type IncomingHttpHeaders } from "node:http";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import type { Miniflare, RequestInit } from "miniflare";
+import { OLD_CONNECT_API } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { OLD_TOKEN_SECRET, OLD_WELL_KNOWN, OLD_X_HEADER } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { buildAssets, inlineScriptHashes } from "../scripts/build-assets.mjs";
 import {
   claims,
@@ -260,16 +264,18 @@ describe("sign-in", () => {
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
   });
 
-  it("limits attempts per address and overall", async () => {
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i++)
-      statuses.push((await signIn("x", { "cf-connecting-ip": "203.0.113.1" })).status);
-    expect(statuses).toEqual([...Array(10).fill(403), 429]);
-    for (let i = 0; i < 20; i++)
-      expect((await signIn("x", { "cf-connecting-ip": `203.0.113.${10 + i}` })).status).toBe(403);
-    expect((await signIn(await idToken(), { "cf-connecting-ip": "203.0.113.200" })).status).toBe(
-      429,
-    );
+  it("limits attempts per address, and strangers never use up anyone else's", async () => {
+    const from = (ip: string, token = "x") => signIn(token, { "cf-connecting-ip": ip });
+    // The second is one line's own IPv6 network, which can use any address in it.
+    for (const at of [() => "203.0.113.1", (i: number) => `2001:db8:1:2::${i + 1}`]) {
+      const statuses: number[] = [];
+      for (let i = 0; i < 11; i++) statuses.push((await from(at(i))).status);
+      expect(statuses).toEqual([...Array(10).fill(403), 429]);
+    }
+    expect((await from("2001:db8:1:2:a:b:c:d")).status).toBe(429);
+    expect((await from("2001:db8:1:3::1")).status).toBe(403);
+    for (let i = 0; i < 30; i++) expect((await from(`203.0.113.${10 + i}`)).status).toBe(403);
+    expect((await from("203.0.113.200", await idToken())).status).toBe(204);
   });
 });
 
@@ -392,6 +398,8 @@ describe("relay", () => {
     const seen = JSON.parse(live.messages[0] as string);
     expect(seen.path).toBe("/ws?wsTicket=t");
     expect(seen.headers.authorization).toBe("Bearer token-pc");
+    // Without it a list of 500 chats is eleven times larger on its way from the computer.
+    expect(seen.headers["sec-websocket-extensions"]).toBe("permessage-deflate");
     for (const name of [
       "cookie",
       "origin",
@@ -413,6 +421,71 @@ describe("relay", () => {
     expect(codes).toContain(4002);
   });
 
+  it("relays preview tunnel bytes both ways for own computer and refuses another person's with 404", async () => {
+    const { allowedEmails: _, ...rest } = SETTINGS;
+    const other = await startGate({
+      assetsDir: assets.out,
+      apart: ["mac"],
+      bindings: {
+        GATE_SETTINGS: {
+          ...rest,
+          people: [
+            { id: "one", emails: [OWNER] },
+            { id: "two", emails: ["owner.two@example.net"] },
+          ],
+          computers: [
+            { ...SETTINGS.computers[0]!, owner: "one" },
+            { ...SETTINGS.computers[1]!, owner: "two" },
+          ],
+        },
+        MESH_TOKEN_PC: "token-pc",
+        MESH_TOKEN_MAC: "token-mac",
+      },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      expect(signedIn.status).toBe(204);
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+      const own = await other.dispatchFetch(ORIGIN + "/env/pc/api/preview/tunnel?port=5173", {
+        headers: { upgrade: "websocket", origin: ORIGIN, cookie },
+      });
+      expect(own.status).toBe(101);
+      const socket = own.webSocket!;
+      const received: (string | ArrayBuffer)[] = [];
+      socket.addEventListener("message", (event) =>
+        received.push(event.data as string | ArrayBuffer),
+      );
+      socket.accept();
+      const payload = new Uint8Array([0x47, 0x45, 0x54, 0x20, 0x2f, 0x00, 0xff]);
+      socket.send("headers");
+      socket.send(payload);
+      await until(() => received.length === 2);
+      const seen = JSON.parse(received[0] as string) as {
+        path: string;
+        headers: Record<string, string>;
+      };
+      expect(seen.path).toBe("/api/preview/tunnel?port=5173");
+      expect(seen.headers.authorization).toBe("Bearer token-pc");
+      expect(seen.headers.cookie).toBeUndefined();
+      expect([...new Uint8Array(received[1] as ArrayBuffer)]).toEqual([...payload]);
+      socket.close(1000);
+
+      const foreign = await other.dispatchFetch(ORIGIN + "/env/mac/api/preview/tunnel?port=5173", {
+        headers: { upgrade: "websocket", origin: ORIGIN, cookie },
+      });
+      expect(foreign.status).toBe(404);
+      expect(foreign.webSocket).toBeFalsy();
+      expect(await foreign.text()).toBe('{"error":"unknown_computer"}');
+    } finally {
+      await other.dispose();
+    }
+  });
+
   it("forwards a close from the computer", async () => {
     const live = await open(await session());
     live.socket.send("close-me");
@@ -424,13 +497,13 @@ describe("relay", () => {
     const refusedUpgrade = await open(cookie, "/env/pc/ws/refuse");
     expect(refusedUpgrade.response.status).toBe(502);
     expect(await refusedUpgrade.response.text()).toBe('{"error":"computer_refused"}');
-    expect(refusedUpgrade.response.headers.has("x-t3-tunnel-port-refused")).toBe(false);
+    expect(refusedUpgrade.response.headers.has(`${OLD_X_HEADER}tunnel-port-refused`)).toBe(false);
     const deadPort = await open(cookie, "/env/pc/api/preview/tunnel?port=1");
     expect([deadPort.response.status, await deadPort.response.text()]).toEqual([
       502,
       '{"error":"computer_refused"}',
     ]);
-    expect(deadPort.response.headers.get("x-t3-tunnel-port-refused")).toBe("1");
+    expect(deadPort.response.headers.get(`${OLD_X_HEADER}tunnel-port-refused`)).toBe("1");
     expect((await open(cookie, "/env/mac/ws")).response.status).toBe(503);
   });
 
@@ -673,7 +746,7 @@ describe("proxy", () => {
       "api/auth/pairing-token",
       "api/auth/connect-devices/approve",
       "api/peer-link/client-pairing",
-      "api/t3-connect/mint-credential",
+      `${OLD_CONNECT_API.slice(1)}/mint-credential`,
       "api/connect/link-proof",
       "api/connect/relay-config",
       "api/guest/redeem",
@@ -691,7 +764,7 @@ describe("proxy", () => {
       "api/auth/websocket-ticket/voice",
       "api/auth/session",
       "mcpx",
-      ".well-known/t3/environment",
+      `${OLD_WELL_KNOWN.slice(1)}environment`,
     ]) {
       const response = await post(`/env/pc/${allowed}`, cookie);
       expect([allowed, response.status]).toEqual([allowed, 200]);
@@ -711,6 +784,41 @@ describe("proxy", () => {
     expect([response.status, await response.text()]).toEqual([503, '{"error":"computer_offline"}']);
   });
 
+  it("takes a computer's answer packed and passes it on whole", async () => {
+    const cookie = await session();
+    const response = await get("/env/pc/packed", { headers: { cookie } });
+    expect(await response.json()).toEqual({ asked: "gzip" });
+  });
+
+  it("waits less for a computer that keeps not answering, and still sees it come back", async () => {
+    const cookie = await session();
+    const online = async () => {
+      const response = await get("/gate/computers", { headers: { cookie } });
+      const { computers } = (await response.json()) as { computers: { online: boolean }[] };
+      return computers[0]!.online;
+    };
+    const stall = async (ms: number) =>
+      (await post(`/env/pc/stall?${ms}`, cookie)).body?.cancel();
+    try {
+      await stall(10_000);
+      expect(await online()).toBe(false);
+      // One stall is not off: a slow answer still counts.
+      await stall(1500);
+      expect(await online()).toBe(true);
+
+      await stall(10_000);
+      for (let miss = 0; miss < 3; miss++) expect(await online()).toBe(false);
+      // Back, but slower than the short wait: a full wait would see it, this list does not.
+      // The asking goes on, so a later list does.
+      await stall(1500);
+      expect(await online()).toBe(false);
+      expect(await online()).toBe(false);
+      expect(await online()).toBe(true);
+    } finally {
+      await stall(0);
+    }
+  }, 30_000);
+
   it("routes a third computer with its own token and label", async () => {
     const settings = {
       ...SETTINGS,
@@ -725,7 +833,13 @@ describe("proxy", () => {
     };
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { GATE_SETTINGS: settings, T3_TOKEN_PC: "token-pc", T3_TOKEN_LAB_2: "token-lab" },
+      // A gate from before MeshRouter had its own names has the old one. The new one wins.
+      bindings: {
+        GATE_SETTINGS: settings,
+        [`${OLD_TOKEN_SECRET}PC`]: "token-pc",
+        [`${OLD_TOKEN_SECRET}LAB_2`]: "expired",
+        MESH_TOKEN_LAB_2: "token-lab",
+      },
     });
     try {
       const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
@@ -744,7 +858,7 @@ describe("proxy", () => {
         headers: { cookie },
       });
       expect(await computers.json()).toMatchObject({
-        computers: [{ id: "pc" }, { id: "mac" }, { id: "lab-2", label: "Lab", online: true }],
+        computers: [{ id: "pc", online: true }, { id: "mac" }, { id: "lab-2", label: "Lab", online: true }],
       });
     } finally {
       await other.dispose();
@@ -756,8 +870,8 @@ describe("proxy", () => {
       assetsDir: assets.out,
       bindings: {
         GATE_SETTINGS: SETTINGS,
-        T3_TOKEN_PC: "expired",
-        T3_TOKEN_MAC: "frozen",
+        MESH_TOKEN_PC: "expired",
+        MESH_TOKEN_MAC: "frozen",
       },
     });
     try {
@@ -815,7 +929,7 @@ describe("signed out", () => {
       expect([url, response.status]).toEqual([url, 200]);
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
-      expect(html).not.toMatch(/pc|T3 Code/);
+      expect(html).not.toMatch(/pc/);
       expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("frame-src https://meshrouter.example.net");
@@ -836,7 +950,7 @@ describe("signed out", () => {
       "/gate/computers",
       "/gate/nothing",
       "/env/pc/echo",
-      "/env/pc/.well-known/t3/environment",
+      `/env/pc${OLD_WELL_KNOWN}environment`,
       "/env/nope/x",
     ]) {
       const response = await get(url);
@@ -891,6 +1005,35 @@ describe("signed-in files", () => {
     await epub.body?.cancel();
   });
 
+  it("packs the app's page for a browser that takes gzip, and only then", async () => {
+    const cookie = await session();
+    // Over the wire: `dispatchFetch` unpacks an answer and hides how it came.
+    const listening = await mf.ready;
+    const page = (acceptEncoding: string) =>
+      new Promise<{ headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+        const headers = {
+          cookie,
+          accept: "text/html",
+          "accept-encoding": acceptEncoding,
+          "mf-original-url": `${ORIGIN}/`,
+        };
+        httpGet(listening, { headers }, (response) => {
+          const parts: Buffer[] = [];
+          response.on("data", (part: Buffer) => parts.push(part));
+          response.on("end", () =>
+            resolve({ headers: response.headers, body: Buffer.concat(parts) }),
+          );
+        }).on("error", reject);
+      });
+    const packed = await page("gzip, deflate, br");
+    expect(packed.headers["content-encoding"]).toBe("gzip");
+    expect(packed.headers["cache-control"]).toBe("no-store, no-transform");
+    expect(gunzipSync(packed.body).toString()).toContain('crossorigin="use-credentials"');
+    const plain = await page("identity");
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.body.toString()).toContain('crossorigin="use-credentials"');
+  });
+
   it("refuses an app build that would take the gate's paths", async () => {
     await writeFile(path.join(assets.app, "_headers"), "");
     await expect(
@@ -908,12 +1051,32 @@ describe("signed-in files", () => {
 });
 
 describe("fail closed", () => {
+  const { allowedEmails, computers, ...rest } = SETTINGS;
+  const ME = { id: "me", emails: [OWNER] };
+  const PEOPLE = {
+    ...rest,
+    people: [ME],
+    computers: computers.map((one) => ({ ...one, owner: "me" })),
+  };
+
   it.each([
     ["no Durable Object", { durable: false }],
     ["no settings", { bindings: {} }],
     ["no allowed emails", { bindings: { GATE_SETTINGS: { ...SETTINGS, allowedEmails: [] } } }],
     ["no Firebase settings", { bindings: { GATE_SETTINGS: { ...SETTINGS, firebase: {} } } }],
     ["settings that are not JSON", { bindings: { GATE_SETTINGS: "{" } }],
+    // Test 8 of docs/guides/people-design.md.
+    ["no people", { bindings: { GATE_SETTINGS: { ...PEOPLE, people: [] } } }],
+    ["a computer without an owner", { bindings: { GATE_SETTINGS: { ...PEOPLE, computers } } }],
+    [
+      "an unknown owner",
+      { bindings: { GATE_SETTINGS: { ...PEOPLE, computers: [{ ...computers[0]!, owner: "x" }] } } },
+    ],
+    [
+      "an email of two people",
+      { bindings: { GATE_SETTINGS: { ...PEOPLE, people: [ME, { ...ME, id: "other" }] } } },
+    ],
+    ["people and allowed emails", { bindings: { GATE_SETTINGS: { ...PEOPLE, allowedEmails } } }],
   ])("%s", async (_name, options) => {
     const broken = await startGate({ assetsDir: assets.out, ...options });
     try {
@@ -1252,8 +1415,8 @@ describe("Apple Watch", () => {
       assetsDir: assets.out,
       bindings: {
         GATE_SETTINGS: SETTINGS,
-        T3_TOKEN_PC: "token-pc",
-        T3_TOKEN_MAC: "token-mac",
+        MESH_TOKEN_PC: "token-pc",
+        MESH_TOKEN_MAC: "token-mac",
       },
     });
     try {
@@ -1496,7 +1659,7 @@ describe("scheduled computer checks", () => {
           monitoring: { format: "ntfy", webhookSecret: "MONITOR_WEBHOOK" },
         },
         MONITOR_WEBHOOK: "https://ntfy.sh/example-topic",
-        T3_TOKEN_PC: "token-pc",
+        MESH_TOKEN_PC: "token-pc",
       },
     });
     try {

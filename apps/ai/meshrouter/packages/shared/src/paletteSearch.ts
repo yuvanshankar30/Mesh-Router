@@ -1,8 +1,8 @@
 /** Shared ranking keeps command palettes and MCP thread search consistent across surfaces. */
 
-import type { OrchestrationV2ThreadOpens } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationV2ThreadOpens } from "@meshrouter/contracts/orchestrationV2";
 
-import { WORKTREE_BRANCH_PREFIX } from "./git.ts";
+import { WORKTREE_BRANCH_PREFIXES } from "./git.ts";
 import { graphemeCutIndex } from "./String.ts";
 
 const ALPHANUMERIC = /[\p{L}\p{N}]/u;
@@ -746,8 +746,8 @@ function matchToken(
         if (end === -1) continue;
         // A token that opens with punctuation (".ts") brings its own boundary, as in messages.
         if (wordStarts[index] === 1 || token.ownBoundary) {
-          // Whole when the match ends where a word ends: "t3c" is a prefix of
-          // "t3code", ".ts" whole in "index.ts" but a prefix in "parser.tsx".
+          // Whole when the match ends where a word ends: "meshc" is a prefix of
+          // "meshrouter", ".ts" whole in "index.ts" but a prefix in "parser.tsx".
           const whole =
             end >= textLen ||
             (!marksContinueWord(text, end) &&
@@ -838,7 +838,7 @@ function plainWordLength(field: SearchField, start: number, end: number): number
 
 /**
  * Short words followed by a short prefix are noise inside a title ("inth" in "in thread").
- * Allow them at its start ("t3co"), before three letters ("gomod"), or a whole word ("vscode").
+ * Allow them at its start ("meshco"), before three letters ("gomod"), or a whole word ("vscode").
  */
 function matchJoinedWords(field: SearchField, token: PreparedToken): number {
   const text = field.text;
@@ -2321,18 +2321,18 @@ export interface SearchMatchHint {
   readonly ranges: ReadonlyArray<SearchRange>;
 }
 
-// Most threads' branches start with the app's own worktree prefix ("t3/", and
-// "t3code/" before it, "t3-<hex>" when a "t3" branch blocks nested refs), so
-// "t3 connect" would match nearly every thread.
-// Only before more text, so typing "t3/" does not empty the list for a keystroke.
+// Most threads' branches start with the app's own worktree prefix ("prefix/", or
+// "prefix-<hex>" when a "prefix" branch blocks nested refs), so a search with
+// that word would match nearly every thread.
+// Only before more text, so typing "prefix/" does not empty the list for a keystroke.
 const WORKTREE_BRANCH_PREFIX_PATTERN = new RegExp(
-  `^(?:(?:${WORKTREE_BRANCH_PREFIX}|t3code)/(?=\\S)|${WORKTREE_BRANCH_PREFIX}-(?=[0-9a-f]{8}$))`,
+  `^${WORKTREE_BRANCH_PREFIXES}(?:/(?=\\S)|-(?=[0-9a-f]{8}$))`,
 );
 
 // The flat prefix anywhere in a query, while its hex is still being typed, so
-// "t3-abcd" and "connect t3-abcd1234" still reach the stripped branch field.
+// "prefix-abcd" and "connect prefix-abcd1234" still reach the stripped branch field.
 const FLAT_BRANCH_QUERY_PREFIX_PATTERN = new RegExp(
-  `(^| )${WORKTREE_BRANCH_PREFIX}-(?=[0-9a-f]{1,8}(?: |$))`,
+  `(^| )${WORKTREE_BRANCH_PREFIXES}-(?=[0-9a-f]{1,8}(?: |$))`,
   "g",
 );
 
@@ -2363,7 +2363,7 @@ function matchHint(
     })),
     { field: "branch", label: "Branch", text: searchableBranch(thread.branch) },
     { field: "project", label: "Project", text: thread.projectTitle },
-    { field: "environment", label: "Environment", text: thread.environmentLabel },
+    { field: "environment", label: "Computer", text: thread.environmentLabel },
   ];
   const holds = (text: string, query: string) =>
     matchSearchFields(query, [{ value: text, weight: 1 }], { typos })?.primaryRanges;

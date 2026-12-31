@@ -5,8 +5,8 @@ import {
   matrixState,
   matrixStateLabel,
   sortMatrixEnvironments,
-} from "@t3tools/client-runtime/environment-matrix";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
+} from "@meshrouter/client-runtime/environment-matrix";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
 import {
   buildUsageSourceRows,
   removeUsageSource,
@@ -16,7 +16,7 @@ import {
   usageSourceLock,
   type UsageSourceRow,
   usageSourceSwitchTargets,
-} from "@t3tools/client-runtime/usage-sources";
+} from "@meshrouter/client-runtime/usage-sources";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -81,13 +81,13 @@ export function SettingsUsageSourceRouteScreen({
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {row === undefined ? (
           <Text className="px-2 text-base text-foreground-muted">
             {online.length === 0
-              ? gt`Connect an environment to change its settings.`
+              ? gt`Connect a computer to change its settings.`
               : gt`This usage source no longer exists.`}
           </Text>
         ) : (
@@ -109,7 +109,7 @@ export function SettingsUsageSourceRouteScreen({
                 }
               />
             </SettingsSection>
-            <SettingsSection separated title={gt`Environments`}>
+            <SettingsSection separated title={gt`Computers`}>
               {sortMatrixEnvironments(row, environments).map((environment) => {
                 const cell = cellOn(environment);
                 const lock = cell === undefined ? null : usageSourceLock(environment, cell.id);

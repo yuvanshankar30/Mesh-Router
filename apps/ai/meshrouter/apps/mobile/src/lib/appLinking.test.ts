@@ -15,18 +15,18 @@ import {
 
 describe("shouldHandleAppLink", () => {
   it.each(["meshrouter://"])("ignores scheme-only URL %s", (url) => {
-    expect(shouldHandleAppLink(url, true)).toBe(false);
+    expect(shouldHandleAppLink(url)).toBe(false);
   });
 
   it.each(["meshrouter://threads/env-1/thread-1", "meshrouter://pair?pairingUrl=x"])(
     "handles path-bearing URL %s",
     (url) => {
-      expect(shouldHandleAppLink(url, true)).toBe(true);
+      expect(shouldHandleAppLink(url)).toBe(true);
     },
   );
 
   it.each(["meshrouter://expo-sharing/anything"])("ignores lifecycle URL %s", (url) => {
-    expect(shouldHandleAppLink(url, true)).toBe(false);
+    expect(shouldHandleAppLink(url)).toBe(false);
   });
 });
 
@@ -44,7 +44,6 @@ describe("consumeInitialAppURL", () => {
         getInitialURL: async () => activityUrl,
         clearInitialURL,
         consumeNativeLaunchIntent,
-        cloudConfigured: true,
         isAndroid: true,
       });
 
@@ -67,7 +66,6 @@ describe("consumeInitialAppURL", () => {
           "meshrouter-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1",
         clearInitialURL,
         consumeNativeLaunchIntent,
-        cloudConfigured: true,
         isAndroid: true,
       }),
     ).resolves.toBe("meshrouter-dev://expo-development-client/?url=http%3A%2F%2F127.0.0.1");
@@ -77,7 +75,6 @@ describe("consumeInitialAppURL", () => {
         getInitialURL: async () => "meshrouter://expo-sharing/anything",
         clearInitialURL,
         consumeNativeLaunchIntent,
-        cloudConfigured: true,
         isAndroid: true,
       }),
     ).resolves.toBe("meshrouter://expo-sharing/anything");
@@ -87,7 +84,6 @@ describe("consumeInitialAppURL", () => {
         getInitialURL: async () => "meshrouter://threads/env-1/thread-1",
         clearInitialURL,
         consumeNativeLaunchIntent,
-        cloudConfigured: true,
         isAndroid: false,
       }),
     ).resolves.toBe("meshrouter://threads/env-1/thread-1");
@@ -111,7 +107,6 @@ describe("consumeInitialAppURL", () => {
           getInitialURL: async () => "meshrouter://threads/env-1/thread-1",
           clearInitialURL,
           consumeNativeLaunchIntent,
-          cloudConfigured: true,
           isAndroid: true,
         }),
       ).resolves.toBe("meshrouter://threads/env-1/thread-1");
@@ -184,14 +179,16 @@ describe("file deep links", () => {
   });
 });
 
-describe("cloud-only deep links", () => {
-  it.each(["meshrouter://connect-onboarding"])("ignores %s without cloud config", (url) => {
-    expect(shouldHandleAppLink(url, false)).toBe(false);
-    expect(shouldHandleAppLink(url, true)).toBe(true);
-  });
+describe("MeshRouter Connect links", () => {
+  it.each(["meshrouter://connect-onboarding", "meshrouter://settings/auth"])(
+    "ignores %s",
+    (url) => {
+      expect(shouldHandleAppLink(url)).toBe(false);
+    },
+  );
 
-  it.each(["meshrouter://settings"])("still handles %s without cloud config", (url) => {
-    expect(shouldHandleAppLink(url, false)).toBe(true);
+  it.each(["meshrouter://settings"])("still handles %s", (url) => {
+    expect(shouldHandleAppLink(url)).toBe(true);
   });
 });
 

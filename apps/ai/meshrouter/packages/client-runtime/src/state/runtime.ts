@@ -16,9 +16,9 @@ export { runStreamInEnvironment, followStreamInEnvironment } from "./environment
 import {
   EnvironmentId,
   type EnvironmentId as EnvironmentIdType,
-} from "@t3tools/contracts/baseSchemas";
-import type { ClientGuardedRpcTag } from "@t3tools/contracts/clientRpcPermissions";
-import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ClientGuardedRpcTag } from "@meshrouter/contracts/clientRpcPermissions";
+import { OrchestrationV2DispatchCommandError } from "@meshrouter/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -903,10 +903,10 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
                   environmentId: target.environmentId,
                   ...translatableMessage(
                     connectionState.phase === "offline"
-                      ? msg`Environment ${{ environmentId: target.environmentId }} is offline.`
+                      ? msg`Computer ${{ environmentId: target.environmentId }} is offline.`
                       : connectionState.phase === "blocked"
-                        ? msg`Environment ${{ environmentId: target.environmentId }} is blocked.`
-                        : msg`Environment ${{ environmentId: target.environmentId }} is not connected.`,
+                        ? msg`Computer ${{ environmentId: target.environmentId }} is blocked.`
+                        : msg`Computer ${{ environmentId: target.environmentId }} is not connected.`,
                   ),
                 }),
               );

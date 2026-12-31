@@ -1,19 +1,19 @@
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
 import {
   createListedThreadGroupsCache,
   createThreadGroupDestinationsCache,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@meshrouter/client-runtime/state/thread-groups";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@meshrouter/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
 import {
   useAppearancePreferences,
   useAndroidFloatingTabs,
@@ -21,13 +21,13 @@ import {
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+} from "@meshrouter/client-runtime/state/shell";
+import { threadSearchMatchKey } from "@meshrouter/client-runtime/state/thread-search";
 import {
   exitThreadSelection,
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
+} from "@meshrouter/client-runtime/state/thread-selection";
 import type { OpenThread } from "../home/HostPressurePill";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -74,7 +74,7 @@ import {
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
-import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
+import { requestThreadMessageJump } from "@meshrouter/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
 import { useHomeListOptions } from "../home/home-list-options";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
@@ -125,7 +125,6 @@ import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
-import { isGateApp } from "../../gate/isGateApp";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -327,7 +326,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfEnabled,
     workingFirst,
     workingShelfExpanded,
-    boringSidebarEnabled,
+    groupByProject,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
@@ -345,7 +344,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: groupByProject,
     projectScopes,
     threads: launchingThreads,
     filterScope: selectedProjectScope,
@@ -728,6 +727,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "list-recent-header":
+        // Only the phone's flat list has one.
+        return null;
       case "list-pinned-header":
         return (
           <ThreadListPinnedHeader
@@ -821,7 +823,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   const header = (
     <WorkspaceListHeader
-      accessibilityLabel={gt`${{ appName: "MeshRouter" }}, Threads`}
+      accessibilityLabel={gt`${{ appName: "MeshRouter" }}, Chats`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
       onOpenSettings={props.onOpenSettings}
       search={{
@@ -829,7 +831,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         onChangeText: props.onSearchQueryChange,
         onActiveChange: setSearchActive,
         placeholder: gt({ context: "search field placeholder" })`Search`,
-        accessibilityLabel: gt`Search threads`,
+        accessibilityLabel: gt`Search chats`,
       }}
       filter={{
         customized: options.selectedEnvironmentId !== null || selectedProjectKey !== null,
@@ -869,26 +871,26 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         }
       >
         {catalogState.isLoadingConnections
-          ? gt`Loading threads…`
+          ? gt`Loading chats…`
           : showAddEnvironment
-            ? gt`No environments connected`
+            ? gt`No computers connected`
             : props.searchQuery.trim().length > 0
               ? threadSearch.isPending
-                ? gt`Searching thread messages…`
+                ? gt`Searching messages…`
                 : threadSearch.failed
-                  ? gt`Couldn't search thread messages`
-                  : gt`No matching threads`
+                  ? gt`Couldn't search messages`
+                  : gt`No matching chats`
               : selectedProjectScope !== null
-                ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : gt`No threads yet`}
+                ? gt`No chats in ${{ project: selectedProjectScope.title }}`
+                : gt`No chats yet`}
       </Text>
-      {showAddEnvironment && !isGateApp ? (
+      {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>
           <Button
             tone="primary"
             size="compact"
             icon="plus"
-            label={gt`Add environment`}
+            label={gt`Add computer`}
             onPress={props.onOpenEnvironmentSettings}
           />
         </View>
@@ -986,7 +988,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         ) : (
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
             <GestureDetector gesture={sidebarScrollGesture}>
-              {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
+              {/* oxlint-disable-next-line meshrouter/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
               <AnimatedLegendList
                 ref={listRef}
                 onLayout={shelfAnchor.sync}

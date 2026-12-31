@@ -1,12 +1,12 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
 import {
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -186,7 +186,11 @@ import { appAtomRegistry } from "./atom-registry";
 import { buildPendingNewTasks } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
 import { environmentSession } from "./session";
-import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./use-thread-outbox";
+import {
+  dispatchingQueuedMessageIdsAtom,
+  editingQueuedMessageIdsAtom,
+  threadOutboxShellStatusesAtom,
+} from "./use-thread-outbox";
 
 const sendingMessageIds = () => Object.keys(appAtomRegistry.get(dispatchingQueuedMessageIdsAtom));
 import { createThreadOutboxDelivery } from "./threadOutboxDelivery";
@@ -309,7 +313,7 @@ describe("queued PR checkout", () => {
     });
   const preparedCheckout = {
     branch: "pr-123",
-    worktreePath: "/repo/.t3/worktrees/pr-123",
+    worktreePath: "/repo/.meshrouter/worktrees/pr-123",
     isOnPullRequestHead: true,
   };
 
@@ -535,6 +539,70 @@ describe("queued task launches", () => {
     expect(resent.commandId).toBe(first.commandId);
     expect(resent.message.messageId).toBe(first.message.messageId);
     expect(remaining()).toEqual([]);
+  });
+
+  describe("while the list of threads is still loading", () => {
+    const shellStatuses = threadOutboxShellStatusesAtom as unknown as Atom.Writable<
+      ReadonlyMap<string, string>
+    >;
+    const taskWithId = (id: string) => ({
+      ...queuedTask(),
+      messageId: MessageId.make(id),
+      commandId: CommandId.make(`command-${id}`),
+    });
+    beforeEach(() => {
+      const live = appAtomRegistry.get(shellStatuses);
+      appAtomRegistry.set(shellStatuses, new Map([["secondary", "synchronizing"]]));
+      state.cleanups.push(() => appAtomRegistry.set(shellStatuses, live));
+      setOperateGrant("secondary", true);
+    });
+
+    it("launches a task written since the app opened", async () => {
+      await state.manager.enqueue(taskWithId("new-task"));
+      await runDrain();
+
+      expect(state.start).toHaveBeenCalledOnce();
+      expect(remaining()).toEqual([]);
+    });
+
+    it("holds a task read from storage, which may have been launched before", async () => {
+      const stored = taskWithId("stored-task");
+      appAtomRegistry.set(state.manager.queuedMessagesByThreadKeyAtom, {
+        "secondary:new-thread": [stored],
+      });
+      startDelivery();
+      expect(state.start).not.toHaveBeenCalled();
+
+      appAtomRegistry.set(shellStatuses, new Map([["secondary", "live"]]));
+      await runDrain();
+      expect(state.start).toHaveBeenCalledOnce();
+    });
+
+    it("holds a task put back after signing in again, which may have been launched before", async () => {
+      await state.manager.enqueue(taskWithId("restored-task"), { restored: true });
+      startDelivery();
+      expect(state.start).not.toHaveBeenCalled();
+
+      appAtomRegistry.set(shellStatuses, new Map([["secondary", "live"]]));
+      await runDrain();
+      expect(state.start).toHaveBeenCalledOnce();
+    });
+
+    it("holds a launch whose reply was lost, even when delivery starts over", async () => {
+      await state.manager.enqueue(taskWithId("lost-reply"));
+      state.start.mockResolvedValueOnce(
+        AsyncResult.failure(Cause.fail(new Error("Socket is not connected"))),
+      );
+      await runDrain();
+      expect(state.start).toHaveBeenCalledOnce();
+
+      state.delivery?.dispose();
+      state.delivery = null;
+      startDelivery();
+      expect(sendingMessageIds()).toEqual([]);
+      expect(state.start).toHaveBeenCalledOnce();
+      expect(remaining()).toHaveLength(1);
+    });
   });
 
   it("hands back a task edited while its launch was in flight", async () => {

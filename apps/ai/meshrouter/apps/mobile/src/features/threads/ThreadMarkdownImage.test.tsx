@@ -99,7 +99,7 @@ vi.mock("../../components/ui/NativePresentation", () => ({
 }));
 vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
 vi.mock("../../state/assets", () => ({ useImageAssetUrlState: vi.fn() }));
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { parse, type JsxAST, type XmlAST } from "react-native-svg";
 
 import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
@@ -144,6 +144,78 @@ it("keeps the frame size when the same image reports a different decoded width",
     expect(frameSize()).toEqual(first);
   } finally {
     await act(async () => root.unmount());
+  }
+});
+
+it("draws an image that was loaded before at its final size from the first frame", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const frameSize = () =>
+    [...container.querySelectorAll<HTMLElement>("div[data-style]")]
+      .map((element) => JSON.parse(element.dataset.style ?? "null") as Record<string, unknown>)
+      .find((style) => typeof style?.width === "number");
+  const view = (
+    <MarkdownImageAvailableWidthContext value={345}>
+      <ThreadMarkdownImageView
+        uri="https://example.test/again.png"
+        sourceKey="workspace:again.png"
+        unavailable={false}
+        alt={null}
+        onPressPreview={() => {}}
+      />
+    </MarkdownImageAvailableWidthContext>
+  );
+  const first = createRoot(container);
+  await act(async () => first.render(view));
+  await act(async () => harness.loadImage({ source: { width: 1000, height: 250 } }));
+  const loaded = frameSize();
+  await act(async () => first.unmount());
+
+  const second = createRoot(container);
+  try {
+    await act(async () => second.render(view));
+    expect(loaded).toBeDefined();
+    expect(frameSize()).toEqual(loaded);
+  } finally {
+    await act(async () => second.unmount());
+  }
+});
+
+it("keeps decoded sizes local to the computer, workspace and revision", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = async (computer: string, thread: string, revision?: string) => {
+    vi.mocked(useImageAssetUrlState).mockReturnValue({
+      _tag: "Success",
+      url: "https://example.test/local.png",
+      fileRevision: revision,
+    } as ReturnType<typeof useImageAssetUrlState>);
+    await act(async () =>
+      root.render(
+        <MarkdownImageAvailableWidthContext value={345}>
+          <ThreadMarkdownImage
+            environmentId={computer as EnvironmentId}
+            resource={{ _tag: "media-file", threadId: thread as ThreadId, path: "local.png" }}
+            alt={null}
+            onPressPreview={() => {}}
+          />
+        </MarkdownImageAvailableWidthContext>,
+      ),
+    );
+    return container.innerHTML;
+  };
+  try {
+    for (const revision of [undefined, "v1"]) {
+      const placeholder = await show("a", "one", revision);
+      await act(async () => harness.loadImage({ source: { width: 800, height: 200 } }));
+      expect(container.innerHTML).not.toEqual(placeholder);
+      expect(await show("b", "one", revision)).toEqual(placeholder);
+      expect(await show("a", "two", revision)).toEqual(placeholder);
+    }
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
   }
 });
 

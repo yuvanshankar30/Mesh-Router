@@ -15,6 +15,7 @@ import {
   RelayEnvironmentHealthResponse,
   RelayEnvironmentMintResponse,
 } from "./relay.ts";
+import { OLD_CONNECT_API } from "./legacyNames.ts";
 
 export class EnvironmentScopeRequiredError extends Schema.TaggedError<EnvironmentScopeRequiredError>()(
   "EnvironmentScopeRequiredError",
@@ -106,7 +107,7 @@ export const EnvironmentHttpCloudErrors = [
 
 export const EnvironmentConnectHealthEndpoint = HttpApiEndpoint.post(
   "health",
-  "/api/t3-connect/health",
+  `${OLD_CONNECT_API}/health`,
   {
     payload: RelayCloudEnvironmentHealthRequest,
     success: RelayEnvironmentHealthResponse,
@@ -115,8 +116,8 @@ export const EnvironmentConnectHealthEndpoint = HttpApiEndpoint.post(
 );
 
 export const EnvironmentConnectMintCredentialEndpoint = HttpApiEndpoint.post(
-  "t3MintCredential",
-  "/api/t3-connect/mint-credential",
+  "meshMintCredential",
+  `${OLD_CONNECT_API}/mint-credential`,
   {
     payload: RelayCloudMintCredentialRequest,
     success: RelayEnvironmentMintResponse,

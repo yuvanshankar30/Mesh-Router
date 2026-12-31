@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { storeReviewUrl } from "@t3tools/client-runtime/app-store";
+import { storeReviewUrl } from "@meshrouter/client-runtime/app-store";
 import { T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise } from "@meshrouter/client-runtime/state/runtime";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,7 +29,7 @@ import { isGateApp } from "../../gate/isGateApp";
 
 const MIT_LICENSE = [
   "MIT License",
-  "Copyright (c) 2026 T3 Tools Inc.",
+  "Copyright (c) 2026 Yuvan Shankar and MeshRouter contributors",
   'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:',
   "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
   'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
@@ -45,11 +45,11 @@ export function SettingsAboutRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <AppSettingsSection />
-        <ForkAttribution />
+        <OwnLicense />
       </ScrollView>
     </SettingsScreen>
   );
@@ -123,19 +123,24 @@ function AppSettingsSection() {
               : null;
 
   const versionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="info.circle"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
+    // The size of the rows above it.
+    <View className="min-h-[48px] flex-row items-center gap-3 px-4 py-3">
+      <View className="size-6 items-center justify-center">
+        <SymbolView
+          name="info.circle"
+          size={18}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+          weight="regular"
+        />
+      </View>
+      <Text textRole="rowTitle" className="flex-1 text-foreground">
         <T>Version</T>
       </Text>
       <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
+        <Text textRole="rowDetail" className="text-foreground-muted">
+          {versionLabel}
+        </Text>
         {statusLabel ? (
           <Text className="text-xs text-foreground-muted/70">{statusLabel}</Text>
         ) : null}
@@ -159,7 +164,11 @@ function AppSettingsSection() {
           onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
         />
       )}
-      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
+      <SettingsRow
+        icon="internaldrive"
+        label={gt`Storage on this phone`}
+        target="SettingsClientStorage"
+      />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow
         icon="doc.on.doc"
@@ -185,12 +194,12 @@ function AppSettingsSection() {
   );
 }
 
-// The licence notice T3 Code's MIT licence requires, as the web app's /license.txt.
-function ForkAttribution() {
+// Our own licence, as the web app's /license.txt. Other people's notices are in the list that opens above.
+function OwnLicense() {
   return (
     <View className="gap-2 px-2">
       <Text className="text-sm leading-normal text-foreground-muted">
-        <T>Unofficial fork based on T3 Code source</T>
+        <T>Open source licenses</T>
       </Text>
       <Text selectable className="text-xs leading-normal text-foreground-muted">
         {MIT_LICENSE}

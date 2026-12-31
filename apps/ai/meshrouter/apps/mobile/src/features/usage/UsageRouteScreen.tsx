@@ -3,22 +3,22 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts/usage";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@meshrouter/contracts/usage";
 import { type RouteProp, useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
-import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
+import { toggleUsageProvider } from "@meshrouter/client-runtime/state/usage";
 import {
   updatingProvidersLabel,
   usageEnvironmentProgress,
   usageProgress,
-} from "@t3tools/client-runtime/state/usage-progress";
+} from "@meshrouter/client-runtime/state/usage-progress";
 import {
   isCompatibleUsageContractVersion,
   isModelCostUnknown,
   splitOutputTokens,
   type DailyTotals,
   type MergedUsage,
-} from "@t3tools/shared/usageMerge";
+} from "@meshrouter/shared/usageMerge";
 import {
   enumerateHourStarts,
   formatCount,
@@ -27,12 +27,12 @@ import {
   formatUsd,
   makeWindow,
   usageChartDays,
-} from "@t3tools/shared/usageFormat";
+} from "@meshrouter/shared/usageFormat";
 import {
   formatUsageContractMismatch,
   formatCacheSavings,
   usageSourceMessages,
-} from "@t3tools/shared/usageFormatCopy";
+} from "@meshrouter/shared/usageFormatCopy";
 import {
   msg,
   T,
@@ -57,6 +57,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { cn } from "../../lib/cn";
 import { lineLimit } from "../../lib/lineLimit";
+import { useWaitShown } from "../../lib/useWaitShown";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -65,7 +66,7 @@ import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { useWrappedUnopened } from "../../state/wrapped-notice";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
-import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
+import type { UsageAccessPrompt } from "@meshrouter/client-runtime/state/usage-access";
 import { UsageAccessCard } from "./UsageAccessCard";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
@@ -173,23 +174,49 @@ function UsageScreen(props: {
     days: 30 as (typeof WINDOW_OPTIONS)[number]["value"],
     window: makeWindow(30),
   }));
-  const { days: windowDays, window } = windowSelection;
-  const isPast24Hours = windowDays === 1;
+  const selectedDays = windowSelection.days;
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
     useState<ReadonlySet<EnvironmentId> | null>(null);
   const [hiddenProviders, setHiddenProviders] = useState<ReadonlySet<UsageProviderKind>>(
     () => new Set(),
   );
-  const { merged, environments, selectedEnvironments, isPending, refresh } = useUsage(
-    window,
-    selectedEnvironmentIds,
-    hiddenProviders,
-    !headerOnly,
-  );
+  const {
+    merged: latest,
+    environments,
+    selectedEnvironments,
+    isPending,
+    refresh,
+  } = useUsage(windowSelection.window, selectedEnvironmentIds, hiddenProviders, !headerOnly);
+  // The last whole answer, kept on screen while a newly picked window has none yet. The totals,
+  // chart, days and labels change together, once every computer has answered.
+  const filterKey = JSON.stringify([
+    selectedEnvironments.map(({ environmentId }) => environmentId).sort(),
+    [...hiddenProviders].sort(),
+  ]);
+  const [held, setHeld] = useState<{
+    readonly filterKey: string;
+    readonly selection: typeof windowSelection;
+    readonly merged: MergedUsage;
+  } | null>(null);
+  // A computer that cannot be reached would otherwise hold the old answer for good.
+  const settled =
+    !isPending &&
+    !selectedEnvironments.some(
+      (environment) =>
+        environment.isConnected && environment.summary === null && environment.error === null,
+    );
+  const holding = settled || held?.filterKey !== filterKey ? null : held;
+  if (held !== holding) setHeld(null);
+  const merged = holding?.merged ?? latest;
+  const { days: windowDays, window } = holding?.selection ?? windowSelection;
+  const isPast24Hours = windowDays === 1;
+  /** What to keep showing while the window picked next is still loading. */
+  const wholeAnswer = () =>
+    holding ?? (settled ? { filterKey, selection: windowSelection, merged: latest } : null);
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
-    isFocused && view === "limits" && !headerOnly,
+    isFocused && view === "limits" && !headerOnly ? "opened" : null,
   );
   const sourceMessages = usageSourceMessages(
     selectedEnvironments.flatMap((environment) => environment.summary?.sources ?? []),
@@ -232,7 +259,11 @@ function UsageScreen(props: {
     },
     m,
   );
+  const windowGeneration = useRef(0);
   const selectWindow = (days: (typeof WINDOW_OPTIONS)[number]["value"]) => {
+    if (days === selectedDays) return;
+    windowGeneration.current += 1;
+    setHeld(wholeAnswer());
     setWindowSelection({
       days,
       window: makeWindow(days, undefined, days === 1 ? "hour" : "day"),
@@ -240,22 +271,30 @@ function UsageScreen(props: {
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
-    const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
-    if (
-      nextWindow.sinceDay !== window.sinceDay ||
-      nextWindow.untilDay !== window.untilDay ||
-      nextWindow.sinceTime !== window.sinceTime ||
-      nextWindow.untilTime !== window.untilTime
-    ) {
-      setWindowSelection({ days: windowDays, window: nextWindow });
-    }
+    const generation = windowGeneration.current;
+    const current = windowSelection;
+    const kept = wholeAnswer();
+    const nextWindow = makeWindow(selectedDays, undefined, selectedDays === 1 ? "hour" : "day");
     refreshingRef.current = true;
     setRefreshingUsage(true);
-    void refresh(nextWindow).finally(() => {
-      refreshingRef.current = false;
-      setRefreshingUsage(false);
-    });
+    // The window moves on only once its answer is in, so nothing disappears while it loads.
+    void refresh(nextWindow)
+      .then(() => {
+        const moved =
+          nextWindow.sinceDay !== current.window.sinceDay ||
+          nextWindow.untilDay !== current.window.untilDay ||
+          nextWindow.sinceTime !== current.window.sinceTime ||
+          nextWindow.untilTime !== current.window.untilTime;
+        if (!moved || generation !== windowGeneration.current) return;
+        setHeld(kept);
+        setWindowSelection({ days: current.days, window: nextWindow });
+      })
+      .finally(() => {
+        refreshingRef.current = false;
+        setRefreshingUsage(false);
+      });
   };
+  const scanningShown = useWaitShown(isPending && holding === null);
 
   const chart = {
     merged,
@@ -282,7 +321,7 @@ function UsageScreen(props: {
   };
   const symbolOf = useEnvironmentSymbol();
   const filterMenu = {
-    title: showingLimits ? gt`Filter usage environments` : gt`Filters`,
+    title: showingLimits ? gt`Filter usage computers` : gt`Filters`,
     icon:
       selectedEnvironmentIds === null && (showingLimits || hiddenProviders.size === 0)
         ? ("line.3.horizontal.decrease" as const)
@@ -290,7 +329,7 @@ function UsageScreen(props: {
     items: [
       {
         id: "all",
-        title: gt`All environments`,
+        title: gt`All computers`,
         selected: selectedEnvironmentIds === null,
         onPress: () => setSelectedEnvironmentIds(null),
       },
@@ -322,7 +361,7 @@ function UsageScreen(props: {
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}
           className="flex-1"
-          contentContainerClassName="px-5 pt-4"
+          contentContainerClassName="px-[16px] pt-4"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           refreshControl={
@@ -334,32 +373,7 @@ function UsageScreen(props: {
             ) : undefined
           }
         >
-          <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Open Wrapped 2026`}
-              onPress={() =>
-                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
-              }
-              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
-            >
-              <View className="flex-1 gap-0.5 pr-3">
-                <View className="flex-row items-center gap-1.5">
-                  <Text className="text-xs font-t3-semibold text-primary">
-                    <T>Wrapped 2026</T>
-                  </Text>
-                  {isWrappedUnopened ? <View className="size-2 rounded-full bg-primary" /> : null}
-                </View>
-                <Text className="text-base font-t3-medium text-foreground">
-                  <T>See your year across connected machines</T>
-                </Text>
-              </View>
-              <SymbolView
-                name="chevron.right"
-                size={13}
-                tintColorClassName="accent-foreground-tertiary"
-              />
-            </Pressable>
+          <View className="w-full gap-[20px] self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
             {wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (
@@ -367,7 +381,7 @@ function UsageScreen(props: {
                 ) : (
                   <SegmentedControl
                     options={windowOptions}
-                    selected={windowDays}
+                    selected={selectedDays}
                     onSelect={selectWindow}
                     size="compact"
                     className="flex-1"
@@ -390,11 +404,7 @@ function UsageScreen(props: {
                 role="tab"
               />
             )}
-            <Animated.View
-              key={showingLimits ? "limits" : "usage"}
-              entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
-              className="gap-4"
-            >
+            <View className="gap-[20px]">
               {accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
@@ -409,7 +419,7 @@ function UsageScreen(props: {
                   {wide ? null : (
                     <SegmentedControl
                       options={windowOptions}
-                      selected={windowDays}
+                      selected={selectedDays}
                       onSelect={selectWindow}
                       size="compact"
                     />
@@ -420,20 +430,26 @@ function UsageScreen(props: {
                   {merged.duplicateSources.length > 0 ? (
                     <Text className="text-sm text-foreground-muted">
                       <T>
-                        Counted once across environments sharing a transcript directory:{" "}
+                        Counted once across computers sharing a transcript directory:{" "}
                         <Var>{merged.duplicateSources.join(", ")}</Var>
                       </T>
                     </Text>
                   ) : null}
-                  {isPending ? (
-                    <Text className="py-16 text-center text-base text-foreground-muted">
+                  {isPending && holding === null ? (
+                    <Text
+                      accessibilityElementsHidden={!scanningShown}
+                      className={cn(
+                        "py-16 text-center text-base text-foreground-muted",
+                        !scanningShown && "opacity-0",
+                      )}
+                    >
                       <T>Scanning provider transcripts…</T>
                     </Text>
                   ) : selectedEnvironments.length === 0 ? (
                     <Text className="py-16 text-center text-base text-foreground-muted">
                       {environments.length === 0
-                        ? gt`Connect an environment to see usage.`
-                        : gt`Select an environment to see usage.`}
+                        ? gt`Connect a computer to see usage.`
+                        : gt`Select a computer to see usage.`}
                     </Text>
                   ) : !canReadDiagnostics ? (
                     <View className="gap-2 py-16">
@@ -461,7 +477,10 @@ function UsageScreen(props: {
                           {message}
                         </Text>
                       ))}
-                      <UsageUpdating dimmed={progress.dimmed} label={progress.label}>
+                      <UsageUpdating
+                        dimmed={progress.dimmed || holding !== null}
+                        label={holding === null ? progress.label : null}
+                      >
                         {wide ? (
                           <View className="flex-row gap-6">
                             <View className="w-72 gap-4 rounded-[24px] border-continuous bg-grouped-card p-4">
@@ -514,7 +533,34 @@ function UsageScreen(props: {
                   )}
                 </>
               )}
-            </Animated.View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Open Wrapped 2026`}
+              onPress={() =>
+                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
+              }
+              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
+            >
+              <View className="flex-1 gap-0.5 pr-3">
+                <View className="flex-row items-center gap-1.5">
+                  <Text className="text-row-title font-mesh-medium text-foreground">
+                    <T>Wrapped 2026</T>
+                  </Text>
+                  {isWrappedUnopened ? (
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      className="size-2 rounded-full bg-status-done"
+                    />
+                  ) : null}
+                </View>
+                <Text className="text-row-detail text-foreground-muted">
+                  <T>See your year across connected computers</T>
+                </Text>
+              </View>
+              <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+            </Pressable>
           </View>
         </ScrollView>
       )}
@@ -533,21 +579,31 @@ function UsageUpdating({
 }) {
   return (
     <View className="gap-2" accessibilityState={{ busy: dimmed }}>
-      {label !== null ? (
-        <Animated.View
-          entering={FadeIn.delay(150).duration(150).reduceMotion(ReduceMotion.System)}
-          className="flex-row items-center gap-1.5 px-4"
+      <Animated.View
+        key={label === null ? "idle" : "updating"}
+        entering={
+          label === null
+            ? undefined
+            : FadeIn.delay(300).duration(150).reduceMotion(ReduceMotion.System)
+        }
+        accessibilityElementsHidden={label === null}
+        className="min-h-5 flex-row items-center gap-1.5 px-4"
+      >
+        <AppActivityIndicator
+          animating={label !== null}
+          hidesWhenStopped={false}
+          size="small"
+          colorClassName="accent-foreground-muted"
+        />
+        <Text
+          numberOfLines={1}
+          className="shrink text-sm text-foreground-muted"
+          accessibilityLiveRegion="polite"
         >
-          <AppActivityIndicator size="small" colorClassName="accent-adaptive-sky-700-300" />
-          <Text
-            className="shrink text-sm text-adaptive-sky-700-300"
-            accessibilityLiveRegion="polite"
-          >
-            {label}
-          </Text>
-        </Animated.View>
-      ) : null}
-      <View className="gap-6">{children}</View>
+          {label ?? " "}
+        </Text>
+      </Animated.View>
+      <View className={cn("gap-6", dimmed && "opacity-50")}>{children}</View>
     </View>
   );
 }
@@ -588,7 +644,7 @@ function ChartCard(props: {
       className={`gap-4 rounded-[24px] border-continuous bg-grouped-card p-4${props.fill ? " flex-1" : ""}`}
     >
       {props.title ? (
-        <Text className="text-sm font-t3-medium text-foreground">{props.title}</Text>
+        <Text className="text-sm font-mesh-medium text-foreground">{props.title}</Text>
       ) : (
         <UsageSummary
           merged={merged}
@@ -610,7 +666,7 @@ function ChartCard(props: {
         chart
       )}
 
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-2">
         <Text className="text-xs text-foreground-tertiary">
           {props.isPast24Hours
             ? usageAxisHourLabel(props.days[0] ?? "", locale, props.timeZone)
@@ -679,7 +735,7 @@ function UsageSummary({
       className="gap-0.5"
     >
       <Text
-        className="text-4xl font-t3-bold tabular-nums text-foreground"
+        className="text-4xl font-mesh-medium tabular-nums text-foreground"
         adjustsFontSizeToFit
         numberOfLines={1}
       >
@@ -761,7 +817,7 @@ function UsageRows({
             <ProviderIcon provider={provider === "claude" ? "claudeAgent" : provider} size={20} />
             <View className={cn("min-w-0 gap-0.5", !stacked && "flex-1")}>
               <Text
-                className="text-base font-t3-medium text-foreground"
+                className="text-base font-mesh-medium text-foreground"
                 numberOfLines={lineLimit(2, fontScale)}
               >
                 {name}
@@ -779,7 +835,7 @@ function UsageRows({
               </View>
             </View>
             <View className={cn("gap-0.5", !stacked && "max-w-[46%] items-end")}>
-              <Text className="text-base font-t3-medium tabular-nums text-foreground">
+              <Text className="text-base font-mesh-medium tabular-nums text-foreground">
                 {cost ? amount : tokens}
               </Text>
               <Text className="text-sm tabular-nums text-foreground-muted">
@@ -956,13 +1012,7 @@ function BreakdownSection(props: {
           <ShareBar label={gt`By type`} segments={byType} metric={props.metric} />
         </View>
         {!tokens && speedCost.fast + speedCost.ultrafast > 0 ? (
-          <View
-            className={
-              props.wide
-                ? "min-w-0 flex-1 border-l border-border-subtle"
-                : "border-t border-border-subtle"
-            }
-          >
+          <View className={props.wide ? "min-w-0 flex-1" : undefined}>
             <ShareBar
               label={gt`By speed`}
               segments={bySpeed}
@@ -1031,7 +1081,7 @@ function MetricCell(props: {
   return (
     <View accessible className="gap-0.5 px-2" style={{ width: `${100 / props.columns}%` }}>
       <Text className="text-sm text-foreground-muted">{props.label}</Text>
-      <Text className="text-xl font-t3-medium tabular-nums text-foreground">{props.value}</Text>
+      <Text className="text-xl font-mesh-medium tabular-nums text-foreground">{props.value}</Text>
       {props.detail ? (
         <Text className="text-xs text-foreground-tertiary">{props.detail}</Text>
       ) : null}

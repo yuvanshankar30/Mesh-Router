@@ -1,6 +1,6 @@
-import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { T, useGT } from "gt-react-native";
+import { resolveThreadRequest } from "@meshrouter/client-runtime/state/thread-status";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { T, useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -8,6 +8,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
 import { useThreadListActions } from "../home/useThreadListActions";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
 /**
@@ -22,6 +23,7 @@ export function ThreadSideChatsRow(props: {
   const openLinkedThread = useOpenLinkedThread();
   const { confirmDeleteThread } = useThreadListActions();
   const gt = useGT();
+  const m = useMessages();
   if (sideChats.length === 0) return null;
   return (
     <View
@@ -52,11 +54,12 @@ export function ThreadSideChatsRow(props: {
         <View className="flex-row gap-1 pr-4">
           {sideChats.map((sideChat) => {
             const needs = resolveThreadRequest(sideChat);
+            const title = shownThreadTitle(sideChat.title, m);
             return (
               <Menu
                 key={sideChat.id}
                 shouldOpenOnLongPress
-                title={sideChat.title}
+                title={title}
                 actions={[
                   {
                     id: "delete",
@@ -73,10 +76,10 @@ export function ThreadSideChatsRow(props: {
                   accessibilityRole="button"
                   accessibilityLabel={
                     needs === null
-                      ? gt`Open side chat ${{ title: sideChat.title }}`
+                      ? gt`Open side chat ${{ title }}`
                       : needs === "approval"
-                        ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
-                        : gt`Open side chat ${{ title: sideChat.title }}, needs input`
+                        ? gt`Open side chat ${{ title }}, needs approval`
+                        : gt`Open side chat ${{ title }}, needs input`
                   }
                   className="min-h-11 max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
                   accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
@@ -92,17 +95,10 @@ export function ThreadSideChatsRow(props: {
                   }}
                 >
                   {needs === null ? null : (
-                    <View
-                      className={cn(
-                        "h-1.5 w-1.5 shrink-0 rounded-full",
-                        needs === "approval"
-                          ? "bg-warning-foreground"
-                          : "bg-adaptive-indigo-600-300",
-                      )}
-                    />
+                    <View className="size-2 shrink-0 rounded-full bg-status-waiting-dot" />
                   )}
                   <Text className="shrink text-xs text-foreground" numberOfLines={1}>
-                    {sideChat.title}
+                    {title}
                   </Text>
                 </Pressable>
               </Menu>

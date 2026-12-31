@@ -1,13 +1,13 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { hasManagedProgram, providerProgram } from "@t3tools/client-runtime/provider-install";
-import { providerVersionRow } from "@t3tools/client-runtime/provider-page-text";
-import { providerVersionState } from "@t3tools/client-runtime/provider-update";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { hasManagedProgram, providerProgram } from "@meshrouter/client-runtime/provider-install";
+import { providerVersionRow } from "@meshrouter/client-runtime/provider-page-text";
+import { providerVersionState } from "@meshrouter/client-runtime/provider-update";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -115,7 +115,7 @@ export function ProviderVersionSection({
   );
 }
 
-/** The program T3 Code downloads for a provider: its state, replacing it and removing it. */
+/** The program MeshRouter downloads for a provider: its state, replacing it and removing it. */
 export function ProviderProgramSection({
   environment,
   provider,
@@ -179,7 +179,7 @@ export function ProviderProgramSection({
   const confirmRemoval = (name: string) =>
     void Dialog.confirm({
       title: gt`Remove the downloaded ${{ provider: name }} runtime from ${{ environment: environment.label }}?`,
-      message: gt`Your sign-in and thread history are kept.`,
+      message: gt`Your sign-in and chat history are kept.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => void run(() => remove(target!)),

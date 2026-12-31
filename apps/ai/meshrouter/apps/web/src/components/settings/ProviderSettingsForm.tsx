@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { type ArgumentRow, commandArgumentsEqual } from "@t3tools/client-runtime/argument-rows";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
+import { type ArgumentRow, commandArgumentsEqual } from "@meshrouter/client-runtime/argument-rows";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isSecretReference } from "@meshrouter/contracts/settingsSecretValue";
 import {
   configuredCommandArgs,
   deriveProviderSettingsFields,
@@ -14,7 +14,7 @@ import {
   seedRowsDraft,
   type SettingsFormDefinition,
   toCommandArgumentRows,
-} from "@t3tools/client-runtime/provider-settings-form";
+} from "@meshrouter/client-runtime/provider-settings-form";
 import { T, useGT, useMessages } from "gt-react";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 
@@ -31,11 +31,11 @@ import { Textarea } from "../ui/textarea";
 import { SettingsRow } from "./settingsLayout";
 
 /** For a single control in a settings row: a path, address or key needs the room. */
-export const WIDE_SETTINGS_CONTROL_CLASSNAME =
+const WIDE_SETTINGS_CONTROL_CLASSNAME =
   "w-full min-w-0 @min-[32rem]/settings-row:w-[min(24rem,50cqw)]";
 
 /** Empties one field. */
-export function ClearFieldButton({
+function ClearFieldButton({
   field,
   onClick,
 }: {

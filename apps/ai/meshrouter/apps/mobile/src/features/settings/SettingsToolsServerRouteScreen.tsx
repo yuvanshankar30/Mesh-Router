@@ -3,7 +3,7 @@ import {
   matrixStateLabel,
   needsAttention,
   sortMatrixEnvironments,
-} from "@t3tools/client-runtime/environment-matrix";
+} from "@meshrouter/client-runtime/environment-matrix";
 import {
   addCopiedServer,
   addsWithoutForm,
@@ -30,8 +30,8 @@ import {
   type ToolRow,
   type ToolsEnvironment,
   writeToolAction,
-} from "@t3tools/client-runtime/tools-matrix";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/tools-matrix";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -91,13 +91,13 @@ export function SettingsToolsServerRouteScreen({
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {row === undefined ? (
           <Text className="px-2 text-base text-foreground-muted">
             {tools.online.length === 0
-              ? gt`Connect an environment to change its settings.`
+              ? gt`Connect a computer to change its settings.`
               : gt`This MCP server no longer exists.`}
           </Text>
         ) : (
@@ -274,7 +274,7 @@ function ServerSections(props: {
         <SettingsSection
           separated
           {...(definitions.length > 1
-            ? { footer: gt`Your environments run this server differently.` }
+            ? { footer: gt`Your computers run this server differently.` }
             : row.project !== undefined
               ? { footer: gt`Only agents working in this project get it.` }
               : {})}
@@ -306,7 +306,7 @@ function ServerSections(props: {
       ) : null}
       <SettingsSection
         separated
-        {...(single ? {} : { title: gt`Environments` })}
+        {...(single ? {} : { title: gt`Computers` })}
         {...(environmentsFooter.length > 0 ? { footer: environmentsFooter.join("\n") } : {})}
       >
         {shownEnvironments.flatMap((environment) => {

@@ -1,13 +1,15 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
+import { DiffCounts } from "../../../components/ui/DiffCounts";
 import { FitSheet } from "../../../components/ui/FitSheet";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
+import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicator";
 import { Button } from "../../../components/ui/Button";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, useGT, Var } from "gt-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { Pressable, View } from "react-native";
+import { formatDiffCount } from "@meshrouter/client-runtime/diff-count";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../../components/ui/AppText";
@@ -216,7 +218,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         </Text>
       ) : null}
       <View className="gap-2">
-        <Text className="text-sm font-t3-medium text-foreground">
+        <Text className="text-sm font-mesh-medium text-foreground">
           <T>Commit message</T>
         </Text>
         <TextInput
@@ -226,7 +228,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
           onChangeText={setDialogCommitMessage}
           placeholder={gt`Describe your changes…`}
           textAlignVertical="top"
-          className="min-h-24 rounded-xl bg-subtle px-4 py-3 text-base"
+          className="min-h-24 bg-subtle px-4 py-3 text-base"
         />
         <Text className="text-xs text-foreground-muted">
           <T>Leave empty to generate a message automatically.</T>
@@ -235,7 +237,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       <View>
         <View className="flex-row items-center justify-between gap-2 pb-2">
           <View className="flex-1 gap-1">
-            <Text className="text-base font-t3-bold text-foreground">
+            <Text className="text-base font-mesh-medium text-foreground">
               <T>Changed files</T>
             </Text>
             {hasCurrentFiles ? (
@@ -268,7 +270,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         </View>
         {isFilesLoading ? (
           <View className="items-center py-4">
-            <ActivityIndicator />
+            <AppActivityIndicator />
           </View>
         ) : filesError !== null ? (
           <View className="gap-3 py-3">
@@ -298,7 +300,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
             return (
               <Pressable
                 key={file.path}
-                className="min-h-16 flex-row items-center gap-3 border-t border-border-subtle py-3"
+                className="min-h-16 flex-row items-center gap-3 py-3"
                 accessibilityRole="checkbox"
                 accessibilityLabel={file.path}
                 accessibilityState={{ checked: included }}
@@ -329,7 +331,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
                   <Text
                     numberOfLines={1}
                     ellipsizeMode="middle"
-                    className="text-sm font-t3-medium text-foreground"
+                    className="text-sm font-mesh-medium text-foreground"
                   >
                     {name}
                   </Text>
@@ -343,14 +345,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
                     </Text>
                   ) : null}
                 </View>
-                <View className="flex-row gap-2">
-                  <Text className="text-xs text-adaptive-emerald-700-300">
-                    +{formatDiffCount(file.insertions)}
-                  </Text>
-                  <Text className="text-xs text-adaptive-rose-700-300">
-                    −{formatDiffCount(file.deletions)}
-                  </Text>
-                </View>
+                <DiffCounts additions={file.insertions} deletions={file.deletions} size="small" />
               </Pressable>
             );
           })

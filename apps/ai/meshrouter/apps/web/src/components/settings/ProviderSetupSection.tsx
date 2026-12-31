@@ -1,22 +1,22 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   isProviderInstallActive,
   providerRuntimeState,
   vendorInstallerNote,
-} from "@t3tools/client-runtime/provider-install";
-import { isProviderSignInActive } from "@t3tools/client-runtime/provider-sign-in";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
-import { providerVersionState } from "@t3tools/client-runtime/provider-update";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/provider-install";
+import { isProviderSignInActive } from "@meshrouter/client-runtime/provider-sign-in";
+import { isProviderCheckPending } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { providerVersionState } from "@meshrouter/client-runtime/provider-update";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 
@@ -47,7 +47,7 @@ interface ProviderSetupSectionProps {
   readonly readOnly: boolean;
   // The name the user sees, such as "Antigravity" or "Claude Code".
   readonly displayName: string;
-  // Antigravity can also download a runtime T3 Code manages, next to a CLI on PATH.
+  // Antigravity can also download a runtime MeshRouter manages, next to a CLI on PATH.
   readonly managedRuntime?: boolean;
 }
 
@@ -83,7 +83,7 @@ export function ProviderSetupSection(
     return (
       <SettingsRow
         title={gt`Update required`}
-        description={gt`Update this environment to manage ${{ name }}.`}
+        description={gt`Update this computer to manage ${{ name }}.`}
       />
     );
   }
@@ -105,7 +105,7 @@ export function ProviderSetupSection(
   );
 }
 
-/** The program a provider runs, and what T3 Code can do about it. */
+/** The program a provider runs, and what MeshRouter can do about it. */
 function useProviderRuntime({
   environmentId,
   instanceId,
@@ -141,7 +141,7 @@ function useProviderRuntime({
     megabytes,
     m,
   );
-  // A provider that is off isn't checked, so only what T3 Code downloaded itself is known. The
+  // A provider that is off isn't checked, so only what MeshRouter downloaded itself is known. The
   // page's header offers version updates.
   const offer =
     runtime.install !== null &&
@@ -226,7 +226,7 @@ export function useProviderProgramActions(
             run: () =>
               void (async () => {
                 const confirmed = await ensureLocalApi().dialogs.confirm(
-                  gt`Remove the downloaded Antigravity runtime from ${{ environment: environmentLabel }}? Google sign-in and thread history are kept.`,
+                  gt`Remove the downloaded Antigravity runtime from ${{ environment: environmentLabel }}? Google sign-in and chat history are kept.`,
                   { variant: "destructive" },
                 );
                 if (

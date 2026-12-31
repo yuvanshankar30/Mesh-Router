@@ -36,6 +36,8 @@ const VoiceTranscriptionErrorCode = Schema.Literals([
   "unsupported-locale",
   "preparation-failed",
   "transcription-failed",
+  /** Clean-up left nothing of what was said. Retry gives the words as they were said. */
+  "nothing-to-write",
   "cancelled",
 ]);
 export type VoiceTranscriptionErrorCode = typeof VoiceTranscriptionErrorCode.Type;

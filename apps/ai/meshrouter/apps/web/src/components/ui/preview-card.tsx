@@ -9,7 +9,7 @@ function PreviewCard(props: PreviewCardPrimitive.Root.Props) {
   const localActionsRef = useRef<PreviewCardPrimitive.Root.Actions | null>(null);
   const actionsRef = props.actionsRef ?? localActionsRef;
   const [openTrigger, setOpenTrigger] = useState<Element | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a menu that opens over the page closes an open card from behind it
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a menu that opens over the page closes an open card from behind it
   useEffect(() => {
     if (!openTrigger) return;
     return onTooltipCover(() => {

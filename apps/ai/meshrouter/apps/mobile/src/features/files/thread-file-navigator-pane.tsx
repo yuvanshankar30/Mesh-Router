@@ -1,7 +1,7 @@
-import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { resolveFilesystemReadAccess } from "@meshrouter/client-runtime/state/filesystem";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
 import { environmentSession } from "../../state/session";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { AppBar } from "../../components/ui/AppBar";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useGT, useMessages } from "gt-react-native";
@@ -71,7 +71,7 @@ export function ThreadFileNavigatorPane(props: {
           ? entriesQuery.error
           : fileAccess.isPending
             ? null
-            : (fileAccess.error ?? gt`This connection cannot read host files.`)
+            : (fileAccess.error ?? gt`This connection cannot read files on the computer.`)
       }
       isPending={fileAccess.isPending || entriesQuery.isPending}
       isRefreshing={entriesQuery.isRefreshing}

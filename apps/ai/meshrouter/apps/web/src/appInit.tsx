@@ -1,13 +1,14 @@
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/environment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ClientSettings } from "@meshrouter/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
+import { scratchProjectDefaultLabel } from "@meshrouter/client-runtime/state/scratch-project-title";
 import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
@@ -191,7 +192,7 @@ function startDocumentTitle(router: AppRouter): void {
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
       projectTitle: project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null,
-      threadTitle: thread?.title ?? null,
+      threadTitle: thread ? shownThreadTitle(thread.title, m) : null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
           threadStatus: thread === null ? null : resolveWindowTitleThreadStatus(thread, m),
@@ -307,7 +308,7 @@ export function startAppServices(): AppRouter {
       const panel = document.getElementById("boot-shell-progress");
       if (!panel) return;
       const m = await getMessages();
-      panel.dataset.connecting = m(msg("Connecting to environment"));
+      panel.dataset.connecting = m(msg("Connecting to computer"));
     };
     void writeConnectionLabel();
     void ensureClientSettingsHydrated().then(writeConnectionLabel, () => undefined);

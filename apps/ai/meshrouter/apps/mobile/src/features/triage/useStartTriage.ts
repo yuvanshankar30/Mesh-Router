@@ -1,10 +1,10 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import * as Function from "effect/Function";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { useMessages, useGT } from "gt-react-native";
@@ -20,11 +20,11 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
-// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start upstream T3 Code.
+// Run in the MeshRouter folder. It publishes no packages, so never run it with `npx`.
 const CLI_COMMAND = "node apps/server/dist/bin.mjs triage";
 
 /**
- * In-app `t3 triage`, as on web: the server writes the session files and
+ * In-app `meshrouter triage`, as on web: the server writes the session files and
  * clones the matching source, then a No project draft opens with the prompt.
  */
 export function useStartTriage() {
@@ -38,7 +38,7 @@ export function useStartTriage() {
   const fail = (message: string) =>
     Dialog.alert(
       gt`Could not start triage`,
-      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in the MeshRouter folder on that machine instead.`,
+      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in the MeshRouter folder on that computer instead.`,
       [
         {
           text: gt`Copy command`,
@@ -74,7 +74,7 @@ export function useStartTriage() {
         Function.pipe(
           squashAtomCommandFailure(scratch),
           (failure) =>
-            errorMessage(failure, gt`This machine cannot start threads without a project.`),
+            errorMessage(failure, gt`This computer cannot start chats without a project.`),
           fail,
         );
       }
@@ -85,7 +85,7 @@ export function useStartTriage() {
       if (!isAtomCommandInterrupted(prepared)) {
         Function.pipe(
           squashAtomCommandFailure(prepared),
-          (failure) => errorMessage(failure, gt`The server could not prepare it.`),
+          (failure) => errorMessage(failure, gt`The computer could not prepare it.`),
           fail,
         );
       }

@@ -14,10 +14,12 @@ const webIconSource = NodeFS.readFileSync(
   NodePath.join(repositoryRoot, "apps/web/src/pierre-icons.ts"),
   "utf8",
 );
-const customSprite = webIconSource.match(/const T3_FILE_ICON_SPRITE = `([\s\S]*?)`;/)?.[1];
+const customSprite = webIconSource.match(/const MESH_FILE_ICON_SPRITE = `([\s\S]*?)`;/)?.[1];
 
 if (!customSprite) {
-  throw new Error("Could not read the T3 Pierre icon sprite from apps/web/src/pierre-icons.ts");
+  throw new Error(
+    "Could not read the MeshRouter Pierre icon sprite from apps/web/src/pierre-icons.ts",
+  );
 }
 
 const colors = {
@@ -87,17 +89,17 @@ const colors = {
 };
 
 const customIcons = {
-  agents: "t3-file-icon-agents",
-  csharp: "t3-file-icon-csharp",
-  elixir: "t3-file-icon-elixir",
-  javascript_test: "t3-file-icon-javascript-test",
-  kotlin: "t3-file-icon-kotlin",
-  objc: "t3-file-icon-objc",
-  pnpm: "t3-file-icon-pnpm",
-  rolldown: "t3-file-icon-rolldown",
-  typescript_test: "t3-file-icon-typescript-test",
-  video: "t3-file-icon-video",
-  vitest: "t3-file-icon-vitest",
+  agents: "mesh-file-icon-agents",
+  csharp: "mesh-file-icon-csharp",
+  elixir: "mesh-file-icon-elixir",
+  javascript_test: "mesh-file-icon-javascript-test",
+  kotlin: "mesh-file-icon-kotlin",
+  objc: "mesh-file-icon-objc",
+  pnpm: "mesh-file-icon-pnpm",
+  rolldown: "mesh-file-icon-rolldown",
+  typescript_test: "mesh-file-icon-typescript-test",
+  video: "mesh-file-icon-video",
+  vitest: "mesh-file-icon-vitest",
 };
 
 function symbolFromSprite(sprite, id) {

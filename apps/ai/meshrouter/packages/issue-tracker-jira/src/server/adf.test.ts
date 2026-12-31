@@ -26,7 +26,6 @@ describe("adf", () => {
   it("writes markdown as a Jira document and reads it back unchanged", () => {
     const document = markdownToAdf(MARKDOWN);
     expect(adfToMarkdown(document)).toBe(MARKDOWN);
-    // https://github.com/pingdotgg/t3code/pull/38003#issuecomment-7101618257
     expect(document.content?.find((node) => node.type === "taskList")?.content).toMatchObject([
       { type: "taskItem", attrs: { state: "DONE" }, content: [{ text: "shipped" }] },
       { type: "taskItem", attrs: { state: "TODO" }, content: [{ text: "review" }] },
@@ -43,7 +42,7 @@ describe("adf", () => {
         content: cells.map((type) => ({ type, content: [paragraph("value")] })),
       })),
     });
-    const mention = { type: "mention", attrs: { id: "1", text: "@Theo" } };
+    const mention = { type: "mention", attrs: { id: "1", text: "@Tara" } };
     const card = { type: "inlineCard", attrs: { url: "https://acme.atlassian.net/browse/ENG-1" } };
     const status = { type: "status", attrs: { text: "In Progress", color: "blue" } };
     const emoji = { type: "emoji", attrs: { shortName: ":tada:", text: "🎉" } };
@@ -87,7 +86,7 @@ describe("adf", () => {
     };
     expect(adfToMarkdown(document)).toBe(
       [
-        "@Theo see https://acme.atlassian.net/browse/ENG-1 is In Progress 🎉 today",
+        "@Tara see https://acme.atlassian.net/browse/ENG-1 is In Progress 🎉 today",
         "| Both |  |\n| --- | --- |\n| 1 | 2 |",
         "_(attachment, open in Jira to view)_",
       ].join("\n\n"),

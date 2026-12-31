@@ -49,17 +49,15 @@ export function ListRow(
                     size={18}
                     tintColorClassName="accent-primary-text"
                     type="monochrome"
-                    weight="semibold"
                   />
                 ) : null}
               </View>
             )}
             <SymbolView
               name="chevron.right"
-              size={16}
-              tintColorClassName="accent-chevron"
+              size={12}
+              tintColorClassName="accent-icon-muted"
               type="monochrome"
-              weight="semibold"
             />
           </View>
         }

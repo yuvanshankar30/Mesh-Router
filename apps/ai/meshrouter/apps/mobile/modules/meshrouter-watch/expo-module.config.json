@@ -1,4 +1,7 @@
 {
   "platforms": ["apple"],
-  "apple": { "appDelegateSubscribers": ["WatchLinkSubscriber"] }
+  "apple": {
+    "modules": ["WatchLinkModule"],
+    "appDelegateSubscribers": ["WatchLinkSubscriber"]
+  }
 }

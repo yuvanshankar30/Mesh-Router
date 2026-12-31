@@ -1,22 +1,22 @@
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { T, msg, useGT, useMessages } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { type EnvironmentConnectionPresentation } from "@meshrouter/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { WifiOffIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
 import { isGateApp } from "../../env";
-import { retryClerkLoad } from "../clerk/clerkLoadFailure";
+import { retryClerkLoad } from "../clerk/retryClerkLoad";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
 import {
   useEnvironmentDisconnectDelay,
@@ -28,7 +28,7 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { canSwitchEnvironmentOff, ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+import { serverUpdateFailureText } from "@meshrouter/client-runtime/state/server";
 import {
   ServerUpdateAction,
   ServerUpdateErrorText,
@@ -108,7 +108,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: messages(msg("Could not reconnect environment")),
+          title: messages(msg("Could not reconnect computer")),
           description: thrownErrorMessage(error, messages) ?? messages(msg("Failed to reconnect.")),
         }),
       );
@@ -136,7 +136,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: messages(msg("Could not disconnect server")),
+            title: messages(msg("Could not disconnect computer")),
             description:
               thrownErrorMessage(error, messages) ?? messages(msg("Failed to disconnect.")),
           }),
@@ -160,8 +160,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       : null;
   const versionMismatchServerLabel =
     versionMismatchServerName !== null
-      ? gt`${{ environment: versionMismatchServerName }} server`
-      : gt({ context: "noun, the MeshRouter server" })`server`;
+      ? versionMismatchServerName
+      : gt({ context: "noun, the computer" })`computer`;
   const serverUpdateEnvironmentId = activeThreadEnvironmentId;
   const versionMismatchSelfUpdate = resolveServerSelfUpdateCapability(serverConfig);
   const versionMismatchDesktopAppUpdate = supportsDesktopAppUpdate(serverConfig);
@@ -184,14 +184,14 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           size="xs"
           variant="ghost"
           disabled={disconnectingEnvironment}
-          title={gt`Hide this server's threads. Switch it on again in Environments.`}
+          title={gt`Hide this computer's chats. Switch it on again in Computers.`}
           onClick={() =>
             void handleDisconnectActiveEnvironmentStable(
               activeEnvironmentUnavailableState.environmentId,
             )
           }
         >
-          <T>Disconnect server</T>
+          <T>Disconnect computer</T>
         </Button>
       ) : undefined;
     const environmentReconnecting =
@@ -270,11 +270,11 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         title:
           versionMismatchServerName !== null
             ? updateFailed
-              ? gt`Could not update ${{ environment: versionMismatchServerName }} server`
-              : gt`Updating ${{ environment: versionMismatchServerName }} server`
+              ? gt`Could not update ${{ environment: versionMismatchServerName }}`
+              : gt`Updating ${{ environment: versionMismatchServerName }}`
             : updateFailed
-              ? gt`Could not update server`
-              : gt`Updating server`,
+              ? gt`Could not update the computer`
+              : gt`Updating the computer`,
         description:
           serverUpdateState.status === "failed" ? (
             <ServerUpdateErrorText message={serverUpdateFailureText(serverUpdateState, messages)} />

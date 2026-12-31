@@ -14,7 +14,7 @@ describe("legal documents", () => {
     async (site) => {
       const { LEGAL_URL, isLegalDocumentUrl } = await load(site);
       expect(LEGAL_URL).toBeNull();
-      expect(isLegalDocumentUrl("https://t3.codes/legal")).toBe(false);
+      expect(isLegalDocumentUrl("https://example.org/legal")).toBe(false);
     },
   );
 

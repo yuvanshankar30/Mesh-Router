@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bindingName, checkSettings, tokenName, voiceName } from "../src/settings.ts";
+import { bindingName, checkSettings, tokenNames, voiceName } from "../src/settings.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const liveFile = path.resolve(root, "../settings.json");
@@ -66,12 +66,12 @@ export function checkIsolation(live, test) {
   shared(
     "secret name",
     [
-      ...test.computers.map(tokenName),
+      ...test.computers.flatMap(tokenNames),
       voiceName(test),
       ...(test.monitoring ? [test.monitoring.webhookSecret] : []),
     ],
     [
-      ...live.computers.map(tokenName),
+      ...live.computers.flatMap(tokenNames),
       voiceName(live),
       ...(live.monitoring ? [live.monitoring.webhookSecret] : []),
     ],
@@ -119,8 +119,8 @@ export function wranglerConfig(settings, environment = "live") {
     observability: { enabled: true, logs: { invocation_logs: false }, traces: { enabled: false } },
     // Nothing in the settings is a secret. The Worker checks them again.
     vars: { GATE_SETTINGS: settings },
-    // Private links (no public host name) to T3 on each computer, through its own tunnel. A
-    // computer without its token secret (T3_TOKEN_<ID>, never in this file) is offline.
+    // Private links (no public host name) to MeshRouter on each computer, through its own tunnel. A
+    // computer without its token secret (MESH_TOKEN_<ID>, never in this file) is offline.
     vpc_services: settings.computers.map(({ id, vpcServiceId }) => ({
       binding: `COMPUTER_${bindingName(id)}`,
       service_id: vpcServiceId,
@@ -164,7 +164,7 @@ function main([command, name]) {
   if (command !== undefined && command !== "generate")
     throw new Error(`Unknown command: ${command}`);
   writeFileSync(output, wranglerFile(settings, environment), { mode: 0o600 });
-  const secrets = settings.computers.map(tokenName);
+  const secrets = settings.computers.map((computer) => tokenNames(computer)[0]);
   return `Wrangler config is ready. Its computer secrets: ${secrets.join(", ")}`;
 }
 

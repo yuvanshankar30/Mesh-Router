@@ -1,11 +1,11 @@
-/** How an API account's snapshot differs from what the Claude or Codex driver reports. */
-import type { ServerApiProvider } from "@t3tools/contracts/apiProvider";
-import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
-import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
-import { apiEffortLevels, getApiProvider } from "@t3tools/shared/apiProviders";
-import { readCustomModelEntries } from "@t3tools/shared/model";
+/** How an API account's snapshot differs from what the program's driver reports. */
+import type { ServerApiProvider } from "@meshrouter/contracts/apiProvider";
+import type { ProviderOptionDescriptor } from "@meshrouter/contracts/model";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@meshrouter/contracts/server";
+import { makeUnavailableUsageLimits } from "@meshrouter/provider-core/server/usageLimits";
+import { apiEffortLevels, getApiProvider } from "@meshrouter/shared/apiProviders";
+import { readCustomModelEntries } from "@meshrouter/shared/model";
 
 import { apiHarnessOf } from "./problems.ts";
 
@@ -22,10 +22,13 @@ const EFFORT_LABELS: Readonly<Record<string, string>> = {
   max: "Max",
 };
 
+// What each program's driver reads the picked level from.
+const EFFORT_OPTION_IDS = { claudeAgent: "effort", codex: "reasoningEffort", pi: "thinking" };
+
 // The model lists don't say which models reason, so every one gets the control. "default" is
 // never sent to the provider.
 const effortDescriptor = (entry: ProviderInstanceConfig): ProviderOptionDescriptor => ({
-  id: apiHarnessOf(entry.driver) === "codex" ? "reasoningEffort" : "effort",
+  id: EFFORT_OPTION_IDS[apiHarnessOf(entry.driver) ?? "claudeAgent"],
   label: "Reasoning",
   type: "select",
   currentValue: "default",

@@ -4,12 +4,12 @@ import {
   canImportAcpSession,
   createAcpSessionList,
   needsAcpSessionImport,
-} from "@t3tools/client-runtime/acp-sessions";
-import type { AcpRegistrySession } from "@t3tools/contracts/acpRegistry";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/acp-sessions";
+import type { AcpRegistrySession } from "@meshrouter/contracts/acpRegistry";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
@@ -78,7 +78,7 @@ export function SettingsProviderSessionsRouteScreen({
           <Text className="px-2 text-base text-foreground-muted">
             {online && provider !== undefined
               ? gt`Add a project before importing sessions.`
-              : gt`Connect an environment to change its settings.`}
+              : gt`Connect a computer to change its settings.`}
           </Text>
         </SessionsPage>
       ) : (
@@ -104,7 +104,7 @@ function SessionsPage(props: {
     <ScreenScrollView
       contentInsetAdjustmentBehavior="automatic"
       className="flex-1"
-      contentContainerClassName="gap-6 px-5 pt-4"
+      contentContainerClassName="gap-[24px] px-[16px] pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       refreshControl={props.refresh ? <RefreshControl {...props.refresh} /> : undefined}
     >
@@ -138,7 +138,7 @@ function SessionList(props: {
   const problem = failure === null ? null : acpSessionFailure(failure, m);
   const load = (cursor?: string) => void list.load(listSessions, cursor);
   const loadFirst = useEffectEvent(() => load());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Opening the page is the request, and listing starts the agent on the environment.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Opening the page is the request, and listing starts the agent on the environment.
   useEffect(() => loadFirst(), []);
   const open = (threadId: ThreadId) =>
     openDetail({

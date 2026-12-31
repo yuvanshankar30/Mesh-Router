@@ -1,20 +1,21 @@
-import { foldSearchText } from "@t3tools/shared/path";
-import type { ArchivedSnapshotEntry } from "@t3tools/client-runtime/state/threads";
+import { foldSearchText } from "@meshrouter/shared/path";
+import type { ArchivedSnapshotEntry } from "@meshrouter/client-runtime/state/threads";
 import {
   scopeProject,
   scopeThreadShell,
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
-} from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
+import type { M } from "gt-react-native";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { threadOpens } from "../../state/threadOpens";
@@ -42,6 +43,8 @@ export function buildArchivedThreadGroups(input: {
   readonly environmentId: EnvironmentId | null;
   readonly searchQuery: string;
   readonly sortOrder: ArchivedThreadSortOrder;
+  /** The language of the titles on screen. */
+  readonly resolve?: M;
 }): ReadonlyArray<ArchivedThreadGroup> {
   const query = foldSearchText(input.searchQuery.trim());
   const foldedQuery = foldSearchQuery(input.searchQuery);
@@ -75,10 +78,15 @@ export function buildArchivedThreadGroups(input: {
       const matchingThreads = groupMatches
         ? projectThreads
         : rankSearchItems(projectThreads, (thread, options) =>
-            scoreThreadSearch(foldedQuery, threadOpens.subject(thread, null), 0, {
-              ...options,
-              picks: false,
-            }),
+            scoreThreadSearch(
+              foldedQuery,
+              threadOpens.subject(thread, null, null, input.resolve),
+              0,
+              {
+                ...options,
+                picks: false,
+              },
+            ),
           ).map(({ item }) => item);
 
       if (matchingThreads.length === 0) {

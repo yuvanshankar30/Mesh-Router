@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useMessages, T, useGT } from "gt-react";
 import { FolderXIcon } from "lucide-react";
 import { useState } from "react";
@@ -134,7 +134,7 @@ function ContinueWithoutProjectDialog(props: {
     }
     toastManager.add({
       type: "success",
-      title: gt`Thread workspace updated`,
+      title: gt`Chat workspace updated`,
     });
     onClose();
   };
@@ -152,7 +152,7 @@ function ContinueWithoutProjectDialog(props: {
             <T>Continue without project</T>
           </DialogTitle>
           <DialogDescription>
-            <T>This thread will continue in an empty folder. Its conversation stays here.</T>
+            <T>This chat will continue in an empty folder. Its messages stay here.</T>
           </DialogDescription>
         </DialogHeader>
         {error ? (

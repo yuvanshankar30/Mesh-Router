@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- verifies generated remote scripts using real shell and Node processes.
 import * as Effect from "effect/Effect";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import { expect, it } from "@effect/vitest";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
@@ -32,7 +33,7 @@ const completeSdk = async (sdk: string, adb = "echo Android Debug Bridge") => {
 /** Runs the probe through the SSH shell setup, then `after` in that same shell. */
 const probeAndroid = (setup: (home: string) => Promise<Record<string, string>>, after = "true") =>
   Effect.promise(async () => {
-    const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-sdk-"));
+    const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-sdk-"));
     try {
       const env = await setup(home);
       await executable(NodePath.join(home, "bin/npm"), "echo 10.0.0");
@@ -82,7 +83,7 @@ it.effect("finds Android Studio Java on macOS when the java launcher has no JDK"
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
     yield* Effect.promise(async () => {
-      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-java-"));
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-java-"));
       try {
         // The macOS java launcher exits with an error when no JDK is installed.
         await executable(
@@ -123,7 +124,7 @@ it.effect.each([
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
     yield* Effect.promise(async () => {
-      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-hub-"));
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-hub-"));
       const run = (mode: "start" | "stop") =>
         NodeChildProcess.spawnSync(process.execPath, [], {
           input:
@@ -138,10 +139,10 @@ it.effect.each([
           encoding: "utf8",
         });
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, `${OLD_FOLDER}/device/hosts/owner`);
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${OLD_FOLDER}/device/tools`,
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -191,7 +192,7 @@ it.effect("stop kills a hub that ignores SIGTERM instead of leaving it running",
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
     yield* Effect.promise(async () => {
-      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-hub-stop-"));
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-hub-stop-"));
       const run = (mode: "start" | "stop") =>
         NodeChildProcess.spawnSync(process.execPath, [], {
           input: remoteDeviceScript("owner", mode),
@@ -204,10 +205,10 @@ it.effect("stop kills a hub that ignores SIGTERM instead of leaving it running",
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, `${OLD_FOLDER}/device/hosts/owner`);
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${OLD_FOLDER}/device/tools`,
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -251,7 +252,7 @@ it.effect("stop keeps the hub record and fails when the hub outlives SIGKILL", (
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
     yield* Effect.promise(async () => {
-      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-ssh-hub-stuck-"));
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-hub-stuck-"));
       // SIGKILL has no effect on a process stuck in uninterruptible I/O; the preload stands in for that.
       const preload = NodePath.join(home, "unkillable.cjs");
       await NodeFSP.writeFile(
@@ -272,10 +273,10 @@ process.kill = (pid, signal) => (signal === "SIGKILL" ? true : kill(pid, signal)
         });
       let pid: number | undefined;
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const state = NodePath.join(home, `${OLD_FOLDER}/device/hosts/owner`);
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          `${OLD_FOLDER}/device/tools`,
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");

@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@meshrouter/contracts/ipc";
 import { expect } from "@effect/vitest";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -19,11 +19,12 @@ import { BearerConnectionTarget, type ConnectionBlockedError } from "../../src/c
 import { prepareBearerConnectionUpdate } from "../../src/connection/onboarding.ts";
 import { doStep, expectStep } from "./Actors.ts";
 import { createStoryStore, type ClientStoryState, type HostRef, type StoryStep } from "./Runner.ts";
+import { OLD_CONNECT } from "@meshrouter/contracts/legacyNames";
 
 const SSH_TARGET: DesktopSshEnvironmentTarget = {
   alias: "devbox",
   hostname: "devbox.internal",
-  username: "julius",
+  username: "jordan",
   port: 22,
 };
 
@@ -243,7 +244,7 @@ export const Onboarding = {
                 label,
                 httpBaseUrl: options.httpBaseUrl,
                 wsBaseUrl: options.wsBaseUrl,
-                pairedOver: "t3-connect",
+                pairedOver: OLD_CONNECT,
               }),
               credential: new BearerConnectionCredential({ token: "stale-tok" }),
             }),
@@ -404,7 +405,7 @@ export const Onboarding = {
             (r) =>
               Option.isSome(r.profile) &&
               r.profile.value._tag === "BearerConnectionProfile" &&
-              r.profile.value.pairedOver === "t3-connect",
+              r.profile.value.pairedOver === OLD_CONNECT,
           );
           expect(paired).toBeDefined();
           if (

@@ -7,13 +7,13 @@ export const BRAND_ASSET_PATHS = {
   productionIosIconPng: "assets/prod/black-ios-1024.png",
   productionMacIconPng: "assets/prod/black-macos-1024.png",
   productionLinuxIconPng: "assets/prod/black-universal-1024.png",
-  productionWindowsIconIco: "assets/prod/t3-black-windows.ico",
-  productionWebFaviconIco: "assets/prod/t3-black-web-favicon.ico",
-  productionWebFavicon16Png: "assets/prod/t3-black-web-favicon-16x16.png",
-  productionWebFavicon32Png: "assets/prod/t3-black-web-favicon-32x32.png",
-  productionWebAppleTouchIconPng: "assets/prod/t3-black-web-apple-touch-180.png",
-  productionWebIcon192Png: "assets/prod/t3-black-web-icon-192x192.png",
-  productionWebIcon512Png: "assets/prod/t3-black-web-icon-512x512.png",
+  productionWindowsIconIco: "assets/prod/black-windows.ico",
+  productionWebFaviconIco: "assets/prod/black-web-favicon.ico",
+  productionWebFavicon16Png: "assets/prod/black-web-favicon-16x16.png",
+  productionWebFavicon32Png: "assets/prod/black-web-favicon-32x32.png",
+  productionWebAppleTouchIconPng: "assets/prod/black-web-apple-touch-180.png",
+  productionWebIcon192Png: "assets/prod/black-web-icon-192x192.png",
+  productionWebIcon512Png: "assets/prod/black-web-icon-512x512.png",
 
   nightlyIconComposerProject: "assets/nightly/app-icon.icon",
   nightlyIosIconPng: "assets/nightly/nightly-ios-1024.png",
@@ -38,14 +38,6 @@ export const BRAND_ASSET_PATHS = {
 } as const;
 
 export type WebAssetBrand = "development" | "nightly" | "production";
-
-export const WEB_ASSET_CHANNELS = ["latest", "nightly"] as const;
-
-export type WebAssetChannel = (typeof WEB_ASSET_CHANNELS)[number];
-
-export function resolveWebAssetBrandForChannel(channel: WebAssetChannel): WebAssetBrand {
-  return channel === "nightly" ? "nightly" : "production";
-}
 
 export interface IconOverride {
   readonly sourceRelativePath: string;
@@ -88,7 +80,7 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 
-export function resolveWebIconOverrides(
+function resolveWebIconOverrides(
   brand: WebAssetBrand,
   targetDirectory: string,
 ): ReadonlyArray<IconOverride> {

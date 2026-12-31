@@ -1,12 +1,12 @@
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
 import * as Speech from "expo-speech";
 import { plural, part, T, useGT } from "gt-react-native";
 import { ScrollView, TextInput, View } from "react-native";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   CloudSpeechSynthesisProvider,
   READ_ALOUD_LABELS,
@@ -15,8 +15,8 @@ import {
   WORD_TIMING_MODEL_ID,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
-} from "@t3tools/contracts/readAloud";
-import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechKeys } from "@t3tools/contracts/speech";
+} from "@meshrouter/contracts/readAloud";
+import { CLOUD_SPEECH_PROVIDER_NAMES, type CloudSpeechKeys } from "@meshrouter/contracts/speech";
 import {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,
@@ -26,7 +26,7 @@ import {
   removeSpeechSynthesisModel,
   setCloudSpeechKey,
   speechModelDownloadErrorDetail,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -56,7 +56,7 @@ export function ReadAloudSection() {
   const { environments } = useEnvironments();
 
   const [sheet, setSheet] = useState<"source" | "model" | "voice" | "speed" | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The preview belongs to this screen, so leaving it stops the sample.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- The preview belongs to this screen, so leaving it stops the sample.
   useEffect(
     () => () => {
       if (readAloudController.getSnapshot().id === "preview") readAloudController.stop();
@@ -84,7 +84,7 @@ export function ReadAloudSection() {
   const catalogError =
     catalogState.key === catalogKey && catalogState.version === catalogVersion
       ? catalogState.failed
-        ? gt`Could not load speech models. Check the environment connection and speech server setup.`
+        ? gt`Could not load speech models. Check the computer connection and speech server setup.`
         : catalog.error || ""
       : "";
   const model = settings.model || catalog.defaultModel;
@@ -112,7 +112,7 @@ export function ReadAloudSection() {
     void savePreferences({ readAloud });
   };
   const cloud = catalog.apiKeyProvider !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read installed system voices from the native speech engine.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Read installed system voices from the native speech engine.
   useEffect(() => {
     let mounted = true;
     void Speech.getAvailableVoicesAsync().then(
@@ -125,7 +125,7 @@ export function ReadAloudSection() {
       mounted = false;
     };
   }, []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load models and invalidate speech requests when their environment or provider changes.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Load models and invalidate speech requests when their environment or provider changes.
   useEffect(() => {
     if (!prepared || settings.provider === "system" || settings.provider === "off") return;
     const abort = new AbortController();
@@ -178,7 +178,7 @@ export function ReadAloudSection() {
     wordTiming?.state === "verifying";
   // Waits for the catalog request in flight; refreshing again would abort it.
   const refreshing = catalogState.version !== catalogVersion;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll the environment's download progress while it runs.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Poll the environment's download progress while it runs.
   useEffect(() => {
     if ((!downloading && !timingDownloading) || refreshing) return;
     const timer = setTimeout(() => setCatalogVersion((value) => value + 1), 1_000);
@@ -208,7 +208,7 @@ export function ReadAloudSection() {
         setError(
           action === "download"
             ? (speechModelDownloadErrorDetail(cause) ??
-                gt`Could not download the model. Check the environment’s connection and disk space.`)
+                gt`Could not download the model. Check the computer’s connection and disk space.`)
             : gt`Could not change the model. Try again.`,
         );
       })
@@ -235,8 +235,8 @@ export function ReadAloudSection() {
   const keyWarning =
     keyProvider && keySaved === false
       ? canManage
-        ? gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Add one under Speech API key.`
-        : gt`${{ environment: providerEnvironment?.label ?? gt`This environment` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Ask an administrator there to add one.`
+        ? gt`${{ environment: providerEnvironment?.label ?? gt`This computer` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Add one under Speech API key.`
+        : gt`${{ environment: providerEnvironment?.label ?? gt`This computer` }} has no ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} API key. Ask an administrator there to add one.`
       : "";
   // Only the preview's failure belongs here; a reply's shows where it was read.
   const previewError = state.id === "preview" ? state.error : undefined;
@@ -246,7 +246,7 @@ export function ReadAloudSection() {
     if (settings.provider === provider && settings.environmentId === environmentId) return;
     Dialog.confirm({
       title: gt`Read replies aloud with ${{ name: READ_ALOUD_LABELS[provider] }}?`,
-      message: gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this environment` }}, which bills its API key. The key is shared with dictation.`,
+      message: gt`Replies you play are sent to ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[provider] }} through ${{ environment: label ?? gt`this computer` }}, which bills its API key. The key is shared with dictation.`,
       confirmText: gt`Use ${{ provider: READ_ALOUD_LABELS[provider] }}`,
       onConfirm: () => change({ provider, environmentId, model: "", voice: "" }),
     });
@@ -272,18 +272,18 @@ export function ReadAloudSection() {
     <>
       <ListSection
         title={gt`Read aloud`}
-        footer={gt`Hosted providers receive response text through your selected environment, use API billing, and share keys with dictation. A local model runs on that environment. Playback stops when you leave the thread.`}
+        footer={gt`Hosted providers receive response text through your selected computer, use API billing, and share keys with dictation. A local model runs on that computer. Playback stops when you leave the chat.`}
       >
         <ListActionRow
           label={gt`Speech provider`}
           detail={
             settings.provider === "local"
-              ? (providerEnvironment?.label ?? gt`Unavailable environment`)
+              ? (providerEnvironment?.label ?? gt`Unavailable computer`)
               : settings.provider === "off"
                 ? gt({ context: "read aloud disabled" })`Off`
                 : settings.provider === "system"
                   ? gt`System voices`
-                  : gt`${{ provider: READ_ALOUD_LABELS[settings.provider] }} via ${{ environment: providerEnvironment?.label ?? gt`unavailable environment` }}`
+                  : gt`${{ provider: READ_ALOUD_LABELS[settings.provider] }} via ${{ environment: providerEnvironment?.label ?? gt`unavailable computer` }}`
           }
           onPress={() => {
             setSheet("source");
@@ -349,7 +349,7 @@ export function ReadAloudSection() {
       {install && prepared && selectedModel && (
         <ListSection
           title={gt`Local model`}
-          footer={gt`Runs on the selected environment, so replies are read without leaving it.`}
+          footer={gt`Runs on the selected computer, so replies are read without leaving it.`}
         >
           {downloading ? (
             <ListActionRow
@@ -484,7 +484,7 @@ export function ReadAloudSection() {
                 onPress={() =>
                   Dialog.confirm({
                     title: gt`Remove the ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} key?`,
-                    message: gt`Everyone using ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} for dictation or read aloud on ${{ environment: providerEnvironment?.label ?? gt`this environment` }} will lose access.`,
+                    message: gt`Everyone using ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[keyProvider] }} for dictation or read aloud on ${{ environment: providerEnvironment?.label ?? gt`this computer` }} will lose access.`,
                     confirmText: gt`Remove key`,
                     destructive: true,
                     onConfirm: removeKey,
@@ -517,7 +517,7 @@ export function ReadAloudSection() {
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             keyboardShouldPersistTaps="handled"
-            contentContainerClassName="gap-3 px-5 pt-2 pb-8"
+            contentContainerClassName="gap-3 px-[16px] pt-2 pb-8"
           >
             {sheet === "source" ? (
               <>
@@ -539,7 +539,7 @@ export function ReadAloudSection() {
                   ))}
                 </ListSection>
                 {environments.length > 0 && (
-                  <ListSection title={gt`On an environment`}>
+                  <ListSection title={gt`On a computer`}>
                     {environments.map((environment) => (
                       <ListChoiceRow
                         key={environment.environmentId}

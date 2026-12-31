@@ -10,7 +10,10 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
+import { envNamesOf, fillNewEnv, withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
+import { COMMAND } from "@meshrouter/contracts/names";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
 import { isNoCopyOnWrite, markNoCopyOnWrite, onBtrfs, setNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
 import type {
@@ -18,6 +21,7 @@ import type {
   ServiceLauncherChildMessage,
   ServiceLauncherContext,
   ServiceLauncherParentMessage,
+  ServiceNames,
   ServiceState,
   ServiceUpdateRecord,
 } from "./cloud/serviceProtocol.ts";
@@ -42,6 +46,7 @@ import {
   SERVICE_RESTART_PENDING_FILE,
   SERVICE_STOP_MARKER_FILE,
   SERVICE_UNIT_ENV,
+  serviceNamesOfUnit,
   systemdUnitDirectoryOf,
 } from "./cloud/serviceProtocol.ts";
 import {
@@ -82,11 +87,17 @@ interface ManagedChild {
 
 const runtimePaths = (baseDir: string, version: string) => {
   const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
-  const executableName = process.platform === "win32" ? "t3.exe" : "t3";
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  const extension = process.platform === "win32" ? ".exe" : "";
+  const [entryPath, oldEntryPath] = [
+    NodePath.join(versionDir, `meshrouter${extension}`),
+    NodePath.join(versionDir, `${OLD_COMMAND}${extension}`),
+  ];
   return {
     versionDir,
-    entryPath: NodePath.join(versionDir, executableName),
+    // A version from before the program was renamed, to go back to.
+    entryPath:
+      !NodeFS.existsSync(entryPath) && NodeFS.existsSync(oldEntryPath) ? oldEntryPath : entryPath,
     sentinelPath: NodePath.join(versionDir, ".install-complete"),
   };
 };
@@ -133,7 +144,7 @@ function appendOutput(source: NodeJS.ReadableStream, fd: number): void {
 }
 
 /**
- * The unit or launch agent that `t3 service install` wrote. Its program names
+ * The unit or launch agent that `meshrouter service install` wrote. Its program names
  * the runtime that ran the install, and a remote update never replaces it, so
  * after a commit the launcher points it at the committed runtime. Otherwise the
  * next start lands on a runtime that nothing in the service state records.
@@ -210,8 +221,9 @@ async function serviceUnitFromEnvironment(
   if (unitName.endsWith(".xml")) {
     const localAppData = env.LOCALAPPDATA?.trim();
     if (!localAppData) return undefined;
-    const path = NodePath.win32.join(localAppData, "t3code", unitName);
-    const taskName = serviceTaskName(env.USERDOMAIN ?? "", env.USERNAME ?? "");
+    const names = serviceNamesOfUnit(unitName);
+    const path = NodePath.win32.join(localAppData, names.service, unitName);
+    const taskName = serviceTaskName(names, env.USERDOMAIN ?? "", env.USERNAME ?? "");
     return { path, reload: () => registerServiceTask(path, taskName) };
   }
   const home = env.HOME?.trim();
@@ -262,20 +274,32 @@ async function serviceUnitFromEnvironment(
 // systemd's ExecStart value, or the plist string or task argument before __service-launcher.
 // Only the version segment changes, so quoted or escaped paths stay as rendered.
 // The launch agent's PATH names a versions directory without the executable; leave it.
+const PROGRAM = `(?:${COMMAND}|${OLD_COMMAND})`;
 const SERVICE_UNIT_PROGRAMS = [
-  /^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/]t3)(?=["\s])/m,
-  /(<string>[^<]*?[\\/]runtime[\\/]versions[\\/])([^\\/<]+)([\\/]t3<\/string>\s*<string>__service-launcher<\/string>)/,
-  /(<Arguments>--headless "[^"<]*?[\\/]runtime[\\/]versions[\\/])([^\\/"<]+)([\\/]t3\.exe" "__service-launcher")/,
+  new RegExp(
+    `^(ExecStart=.*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/\\s"]+)([\\\\/]${PROGRAM})(?=["\\s])`,
+    "m",
+  ),
+  new RegExp(
+    `(<string>[^<]*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/<]+)([\\\\/]${PROGRAM}</string>\\s*<string>__service-launcher</string>)`,
+  ),
+  new RegExp(
+    `(<Arguments>--headless "[^"<]*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/"<]+)([\\\\/]${PROGRAM}\\.exe" "__service-launcher")`,
+  ),
 ] as const;
-const SERVICE_UNIT_LAUNCHER_COPY =
-  /[\\/]runtime[\\/]launcher[\\/]t3<\/string>\s*<string>__service-launcher<\/string>/;
+const SERVICE_UNIT_LAUNCHER_COPY = new RegExp(
+  `([\\\\/]runtime[\\\\/]launcher)([\\\\/]${PROGRAM}</string>\\s*<string>__service-launcher</string>)`,
+);
+/** The end of a program's path with the name the program has in the version it now points at. */
+const withProgram = (suffix: string, program: string): string =>
+  suffix.replace(new RegExp(`^([\\\\/])${PROGRAM}`), (_, slash: string) => `${slash}${program}`);
 
 /**
  * The unit contents with their program pointed at `version`'s runtime. A unit
- * already at that version or a newer one is returned unchanged: `t3 update`
+ * already at that version or a newer one is returned unchanged: `meshrouter update`
  * may have repointed it to a later version while this commit was in flight.
  */
-function repointServiceUnit(contents: string, version: string): string {
+function repointServiceUnit(contents: string, version: string, name: string): string {
   for (const program of SERVICE_UNIT_PROGRAMS) {
     const match = program.exec(contents);
     if (match === null) continue;
@@ -283,7 +307,7 @@ function repointServiceUnit(contents: string, version: string): string {
     if (isExactServiceVersion(current) && compareExactServiceVersions(current, version) >= 0) {
       return contents;
     }
-    return contents.replace(program, () => `${prefix}${version}${suffix}`);
+    return contents.replace(program, () => `${prefix}${version}${withProgram(suffix, name)}`);
   }
   return contents;
 }
@@ -293,17 +317,28 @@ function repointServiceUnit(contents: string, version: string): string {
  * any other unit. TCC keys the agent's privacy grants to that path, so a versioned program
  * moves there once instead of changing with every update.
  */
-function launcherCopyServiceUnit(contents: string, version: string): string | undefined {
+function launcherCopyServiceUnit(
+  contents: string,
+  version: string,
+  name: string,
+): string | undefined {
   const program = SERVICE_UNIT_PROGRAMS[1];
   const match = program.exec(contents);
-  if (match === null) return SERVICE_UNIT_LAUNCHER_COPY.test(contents) ? contents : undefined;
+  if (match === null) {
+    return SERVICE_UNIT_LAUNCHER_COPY.test(contents)
+      ? contents.replace(
+          SERVICE_UNIT_LAUNCHER_COPY,
+          (_, prefix: string, suffix: string) => `${prefix}${withProgram(suffix, name)}`,
+        )
+      : undefined;
+  }
   const [, prefix = "", current = "", suffix = ""] = match;
   if (isExactServiceVersion(current) && compareExactServiceVersions(current, version) > 0) {
     return undefined;
   }
   return contents.replace(
     program,
-    () => `${prefix.replace(/versions[\\/]$/, "launcher")}${suffix}`,
+    () => `${prefix.replace(/versions[\\/]$/, "launcher")}${withProgram(suffix, name)}`,
   );
 }
 
@@ -359,18 +394,16 @@ async function pathExists(target: string): Promise<boolean> {
   }
 }
 
-const MANAGED_SERVICE_ENV_NAMES = new Set([
-  "PATH",
-  "T3CODE_HOME",
-  "T3_BOOT_SERVICE_UNIT",
-  SERVICE_LAUNCHER_CONTEXT_ENV,
-]);
+const MANAGED_SERVICE_ENV_NAMES = new Set(
+  ["PATH", "MESHROUTER_HOME", SERVICE_UNIT_ENV, SERVICE_LAUNCHER_CONTEXT_ENV].flatMap(envNamesOf),
+);
 
 export async function readServiceEnvironment(
   baseDir: string,
   inherited: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
-  const environment = { ...inherited };
+  // Under both names, for a server of an earlier version that this launcher goes back to.
+  const environment = withBothEnvNames(inherited);
   let contents: string;
   try {
     contents = await NodeFSP.readFile(NodePath.join(baseDir, SERVICE_ENV_FILE), "utf8");
@@ -380,7 +413,7 @@ export async function readServiceEnvironment(
   }
   // Windows PowerShell 5.1 saves UTF-8 with a byte order mark; the CLI's TextDecoder drops it too.
   if (contents.startsWith("\uFEFF")) contents = contents.slice(1);
-  for (const [name, value] of Object.entries(NodeUtil.parseEnv(contents))) {
+  for (const [name, value] of Object.entries(withBothEnvNames(NodeUtil.parseEnv(contents)))) {
     if (
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) &&
       !MANAGED_SERVICE_ENV_NAMES.has(name.toUpperCase())
@@ -429,7 +462,7 @@ async function copyDatabaseFile(
     destination,
   ) => NodeFSP.copyFile(source, destination),
 ): Promise<void> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   // cp -c replaces files and breaks hard links; copy into hard-linked destinations instead.
   const hardLinked =
@@ -472,7 +505,7 @@ async function statDatabaseFiles(dbPath: string): Promise<ReadonlyArray<NodeFS.S
 
 // cp -c silently copies across volumes; require one device matching the APFS system volume's filesystem type.
 async function backupCanClone(dbPath: string, backupRoot: string): Promise<boolean> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   if (platform === "darwin") {
     const [backupDirectory, backupFs, systemFs] = await Promise.all([
@@ -720,7 +753,7 @@ async function copyWithoutOpening(
   signal?: AbortSignal,
   cpFlags: ReadonlyArray<string> = [],
 ): Promise<void> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   if (process.platform === "win32") return copyInChunks(source, destination, signal);
   if (!(await runCp([...cpFlags, source, destination], signal))) {
     throw new Error(`cp ${[...cpFlags, source].join(" ")} failed.`);
@@ -741,7 +774,7 @@ async function startOnlineDatabaseBackup(
   const backupDir = databaseBackupDir(baseDir, pending.id);
   if (await pathExists(backupDir)) return undefined;
   const { canClone, cloneBlocksReads } = { ...filesystemBackupSpaceProbe, ...probe };
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   let clone: boolean;
   try {
@@ -886,7 +919,7 @@ async function checkpointUpToSnapshot(
   }
 }
 
-// A read transaction stops another process (a `t3` CLI command) closing the database from
+// A read transaction stops another process (a `meshrouter` CLI command) closing the database from
 // checkpointing past the snapshot and deleting the WAL mid-copy. Leave out `-shm`, as the online
 // backup does: its backfill count could make SQLite trust pages the copy caught mid-checkpoint.
 async function openDatabaseSnapshot(
@@ -1119,7 +1152,7 @@ async function restoreDatabaseBackup(
   await removeStagedRestore(staged);
 
   // Windows file locks are mandatory, and this lock is untested there: copy in place as before.
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const lock = process.platform === "win32" ? undefined : await lockDatabase(mainTarget);
   if (lock !== "busy") {
     const copyWal = async () => {
@@ -1146,7 +1179,7 @@ async function restoreDatabaseBackup(
         // on it, which drops the lock, and macOS `cp -c` replaces the file the lock is on.
         // Empty the old file first, so the WAL has the space a main-file-first copy frees. Not
         // on macOS: a connection left on an emptied old file would delete the WAL beside it.
-        // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+        // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
         if (process.platform !== "darwin") await runCp(["/dev/null", mainTarget]);
         await copyWal();
         await copyDatabaseFile(mainBackup, mainTarget);
@@ -1390,7 +1423,8 @@ async function terminateChild(
 }
 
 /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
-export const serviceTaskName = (domain: string, userName: string) => `t3code-${domain}-${userName}`;
+export const serviceTaskName = (names: ServiceNames, domain: string, userName: string) =>
+  `${names.service}-${domain}-${userName}`;
 
 export const serviceLauncherLockPath = (baseDir: string) =>
   NodePath.join(baseDir, "runtime", SERVICE_LAUNCHER_LOCK_FILE);
@@ -1509,7 +1543,7 @@ export async function stateDirOwned(baseDir: string): Promise<boolean> {
     "startedAt" in record && typeof record.startedAt === "string" ? record.startedAt : "",
   );
   if (!Number.isFinite(recordedAt)) return true;
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   const { command, args, env } = legacyOwnerStartTimeCommand(pid, platform, process.env);
   const output = await new Promise<string | undefined>((resolve) =>
@@ -1585,7 +1619,7 @@ export class Launcher {
     this.#onChildSpawn = options.onChildSpawn;
     this.#removeBackupStaging = options.removeBackupStaging;
     this.#lockPath = options.lockPath;
-    // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+    // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
     this.#stopChildOverIpc = options.stopChildOverIpc ?? process.platform === "win32";
     this.#statePath = NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE);
     this.#state = state;
@@ -1896,7 +1930,7 @@ export class Launcher {
     )
       return;
     if (!(await runtimeExists(this.#baseDir, version))) {
-      throw new Error(`Selected t3@${version} runtime is missing or incomplete.`);
+      throw new Error(`Selected version ${version} runtime is missing or incomplete.`);
     }
     if (this.#stopping) return;
     const paths = runtimePaths(this.#baseDir, version);
@@ -1910,7 +1944,10 @@ export class Launcher {
     const appendStdout = this.#output === undefined && isRegularFile(1);
     const appendStderr = this.#output === undefined && isRegularFile(2);
     const child = NodeChildProcess.spawn(spawnArguments.command, spawnArguments.args, {
-      env: { ...this.#environment, [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) },
+      env: {
+        ...this.#environment,
+        ...withBothEnvNames({ [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) }),
+      },
       stdio:
         this.#output === undefined
           ? ["inherit", appendStdout ? "pipe" : "inherit", appendStderr ? "pipe" : "inherit", "ipc"]
@@ -2141,9 +2178,10 @@ export class Launcher {
         ) {
           return;
         }
-        const launchAgent = launcherCopyServiceUnit(contents, version);
+        const name = NodePath.basename(runtimePaths(this.#baseDir, version).entryPath, ".exe");
+        const launchAgent = launcherCopyServiceUnit(contents, version, name);
         if (launchAgent !== undefined) await refreshServiceLauncher(this.#baseDir, version);
-        const repointed = launchAgent ?? repointServiceUnit(contents, version);
+        const repointed = launchAgent ?? repointServiceUnit(contents, version, name);
         if (repointed !== contents) {
           await replaceFileDurably(
             unit.path,
@@ -2157,7 +2195,7 @@ export class Launcher {
       }
     } catch (error) {
       process.stderr.write(
-        `[service-launcher] Could not point ${unit.path} at t3@${version}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `[service-launcher] Could not point ${unit.path} at meshrouter@${version}: ${error instanceof Error ? error.message : String(error)}\n`,
       );
     }
   }
@@ -2331,13 +2369,14 @@ export interface LauncherOptions {
 }
 
 export async function main(options: LauncherOptions = {}): Promise<void> {
-  const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
+  fillNewEnv(process.env);
+  const baseDir = options.baseDir ?? process.env.MESHROUTER_HOME;
   if (baseDir === undefined || baseDir.trim() === "") {
-    throw new Error("T3CODE_HOME is required by the MeshRouter service launcher.");
+    throw new Error("MESHROUTER_HOME is required by the MeshRouter service launcher.");
   }
   const output =
     options.logFile === undefined ? undefined : NodeFS.openSync(options.logFile, "a", 0o600);
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const windows = process.platform === "win32";
   let logTimer: NodeJS.Timeout | undefined;
   // A failed stderr write (ENOSPC on a redirected log) is emitted asynchronously; without a listener it is fatal.
@@ -2347,7 +2386,7 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // changes only what the server gets.
     const managerEnvironment = {
       ...process.env,
-      T3CODE_HOME: baseDir,
+      MESHROUTER_HOME: baseDir,
       ...(options.serviceUnit === undefined ? {} : { [SERVICE_UNIT_ENV]: options.serviceUnit }),
     };
     const environment = await readServiceEnvironment(baseDir, managerEnvironment);
@@ -2361,7 +2400,9 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
       state = adoptLegacyServiceState(contents);
       if (state === undefined) throw new Error("Service state is invalid or unsupported.");
       if (!(await runtimeExists(baseDir, state.activeVersion))) {
-        throw new Error(`Selected t3@${state.activeVersion} runtime is missing or incomplete.`);
+        throw new Error(
+          `Selected version ${state.activeVersion} runtime is missing or incomplete.`,
+        );
       }
     }
     const logPath = await serviceLogPath(options, serviceUnit);
@@ -2404,7 +2445,11 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // Agents the server left behind keep the console host, and so the task, running; ending it
     // lets the next repeating trigger start the service again.
     if (windows && options.serviceUnit !== undefined) {
-      const taskName = serviceTaskName(process.env.USERDOMAIN ?? "", process.env.USERNAME ?? "");
+      const taskName = serviceTaskName(
+        serviceNamesOfUnit(options.serviceUnit),
+        process.env.USERDOMAIN ?? "",
+        process.env.USERNAME ?? "",
+      );
       NodeChildProcess.spawnSync(SCHTASKS(), ["/End", "/TN", taskName], {
         stdio: "ignore",
         windowsHide: true,

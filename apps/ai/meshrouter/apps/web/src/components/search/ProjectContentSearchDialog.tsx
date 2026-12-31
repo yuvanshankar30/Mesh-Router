@@ -1,6 +1,6 @@
 import { Spinner } from "~/components/ui/spinner";
-import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
-import type { ProjectContentMatch } from "@t3tools/contracts/project";
+import { AuthFilesystemReadScope } from "@meshrouter/contracts/auth";
+import type { ProjectContentMatch } from "@meshrouter/contracts/project";
 
 import { plural, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -14,8 +14,8 @@ import { useProjectContentSearch } from "~/state/queries";
 import {
   contentSearchFileCount,
   groupContentMatches,
-} from "@t3tools/client-runtime/project-content-search";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+} from "@meshrouter/client-runtime/project-content-search";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
 import { readEnvironmentScope } from "~/state/session";
 
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
@@ -172,7 +172,7 @@ function OpenContentSearchDialog(props: {
             label={gt`Match case`}
             onClick={() => setCaseSensitive((current) => !current)}
           >
-            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- match-case glyph; the label carries the meaning */}
+            {/* oxlint-disable-next-line meshrouter/no-untranslated-copy -- match-case glyph; the label carries the meaning */}
             {"Aa"}
           </SearchOptionButton>
           <SearchOptionButton

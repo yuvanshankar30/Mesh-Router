@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
 import { readLocalStorageValue, useLocalStorage } from "./useLocalStorage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const RESIZE_IMAGE_ATTACHMENTS_KEY = "t3code.resizeImageAttachments";
+const RESIZE_IMAGE_ATTACHMENTS_KEY = `${OLD_KEY}.resizeImageAttachments` as const;
 export const DEFAULT_RESIZE_IMAGE_ATTACHMENTS = true;
 
 export function readResizeImageAttachments(): boolean {

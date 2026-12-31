@@ -1,18 +1,19 @@
 import { getMessages, msg, mSource } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   type EnvironmentThreadShell,
   type PendingSubagentRequest,
   presentThreadShell,
-} from "@t3tools/client-runtime/state/models";
-import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/state/models";
+import { resolveThreadAlertKinds } from "@meshrouter/client-runtime/state/thread-alert-kinds";
+import { isShownUnderParent } from "@meshrouter/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
-import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import { parseThreadKey, threadKey } from "@meshrouter/client-runtime/state/entities";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@meshrouter/contracts/orchestrationV2";
+import { monitorHoldsWakeCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
+import type { ClientSettings } from "@meshrouter/contracts/settings";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -32,6 +33,7 @@ import { environmentThreadShells } from "../state/threads";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
+  macDockBadge,
   playNotificationSound,
   setNotificationBadge,
   threadNotificationTag,
@@ -41,7 +43,8 @@ import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
 import {
   resolveThreadListStatus,
   type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+} from "@meshrouter/client-runtime/state/thread-status";
+import { hasUnseenRunFailure } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -50,7 +53,7 @@ import {
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
-import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { selectProjectGroupingSettings } from "@meshrouter/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectSnapshots,
   resolveSidebarProjectScope,
@@ -81,6 +84,14 @@ const RESTING_STATUSES: ReadonlySet<OrchestrationV2ThreadShell["status"]> = new 
 const isAtRest = (thread: OrchestrationV2ThreadShell) =>
   RESTING_STATUSES.has(thread.status) && (thread.pendingBackgroundTasks ?? []).length === 0;
 
+/** Whether the chat waits on the person. A failed run counts until it has been opened. */
+const needsPerson = ({ attention, status, thread }: NotificationState) =>
+  attention !== null &&
+  thread.archivedAt === null &&
+  ((status !== "failed" && status !== "limited") ||
+    thread.latestRun?.status !== "failed" ||
+    hasUnseenRunFailure(thread));
+
 interface WatchedEnvironment {
   unsubscribe: () => void;
   previous: Map<ThreadId, NotificationState>;
@@ -90,7 +101,8 @@ interface WatchedEnvironment {
 
 /**
  * Turns thread status transitions in every connected environment into sounds, in-app toasts,
- * and desktop notifications, and keeps the dock badge in step with the unread ones.
+ * and desktop notifications, and keeps the dock badge in step with the unread ones. In the Mac
+ * app the Dock badge counts the chats that need the person, whatever the notification settings.
  */
 export function startThreadNotifications(
   registry: AtomRegistry.AtomRegistry,
@@ -136,6 +148,22 @@ export function startThreadNotifications(
   };
   const visitedAtMs = (thread: EnvironmentThreadShell) =>
     thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : Number.NEGATIVE_INFINITY;
+  const dockBadge = macDockBadge();
+  let dockCount: number | undefined;
+  const syncDockBadge = () => {
+    if (!dockBadge) return;
+    const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
+    let count = 0;
+    for (const [environmentId, { previous }] of watched) {
+      for (const state of previous.values()) {
+        const key = threadKey({ environmentId, threadId: state.thread.id });
+        if (needsPerson(state) && inProjectScope(environmentId, state.thread) && !hidden.has(key)) {
+          count += 1;
+        }
+      }
+    }
+    if (count !== dockCount) dockBadge((dockCount = count));
+  };
   const forgetNotification = (tag: string, notification: Notification) => {
     if (pending.get(tag)?.notification !== notification) return;
     pending.delete(tag);
@@ -241,6 +269,8 @@ export function startThreadNotifications(
       );
     };
     closeMatchingNotifications(shouldClose);
+    // The same changes decide which chats the Dock counts.
+    syncDockBadge();
   };
   const clearBadge = () => {
     badged.clear();
@@ -251,7 +281,7 @@ export function startThreadNotifications(
     pending.clear();
     clearBadge();
   };
-  // macOS can focus T3 before Notification Center finishes delivery. Withdrawing then
+  // macOS can focus MeshRouter before Notification Center finishes delivery. Withdrawing then
   // leaves an empty banner with no click target. Let the user open or dismiss it.
   const clearOnFocus = macDesktop ? clearBadge : clearPending;
 
@@ -279,13 +309,13 @@ export function startThreadNotifications(
         : notificationMode;
     const title =
       kind === "completion"
-        ? m(msg("Thread completed"))
+        ? m(msg("Chat completed"))
         : status === "approval"
           ? m(msg("Approval needed"))
           : status === "limited"
             ? m(msg("Usage limit reached"))
             : status === "failed"
-              ? m(msg("Thread failed"))
+              ? m(msg("Chat failed"))
               : status === "request"
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
@@ -314,7 +344,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: shownThreadTitle(thread.title, m),
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -331,7 +361,7 @@ export function startThreadNotifications(
             ),
         },
         actionProps: {
-          children: m(msg("Open thread")),
+          children: m(msg("Open chat")),
           onClick: () => {
             toastManager.close(toastId);
             if (revealThreadPopout(threadRef)) return;
@@ -353,7 +383,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: shownThreadTitle(thread.title, m),
         // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag: windows || macDesktop ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,
@@ -464,6 +494,7 @@ export function startThreadNotifications(
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
+    syncDockBadge();
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
@@ -530,7 +561,8 @@ export function startThreadNotifications(
     const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
     const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
     if (!enabled) closeToasts(() => true);
-    const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
+    const environmentIds =
+      enabled || dockBadge ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
     for (const [environmentId, entry] of watched) {
       if (activeIds.has(environmentId)) continue;
@@ -540,6 +572,8 @@ export function startThreadNotifications(
     for (const environmentId of environmentIds) {
       if (!watched.has(environmentId)) watched.set(environmentId, watchEnvironment(environmentId));
     }
+    // A new one is read before it is in the map.
+    syncDockBadge();
   };
 
   const pruneRemovedEnvironments = () => {
@@ -645,6 +679,7 @@ export function startThreadNotifications(
     unsubscribePanel();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
+    syncDockBadge();
     stopModeListeners();
     closeToasts(() => true);
   };

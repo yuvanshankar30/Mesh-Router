@@ -7,7 +7,7 @@ import {
   isFileReviewSectionId,
   isUserAuthoredReviewComment,
   resolveReviewCommentSectionTitle,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@meshrouter/shared/reviewCommentFormat";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -30,7 +30,6 @@ import { useMarkdownCodeHighlight } from "../threads/markdownCodeHighlightState"
 
 export interface ReviewCommentColors {
   readonly background: ColorValue;
-  readonly border: ColorValue;
   readonly mutedBackground: ColorValue;
   readonly text: ColorValue;
   readonly mutedText: ColorValue;
@@ -41,8 +40,7 @@ export function useReviewCommentColors(): ReviewCommentColors {
   const theme = useUniwindTheme();
 
   return {
-    background: theme["--color-card"],
-    border: theme["--color-border"],
+    background: theme["--color-grouped-card"],
     mutedBackground: theme["--color-subtle"],
     text: theme["--color-foreground"],
     mutedText: theme["--color-foreground-muted"],
@@ -146,16 +144,10 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
 
   return (
     <View
-      className="w-full overflow-hidden rounded-[16px] border border-continuous"
-      style={{
-        backgroundColor: props.colors.background,
-        borderColor: props.colors.border,
-      }}
+      className="w-full overflow-hidden rounded-xl border-continuous"
+      style={{ backgroundColor: props.colors.background }}
     >
-      <View
-        className="flex-row items-center gap-2 border-b px-3 py-2"
-        style={{ borderColor: props.colors.border }}
-      >
+      <View className="flex-row items-center gap-2 px-3 py-2">
         <View
           className="size-6 items-center justify-center rounded-[7px] border-continuous"
           style={{ backgroundColor: props.colors.mutedBackground }}
@@ -191,11 +183,9 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
       ) : null}
       {shouldRenderNativeDiff ? (
         <View
-          className="border-t"
           collapsable={false}
           style={{
             backgroundColor: nativeReviewDiffTheme.background,
-            borderColor: props.colors.border,
             height: nativeDiffHeight,
           }}
         >
@@ -218,8 +208,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
           directionalLockEnabled
           showsHorizontalScrollIndicator={false}
           bounces={false}
-          className="border-t"
-          style={{ backgroundColor: props.colors.codeBackground, borderColor: props.colors.border }}
+          style={{ backgroundColor: props.colors.codeBackground }}
           contentContainerStyle={{ padding: 10 }}
         >
           <NativeText

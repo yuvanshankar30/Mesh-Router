@@ -3,10 +3,10 @@ import { StackActions, useIsFocused, useNavigation } from "@react-navigation/nat
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { environmentTurnedOff } from "@t3tools/client-runtime/state/connections";
-import { threadAwaitsAdoption } from "@t3tools/client-runtime/state/peerLinks";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/runtime";
+import { environmentTurnedOff } from "@meshrouter/client-runtime/state/connections";
+import { threadAwaitsAdoption } from "@meshrouter/client-runtime/state/peerLinks";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
 import { View } from "react-native";
@@ -46,21 +46,21 @@ function AdoptMovedThread(props: {
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     Dialog.alert(
-      gt`Could not make it a normal thread`,
+      gt`Could not make it a normal chat`,
       failure instanceof Error ? failure.message : gt`Try again.`,
     );
   };
   return (
-    <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
-      <Text className="text-sm font-t3-bold text-foreground">
-        {gt`This thread was moved here over a limited link`}
+    <View className="mx-[16px] mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
+      <Text className="text-sm font-mesh-medium text-foreground">
+        {gt`This chat was moved here over a limited link`}
       </Text>
       <Text className="text-sm text-foreground-secondary">
-        {gt`Its agent can change only what ${{ origin: props.thread.linkOrigin?.label ?? "" }} started here and cannot use this machine's links, until you make it a normal thread.`}
+        {gt`Its agent can change only what ${{ origin: props.thread.linkOrigin?.label ?? "" }} started here and cannot use this computer's links, until you make it a normal chat.`}
       </Text>
       {props.canAdopt ? (
         <Button
-          label={gt`Make it a normal thread`}
+          label={gt`Make it a normal chat`}
           size="compact"
           loading={adopting}
           onPress={() => void makeNormal()}
@@ -122,7 +122,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     followTried.add(moved.environmentId);
     void connection.connect();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a move the server reports takes the screen to the thread it continues as, pairing over the network first
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a move the server reports takes the screen to the thread it continues as, pairing over the network first
   useEffect(() => {
     if (movedId !== undefined) follow(connectedThere, screenFocused, turnedOff);
   }, [movedId, connectedThere, screenFocused, turnedOff]);
@@ -171,7 +171,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         : handoff.state === "departed"
           ? connection.state.phase === "connecting"
             ? gt`Connecting to ${{ machine }}…`
-            : gt`This thread continues on ${{ machine }}`
+            : gt`This chat continues on ${{ machine }}`
           : gt`Could not move to ${{ machine }}`;
   const detail =
     handoff.state === "pending"
@@ -183,10 +183,10 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           : null;
 
   return (
-    <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
+    <View className="mx-[16px] mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
       <Text
         className={cn(
-          "text-sm font-t3-bold",
+          "text-sm font-mesh-medium",
           handoff.state === "failed" ? "text-danger-foreground" : "text-foreground",
         )}
       >

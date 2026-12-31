@@ -2,15 +2,15 @@ import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { View } from "react-native";
-import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { atomCommandFailureMessage } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   threadTitleSnoozes,
   threadTitleActions,
   threadTitleDeadline,
-} from "@t3tools/client-runtime/state/thread-list";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/thread-list";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -101,7 +101,7 @@ export function ThreadHeader(props: {
               if (until) void triage.snoozeThread(thread, until);
               else
                 Dialog.alert(
-                  gt`Could not snooze thread`,
+                  gt`Could not snooze chat`,
                   gt`That snooze time has passed. Choose another time.`,
                 );
             },
@@ -117,7 +117,7 @@ export function ThreadHeader(props: {
     const id = menu.primary;
     const action =
       id === "unsnoozeThread"
-        ? { title: gt`Wake thread`, icon: "clock" }
+        ? { title: gt`Wake chat`, icon: "clock" }
         : id === "unsettleThread"
           ? {
               title: gt({ context: "verb, thread action" })`Un-settle`,
@@ -166,7 +166,8 @@ export function ThreadHeader(props: {
       accessibilityLabel: gt`Chat details`,
       icon: "info.circle",
       separateBackground: false,
-      staysInBar: true,
+      // In a phone's More menu, so the title keeps its room.
+      staysInBar: false,
       onPress: props.onOpenDetails,
     });
   }

@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { planJobStop, type JobStopTarget } from "@t3tools/client-runtime/state/job-tree";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { planJobStop, type JobStopTarget } from "@meshrouter/client-runtime/state/job-tree";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { part, plural, useGT } from "gt-react-native";
 import { useState, useContext } from "react";
 

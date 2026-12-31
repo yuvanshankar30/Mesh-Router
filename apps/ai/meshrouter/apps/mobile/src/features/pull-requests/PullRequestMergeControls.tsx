@@ -1,11 +1,11 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import type { PullRequestDetail, PullRequestMergeMethod } from "@meshrouter/contracts/pullRequest";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, select, part, plural } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -20,7 +20,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import {
   allowedPullRequestMergeMethods,
   canPerformPullRequestAction,
-} from "@t3tools/client-runtime/pull-request-actions";
+} from "@meshrouter/client-runtime/pull-request-actions";
 import {
   mergeUnavailableReason,
   MERGE_METHODS,
@@ -86,7 +86,7 @@ export function PullRequestMergeControls(props: {
       : mergeUnavailableReason(pr, permissions.canWrite, terminology, m)) ??
     (stack.stack
       ? !stack.supportsStackActions
-        ? gt`This environment can display stacks but cannot merge them.`
+        ? gt`This computer can display stacks but cannot merge them.`
         : !stack.isFresh
           ? gt`Refresh the stack before merging.`
           : scope?.reason
@@ -354,7 +354,7 @@ export function PullRequestMergeControls(props: {
     ]);
   };
   return (
-    <View className="gap-2 border-t border-border-subtle p-3">
+    <View className="gap-2 p-3">
       <SplitButton
         label={
           busy || stateAction.busy

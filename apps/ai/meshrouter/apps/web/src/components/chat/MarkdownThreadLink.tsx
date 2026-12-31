@@ -1,7 +1,8 @@
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/models";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
@@ -11,9 +12,9 @@ import {
   guessThreadLinkRef,
   threadLinkCandidates,
   type ThreadLink,
-} from "@t3tools/shared/threadLinks";
-import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
-import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
+} from "@meshrouter/shared/threadLinks";
+import { unknownThreadLinkLabel } from "@meshrouter/shared/threadLinksCopy";
+import { resolveLinkedThreadOpen } from "@meshrouter/client-runtime/linked-thread";
 
 import { configuredHostedAppUrl } from "../../hostedPairing";
 import { useThreadRefs } from "../../state/entities";
@@ -112,7 +113,9 @@ export function MarkdownThreadLink(props: {
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   if (linked && linkedLabel !== undefined) {
     const knownTitle = props.label ?? written?.title ?? null;
-    const title = knownTitle ?? gt`Thread on ${{ label: linkedLabel }}`;
+    const title = knownTitle
+      ? shownThreadTitle(knownTitle, messages)
+      : gt`Chat on ${{ label: linkedLabel }}`;
     return (
       <SharedTooltipTrigger
         render={
@@ -139,14 +142,14 @@ export function MarkdownThreadLink(props: {
                 )}
               />
             }
-            aria-label={gt`Thread, ${{ title }}`}
+            aria-label={gt`Chat, ${{ title }}`}
             data-markdown-copy={formatHostedThreadLink(writtenRef, title, configuredHostedAppUrl())}
           >
             <MessagesSquareIcon />
             <ContextChipLabel>{title}</ContextChipLabel>
           </ContextChip>
         }
-        label={gt`Read the thread on ${{ label: linkedLabel }}`}
+        label={gt`Read the chat on ${{ label: linkedLabel }}`}
       />
     );
   }
@@ -155,7 +158,7 @@ export function MarkdownThreadLink(props: {
     return <UnresolvedChip label={props.label ?? unknown} tooltip={unknown} />;
   }
   const ref = resolved?.ref ?? writtenRef;
-  const title = resolved?.metadata.title.trim() || props.label || gt`Thread`;
+  const title = resolved?.metadata.title.trim() || props.label || gt`Chat`;
   return (
     <ThreadContextChip
       record={{ ...ref, title }}

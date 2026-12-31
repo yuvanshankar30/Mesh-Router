@@ -1,5 +1,5 @@
-import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
-import type { ScreenReaderAnnouncements } from "@t3tools/contracts/settings";
+import { MessageId, RunId } from "@meshrouter/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@meshrouter/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";

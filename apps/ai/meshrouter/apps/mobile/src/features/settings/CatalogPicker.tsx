@@ -1,6 +1,6 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@meshrouter/shared/path";
 import { type ReactNode, useState } from "react";
-import { TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -93,5 +93,10 @@ export function CatalogPicker<Entry extends CatalogEntry>({
 
 /** A hairline above a row that has no `separated` prop of its own. */
 function Separated({ children }: { children: ReactNode }) {
-  return <View className="border-t border-border-subtle">{children}</View>;
+  return (
+    <View>
+      <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      {children}
+    </View>
+  );
 }

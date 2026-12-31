@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scheduledTaskDestinationRows } from "./scheduledTaskDestination.ts";
@@ -63,5 +63,17 @@ describe("scheduledTaskDestinationRows", () => {
         untitledTitle: "Untitled thread",
       }),
     ).toEqual([{ id: ThreadId.make("thread-older"), title: "Café notes" }]);
+  });
+
+  it("names and finds a chat without a title as a new chat", () => {
+    expect(
+      scheduledTaskDestinationRows([shell("thread-a", { title: "New thread" })], {
+        environmentId: envA,
+        projectId: projectA,
+        current: null,
+        query: "new chat",
+        untitledTitle: "Untitled chat",
+      }),
+    ).toEqual([{ id: ThreadId.make("thread-a"), title: "New chat" }]);
   });
 });

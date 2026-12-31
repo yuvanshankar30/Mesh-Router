@@ -1,3 +1,4 @@
+import { OLD_REFS } from "@meshrouter/contracts/legacyNames";
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it, vi } from "@effect/vitest";
@@ -23,8 +24,8 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2DelegatedFrom,
   type OrchestrationV2DomainEvent,
@@ -33,8 +34,8 @@ import {
   type OrchestrationV2ThreadShellSnapshot,
   isLiveSubagentShell,
   isListedThreadLineage,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -49,9 +50,12 @@ import * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
-import { historicalMessage, limitCommandOutput } from "@t3tools/provider-core/server/handoffBudget";
-import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
+import {
+  historicalMessage,
+  limitCommandOutput,
+} from "@meshrouter/provider-core/server/handoffBudget";
+import { projectThreadAwarenessV2 } from "@meshrouter/shared/agentAwareness";
+import { MCP_APP_OUTPUT_KEY } from "@meshrouter/shared/mcpApp";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -2264,6 +2268,191 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+/** The three ways a shell row is built must agree on what the row says about the work. */
+const rowSummaries = Effect.fn("rowSummaries")(function* (threadId: ThreadId) {
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const summary = (shell: ReturnType<typeof ProjectionStore.threadShellFromProjection>) => ({
+    changes: shell.changes,
+    activityLine: shell.activityLine,
+  });
+  const fromGet = summary((yield* store.getThreadShell(threadId))!);
+  assert.deepEqual(
+    summary((yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId)!),
+    fromGet,
+  );
+  assert.deepEqual(
+    summary(ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId))),
+    fromGet,
+  );
+  return fromGet;
+});
+
+it.effect("shells sum the lines of the turns a chat still has", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = yield* addRolledBackRecoveryCandidate("line-changes");
+    const at = yield* DateTime.now;
+    let events = 0;
+    const capture = (
+      turn: number,
+      status: "ready" | "stale",
+      lines: ReadonlyArray<readonly [additions: number, deletions: number]>,
+      repository = "root",
+    ) =>
+      store.apply({
+        id: EventId.make(`event:line-changes:${++events}`),
+        type: "checkpoint.captured",
+        threadId,
+        occurredAt: at,
+        payload: {
+          id: CheckpointId.make(`checkpoint:line-changes:${repository}:${turn}`),
+          threadId,
+          scopeId: CheckpointScopeId.make(`scope:line-changes:${repository}`),
+          runId: turn === 0 ? null : RunId.make(`run:line-changes:turn:${turn}`),
+          nodeId: NodeId.make(`node:line-changes:${turn}`),
+          parentCheckpointId: null,
+          ordinalWithinScope: turn,
+          appRunOrdinal: turn === 0 ? null : turn,
+          ref: CheckpointRef.make(`refs/meshrouter/line-changes/${turn}`),
+          status,
+          files: lines.map(([additions, deletions], index) => ({
+            path: `src/${index}.ts`,
+            kind: "modified",
+            additions,
+            deletions,
+          })),
+          capturedAt: at,
+        },
+      });
+    const changes = rowSummaries(threadId).pipe(Effect.map((summary) => summary.changes));
+
+    assert.isNull(yield* changes);
+    yield* capture(0, "ready", [[500, 500]]);
+    yield* capture(1, "ready", []);
+    assert.isNull(yield* changes, "a baseline and a turn without changes say nothing");
+    yield* capture(1, "ready", [
+      [20, 3],
+      [4, 0],
+    ]);
+    yield* capture(2, "ready", [[7, 1]]);
+    yield* capture(2, "ready", [[100, 0]], "nested");
+    assert.deepEqual(yield* changes, { additions: 131, deletions: 4 });
+    yield* capture(2, "stale", [[100, 0]], "nested");
+    yield* capture(2, "stale", [[7, 1]]);
+    assert.deepEqual(yield* changes, { additions: 24, deletions: 3 });
+    yield* capture(1, "stale", [[24, 3]]);
+    assert.isNull(yield* changes, "null, not a missing key, so a patch can clear the row");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("shells carry the agent's last finished words only while its turn runs", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const at = yield* DateTime.now;
+    const chat = Effect.fnUntraced(function* (name: string, parent?: ThreadId) {
+      const threadId = ThreadId.make(`thread:activity-line:${name}`);
+      const run = makeRun(threadId, RunId.make(`run:activity-line:${name}`), at, {
+        status: "running",
+      });
+      yield* store.apply(
+        threadCreatedEvent(
+          `event:activity-line:${name}`,
+          makeThread(threadId, at, {
+            lineage: {
+              parentThreadId: parent ?? null,
+              relationshipToParent: parent === undefined ? null : "subagent",
+              rootThreadId: parent ?? threadId,
+            },
+          }),
+        ),
+      );
+      yield* store.apply(runEvent(`event:activity-line:${name}:run`, "run.created", run));
+      let seconds = 0;
+      const say = (
+        text: string,
+        overrides: Partial<ReturnType<typeof makeMessage>> = {},
+        id = String(++seconds),
+      ) =>
+        store.apply(
+          messageUpdatedEvent(
+            `event:activity-line:${name}:${id}:${overrides.streaming === true}`,
+            makeMessage(threadId, MessageId.make(`message:${name}:${id}`), at, {
+              runId: run.id,
+              createdAt: DateTime.add(at, { seconds }),
+              text,
+              ...overrides,
+            }),
+          ),
+        );
+      return {
+        run,
+        say,
+        line: rowSummaries(threadId).pipe(Effect.map((summary) => summary.activityLine)),
+      };
+    });
+
+    const { run, say, line } = yield* chat("main");
+    yield* say("Fix the export button", { role: "user" });
+    yield* say("Words of an earlier turn", { runId: RunId.make("run:activity-line:earlier") });
+    assert.isNull(yield* line);
+    yield* say("First look");
+    yield* say("\n \n  I read\tthe  [store](src/store.ts)\\_and\\_tests.  \nThen more.");
+    assert.equal(yield* line, "I read the store_and_tests.");
+    yield* say("Not finished", { streaming: true }, "late");
+    assert.equal(yield* line, "I read the store_and_tests.");
+    yield* say(`${"\u{1f600}".repeat(79)}a${"b".repeat(5_000)}`, {}, "late");
+    assert.equal(yield* line, `${"\u{1f600}".repeat(79)}a`);
+    // `line` also checks that both ways to build a shell row agree.
+    for (const [text, shown] of [
+      ["**Done.** I ran `vp test` now", "Done. I ran vp test now"],
+      ["## Plan\n\nRead the _store_ first.", "Read the store first."],
+      ["```bash\nvp test\n```\nThe tests pass.", "The tests pass."],
+      ["| a | b |\n| - | - |\n| 1 | 2 |\n\nTwo columns.", "Two columns."],
+      ["```bash\nvp test\n```", null],
+      [`## ${"b".repeat(1_000)}\n\nToo far down.`, null],
+    ] as const) {
+      yield* say(text, {}, "late");
+      assert.equal(yield* line, shown);
+    }
+
+    const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+    yield* store.getThreadShell(run.threadId).pipe(
+      Effect.provideService(Statement.CurrentTransformer, (statement) => {
+        statements.push(statement.compile());
+        return Effect.succeed(statement);
+      }),
+    );
+    for (const [table, seek] of [
+      ["projection_messages_latest_reply_idx", /USING INDEX \S+latest_reply_idx \(run_id=\?\)/],
+      ["projection_checkpoints_changes_idx", /COVERING INDEX \S+changes_idx \(thread_id=\?\)/],
+    ] as const) {
+      const [query, params] = statements.find(([statement]) => statement.includes(table))!;
+      const plan = (yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${query}`,
+        params,
+      )).map((row) => row.detail);
+      assert.isTrue(
+        plan.some((detail) => seek.test(detail)),
+        plan.join("\n"),
+      );
+    }
+
+    yield* store.apply(
+      runEvent("event:activity-line:main:done", "run.updated", {
+        ...run,
+        status: "completed",
+        completedAt: at,
+      }),
+    );
+    assert.isNull(yield* line);
+
+    const child = yield* chat("child", run.threadId);
+    yield* child.say("Subagent words");
+    assert.isNull(yield* child.line);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 const addOrphanedRecoveryCandidate = Effect.fn("addOrphanedRecoveryCandidate")(function* (
   suffix: string,
 ) {
@@ -2524,7 +2713,7 @@ const commandReadsSkipSettledLeafNodes = Effect.gen(function* () {
       parentCheckpointId: null,
       ordinalWithinScope: 1,
       appRunOrdinal: 1,
-      ref: CheckpointRef.make("refs/t3/settled-leaf-nodes/1"),
+      ref: CheckpointRef.make("refs/meshrouter/settled-leaf-nodes/1"),
       status: "ready",
       files: [],
       capturedAt: now,
@@ -3531,7 +3720,7 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const now = yield* DateTime.now;
     const projectId = ProjectId.make("project:family");
-    const worktreePath = "/repo/.t3/worktrees/family";
+    const worktreePath = "/repo/.meshrouter/worktrees/family";
     const id = (name: string) => ThreadId.make(`thread:family:${name}`);
     const payloadOf = (input: {
       readonly name: string;
@@ -5360,7 +5549,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           parentCheckpointId: null,
           ordinalWithinScope: 0,
           appRunOrdinal: null,
-          ref: CheckpointRef.make("refs/t3/bounded-sql-history/0"),
+          ref: CheckpointRef.make("refs/meshrouter/bounded-sql-history/0"),
           status: "ready",
           files: [],
           capturedAt: now,
@@ -5406,7 +5595,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           parentCheckpointId: null,
           ordinalWithinScope: 1_000,
           appRunOrdinal: null,
-          ref: CheckpointRef.make("refs/t3/bounded-sql-history/repository/1000"),
+          ref: CheckpointRef.make("refs/meshrouter/bounded-sql-history/repository/1000"),
           status: "ready",
           files: [{ path: "src/main.ts", kind: "modified", additions: 1, deletions: 0 }],
           capturedAt: now,
@@ -6050,12 +6239,12 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           turnItemUpdatedEvent(`event:bounded-sql-history:item-2:${item.type}`, item, now),
         );
       for (const inline of [
-        { toolName: "t3-code.delegate_task" },
-        { toolName: "mcp__t3_code__delegate_task" },
+        { toolName: "meshrouter.delegate_task" },
+        { toolName: "mcp__meshrouter__delegate_task" },
         { toolName: "mcp__docs__search", output: { next: "Delegate-Task" } },
         { toolName: "view_image", viewedImagePath: "/repo/screenshot.png" },
         { toolName: "mcp__docs__chart", output: { [MCP_APP_OUTPUT_KEY]: { uri: "ui://chart" } } },
-        { toolName: "mcp__t3-code__send_to_user" },
+        { toolName: "mcp__meshrouter__send_to_user" },
         // OpenCode Code Mode reports a nested send_to_user call as one `execute` item.
         { toolName: "execute", output: JSON.stringify({ sentMessage: "Draft" }) },
       ]) {
@@ -6106,7 +6295,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       }
       // A cursor on inline output must resolve to its own row, even inside a work group.
       yield* sql`UPDATE orchestration_v2_projection_turn_items SET type = 'dynamic_tool',
-        payload_json = json_set(payload_json, '$.type', 'dynamic_tool', '$.toolName', 't3-code.delegate_task'),
+        payload_json = json_set(payload_json, '$.type', 'dynamic_tool', '$.toolName', 'meshrouter.delegate_task'),
         inline_work_output = 1 WHERE thread_id = ${threadId} AND ordinal = 4`;
       const sharedRunId = "run:bounded-sql-history:1";
       // A work page of rows that have no run leaves their inline output out too.
@@ -6168,7 +6357,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             '$.runId', CASE WHEN ordinal <= 700 THEN 'run:bounded-sql-history:300' ELSE ${sharedRunId} END)
         WHERE thread_id = ${threadId} AND ordinal >= 100`;
       yield* sql`UPDATE orchestration_v2_projection_turn_items SET type = 'dynamic_tool',
-        payload_json = json_set(payload_json, '$.type', 'dynamic_tool', '$.toolName', 't3-code.delegate_task'),
+        payload_json = json_set(payload_json, '$.type', 'dynamic_tool', '$.toolName', 'meshrouter.delegate_task'),
         inline_work_output = 1 WHERE thread_id = ${threadId} AND ordinal = 720`;
       const beforeMissingCursor = yield* historyPage(
         threadId,
@@ -8822,7 +9011,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
   );
 
   it.effect.each([
-    ["T3 Code's idle compaction", "agent", "server", undefined, true, "/compact"],
+    ["MeshRouter's idle compaction", "agent", "server", undefined, true, "/compact"],
     ["compacting on return", "user", "web", "onReturn", true, "/compact"],
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],
   ] as const)(
@@ -11480,7 +11669,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             ordinalWithinScope: 2,
             appRunOrdinal: 2,
             status: "ready",
-            ref: CheckpointRef.make("refs/t3/test/busy"),
+            ref: CheckpointRef.make("refs/meshrouter/test/busy"),
             files: [],
             capturedAt: at,
           },
@@ -11501,7 +11690,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             ordinalWithinScope: 1,
             appRunOrdinal: 1,
             status: "ready",
-            ref: CheckpointRef.make("refs/t3/test/idle"),
+            ref: CheckpointRef.make("refs/meshrouter/test/idle"),
             files: [],
             capturedAt: at,
           },
@@ -12570,7 +12759,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             parentCheckpointId: null,
             ordinalWithinScope: 1,
             appRunOrdinal: 2,
-            ref: CheckpointRef.make("refs/t3/checkpoints/prune-1"),
+            ref: CheckpointRef.make(`${OLD_REFS}checkpoints/prune-1`),
             status: "ready",
             files: [],
             capturedAt: ts(2),
@@ -13429,7 +13618,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               parentCheckpointId: null,
               ordinalWithinScope: input.runIndex,
               appRunOrdinal: input.runIndex,
-              ref: CheckpointRef.make(`refs/t3/defer-v2/${input.runIndex}`),
+              ref: CheckpointRef.make(`refs/meshrouter/defer-v2/${input.runIndex}`),
               status: "ready",
               files: [{ path: "src/app.ts", kind: "modified", additions: 5, deletions: 2 }],
               capturedAt: now,
@@ -14329,7 +14518,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           runAnchor,
           nodeAnchor,
           ord++,
-          "mcp__t3-code__watch_pull_request",
+          "mcp__meshrouter__watch_pull_request",
         );
         const thinSignoff = yield* addAssistant(
           anchorThread,
@@ -14741,7 +14930,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const housekeepingIds = [];
         for (const name of ["link_issue", "link_pull_request", "watch_pull_request"]) {
           housekeepingIds.push(`item:${indexThread}:tool:${ord}`);
-          yield* addWork(indexThread, runSel, nodeSel, ord++, `mcp__t3-code__${name}`);
+          yield* addWork(indexThread, runSel, nodeSel, ord++, `mcp__meshrouter__${name}`);
         }
         const selSignoff = yield* addAssistant(indexThread, runSel, nodeSel, ord++, "Watching PR.");
 
@@ -15024,7 +15213,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             "thread:pr-incidental",
             payload("thread:pr-incidental", [link(1, { repository: "acme/watchtower" })], {
               title: "watch the build",
-              worktreePath: "C:\\Users\\user\\.t3\\worktrees\\ui",
+              worktreePath: "C:\\Users\\user\\.meshrouter\\worktrees\\ui",
             }),
             false,
           ],

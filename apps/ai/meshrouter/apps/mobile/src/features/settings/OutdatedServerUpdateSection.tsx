@@ -1,8 +1,11 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtom, useAtomValue } from "@effect/atom-react";
-import { serverUpdateFailureText, splitMoreInfoLink } from "@t3tools/client-runtime/state/server";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  serverUpdateFailureText,
+  splitMoreInfoLink,
+} from "@meshrouter/client-runtime/state/server";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { View } from "react-native";
@@ -62,7 +65,7 @@ export function OutdatedServerUpdateSection({
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
       gt`Update ${{ environment: label }}?`,
-      gt`Install ${{ product: "MeshRouter" }} ${{ version: targetVersion }}. ${{ product: "MeshRouter" }} restarts on that machine and reconnects. Running threads may be interrupted.`,
+      gt`Install ${{ product: "MeshRouter" }} ${{ version: targetVersion }}. ${{ product: "MeshRouter" }} restarts on that computer and reconnects. Running chats may be interrupted.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {
@@ -97,7 +100,7 @@ export function OutdatedServerUpdateSection({
               ? release.targetVersion
                 ? gt`Version ${{ version: release.targetVersion }} is available.`
                 : gt`No newer version is available yet.`
-              : gt`This app needs a newer version of ${{ product: "MeshRouter" }} on this machine.`}
+              : gt`This app needs a newer version of ${{ product: "MeshRouter" }} on this computer.`}
         </Text>
         {failure ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">

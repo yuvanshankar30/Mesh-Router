@@ -1,6 +1,7 @@
 import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
+import { OLD_SIGNED } from "@meshrouter/contracts/legacyNames";
 
 /** Accept previous/current windows for token lifetime and the next window for WSL clock lag. */
 export const DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS = 12 * 60 * 60 * 1000;
@@ -15,7 +16,7 @@ function windowIndex(nowMs: number): number {
 const deriveToken = Effect.fnUntraced(function* (secret: string, window: number) {
   const mac = yield* Mac.Mac;
   const key = yield* Mac.key(Mac.hmacSha256, utf8(secret));
-  return Hex.encode(yield* mac.sign(key, utf8(`t3-desktop-bootstrap:${window}`)));
+  return Hex.encode(yield* mac.sign(key, utf8(`${OLD_SIGNED}desktop-bootstrap:${window}`)));
 }, Effect.orDie);
 
 export const currentDesktopBootstrapToken = Effect.fn("desktopBootstrapToken.current")(

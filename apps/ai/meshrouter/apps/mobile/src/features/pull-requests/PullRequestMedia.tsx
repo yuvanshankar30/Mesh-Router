@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { mediaReferenceFileName, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
-import { makePullRequestMediaKindAtom } from "@t3tools/client-runtime/pull-request-markdown";
-import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
+import {
+  mediaReferenceFileName,
+  mediaUrlReference,
+} from "@meshrouter/client-runtime/media-reference";
+import { makePullRequestMediaKindAtom } from "@meshrouter/client-runtime/pull-request-markdown";
+import { assetImageCacheKey } from "@meshrouter/client-runtime/state/asset-image-cache-key";
 import { fetch } from "expo/fetch";
 import { useGT } from "gt-react-native";
 import { createContext, useContext, useState } from "react";
@@ -12,7 +15,7 @@ import {
   type PullRequestMediaLocation,
 } from "./pullRequestMediaSource";
 import { useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
-import { videoMimeType } from "@t3tools/shared/video";
+import { videoMimeType } from "@meshrouter/shared/video";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { AppText } from "../../components/ui/AppText";
@@ -180,10 +183,10 @@ export function PullRequestImageAttachment(props: {
         className="gap-2 active:opacity-70"
         style={{ width: 176 }}
       >
-        <View className="overflow-hidden rounded-2xl border border-border-subtle bg-grouped-card">
+        <View className="overflow-hidden rounded-2xl bg-grouped-card">
           <Image
             source={media.uri ? { uri: media.uri, cacheKey: media.cacheKey } : null}
-            style={{ width: 174, height: 112 }}
+            style={{ width: 176, height: 112 }}
             contentFit="contain"
             cachePolicy="memory-disk"
           />

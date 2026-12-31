@@ -2,17 +2,17 @@ import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-} from "@t3tools/contracts/auth";
-import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/auth";
+import type { ExecutionEnvironmentCapabilities } from "@meshrouter/contracts/environment";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   CLI_RELEASES_PAGE_URL,
   CLI_RELEASES_PUBLISHED,
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
   newestCliReleaseVersion,
-} from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+} from "@meshrouter/shared/cliRelease";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
 import { getMessages, msg } from "gt-react-native";
 import * as Schema from "effect/Schema";
 
@@ -67,7 +67,7 @@ async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
   return response;
 }
 
-/** With no releases of our own, nothing is newer: the public ones are upstream T3 Code's. */
+/** With no releases of our own, nothing is newer: the public ones are the original project's. */
 export async function findEnvironmentUpdate(currentVersion: string, signal: AbortSignal) {
   return CLI_RELEASES_PUBLISHED ? findPublishedUpdate(currentVersion, signal) : null;
 }

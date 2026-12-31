@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   saveUsageAccess,
   type UsageAccessAgent,
@@ -6,7 +6,7 @@ import {
   usageAccessAgents,
   type UsageAccessPrompt,
   usageAccessReadsLabel,
-} from "@t3tools/client-runtime/state/usage-access";
+} from "@meshrouter/client-runtime/state/usage-access";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -25,7 +25,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ProblemRow } from "../settings/components/ProblemRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
-/** Asks before T3 reads an agent's usage files or sign-in. It stays until every agent is answered. */
+/** Asks before MeshRouter reads an agent's usage files or sign-in. It stays until every agent is answered. */
 export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageAccessPrompt[] }) {
   const gt = useGT();
   const messages = useMessages();
@@ -66,7 +66,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
     setError(
       cause instanceof Error
         ? (errorDisplayMessage(cause, messages) ?? cause.message)
-        : gt`The environment's settings haven't loaded yet.`,
+        : gt`The computer's settings haven't loaded yet.`,
     );
   };
 

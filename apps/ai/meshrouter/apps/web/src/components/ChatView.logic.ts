@@ -1,12 +1,12 @@
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
-import { toServerClock } from "@t3tools/client-runtime/clock";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import { isProviderCheckPending } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { toServerClock } from "@meshrouter/client-runtime/clock";
+import { deriveThreadTitleSeed } from "@meshrouter/client-runtime/operations";
+import { replaceComposerContextReferences } from "@meshrouter/shared/composerContextReferences";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
-import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
+import type { ConnectionTarget } from "@meshrouter/client-runtime/connection";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
-import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@t3tools/contracts/assets";
+import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@meshrouter/contracts/assets";
 import {
   type RunAttemptId,
   type CommandId,
@@ -16,66 +16,66 @@ import {
   type ThreadId,
   type RunId,
   ProjectId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatFileAttachment,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import type {
   OrchestrationMessageContext,
   ThreadContextRecord,
   EnvironmentContextRecord,
   ResponseContextRecord,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { PreviewAnnotationPayload } from "@meshrouter/contracts/ipc";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   isProviderDriverKind,
   ProviderDriverKind,
   type ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ThreadLinkedPullRequest } from "@t3tools/contracts/threadPullRequest";
-import type { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
-import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { turnChanges } from "@t3tools/client-runtime/state/thread-repositories";
-import { COMPACT_COMMAND_PATTERN } from "@t3tools/client-runtime/state/context-window";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ThreadLinkedPullRequest } from "@meshrouter/contracts/threadPullRequest";
+import type { WorktreeSetupSnapshot } from "@meshrouter/contracts/worktreeSetup";
+import { findRevertCheckpoint } from "@meshrouter/client-runtime/state/thread-checkpoints";
+import { turnChanges } from "@meshrouter/client-runtime/state/thread-repositories";
+import { COMPACT_COMMAND_PATTERN } from "@meshrouter/client-runtime/state/context-window";
 import * as Option from "effect/Option";
 import type { SetStateAction } from "react";
 import {
   applyClaudePromptEffortPrefix,
   resolvePromptInjectedEffort,
   trimMessageText,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import { getProviderModelCapabilities } from "../providerModels";
 import {
   translatableError,
   sanitizeThreadErrorMessage,
   thrownErrorMessage,
-} from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/errors";
 import type {
   EnvironmentThread,
   ThreadOutline,
   ThreadRunSummary,
   ThreadStructure,
   ThreadStructureRuntime,
-} from "@t3tools/client-runtime/state/shell";
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+} from "@meshrouter/client-runtime/state/shell";
+import { worktreeSetupAgentStarted } from "@meshrouter/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import { resolveAssetUrl } from "@meshrouter/client-runtime/state/assets";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { readComposerImageBytes } from "./chat/composerAttachmentFiles";
-import { videoMimeType } from "@t3tools/shared/video";
-import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { videoMimeType } from "@meshrouter/shared/video";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import {
   type ChatMessage,
   isFileAttachment,
@@ -92,6 +92,7 @@ import {
   type DraftThreadState,
 } from "../composerDraftStore";
 import * as Schema from "effect/Schema";
+import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
 import { threadHasStarted } from "../lib/chatThreadActions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadDetails } from "../state/threads";
@@ -104,13 +105,13 @@ import {
   formatInlineContextReference,
   removeInlineContextReference,
   stripInlineContextReferences,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import {
   previewAnnotationContextLabel,
   reviewCommentContextLabel,
   terminalContextReference,
 } from "../lib/composerContextRecords";
-import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
+import type { ComposerDispatchMode } from "@meshrouter/client-runtime/state/composer-dispatch";
 import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { type ComposerSubmissionIntent } from "../composer-logic";
 import type { ReviewCommentContext } from "../reviewCommentContext";
@@ -123,11 +124,13 @@ import {
   resolveAutomaticProviderInstanceEntry,
   type ProviderInstanceEntry,
 } from "../providerInstances";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 type ThreadProjection = EnvironmentThread["projection"];
 type ThreadStructureRow = ThreadStructure["visibleTurnItems"][number];
 
-export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "t3code:last-invoked-script-by-project";
+export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY =
+  `${OLD_KEY}:last-invoked-script-by-project` as const;
 export const MAX_HIDDEN_MOUNTED_TERMINAL_THREADS = 10;
 
 export const ENVIRONMENT_RECONNECT_WARNING_GRACE_MS = 2_000;
@@ -384,7 +387,7 @@ export {
   holdWorktreeSetupSnapshot,
   resolveVisibleWorktreeSetup,
   type HeldWorktreeSetup,
-} from "@t3tools/client-runtime/worktree-setup";
+} from "@meshrouter/client-runtime/worktree-setup";
 
 export function resolveWorktreeSetupProgress(input: {
   threadId: ThreadId;
@@ -546,7 +549,7 @@ export function buildLocalDraftThread(
   return presentThreadShell(draftThread.environmentId, {
     id: threadId,
     projectId: draftThread.projectId,
-    title: resolve(msg("New thread")),
+    title: resolve(msg("New chat")),
     providerInstanceId: fallbackModelSelection.instanceId,
     modelSelection: fallbackModelSelection,
     runtimeMode: draftThread.runtimeMode,
@@ -579,6 +582,8 @@ export function buildLocalDraftThread(
 
 export function resolveComposerProviderSelection(input: {
   entries: ReadonlyArray<ProviderInstanceEntry>;
+  /** A started chat moves to another account only when a person picks one. */
+  threadStarted?: boolean;
   manualAccountIds?: ReadonlySet<ProviderInstanceId> | undefined;
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
@@ -618,12 +623,15 @@ export function resolveComposerProviderSelection(input: {
         ),
       )
       .find((entry) => entry !== undefined) ??
-    resolveAutomaticProviderInstanceEntry(
-      input.manualAccountIds
-        ? compatibleEntries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
-        : compatibleEntries,
-      requestedDriverKind,
-    );
+    // Its account was removed or turned off: another one may bill somebody else.
+    (input.threadStarted && requestedInstanceId !== undefined
+      ? undefined
+      : resolveAutomaticProviderInstanceEntry(
+          input.manualAccountIds
+            ? compatibleEntries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
+            : compatibleEntries,
+          requestedDriverKind,
+        ));
   const unavailableProviderInstanceId = selectedProviderEntry
     ? undefined
     : input.lockedProvider
@@ -631,6 +639,7 @@ export function resolveComposerProviderSelection(input: {
       : requestedInstanceId;
   return {
     selectedProviderEntry,
+    compatibleEntries,
     requestedInstanceId,
     requestedDriverKind,
     lockedContinuationGroupKey,
@@ -738,9 +747,7 @@ export async function resolveFileAttachmentUrl(input: {
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
   const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
   if (url === null)
-    throw new Error(
-      (await getMessages())(msg("The environment returned an invalid attachment URL.")),
-    );
+    throw new Error((await getMessages())(msg("The computer returned an invalid attachment URL.")));
   return url;
 }
 
@@ -769,8 +776,7 @@ export async function prepareRevertedMessageAttachments(input: {
       });
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
-      if (url === null)
-        throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+      if (url === null) throw new Error(m(msg("The computer returned an invalid attachment URL.")));
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (!response.ok)
         throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
@@ -814,7 +820,7 @@ export function collectUserMessageBlobPreviewUrls(message: ChatMessage): string[
 
 export { readFileAsDataUrl } from "../lib/imageCompression";
 
-export { resolveSendEnvMode } from "@t3tools/shared/projectSettings";
+export { resolveSendEnvMode } from "@meshrouter/shared/projectSettings";
 
 export function resolveBackgroundDraftWorkspaceOptions(input: {
   envMode: DraftThreadEnvMode;
@@ -963,8 +969,24 @@ export function isBranchMismatchDismissedForSession(key: string | null): boolean
   return key !== null && sessionDismissedBranchMismatchKeys.has(key);
 }
 
-// Remember non-Git checkouts to avoid flashing the branch strip before delayed Git status arrives.
+const SAVED_CHECKOUT_IS_REPO_KEY = "meshrouter:checkout-is-repo";
+const SAVED_CHECKOUTS_MAX = 200;
+const SavedCheckoutsSchema = Schema.Array(Schema.Tuple([Schema.String, Schema.Boolean]));
+
+function readSavedCheckouts(): Map<string, boolean> {
+  try {
+    return new Map(getLocalStorageItem(SAVED_CHECKOUT_IS_REPO_KEY, SavedCheckoutsSchema));
+  } catch {
+    // Only what is drawn before Git answers depends on it.
+    return new Map();
+  }
+}
+
+// What Git answered since this page loaded. Actions may rely on it.
 const sessionCheckoutIsRepo = new Map<string, boolean>();
+// That and the answers of earlier visits. A folder can have gained Git since, so only what is
+// drawn before Git answers relies on it.
+let savedCheckoutIsRepo: Map<string, boolean> | null = null;
 
 function checkoutIsRepoKey(environmentId: EnvironmentId, cwd: string): string {
   return JSON.stringify([environmentId, cwd]);
@@ -975,7 +997,19 @@ export function rememberCheckoutIsRepo(
   cwd: string,
   isRepo: boolean,
 ): void {
-  sessionCheckoutIsRepo.set(checkoutIsRepoKey(environmentId, cwd), isRepo);
+  const key = checkoutIsRepoKey(environmentId, cwd);
+  if (sessionCheckoutIsRepo.get(key) === isRepo) return;
+  sessionCheckoutIsRepo.set(key, isRepo);
+  // Read again: another tab may have added folders.
+  const saved = readSavedCheckouts();
+  saved.delete(key);
+  saved.set(key, isRepo);
+  savedCheckoutIsRepo = new Map([...saved].slice(-SAVED_CHECKOUTS_MAX));
+  try {
+    setLocalStorageItem(SAVED_CHECKOUT_IS_REPO_KEY, [...savedCheckoutIsRepo], SavedCheckoutsSchema);
+  } catch {
+    // Without storage the answer lasts until the page closes.
+  }
 }
 
 export function recallCheckoutIsRepo(
@@ -987,17 +1021,33 @@ export function recallCheckoutIsRepo(
     : sessionCheckoutIsRepo.get(checkoutIsRepoKey(environmentId, cwd));
 }
 
+/** Like `recallCheckoutIsRepo`, with earlier visits: for drawing only, never for an action. */
+export function recallDrawnCheckoutIsRepo(
+  environmentId: EnvironmentId,
+  cwd: string | null,
+): boolean | undefined {
+  if (cwd === null) return undefined;
+  savedCheckoutIsRepo ??= readSavedCheckouts();
+  return savedCheckoutIsRepo.get(checkoutIsRepoKey(environmentId, cwd));
+}
+
 // Imported history lacks a session until its first prompt; resolve its instance before locking the driver.
 export function deriveLockedProvider(input: {
   thread: Thread | null | undefined;
   selectedProvider: string | null;
   threadProvider: string | null;
-  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "driver">>;
+  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "driver" | "apiProvider">>;
 }): ProviderDriverKind | null {
   if (!threadHasStarted(input.thread)) {
     return null;
   }
-  const sessionProvider = input.thread?.runtime?.providerName ?? null;
+  const runtime = input.thread?.runtime;
+  const account = input.providers.find(
+    (provider) => provider.instanceId === runtime?.providerInstanceId,
+  );
+  // An API account can change programs, and then the session still names the last one.
+  if (account?.apiProvider) return account.driver;
+  const sessionProvider = runtime?.providerName ?? null;
   if (sessionProvider && isProviderDriverKind(sessionProvider)) {
     return sessionProvider;
   }
@@ -1041,7 +1091,7 @@ export function getStartedThreadModelChangeBlockReason(
   return {
     title: resolve(msg("Start a new chat to switch providers")),
     description: resolve(
-      msg("This thread does not support switching providers after it has started."),
+      msg("This chat does not support switching providers after it has started."),
     ),
   };
 }
@@ -1075,7 +1125,7 @@ export async function waitForRevertedMessage(
   }, undefined);
   if (witness === undefined) {
     throw new Error(
-      (await getMessages())(msg("The thread has changed. Select a message to rewind again.")),
+      (await getMessages())(msg("The chat has changed. Select a message to rewind again.")),
     );
   }
   return new Promise<ReadonlyArray<string>>((resolve, reject) => {
@@ -1119,7 +1169,7 @@ export async function waitForRevertedMessage(
     };
     unsubscribe = appAtomRegistry.subscribe(threadAtom, inspect);
     timeout = globalThis.setTimeout(() => {
-      finish(translatableError(msg("Timed out waiting for the thread to rewind.")));
+      finish(translatableError(msg("Timed out waiting for the chat to rewind.")));
     }, timeoutMs);
     Promise.resolve()
       .then(revert)
@@ -1335,7 +1385,7 @@ export function mergeDirectPreviewAnnotation(input: {
   return { images, previewAnnotations };
 }
 
-export { isThreadWokeUnseen } from "@t3tools/client-runtime/state/thread-settled";
+export { isThreadWokeUnseen } from "@meshrouter/client-runtime/state/thread-settled";
 
 export function formatOutgoingPrompt(params: {
   provider: ProviderDriverKind;
@@ -1483,7 +1533,7 @@ export function makeModelDisabledReason(
       resolve,
     );
     return reason
-      ? resolve(msg`${{ reason: reason.description }} Start a new thread to use this model.`)
+      ? resolve(msg`${{ reason: reason.description }} Start a new chat to use this model.`)
       : null;
   };
 }

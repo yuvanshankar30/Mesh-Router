@@ -1,17 +1,18 @@
 import * as NodeWorkerThreads from "node:worker_threads";
 
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
   PreviewStopLocalServerError,
   type DiscoveredLocalServer,
   type PreviewStopLocalServerInput,
-} from "@t3tools/contracts/preview";
-import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
-import { isLoopbackHost, LSOF_LOCAL_HOST_TOKENS } from "@t3tools/shared/preview";
+} from "@meshrouter/contracts/preview";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import { signalProcessGroup } from "@meshrouter/provider-core/server/processGroup";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
+import { isLoopbackHost, LSOF_LOCAL_HOST_TOKENS } from "@meshrouter/shared/preview";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -43,7 +44,7 @@ import { withoutParentSpan } from "../serverActivation.ts";
 
 export const ProcessGroupSignaler = Context.Reference<
   (pgid: number, signal: "SIGTERM" | "SIGKILL") => void
->("t3/preview/PortScanner/ProcessGroupSignaler", {
+>("meshrouter/preview/PortScanner/ProcessGroupSignaler", {
   defaultValue: () => signalProcessGroup,
 });
 
@@ -92,20 +93,20 @@ export class PortDiscovery extends Context.Service<
      */
     readonly hasAgentServerForThreads: (threadIds: ReadonlySet<ThreadId>) => Effect.Effect<boolean>;
   }
->()("t3/preview/PortScanner/PortDiscovery") {}
+>()("meshrouter/preview/PortScanner/PortDiscovery") {}
 
 /**
  * Agents launch with this set to their thread, and every job they start inherits it, so a
  * server stays attributed after its launching shell exits or the agent settles.
  */
-export const AGENT_THREAD_ENV = "T3CODE_THREAD_ID";
+export const AGENT_THREAD_ENV = "MESHROUTER_THREAD_ID";
 
 /**
  * Set next to the thread on a stdio MCP server an agent CLI starts outside its own process group.
  * Whatever the server launches inherits it, in its group or not, so only a group leader the CLI
  * started is the server itself. Windows has no groups: there it is what an unmarked CLI started.
  */
-export const AGENT_MCP_SERVER_ENV = "T3CODE_MCP_SERVER";
+export const AGENT_MCP_SERVER_ENV = "MESHROUTER_MCP_SERVER";
 
 export interface AgentCommandStopWatcher {
   /** The variable the CLI sets on each command it starts, naming that command. */
@@ -116,7 +117,7 @@ export interface AgentCommandStopWatcher {
 }
 
 /** `0` turns off listener discovery; configured preview URLs are still probed. */
-const PORT_DISCOVERY_ENV = "T3CODE_PORT_DISCOVERY";
+const PORT_DISCOVERY_ENV = "MESHROUTER_PORT_DISCOVERY";
 
 const POLL_INTERVAL = Duration.seconds(3);
 const LSOF_TIMEOUT_MS = 5_000;
@@ -441,30 +442,35 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
   return [...pids];
 };
 
-const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_THREAD_ENV}=(\\S+)`);
-const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_MCP_SERVER_ENV}=`);
+// Processes that an earlier version started carry only the old names.
+const AGENT_THREAD_NAMES = envNamesOf(AGENT_THREAD_ENV);
+const AGENT_MCP_SERVER_NAMES = envNamesOf(AGENT_MCP_SERVER_ENV);
+const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_THREAD_NAMES.join("|")})=(\\S+)`);
+const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_MCP_SERVER_NAMES.join("|")})=`);
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;
 
 /** Reads NUL-separated entries, as in `/proc/<pid>/environ`. */
 const parseEnvironThread = (raw: string): ThreadId | null => {
-  const prefix = `${AGENT_THREAD_ENV}=`;
-  const value = raw
-    .split("\0")
-    .find((entry) => entry.startsWith(prefix))
-    ?.slice(prefix.length)
-    .trim();
+  const entries = raw.split("\0");
+  const value = AGENT_THREAD_NAMES.flatMap((name) =>
+    entries
+      .filter((entry) => entry.startsWith(`${name}=`))
+      .map((entry) => entry.slice(name.length + 1).trim()),
+  )[0];
   return value ? ThreadId.make(value) : null;
 };
 
 const hasEnvironMcpServer = (raw: string): boolean =>
-  raw.split("\0").some((entry) => entry.startsWith(`${AGENT_MCP_SERVER_ENV}=`));
+  raw
+    .split("\0")
+    .some((entry) => AGENT_MCP_SERVER_NAMES.some((name) => entry.startsWith(`${name}=`)));
 
 /**
  * A listener with an agent thread in its environment. The CLI itself, a child of this server or
  * its launcher, has that too, and so has what it leaves in its group: agents give each command a
- * group of its own. An MCP server T3 starts is marked, and what it leaves in its group is its work.
+ * group of its own. An MCP server MeshRouter starts is marked, and what it leaves in its group is its work.
  */
 interface AgentListener {
   readonly threadId: ThreadId;

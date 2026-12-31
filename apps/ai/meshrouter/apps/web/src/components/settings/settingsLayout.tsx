@@ -1,13 +1,13 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
-import { InfoIcon, Undo2Icon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { Undo2Icon } from "lucide-react";
+import { useGT } from "gt-react";
 import {
   createContext,
   type ComponentPropsWithoutRef,
@@ -22,7 +22,6 @@ import {
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
@@ -156,45 +155,6 @@ export function useSettingsSearchTarget<T extends HTMLElement>(id: string | unde
   return targetRef;
 }
 
-export function SettingsSearchTarget({
-  children,
-  // `searchableSetting` names the target for search; as an HTML title it shows a native tooltip.
-  title: _searchTitle,
-  ...targetProps
-}: ComponentPropsWithoutRef<"div">) {
-  const targetRef = useSettingsSearchTarget<HTMLDivElement>(targetProps.id);
-  return (
-    <div {...targetProps} ref={targetRef} tabIndex={targetProps.id ? -1 : targetProps.tabIndex}>
-      {children}
-    </div>
-  );
-}
-
-// Settings pickers reuse composer controls but match the bordered selects beside them.
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
-
-export function PolicyTooltip({ children }: { readonly children: string }) {
-  const gt = useGT();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button
-            size="icon-micro"
-            variant="ghost-muted"
-            aria-label={gt`Background policy details`}
-          >
-            <InfoIcon className="size-3.5" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top">{children}</TooltipPopup>
-    </Tooltip>
-  );
-}
-
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -254,26 +214,6 @@ export function SettingsSection({
         {children}
       </SettingsGroup>
     </section>
-  );
-}
-
-export function SettingsUnavailableGroup({
-  children,
-  message,
-}: {
-  children: ReactNode;
-  message?: ReactNode;
-}) {
-  if (message === undefined) return children;
-
-  return (
-    <div className="border-border/60 bg-muted/20 py-1.5">
-      <div className="flex items-start gap-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:px-4">
-        <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p>{message}</p>
-      </div>
-      <div className="[&_h3]:opacity-64 [&_p]:opacity-64">{children}</div>
-    </div>
   );
 }
 
@@ -442,21 +382,21 @@ export function SettingsRow({
       }),
     );
   const inheritance: { state: SettingInheritanceState; summary: string } = mixed
-    ? { state: "mixed", summary: gt`Mixed across selected environments` }
+    ? { state: "mixed", summary: gt`Mixed across selected computers` }
     : source === "project"
       ? { state: "overridden", summary: gt`Overridden for this project` }
-      : source === "t3.json"
-        ? { state: "inherited", summary: gt`Inherited from the repository's t3.json` }
+      : source === "meshrouter.json"
+        ? { state: "inherited", summary: gt`Inherited from the repository's meshrouter.json` }
         : source === "environment" && scopedKeys.length > 0
           ? {
               state: "inherited",
               summary:
                 inheritedFrom === null
-                  ? gt`Inherited from environment`
+                  ? gt`Inherited from computer`
                   : gt`Inherited from ${{ environment: inheritedFrom }}`,
             }
           : customized
-            ? { state: "environment", summary: gt`Set on the environment` }
+            ? { state: "environment", summary: gt`Set on the computer` }
             : { state: "default", summary: gt`Built-in default` };
   const renderedInheritance =
     context && serverScoped && settingKeys.length > 0 ? (
@@ -606,8 +546,8 @@ export function useSettingsControlLock({
     return environments
       ? gt`This connection lacks permission to change settings on ${{ environments }}.`
       : context
-        ? gt`This connection lacks permission to change settings on the selected environment.`
-        : gt`This connection lacks permission to change settings on the primary environment.`;
+        ? gt`This connection lacks permission to change settings on the selected computer.`
+        : gt`This connection lacks permission to change settings on the primary computer.`;
   };
   const reason =
     managed ??
@@ -618,11 +558,11 @@ export function useSettingsControlLock({
           ? context?.configPending
             ? gt`Loading…`
             : context && (context.environments.length > 0 || primarySettingsAvailable)
-              ? gt`Reconnect the selected environment to change this setting.`
+              ? gt`Reconnect the selected computer to change this setting.`
               : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE
           : lackingPermissionMessage()
         : environmentWide
-          ? gt`Environment-wide setting. Select All projects to change it.`
+          ? gt`Computer-wide setting. Select All projects to change it.`
           : deviceReadOnly
             ? gt`Saved on this device. Select All projects to change it.`
             : undefined);
@@ -715,16 +655,6 @@ export function SettingResetButton({
       />
       <TooltipPopup side="top">{tooltip ?? gt`Reset to default`}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-/** Shown while the selected environment is connecting or its server config is still arriving. */
-export function SettingsLoadingNotice() {
-  return (
-    <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-      <Spinner size="sm" tone="muted" aria-hidden />
-      <T>Loading…</T>
-    </p>
   );
 }
 

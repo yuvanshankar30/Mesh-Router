@@ -7,7 +7,7 @@ import {
   type TurnItemId,
   CommandId,
   MessageId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -16,16 +16,17 @@ import {
   type McpAppCallToolResult,
   type McpAppHost,
   type McpAppHostContext,
-} from "@t3tools/client-runtime/mcp-apps";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/mcp-apps";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   mcpAppAllowAttribute,
   mcpAppFileName,
   mcpAppReferencesEqual,
   type McpAppReference,
-} from "@t3tools/shared/mcpApp";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+} from "@meshrouter/shared/mcpApp";
+import { OLD_FRAME_FIELD } from "@meshrouter/contracts/legacyNames";
+import { parseThreadLinkHref } from "@meshrouter/shared/threadLinks";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import Constants from "expo-constants";
@@ -50,7 +51,6 @@ import {
   useEnvironmentPreviewTunnelOff,
   useThreadShell,
 } from "../../state/entities";
-import { GATE_ORIGIN } from "../../gate/session";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -65,8 +65,6 @@ import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 
 const ROW_BOTTOM_MARGIN = 8;
 const PRODUCT_NAME = "MeshRouter";
-
-const RELAY_BASE_URL = `${GATE_ORIGIN}/`;
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -200,7 +198,7 @@ export function ThreadMcpApp(props: {
     reopenDocument();
     setPresentedFullscreen(false);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Navigation focus is outside React; listen only while the app is presented full screen, and stop on unmount.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Navigation focus is outside React; listen only while the app is presented full screen, and stop on unmount.
   useEffect(() => {
     if (!presentedFullscreen) return;
     return navigation.addListener("focus", () => returnedFromFullscreen());
@@ -249,7 +247,7 @@ export function ThreadMcpApp(props: {
   // The attached WebView owns its host; state lets the tool-call effect pair
   // a host only with an atom from a render after that host existed.
   const [host, setHost] = useState<McpAppHost | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resends host context to the MCP app host after commits that change theme, insets, tool or size
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- resends host context to the MCP app host after commits that change theme, insets, tool or size
   useEffect(() => {
     const previous = latest.current;
     latest.current = live;
@@ -268,7 +266,7 @@ export function ThreadMcpApp(props: {
   // The host sends the call once the app initializes, so a stored item that
   // lands late still reaches it. A completed call can arrive under a new
   // revision, which is a new atom, so the host follows the current one.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the MCP host to the current tool call
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes the MCP host to the current tool call
   useEffect(() => {
     if (host === null) return;
     return appAtomRegistry.subscribe(
@@ -310,17 +308,13 @@ export function ThreadMcpApp(props: {
               height: current.props.height ?? MCP_APP_INLINE_MAX_HEIGHT,
             }
           : {
-              // A framed row's border sits inside its width.
-              width: Math.max(
-                0,
-                current.props.width - (current.props.app.prefersBorder === true ? 2 : 0),
-              ),
+              width: current.props.width,
               maxHeight: MCP_APP_INLINE_MAX_HEIGHT,
             },
         platform: "mobile",
         locale: Intl.DateTimeFormat().resolvedOptions().locale,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        userAgent: `t3-code/${Constants.expoConfig?.version ?? "0.0.0"}`,
+        userAgent: `meshrouter/${Constants.expoConfig?.version ?? "0.0.0"}`,
         deviceCapabilities: { touch: true, hover: false },
         safeAreaInsets: isFullscreen
           ? { top: 0, right: current.insets.right, bottom: 0, left: current.insets.left }
@@ -335,7 +329,7 @@ export function ThreadMcpApp(props: {
       hostVersion: Constants.expoConfig?.version ?? "0.0.0",
       post: (message) =>
         view.injectJavaScript(
-          `window.__t3McpAppReceive&&window.__t3McpAppReceive(${JSON.stringify(message)});true;`,
+          `window.__meshMcpAppReceive&&window.__meshMcpAppReceive(${JSON.stringify(message)});true;`,
         ),
       hostContext,
       callTool: async ({ name, arguments: args }) => {
@@ -374,7 +368,7 @@ export function ThreadMcpApp(props: {
         return result.value;
       },
       openLink: async (url) => {
-        // WebViews cannot prove user activation; confirm links to prevent timer-driven navigation out of T3.
+        // WebViews cannot prove user activation; confirm links to prevent timer-driven navigation out of MeshRouter.
         if (
           !(await confirm(
             m(msg`Open a link from ${{ server: app.server }}?`),
@@ -553,6 +547,7 @@ export function ThreadMcpApp(props: {
     };
   });
 
+  const relayBaseUrl = appDocument === null ? undefined : `${new URL(appDocument.uri).origin}/`;
   const source =
     appDocument === null
       ? null
@@ -563,18 +558,15 @@ export function ThreadMcpApp(props: {
             documentIdentity.relaySecret,
             appDocument.proof,
           ),
-          // The gate refuses frames from any page but its own, as it does on the web.
-          baseUrl: RELAY_BASE_URL,
+          // A computer refuses frames from any page but its own, or its website's.
+          baseUrl: relayBaseUrl,
         };
-
-  // React Native draws the border inside the height, so a framed row adds it back.
-  const framedHeight = app.prefersBorder === true ? height + 2 : height;
 
   if (presentedFullscreen) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -588,8 +580,8 @@ export function ThreadMcpApp(props: {
   if (closed) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center gap-2 rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center gap-2 rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -613,16 +605,16 @@ export function ThreadMcpApp(props: {
   const framed = app.prefersBorder === true && !fullscreen && !unsupported;
   return (
     <View
-      style={fullscreen ? { flex: 1 } : { height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-      className={framed ? "overflow-hidden rounded-lg border border-border" : undefined}
+      style={fullscreen ? { flex: 1 } : { height, marginBottom: ROW_BOTTOM_MARGIN }}
+      className={framed ? "overflow-hidden rounded-[12px] bg-grouped-card" : undefined}
     >
       {unsupported ? (
         // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
-        <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
+        <View className="flex-1 items-center justify-center rounded-[12px] bg-grouped-card px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
-              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
-              environment. Update the server to use it.
+              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> version on
+              this computer. Update MeshRouter there to use it.
             </T>
           </Text>
         </View>
@@ -652,7 +644,7 @@ export function ThreadMcpApp(props: {
             Platform.OS === "android" ||
             request.isTopFrame === false ||
             request.url === "about:blank" ||
-            request.url === RELAY_BASE_URL
+            request.url === relayBaseUrl
           }
           setSupportMultipleWindows={false}
           onLoadEnd={() => setLoaded(true)}
@@ -674,11 +666,11 @@ export function ThreadMcpApp(props: {
             const message = envelope.message;
             if (
               Predicate.isObject(message) &&
-              (message.t3 === "navigated" || message.t3 === "unlinked")
+              (message[OLD_FRAME_FIELD] === "navigated" || message[OLD_FRAME_FIELD] === "unlinked")
             ) {
               currentHost.current = null;
               documentHost.dispose();
-              if (message.t3 === "navigated") setNavigatedAway(true);
+              if (message[OLD_FRAME_FIELD] === "navigated") setNavigatedAway(true);
               else setBridgeMissing(true);
               return;
             }

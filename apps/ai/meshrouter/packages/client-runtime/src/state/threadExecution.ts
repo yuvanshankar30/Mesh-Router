@@ -6,10 +6,10 @@ import {
   threadErrorSummary,
   usageLimitRunPresentedAsLatest,
   usageLimitNoticeResetAt,
-} from "@t3tools/shared/orchestrationV2ThreadError";
-import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_DISPLAY_NAMES, type ProviderOptionDescriptor } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/shared/orchestrationV2ThreadError";
+import type { RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES, type ProviderOptionDescriptor } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
@@ -25,14 +25,17 @@ import {
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@meshrouter/contracts/server";
 import {
   backgroundWorkHoldsCompletion,
   derivePendingBackgroundWork,
   isPullRequestWatchTask,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
   getModelSelectionStringOptionValue,
@@ -40,9 +43,9 @@ import {
   getProviderOptionStatedValue,
   resolveSelectableModel,
   withLegacyUltracodeEffort,
-} from "@t3tools/shared/model";
-import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@meshrouter/shared/model";
+import { unsentManualContinuationSource } from "@meshrouter/shared/orchestrationV2ManualContinuation";
+import { formatDuration } from "@meshrouter/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
@@ -172,9 +175,12 @@ export function presentProviderStarting(input: {
   ThreadRunSummary,
   "providerStartingLabel" | "providerStartingLabelMsg" | "providerStarting"
 > {
+  // An API account on Pi says what is starting: the program, not the account's name.
   const name =
-    input.displayName?.trim() ||
-    (input.driver === undefined ? undefined : PROVIDER_DISPLAY_NAMES[input.driver]);
+    input.apiProviderId !== undefined && input.driver === "pi"
+      ? "Pi"
+      : input.displayName?.trim() ||
+        (input.driver === undefined ? undefined : PROVIDER_DISPLAY_NAMES[input.driver]);
   const label =
     name === undefined
       ? msg({ context: "a provider is launching" })`Starting`
@@ -216,7 +222,8 @@ function providerStarting(
   const provider = providers?.find((candidate) => candidate.instanceId === run.providerInstanceId);
   return presentProviderStarting({
     instanceId: run.providerInstanceId,
-    driver: session?.driver ?? provider?.driver,
+    // An API account can change programs, so an earlier session may still name the last one.
+    driver: provider?.apiProvider ? provider.driver : (session?.driver ?? provider?.driver),
     displayName: provider?.displayName,
     apiProviderId: provider?.apiProvider?.id,
     phase,
@@ -241,7 +248,12 @@ function summarizeThreadRun(
   const session = projection.providerSessions.findLast(
     (candidate) => candidate.providerInstanceId === run.providerInstanceId,
   );
-  const phase = startupPhaseFor(projection, session);
+  const account = providers?.find((candidate) => candidate.instanceId === run.providerInstanceId);
+  // A session of the program the account has since left says nothing about this start.
+  const phase =
+    account?.apiProvider && session !== undefined && session.driver !== account.driver
+      ? undefined
+      : startupPhaseFor(projection, session);
   return {
     runId: run.id,
     status: run.status,

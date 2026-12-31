@@ -1,23 +1,31 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
+import { resolveCheckoutBranch } from "@meshrouter/client-runtime/checkout-branch";
 import {
   deriveLatestContextWindowSnapshot,
   keptProviderTurns,
   latestProviderTurnTokenUsage,
-} from "@t3tools/client-runtime/state/context-window";
-import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
-import { projectMcpServerConfigs } from "@t3tools/client-runtime/tools-settings";
-import { AuthOrchestrationOperateScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { EDITORS, type EditorId } from "@t3tools/contracts/editor";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
-import { formatBytes } from "@t3tools/shared/formatBytes";
-import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+} from "@meshrouter/client-runtime/state/context-window";
+import {
+  normalizeProviderAccentColor,
+  resolveProviderInstanceBadges,
+  resolveProviderInstanceDisplayName,
+} from "@meshrouter/client-runtime/state/provider-instance-display";
+import { atomCommandFailureMessage } from "@meshrouter/client-runtime/state/runtime";
+import { projectMcpServerConfigs } from "@meshrouter/client-runtime/tools-settings";
+import {
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { EDITORS, type EditorId } from "@meshrouter/contracts/editor";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { isAgentMcpServerOff } from "@meshrouter/shared/agentTools";
+import { formatBytes } from "@meshrouter/shared/formatBytes";
+import { resolveProjectScripts } from "@meshrouter/shared/projectScripts";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -55,6 +63,7 @@ import { mcpSignInNotices, threadOutputs, type McpSignInNotice } from "./threadD
 import { ThreadDetailsChanges } from "./ThreadDetailsChanges";
 import { DetailRow, DetailSection, DetailSectionAction, DetailText } from "./ThreadDetailsRow";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadLocalServers } from "./ThreadLocalServers";
 import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 import { useRunProjectScript } from "./useRunProjectScript";
 
@@ -169,6 +178,12 @@ function ThreadDetailsSections({
           )
         }
       />
+      <ThreadLocalServers
+        {...target}
+        onOpen={(url) =>
+          openPage("ThreadLocalPreview", { environmentId: String(target.environmentId), url })
+        }
+      />
       <ContextSection projection={projection} />
       <ConnectorsSection projection={projection} />
       <OutputsSection projection={projection} openPage={openPage} />
@@ -234,6 +249,27 @@ function EnvironmentSection(props: {
   const provider = serverConfig?.providers.find(
     (entry) => entry.instanceId === modelSelection.instanceId,
   );
+  const providerBadgeText = provider
+    ? resolveProviderInstanceBadges(
+        (serverConfig?.providers ?? []).map((entry) => ({
+          instanceId: entry.instanceId,
+          displayName: resolveProviderInstanceDisplayName(entry),
+          driverKind: entry.driver,
+          apiProviderId: entry.apiProvider?.id,
+          accentColor: normalizeProviderAccentColor(
+            entry.accentColor ??
+              serverConfig?.settings.providerInstances[entry.instanceId]?.accentColor,
+          ),
+          enabled: entry.enabled,
+        })),
+      ).get(provider.instanceId)
+    : undefined;
+  const providerAccentColor = provider
+    ? normalizeProviderAccentColor(
+        provider.accentColor ??
+          serverConfig?.settings.providerInstances[provider.instanceId]?.accentColor,
+      )
+    : undefined;
   const model =
     provider?.models.find((entry) => entry.slug === modelSelection.model)?.name ??
     modelSelection.model;
@@ -274,7 +310,7 @@ function EnvironmentSection(props: {
       : () => props.openPage("ThreadFiles", { environmentId, threadId });
 
   return (
-    <DetailSection title={gt`Environment`} first>
+    <DetailSection title={gt`Computer`} first>
       <DetailRow
         key="computer"
         leading={
@@ -350,8 +386,15 @@ function EnvironmentSection(props: {
         leading={
           <ProviderInstanceIcon
             provider={provider?.driver}
-            displayName={account ?? model}
+            apiProviderId={provider?.apiProvider?.id}
+            displayName={
+              provider ? resolveProviderInstanceDisplayName(provider) : (account ?? model)
+            }
+            accentColor={providerAccentColor}
+            showBadge={providerBadgeText !== undefined}
+            badgeText={providerBadgeText}
             iconUrl={provider?.iconUrl}
+            surfaceClassName="border-grouped-card"
             size={18}
           />
         }
@@ -527,7 +570,7 @@ function ConnectorsSection({ projection }: { readonly projection: Projection | n
             className="active:bg-row-hover"
           >
             <View className="min-h-11 flex-row items-center gap-2 px-4 pt-2">
-              <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
+              <Text textRole="footnote" className="font-mesh-medium text-foreground-muted">
                 {gt`Connectors`}
               </Text>
               <SymbolView

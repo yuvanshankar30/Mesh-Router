@@ -1,7 +1,8 @@
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { RecentThreadShortcut } from "../../persistence/imperative";
-import { shortcutHref, withRecentThreadShortcut } from "./appShortcuts";
+import { buildShortcutActions, shortcutHref, withRecentThreadShortcut } from "./appShortcuts";
 
 function thread(suffix: string, title = `Thread ${suffix}`): RecentThreadShortcut {
   return { environmentId: `env-${suffix}`, threadId: `thread-${suffix}`, title };
@@ -12,6 +13,11 @@ describe("withRecentThreadShortcut", () => {
     const next = withRecentThreadShortcut([thread("a"), thread("b")], thread("b"));
     expect(next.map((entry) => entry.threadId)).toEqual(["thread-b", "thread-a"]);
   });
+});
+
+it("calls a chat without a title a new chat", () => {
+  const actions = buildShortcutActions([thread("a", "New thread"), thread("b", " ")], mSource);
+  expect(actions.map((action) => action.title)).toEqual(["New task", "New chat", "Chat"]);
 });
 
 describe("shortcutHref", () => {

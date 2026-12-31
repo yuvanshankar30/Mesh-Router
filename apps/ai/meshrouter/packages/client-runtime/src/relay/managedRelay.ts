@@ -22,8 +22,8 @@ import {
   RelayMobileRegistrationScope,
   type RelayOkResponse,
   type RelayPublicClientId,
-  type RelayT3ChatLinkRequestResponse,
-  type RelayT3ChatLinkResponse,
+  type RelayPartnerChatLinkRequestResponse,
+  type RelayPartnerChatLinkResponse,
   RelayRegisterDeviceEndpoint,
   RelayAgentActivitySnapshotEndpoint,
   RelayRegisterLiveActivityEndpoint,
@@ -33,11 +33,11 @@ import {
   RelayUnregisterDeviceEndpoint,
   type RelayHostRequest,
   type RelayHostRequestId,
-} from "@t3tools/contracts/relay";
-import { encodeOAuthScope, oauthScopeSetEquals } from "@t3tools/shared/oauthScope";
-import { decodeRelayJwt } from "@t3tools/shared/relayJwt";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
-import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+} from "@meshrouter/contracts/relay";
+import { encodeOAuthScope, oauthScopeSetEquals } from "@meshrouter/shared/oauthScope";
+import { decodeRelayJwt } from "@meshrouter/shared/relayJwt";
+import { withRelayClientTracing } from "@meshrouter/shared/relayTracing";
+import { normalizeSecureRelayUrl } from "@meshrouter/shared/relayUrl";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -108,9 +108,9 @@ export const ManagedRelayRequestAction = Schema.Literals([
   "unregister relay mobile device",
   "register relay live activity",
   "read relay agent activity snapshot",
-  "read linked T3 Chat account",
-  "start T3 Chat linking",
-  "unlink T3 Chat account",
+  "read linked partner chat account",
+  "start partner chat linking",
+  "unlink partner chat account",
   "list relay host requests",
   "approve relay host request",
   "reject relay host request",
@@ -130,9 +130,9 @@ export const ManagedRelayRequestActivity = Schema.Literals([
   "Relay mobile device unregistration",
   "Relay Live Activity registration",
   "Relay agent activity snapshot",
-  "Relay T3 Chat link lookup",
-  "Relay T3 Chat link request",
-  "Relay T3 Chat unlinking",
+  "Relay partner chat link lookup",
+  "Relay partner chat link request",
+  "Relay partner chat unlinking",
   "Relay host request listing",
   "Relay host request approval",
   "Relay host request rejection",
@@ -141,23 +141,23 @@ export type ManagedRelayRequestActivity = typeof ManagedRelayRequestActivity.Typ
 
 const REQUEST_TIMED_OUT_TEXT: Record<ManagedRelayRequestActivity, string> = {
   "Relay DPoP access token exchange": msg("Relay DPoP access token exchange timed out."),
-  "Relay environment listing": msg("Relay environment listing timed out."),
+  "Relay environment listing": msg("Relay computer listing timed out."),
   "Relay client device listing": msg("Relay client device listing timed out."),
-  "Relay environment link challenge": msg("Relay environment link challenge timed out."),
-  "Relay environment linking": msg("Relay environment linking timed out."),
-  "Relay environment unlinking": msg("Relay environment unlinking timed out."),
-  "Relay environment status request": msg("Relay environment status request timed out."),
-  "Relay environment connection": msg("Relay environment connection timed out."),
+  "Relay environment link challenge": msg("Relay computer link challenge timed out."),
+  "Relay environment linking": msg("Relay computer linking timed out."),
+  "Relay environment unlinking": msg("Relay computer unlinking timed out."),
+  "Relay environment status request": msg("Relay computer status request timed out."),
+  "Relay environment connection": msg("Relay computer connection timed out."),
   "Relay mobile device registration": msg("Relay mobile device registration timed out."),
   "Relay mobile device unregistration": msg("Relay mobile device unregistration timed out."),
   "Relay Live Activity registration": msg("Relay Live Activity registration timed out."),
   "Relay agent activity snapshot": msg("Relay agent activity snapshot timed out."),
-  "Relay T3 Chat link lookup": msg("Relay T3 Chat link lookup timed out."),
-  "Relay T3 Chat link request": msg("Relay T3 Chat link request timed out."),
-  "Relay T3 Chat unlinking": msg("Relay T3 Chat unlinking timed out."),
-  "Relay host request listing": msg("Loading machine requests timed out."),
-  "Relay host request approval": msg("Adding the machine timed out."),
-  "Relay host request rejection": msg("Rejecting the machine timed out."),
+  "Relay partner chat link lookup": msg("Relay partner chat link lookup timed out."),
+  "Relay partner chat link request": msg("Relay partner chat link request timed out."),
+  "Relay partner chat unlinking": msg("Relay partner chat unlinking timed out."),
+  "Relay host request listing": msg("Loading computer requests timed out."),
+  "Relay host request approval": msg("Adding the computer timed out."),
+  "Relay host request rejection": msg("Rejecting the computer timed out."),
 };
 
 export class ManagedRelayRequestTimeoutError extends Schema.TaggedError<ManagedRelayRequestTimeoutError>()(
@@ -201,32 +201,32 @@ const REQUEST_FAILED_TEXT: Record<
     failedWithDetail: msg("Could not exchange relay DPoP access token:"),
   },
   "list relay-managed environments": {
-    failed: msg("Could not list relay-managed environments."),
-    failedWithDetail: msg("Could not list relay-managed environments:"),
+    failed: msg("Could not list relay-managed computers."),
+    failedWithDetail: msg("Could not list relay-managed computers:"),
   },
   "list relay client devices": {
     failed: msg("Could not list relay client devices."),
     failedWithDetail: msg("Could not list relay client devices:"),
   },
   "create relay environment link challenge": {
-    failed: msg("Could not create relay environment link challenge."),
-    failedWithDetail: msg("Could not create relay environment link challenge:"),
+    failed: msg("Could not create relay computer link challenge."),
+    failedWithDetail: msg("Could not create relay computer link challenge:"),
   },
   "link relay environment": {
-    failed: msg("Could not link relay environment."),
-    failedWithDetail: msg("Could not link relay environment:"),
+    failed: msg("Could not link relay computer."),
+    failedWithDetail: msg("Could not link relay computer:"),
   },
   "unlink relay environment": {
-    failed: msg("Could not unlink relay environment."),
-    failedWithDetail: msg("Could not unlink relay environment:"),
+    failed: msg("Could not unlink relay computer."),
+    failedWithDetail: msg("Could not unlink relay computer:"),
   },
   "get relay environment status": {
-    failed: msg("Could not get relay environment status."),
-    failedWithDetail: msg("Could not get relay environment status:"),
+    failed: msg("Could not get relay computer status."),
+    failedWithDetail: msg("Could not get relay computer status:"),
   },
   "connect relay environment": {
-    failed: msg("Could not connect relay environment."),
-    failedWithDetail: msg("Could not connect relay environment:"),
+    failed: msg("Could not connect relay computer."),
+    failedWithDetail: msg("Could not connect relay computer:"),
   },
   "register relay mobile device": {
     failed: msg("Could not register relay mobile device."),
@@ -244,29 +244,29 @@ const REQUEST_FAILED_TEXT: Record<
     failed: msg("Could not read relay agent activity snapshot."),
     failedWithDetail: msg("Could not read relay agent activity snapshot:"),
   },
-  "read linked T3 Chat account": {
-    failed: msg("Could not read linked T3 Chat account."),
-    failedWithDetail: msg("Could not read linked T3 Chat account:"),
+  "read linked partner chat account": {
+    failed: msg("Could not read linked partner chat account."),
+    failedWithDetail: msg("Could not read linked partner chat account:"),
   },
-  "start T3 Chat linking": {
-    failed: msg("Could not start T3 Chat linking."),
-    failedWithDetail: msg("Could not start T3 Chat linking:"),
+  "start partner chat linking": {
+    failed: msg("Could not start partner chat linking."),
+    failedWithDetail: msg("Could not start partner chat linking:"),
   },
-  "unlink T3 Chat account": {
-    failed: msg("Could not unlink T3 Chat account."),
-    failedWithDetail: msg("Could not unlink T3 Chat account:"),
+  "unlink partner chat account": {
+    failed: msg("Could not unlink partner chat account."),
+    failedWithDetail: msg("Could not unlink partner chat account:"),
   },
   "list relay host requests": {
-    failed: msg("Could not load machine requests."),
-    failedWithDetail: msg("Could not load machine requests:"),
+    failed: msg("Could not load computer requests."),
+    failedWithDetail: msg("Could not load computer requests:"),
   },
   "approve relay host request": {
-    failed: msg("Could not add the machine."),
-    failedWithDetail: msg("Could not add the machine:"),
+    failed: msg("Could not add the computer."),
+    failedWithDetail: msg("Could not add the computer:"),
   },
   "reject relay host request": {
-    failed: msg("Could not reject the machine."),
-    failedWithDetail: msg("Could not reject the machine:"),
+    failed: msg("Could not reject the computer."),
+    failedWithDetail: msg("Could not reject the computer:"),
   },
 };
 
@@ -368,7 +368,7 @@ export class ManagedRelayDpopSigner extends Context.Service<
       input: ManagedRelayDpopProofInput,
     ) => Effect.Effect<string, ManagedRelayDpopProofCreationError>;
   }
->()("@t3tools/client-runtime/relay/managedRelay/ManagedRelayDpopSigner") {}
+>()("@meshrouter/client-runtime/relay/managedRelay/ManagedRelayDpopSigner") {}
 
 const MANAGED_RELAY_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -422,9 +422,9 @@ export class ManagedRelayClient extends Context.Service<
       readonly clerkToken: string;
       readonly environmentId: RelayClientEnvironmentRecord["environmentId"];
     }) => Effect.Effect<RelayOkResponse, ManagedRelayClientError>;
-    readonly getT3ChatLink: (input: {
+    readonly getPartnerChatLink: (input: {
       readonly clerkToken: string;
-    }) => Effect.Effect<RelayT3ChatLinkResponse, ManagedRelayClientError>;
+    }) => Effect.Effect<RelayPartnerChatLinkResponse, ManagedRelayClientError>;
     /** Pending and approved requests addressed to the signed-in account. */
     readonly listHostRequests: (input: {
       readonly clerkToken: string;
@@ -439,10 +439,10 @@ export class ManagedRelayClient extends Context.Service<
       readonly clerkToken: string;
       readonly requestId: RelayHostRequestId;
     }) => Effect.Effect<RelayHostRequest, ManagedRelayClientError>;
-    readonly createT3ChatLinkRequest: (input: {
+    readonly createPartnerChatLinkRequest: (input: {
       readonly clerkToken: string;
-    }) => Effect.Effect<RelayT3ChatLinkRequestResponse, ManagedRelayClientError>;
-    readonly unlinkT3Chat: (input: {
+    }) => Effect.Effect<RelayPartnerChatLinkRequestResponse, ManagedRelayClientError>;
+    readonly unlinkPartnerChat: (input: {
       readonly clerkToken: string;
     }) => Effect.Effect<RelayOkResponse, ManagedRelayClientError>;
     readonly getEnvironmentStatus: (input: {
@@ -473,7 +473,7 @@ export class ManagedRelayClient extends Context.Service<
     }) => Effect.Effect<RelayAgentActivitySnapshotResponse, ManagedRelayClientError>;
     readonly resetTokenCache: Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/relay/managedRelay/ManagedRelayClient") {}
+>()("@meshrouter/client-runtime/relay/managedRelay/ManagedRelayClient") {}
 
 const isRelayProtectedError = Schema.is(RelayProtectedError);
 const isRequestFailure = Schema.is(ManagedRelayRequestFailedError);
@@ -603,12 +603,14 @@ function disabledManagedRelayClient(relayUrl: string): ManagedRelayClient["Servi
     ),
     linkEnvironment: unavailable("clientRuntime.managedRelay.linkEnvironment"),
     unlinkEnvironment: unavailable("clientRuntime.managedRelay.unlinkEnvironment"),
-    getT3ChatLink: unavailable("clientRuntime.managedRelay.getT3ChatLink"),
+    getPartnerChatLink: unavailable("clientRuntime.managedRelay.getPartnerChatLink"),
     listHostRequests: unavailable("clientRuntime.managedRelay.listHostRequests"),
     approveHostRequest: unavailable("clientRuntime.managedRelay.approveHostRequest"),
     rejectHostRequest: unavailable("clientRuntime.managedRelay.rejectHostRequest"),
-    createT3ChatLinkRequest: unavailable("clientRuntime.managedRelay.createT3ChatLinkRequest"),
-    unlinkT3Chat: unavailable("clientRuntime.managedRelay.unlinkT3Chat"),
+    createPartnerChatLinkRequest: unavailable(
+      "clientRuntime.managedRelay.createPartnerChatLinkRequest",
+    ),
+    unlinkPartnerChat: unavailable("clientRuntime.managedRelay.unlinkPartnerChat"),
     getEnvironmentStatus: unavailable("clientRuntime.managedRelay.getEnvironmentStatus"),
     connectEnvironment: unavailable("clientRuntime.managedRelay.connectEnvironment"),
     registerDevice: unavailable("clientRuntime.managedRelay.registerDevice"),
@@ -1057,40 +1059,40 @@ export const make = Effect.fn("ManagedRelayClient.make")(function* (
       Effect.withSpan("clientRuntime.managedRelay.rejectHostRequest"),
       withRelayClientTracing,
     ),
-    getT3ChatLink: Effect.fnUntraced(
+    getPartnerChatLink: Effect.fnUntraced(
       function* (input) {
         return yield* client.client
-          .getT3ChatLink({ headers: bearerHeaders(input.clerkToken) })
+          .getPartnerChatLink({ headers: bearerHeaders(input.clerkToken) })
           .pipe(
-            Effect.mapError(relayRequestError("read linked T3 Chat account")),
-            timeoutRelayRequest("Relay T3 Chat link lookup"),
+            Effect.mapError(relayRequestError("read linked partner chat account")),
+            timeoutRelayRequest("Relay partner chat link lookup"),
           );
       },
-      Effect.withSpan("clientRuntime.managedRelay.getT3ChatLink"),
+      Effect.withSpan("clientRuntime.managedRelay.getPartnerChatLink"),
       withRelayClientTracing,
     ),
-    createT3ChatLinkRequest: Effect.fnUntraced(
+    createPartnerChatLinkRequest: Effect.fnUntraced(
       function* (input) {
         return yield* client.client
-          .createT3ChatLinkRequest({ headers: bearerHeaders(input.clerkToken) })
+          .createPartnerChatLinkRequest({ headers: bearerHeaders(input.clerkToken) })
           .pipe(
-            Effect.mapError(relayRequestError("start T3 Chat linking")),
-            timeoutRelayRequest("Relay T3 Chat link request"),
+            Effect.mapError(relayRequestError("start partner chat linking")),
+            timeoutRelayRequest("Relay partner chat link request"),
           );
       },
-      Effect.withSpan("clientRuntime.managedRelay.createT3ChatLinkRequest"),
+      Effect.withSpan("clientRuntime.managedRelay.createPartnerChatLinkRequest"),
       withRelayClientTracing,
     ),
-    unlinkT3Chat: Effect.fnUntraced(
+    unlinkPartnerChat: Effect.fnUntraced(
       function* (input) {
         return yield* client.client
-          .unlinkT3Chat({ headers: bearerHeaders(input.clerkToken) })
+          .unlinkPartnerChat({ headers: bearerHeaders(input.clerkToken) })
           .pipe(
-            Effect.mapError(relayRequestError("unlink T3 Chat account")),
-            timeoutRelayRequest("Relay T3 Chat unlinking"),
+            Effect.mapError(relayRequestError("unlink partner chat account")),
+            timeoutRelayRequest("Relay partner chat unlinking"),
           );
       },
-      Effect.withSpan("clientRuntime.managedRelay.unlinkT3Chat"),
+      Effect.withSpan("clientRuntime.managedRelay.unlinkPartnerChat"),
       withRelayClientTracing,
     ),
     getEnvironmentStatus: Effect.fnUntraced(

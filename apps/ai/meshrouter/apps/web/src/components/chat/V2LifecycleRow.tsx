@@ -1,12 +1,13 @@
 import { T, Var, msg, useGT, useMessages, type Msg } from "gt-react";
 import { textDirection } from "~/textDirection";
-import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { runStopReasonLabel } from "@meshrouter/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
-import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
+import { projectedSubagentsToRuntime } from "@meshrouter/client-runtime/state/subagentRuntime";
 import { use, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import type { SideThreadOpenIntent } from "@meshrouter/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -14,7 +15,7 @@ import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
-import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef, scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
 import {
   EMPTY_SERVER_PROVIDERS,
@@ -32,13 +33,13 @@ import {
   type HandoffEndpoints,
   type HandoffTimelineRun,
   resolveModelSwitchLabel,
-} from "@t3tools/client-runtime/handoff";
+} from "@meshrouter/client-runtime/handoff";
 import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
-} from "@t3tools/client-runtime/state/subagent-display";
-import type { ThreadId, EnvironmentId, NodeId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/state/subagent-display";
+import type { ThreadId, EnvironmentId, NodeId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import type {
   OrchestrationV2ModelSwitch,
   OrchestrationV2Notification,
@@ -46,10 +47,13 @@ import type {
   OrchestrationV2TurnItem,
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/orchestrationV2";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { TimestampFormat } from "@meshrouter/contracts/settings";
 import {
   BotIcon,
   CheckIcon,
@@ -83,9 +87,9 @@ import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { T3Wordmark } from "../T3Wordmark";
+import { MeshWordmark } from "../MeshWordmark";
 
-export type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
+export type { HandoffTimelineRun } from "@meshrouter/client-runtime/handoff";
 
 export function V2LifecycleRow(props: {
   readonly item: OrchestrationV2TurnItem;
@@ -153,14 +157,15 @@ export function V2LifecycleRow(props: {
     const relatedThreadId = item.source.type === "run" ? item.source.threadId : item.targetThreadId;
     return (
       <TimelineSystemDivider
-        label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
+        label={item.source.type === "run" ? gt`Forked from chat` : gt`Chat fork`}
         icon={GitForkIcon}
-        actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}
+        actionLabel={item.source.type === "run" ? gt`Open the source chat` : gt`Open fork`}
         onAction={() => props.onOpenThread(relatedThreadId)}
       />
     );
   }
   if (item.type === "thread_created") {
+    const title = item.title ? shownThreadTitle(item.title, m) : null;
     if (props.resourceSummary) {
       return (
         <div
@@ -172,16 +177,14 @@ export function V2LifecycleRow(props: {
           </span>
           <span
             className="min-w-0 flex-1 truncate text-sm font-medium"
-            dir={item.title ? textDirection(item.title) : undefined}
+            dir={title ? textDirection(title) : undefined}
           >
-            {item.title ?? gt`Created thread`}
+            {title ?? gt`Created chat`}
           </span>
           <Button
             size="xs"
             variant="outline"
-            aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
-            }
+            aria-label={title ? gt`Open ${{ title }}` : gt`Open created chat`}
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
             <T>Open chat</T>
@@ -192,21 +195,19 @@ export function V2LifecycleRow(props: {
     return (
       <WorkLogRow
         data-v2-item-type={item.type}
-        icon={<T3Wordmark className="size-4 text-icon-muted" aria-hidden />}
+        icon={<MeshWordmark className="size-4 text-icon-muted" aria-hidden />}
         label={
-          item.title ? (
+          title ? (
             <T>
-              Created thread · <Var>{item.title}</Var>
+              Created chat · <Var>{title}</Var>
             </T>
           ) : (
-            <T>Created thread</T>
+            <T>Created chat</T>
           )
         }
         trailing={
           <InlineButton
-            aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
-            }
+            aria-label={title ? gt`Open ${{ title }}` : gt`Open created chat`}
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
             <T>Open chat</T>

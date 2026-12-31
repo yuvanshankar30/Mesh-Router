@@ -1,25 +1,25 @@
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
-} from "@t3tools/client-runtime/pull-request-link-input";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/pull-request-link-input";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   canStartThreadPullRequestWatch,
   planThreadPullRequestMutation,
-} from "@t3tools/client-runtime/thread-pull-request-compatibility";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/thread-pull-request-compatibility";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import * as Clipboard from "expo-clipboard";
 import { useMessages, useGT, select } from "gt-react-native";
 
@@ -117,9 +117,9 @@ export function useLinkedPullRequestActions(input: {
       message: gt`${select(
         { term },
         {
-          mr: "Paste a merge request URL, or enter 123 / #123 for this thread's repository.",
-          cr: "Paste a change request URL, or enter 123 / #123 for this thread's repository.",
-          other: "Paste a pull request URL, or enter 123 / #123 for this thread's repository.",
+          mr: "Paste a merge request URL, or enter 123 / #123 for this chat's repository.",
+          cr: "Paste a change request URL, or enter 123 / #123 for this chat's repository.",
+          other: "Paste a pull request URL, or enter 123 / #123 for this chat's repository.",
         },
       )}`,
       placeholder: gt`${select(
@@ -200,7 +200,7 @@ export function useLinkedPullRequestActions(input: {
         ? [
             {
               id: "unlink",
-              title: link.source === "stack" ? gt`Dismiss from thread` : gt`Unlink from thread`,
+              title: link.source === "stack" ? gt`Dismiss from chat` : gt`Unlink from chat`,
               image: "xmark",
               attributes: { destructive: true },
             },

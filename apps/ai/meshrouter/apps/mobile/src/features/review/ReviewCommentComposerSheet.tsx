@@ -3,10 +3,10 @@ import {
   beginAttachmentAddition,
   endAttachmentAddition,
   insertInAddedOrder,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/client-runtime/state/attachments";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
@@ -17,6 +17,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { KeyboardSheetBody } from "../../components/ui/KeyboardSheetBody";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
+import { Button } from "../../components/ui/Button";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
 import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
@@ -53,7 +54,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
   const m = useMessages();
   const navigation = useNavigation();
   const gt = useGT();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
   const target = useReviewCommentTarget();
   const { codeSurface } = useAppearanceCodeSurface();
@@ -68,7 +69,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
     attachmentsRef.current = next;
     setAttachments(next);
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases owned image files when the sheet unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- releases owned image files when the sheet unmounts
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -123,9 +124,16 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
               other: part`${{ count: selectedLines.length }} lines selected`,
             },
           )}`;
+  // Large text scales the code, so the row grows with it and no line is cut.
+  // Equal-width digits and spaces let the native font measure the gutter at any text scale.
+  const gutterDigits = selectedLines.reduce(
+    (width, line) => Math.max(width, String(getReviewUnifiedLineNumber(line) ?? "").length),
+    0,
+  );
+  const rowHeight = codeSurface.rowHeight * fontScale;
   const previewHeight = Math.max(
-    Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * codeSurface.rowHeight,
-    codeSurface.rowHeight,
+    Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * rowHeight,
+    rowHeight,
   );
   const previewViewportWidth = Math.max(width - 40, 280);
   const dismissComposer = () => {
@@ -223,15 +231,14 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
                 />
               </ComposerAttachmentButton>
               <View className="flex-1" />
-              <ControlPill
-                accessibilityLabel={gt({
-                  context: "verb, quotes selected code into the prompt",
-                })`Quote`}
-                icon="quote.bubble"
-                label={gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
-                disabled={!canQuote}
-                onPress={handleQuote}
-              />
+              <View className="flex-row">
+                <Button
+                  tone="text"
+                  label={gt({ context: "verb, quotes selected code into the prompt" })`Quote`}
+                  disabled={!canQuote}
+                  onPress={handleQuote}
+                />
+              </View>
               <ControlPill
                 accessibilityLabel={gt({ context: "verb, submit button" })`Comment`}
                 icon="arrow.up"
@@ -245,8 +252,8 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
         }
       >
         {!target ? (
-          <View className="rounded-[22px] border border-border bg-card px-4 py-5">
-            <Text className="text-base font-t3-bold text-foreground">
+          <View className="rounded-xl bg-grouped-card px-4 py-5">
+            <Text className="text-base font-mesh-medium text-foreground">
               <T>No selection</T>
             </Text>
             <Text className="mt-1 text-sm leading-normal text-foreground-muted">
@@ -256,9 +263,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
         ) : (
           <View className="min-h-0 flex-1 gap-4">
             <View className="gap-1 px-1">
-              <Text className="text-2xs font-t3-bold text-foreground-muted">
-                {selectionLabel.toUpperCase()}
-              </Text>
+              <Text className="text-xs text-foreground-muted">{selectionLabel}</Text>
               <Text
                 className="font-mono text-xs leading-snug text-foreground-muted"
                 ellipsizeMode="middle"
@@ -268,7 +273,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
               </Text>
             </View>
 
-            <View className="overflow-hidden rounded-[22px] border border-border bg-card">
+            <View className="overflow-hidden rounded-xl bg-grouped-card">
               <ScrollView
                 horizontal
                 bounces={false}
@@ -293,13 +298,20 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
                         <View
                           key={line.id}
                           className={cn("flex-row items-start", changeTone(line.change))}
-                          style={{ height: codeSurface.rowHeight }}
+                          style={{ height: rowHeight }}
                         >
-                          <ReviewChangeBar change={line.change} height={codeSurface.rowHeight} />
-                          <Text className="w-9 py-1 pr-1 text-right text-2xs font-mono text-foreground-muted">
-                            {lineNumber ?? ""}
+                          <ReviewChangeBar change={line.change} height={rowHeight} />
+                          <Text
+                            className="min-w-9 shrink-0 pr-1 text-right font-mono text-foreground-muted"
+                            style={{
+                              fontSize: codeSurface.lineNumberFontSize,
+                              lineHeight: codeSurface.rowHeight,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {String(lineNumber ?? "").padStart(gutterDigits)}
                           </Text>
-                          <View className="min-w-0 flex-1 shrink-0 px-1 py-1">
+                          <View className="min-w-0 flex-1 shrink-0 px-1">
                             <DiffTokenText
                               fallback={line.content}
                               tokens={highlightedLinesById[line.id] ?? null}
@@ -317,10 +329,10 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
             </View>
 
             <View className="min-h-0 flex-1 gap-2">
-              <Text className="text-sm font-t3-bold text-foreground">
+              <Text className="text-sm font-mesh-medium text-foreground">
                 <T context="noun, field label">Comment</T>
               </Text>
-              <View className="min-h-[132px] flex-1 overflow-hidden rounded-[20px] border border-border bg-card">
+              <View className="min-h-[132px] flex-1 overflow-hidden rounded-xl bg-grouped-card">
                 <View className="min-h-0 flex-1 px-4 pt-3.5">
                   <TextInputWrapper onPaste={handleNativePaste} style={{ flex: 1, minHeight: 0 }}>
                     <TextInput
