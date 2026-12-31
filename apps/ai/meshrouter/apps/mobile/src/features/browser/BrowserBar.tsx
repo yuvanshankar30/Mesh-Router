@@ -166,13 +166,10 @@ function BrowserBar(
   const [rowWidth, setRowWidth] = useState<number | null>(null);
   // Close and share, plus whichever of the others show, each with the gap beside it.
   const buttons = 2 + [props.canGoBack, forward, props.onMaximize].filter(Boolean).length;
-  const share =
-    (rowWidth ?? windowWidth) -
-      2 * (layout.narrow ? 8 : 12) -
-      buttons * (44 + (layout.narrow ? 6 : 8)) >=
-    MIN_ADDRESS_WIDTH
-      ? props.onShare
-      : undefined;
+  const sideInset = layout.narrow ? 8 : 12;
+  const gap = layout.narrow ? 6 : 8;
+  const addressWidth = (rowWidth ?? windowWidth) - 2 * sideInset - buttons * (44 + gap);
+  const share = addressWidth >= MIN_ADDRESS_WIDTH ? props.onShare : undefined;
 
   return (
     <Animated.View style={[{ overflow: "hidden" }, barStyle]}>
