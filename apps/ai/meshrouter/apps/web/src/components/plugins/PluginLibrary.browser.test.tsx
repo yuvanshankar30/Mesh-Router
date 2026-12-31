@@ -357,6 +357,43 @@ it("says which list is old, and offers to read it again", async () => {
   await vi.waitFor(() => expect(refreshes).toBe(2));
 });
 
+it("names an agent that does not answer once, not in two places", async () => {
+  using _library = library({
+    ...OVERVIEW,
+    sources: [
+      { driver: CLAUDE, state: "failed", message: "no answer" },
+      { driver: CODEX, state: "failed", message: "no answer" },
+    ],
+  });
+  using _installed = answerRpc(WS_METHODS.pluginsInstalled, () =>
+    Effect.succeed({
+      targets: [
+        {
+          id: ProviderInstanceId.make("codex"),
+          driver: CODEX,
+          name: "ChatGPT",
+          alsoFor: [],
+          state: "failed",
+          message: "Codex did not finish.",
+        },
+      ],
+      plugins: [],
+      marketplaces: [],
+      skillPlaces: [],
+      skills: [],
+      running: [],
+    }),
+  );
+  await page.viewport(1400, 900);
+  await using _app = await openApp("/plugins");
+
+  await expect
+    .element(text("Couldn't read the plugins of ChatGPT. Codex did not finish."))
+    .toBeVisible();
+  await expect.element(text("Claude's list didn't load.")).toBeVisible();
+  await expect.element(text("Codex's list didn't load.")).not.toBeInTheDocument();
+});
+
 it("says what a computer without an agent with plugins can still do", async () => {
   using _library = library(NOTHING);
   await page.viewport(1400, 900);
