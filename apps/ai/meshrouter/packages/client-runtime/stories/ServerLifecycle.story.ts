@@ -932,11 +932,30 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
           [WS_METHODS.mcpServerIcons]: 1,
         }),
 
+        // A server's rescan that found a change refetches only toolsList: the skills themselves are
+        // not in the config of a server that sends snapshots on demand.
+        Server.pushConfigSnapshot(host, (current) => ({
+          ...current,
+          providers: current.providers.map((provider) => ({
+            ...provider,
+            workspaceRescannedAt: "2026-01-01T00:02:00.000Z",
+          })),
+        })),
+        Server.expectConfig(host, "rescan applied", () => {}, {
+          awaitPredicate: (cfg) => cfg.providers[0]?.workspaceRescannedAt !== undefined,
+        }),
+        Server.expectAtom(host, "toolsList"),
+        Server.expectRpc(host, {
+          [WS_METHODS.toolsList]: 2,
+          [WS_METHODS.mcpGatewayServers]: 1,
+          [WS_METHODS.mcpServerIcons]: 1,
+        }),
+
         // Skill toggle refetches only toolsList.
         Server.pushSettings(host, skillToggled),
         Server.expectAtom(host, "toolsList"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 2,
+          [WS_METHODS.toolsList]: 3,
           [WS_METHODS.mcpGatewayServers]: 1,
           [WS_METHODS.mcpServerIcons]: 1,
         }),
@@ -947,7 +966,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectAtom(host, "toolsList"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 2,
           [WS_METHODS.mcpServerIcons]: 2,
         }),
@@ -960,7 +979,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpGatewayServers"),
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 3,
           [WS_METHODS.mcpServerIcons]: 3,
         }),
@@ -969,7 +988,7 @@ describe("Spec: Server MCP and Tools Selective Invalidation", () => {
         Server.expectAtom(host, "mcpGatewayServers"),
         Server.expectAtom(host, "mcpServerIcons"),
         Server.expectRpc(host, {
-          [WS_METHODS.toolsList]: 3,
+          [WS_METHODS.toolsList]: 4,
           [WS_METHODS.mcpGatewayServers]: 4,
           [WS_METHODS.mcpServerIcons]: 4,
         }),

@@ -56,6 +56,7 @@ import {
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "./ClaudeModelCatalog.ts";
 import { checkClaudeProviderStatus, probeClaudeWorkspaceSnapshot } from "./ClaudeProvider.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import { scanWorkspaceTools } from "../mcp/resolveAgentTools.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
@@ -2754,6 +2755,25 @@ it.layer(
         }),
     );
 
+    it.effect("lists a folder's tools again without waiting for the agents to scan it", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        const folder = { cwd: "/workspace", scanCwd: "/workspace" };
+        const first = yield* scanWorkspaceTools(h.registry, folder).pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial");
+        yield* Fiber.join(first);
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
+        yield* TestClock.adjust("6 minutes");
+        // No scan has been answered yet when this returns.
+        yield* scanWorkspaceTools(h.registry, folder);
+        yield* (yield* h.nextScan("/workspace"))("added");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
     it.effect("tells of a change that a scan already running for someone else finds", () =>
       Effect.gen(function* () {
         const h = yield* makeWorkspaceRescanHarness();
@@ -2828,8 +2848,8 @@ it.layer(
         const first = yield* h.refresh("/workspace").pipe(Effect.forkChild);
         yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
         yield* Fiber.join(first);
-        // The tools list scans without allowStale.
-        const tools = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        // A reader without allowStale waits.
+        const waiting = yield* h.refresh("/workspace").pipe(Effect.forkChild);
         const complete = yield* h.nextScan("/workspace");
         const answer = yield* h.registry.refreshWorkspaceSnapshot({
           instanceId: h.first.instance.instanceId,
@@ -2840,7 +2860,7 @@ it.layer(
         yield* Effect.yieldNow;
         yield* Effect.yieldNow;
         yield* complete("initial");
-        yield* Fiber.join(tools);
+        yield* Fiber.join(waiting);
         yield* h.drainRescans;
         const told = yield* h.rescannedAtOf;
         assert.isTrue(pending?.slashCommandsPending !== true || told !== undefined);
