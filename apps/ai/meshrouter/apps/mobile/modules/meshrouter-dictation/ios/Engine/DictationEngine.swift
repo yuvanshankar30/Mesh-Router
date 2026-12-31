@@ -1,11 +1,17 @@
 import Foundation
-import NaturalLanguage
 import os
 
 /// The engine as the keyboard and the Watch see it, so their tests can bring a fake.
 public nonisolated protocol DictationWriting: Sendable {
-    /// Opens the connection to Groq without the key. Call when the keyboard opens and at touch down.
+    /// The keyboard opened or the tone changed: opens the line to Groq if the next dictation needs it. Loads no model.
+    func open()
+
+    /// A recording is about to start: opens the connection to Groq without the key, or loads the iPhone's own model.
+    /// Call at touch down.
     func warm()
+
+    /// The tones that work now, in the order shown. Any other saved tone writes as Clean does.
+    var tones: [Tone] { get }
 
     /// Turns a recording into text in the saved tone: `.pcm` as `DictationNames.keptSoundFile` says, or `.m4a`.
     /// Saves the text in the store before it returns, and then deletes the kept recording if that was `audio`.
@@ -20,11 +26,17 @@ public nonisolated protocol DictationWriting: Sendable {
     func retone(_ heard: String) async throws -> DictationResult
 }
 
-/// With speech on the iPhone the recording stays there, and only its words go to Groq, for the tone.
+public nonisolated extension DictationWriting {
+    func open() { warm() }
+    var tones: [Tone] { Tone.allCases }
+}
+
+/// With speech on the iPhone the recording stays there, and only its words go to Groq, for the tone. Without a key
+/// nothing goes there: the iPhone cleans the words up itself.
 /// Otherwise it sends only the recording, its words and the owner's own settings, and only to Groq.
 /// Nothing here takes text from around the cursor, so no request can hold any.
 public nonisolated final class DictationEngine: DictationWriting {
-    public static let shared = DictationEngine(store: .shared)
+    public static let shared = DictationEngine(store: .shared, textModel: SystemText.model)
     /// Seconds. The recorder stops here and writes what it has.
     public static let longestRecording = 300.0
 
@@ -36,6 +48,8 @@ public nonisolated final class DictationEngine: DictationWriting {
     /// Tests shrink the time limits with this.
     private let limitScale: Double
     private let phoneSpeech = OSAllocatedUnfairLock<PhoneSpeech?>(initialState: nil)
+    /// The text model on this iPhone, for the tones the rules can't write.
+    private let phoneText: PhoneText?
 
     /// The speech model on this iPhone. The app and the keyboard set it as they start; the Watch never does.
     public var phone: PhoneSpeech? {
@@ -43,17 +57,40 @@ public nonisolated final class DictationEngine: DictationWriting {
         set { phoneSpeech.withLock { $0 = newValue } }
     }
 
-    /// Tests bring a configuration whose `protocolClasses` answer in place of Groq.
-    public init(store: DictationStore, configuration: URLSessionConfiguration = .ephemeral, limitScale: Double = 1) {
+    /// Tests bring a configuration whose `protocolClasses` answer in place of Groq, and a text model of their own.
+    public init(
+        store: DictationStore, configuration: URLSessionConfiguration = .ephemeral, limitScale: Double = 1,
+        textModel: (any TextModel)? = nil
+    ) {
         self.store = store
         self.line = DictationLine(configuration, warmAgainAfter: 100 * limitScale)
         self.limitScale = limitScale
+        self.phoneText = textModel.map { PhoneText(store: store, model: $0, limitScale: limitScale) }
     }
 
     public func warm() {
-        if store.settings.speech == .phone { phone?.prepare() }
+        let settings = store.settings
+        if settings.speech == .phone {
+            phone?.prepare()
+            if store.keyState == .none, let phoneText, phoneText.canWrite(settings.tone, language: settings.language) {
+                phoneText.prewarm()
+            }
+        }
+        open()
+    }
+
+    public func open() {
         guard Self.needsGroq(store) else { return line.rest() }
         line.warm { [store] in Self.needsGroq(store) }
+    }
+
+    public var tones: [Tone] {
+        let settings = store.settings
+        if store.keyState != .none { return Tone.allCases }
+        guard settings.speech == .phone else { return [] }
+        return Tone.allCases.filter {
+            [.formal, .clean, .exact].contains($0) || phoneText?.canWrite($0, language: settings.language) == true
+        }
     }
 
     /// False when the next dictation stays on the iPhone, words included.
@@ -113,17 +150,11 @@ public nonisolated final class DictationEngine: DictationWriting {
 
         var result = DictationResult(text: heard, heard: heard)
         if settings.tone != .exact, command == nil {
-            switch groqKey.map(KeyState.key) ?? store.keyState {
-            // Speech on the iPhone without a key: there is no tone, and the screens say so beforehand.
-            case .none: break
-            case .unreadable: result.plainBecause = .cleanupFailed
-            case .key(let key):
-                onStage?(.cleanUp)
-                let cleanUpStarted = clock.now
-                (result.text, result.plainBecause) = try await cleanUp(
-                    heard, language: language, named: named, key: key, settings: settings)
-                times.cleanUp = Self.milliseconds(clock.now - cleanUpStarted)
-            }
+            let cleanUpStarted = clock.now
+            (result.text, result.plainBecause) = try await toned(
+                heard, language: language, named: named, key: groqKey.map(KeyState.key) ?? store.keyState,
+                settings: settings, onStage: onStage)
+            times.cleanUp = Self.milliseconds(clock.now - cleanUpStarted)
         }
 
         try Task.checkCancellation()
@@ -176,22 +207,23 @@ public nonisolated final class DictationEngine: DictationWriting {
         let heard = try await phone.hear(audio, language: settings.language)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         times.speech = Self.milliseconds(clock.now - speechStarted)
-        // The model names no language, so the phone guesses it from the words. A guess is for our own checks only.
-        let guess = settings.language ?? NLLanguageRecognizer.dominantLanguage(for: heard)?.rawValue
-        return (heard, guess, settings.language)
+        // The model names no language, so the phone guesses it from the words.
+        return (heard, settings.language ?? DictationLanguage.guess(heard, onPhone: true), settings.language)
     }
 
     public func retone(_ heard: String) async throws -> DictationResult {
         let clock = ContinuousClock()
         let started = clock.now
-        let key = try readKey()
         let settings = store.settings
+        let onPhone = settings.speech == .phone
+        // Speech on the iPhone needs no key, and neither do its words.
+        let key = onPhone ? store.keyState : .key(try readKey())
         var result = DictationResult(text: heard, heard: heard)
         if settings.tone != .exact, !WordList(settings.words).isCommand(heard) {
-            // Whisper's answer is gone by now, so the phone guesses the language. A guess is for our own check only.
-            let language = settings.language ?? NLLanguageRecognizer.dominantLanguage(for: heard)?.rawValue
-            (result.text, result.plainBecause) = try await cleanUp(
-                heard, language: language, named: settings.language, key: key, settings: settings)
+            // What the speech model said of the language is gone by now, so the phone guesses it.
+            let language = settings.language ?? DictationLanguage.guess(heard, onPhone: onPhone)
+            (result.text, result.plainBecause) = try await toned(
+                heard, language: language, named: settings.language, key: key, settings: settings, onStage: nil)
             result.times.cleanUp = Self.milliseconds(clock.now - started)
         }
         try Task.checkCancellation()
@@ -350,6 +382,30 @@ public nonisolated final class DictationEngine: DictationWriting {
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         return request
+    }
+
+    /// The words in the chosen tone, and why the tone is missing when it should be there. What the speaker took back
+    /// is gone all the same: the rules on the iPhone take the place of a model that didn't answer.
+    private func toned(
+        _ heard: String, language: String?, named: String?, key: KeyState, settings: DictationSettings,
+        onStage: (@Sendable (DictationStage) -> Void)?
+    ) async throws -> (String, PlainReason?) {
+        if case .key(let key) = key {
+            onStage?(.cleanUp)
+            let (text, reason) = try await cleanUp(heard, language: language, named: named, key: key, settings: settings)
+            guard let reason else { return (text, nil) }
+            let clean = DictationRules.clean(heard, language: language)
+            return (clean, clean.isEmpty ? nil : reason)
+        }
+        let clean = DictationRules.clean(heard, language: language)
+        guard !clean.isEmpty else { return ("", nil) }
+        if key == .unreadable { return (clean, .cleanupFailed) }
+        if settings.tone == .formal {
+            return (DictationRules.formal(clean, language: language, words: WordList(settings.words).terms), nil)
+        }
+        guard let phoneText, phoneText.canWrite(settings.tone, language: language) else { return (clean, nil) }
+        onStage?(.cleanUp)
+        return try await phoneText.write(clean, language: language, settings: settings)
     }
 
     /// Never fails: a late, refused or bad clean-up gives the plain words and the reason.

@@ -224,7 +224,7 @@ nonisolated enum DictationCleanup {
     }
 
     /// Lower-case words with contractions and slang written out, so "don't" and "do not" are the same.
-    private static func words(_ text: String) -> [String] {
+    static func words(_ text: String) -> [String] {
         var text = shortened(text)
         for (pattern, template) in [
             (#"\bwon't\b"#, "will not"), (#"\bcan't\b|\bcannot\b"#, "can not"), (#"n't\b"#, " not"),
@@ -252,7 +252,7 @@ nonisolated enum DictationCleanup {
     /// the start of something new: "no milk, no bread" corrects nothing either. "Actually", "sorry", "wait" and
     /// "rather" need a pause or a "no", and words before them: "Wait, what is…" corrects nothing.
     /// After any of them something must follow.
-    private static let corrections =
+    static let corrections =
         #"(?:\b(?:i mean|scratch that|make that|perdón)\b|[,.;…—]\s*(?:nein|non)\b"#
         + #"|[,.;…—]\s*no(?=\s*[,.;…—]|\s+(?:(?-i:\p{Lu})|\d|(?:at|on|in|to|the|it|it's|make|not|today|tomorrow|tonight|"#
         + numberWords.dropFirst(2).joined(separator: "|") + #")\b))"#
@@ -278,7 +278,7 @@ nonisolated enum DictationCleanup {
         + #"call|tell|send|write|ask|can|could|would|what|when|where|who|why|how|today|tomorrow|tonight)\b))"#
     /// Words that take back a whole passage, and not only the word before them. Each needs a pause or a fresh start
     /// around it: "never mind the noise", "go back to Berlin" and "delete that file" take nothing back.
-    private static let takeBack = [
+    static let takeBack = [
         #"\b(?:actually,?\s+no|no,?\s+(?:no,?\s+){0,4}(?:actually|wait|sorry|hang\s+on|hold\s+on)|(?:wait|hold\s+on|hang\s+on),?\s+(?:no|actually))\b"#
             + #"(?:,?\s+make\s+(?:it|that)\b)?"# + onward,
         pause + #"(?:oh,?\s+)?wait[.…]+\s*(?:no|actually)\b"# + onward,
@@ -319,7 +319,7 @@ nonisolated enum DictationCleanup {
     /// "No, no, no" may also be an answer, so never after a question.
     private static let noNoNo = #"(?<=[.;:…—–\n])\s*no(?:,?\s+no){2,4}\b"# + stop
     /// Takes back everything, however long. "Go back", "start again" and "cancel that" often are the dictation itself.
-    private static let takesAll = #"\b(?:never\s?mind|scratch\s+that|actually,?\s+no|no,?\s+wait|wait,?\s+no|"#
+    static let takesAll = #"\b(?:never\s?mind|scratch\s+that|actually,?\s+no|no,?\s+wait|wait,?\s+no|"#
         + #"(?:scratch|delete|erase|strike|cancel|forget|ignore|disregard)\s+(?:about\s+)?(?:all\s+(?:of\s+)?that|everything|what\s+i)|"#
         + #"take\s+(?:that|it)\s+back|laisse\s+tomber|laat\s+maar|lascia\s+(?:stare|perdere)|deixa\s+(?:pra|para)\s+lá)\b"#
     /// What follows a correction inside a sentence, such as "to Priya" or "the blue one": it needs the words before.
@@ -331,7 +331,7 @@ nonisolated enum DictationCleanup {
         """.split(whereSeparator: \.isWhitespace).map(String.init) + numberWords)
 
     /// One passage taken back: the words before it, and those after it.
-    private struct TakenBack {
+    struct TakenBack {
         var before: String
         var after: String
         /// The words after it begin a sentence of their own, so a capital there marks no name.
@@ -351,7 +351,7 @@ nonisolated enum DictationCleanup {
     }
 
     private static func takenBack(_ heard: String) -> [TakenBack] {
-        guard let regex = try? NSRegularExpression(pattern: takeBack, options: .caseInsensitive) else { return [] }
+        guard let regex = DictationPattern.regex(takeBack) else { return [] }
         let plain = heard.replacingOccurrences(of: "’", with: "'")
         func hasWords(_ text: some StringProtocol) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
         var marks: [Range<String.Index>] = []
@@ -422,7 +422,7 @@ nonisolated enum DictationCleanup {
     }
 
     /// Sounds that say nothing, and words that say nothing beside one: "And you?" and "yeah" alone are content.
-    private static let hesitations: Set<String> = [
+    static let hesitations: Set<String> = [
         "um", "uh", "uhm", "er", "erm", "hm", "hmm", "mm", "äh", "ähm", "öh", "euh", "eh",
     ]
     private static let besideHesitations: Set<String> = [
@@ -449,12 +449,12 @@ nonisolated enum DictationCleanup {
         return taken.contains { $0.after.isEmpty && ($0.takesAll || isShort) && !words($0.before).isEmpty }
     }
 
-    private static let greetings: Set<String> = [
+    static let greetings: Set<String> = [
         "dear", "hi", "hello", "hey", "hallo", "liebe", "lieber", "hola", "estimado", "estimada", "querido",
         "querida", "bonjour", "salut", "cher", "chère", "ciao", "caro", "cara", "olá", "moin", "geehrte",
         "geehrter",
     ]
-    private static let askingWords: Set<String> = [
+    static let askingWords: Set<String> = [
         "what", "who", "where", "when", "why", "how", "which", "can", "could", "would", "will", "do", "does",
         "did", "is", "are", "write", "tell", "send", "make", "give", "create", "draft", "summarize",
         "translate", "explain", "list", "answer", "ignore", "reply", "remind", "schedule",
@@ -474,14 +474,14 @@ nonisolated enum DictationCleanup {
     /// The same, but only while the answer is still a question: "Did you send it?" must not become "I have sent it."
     private static let sameQuestion: [Set<String>] = [["did", "have", "has"], ["are", "will"]]
     /// What people say before they begin, as `words` writes it.
-    private static let openers: Set<String> = [
+    static let openers: Set<String> = [
         "um", "uh", "so", "okay", "hey", "yes", "no", "please", "and", "but", "well", "actually", "wait", "oh", "ah",
         "ugh", "hm", "hmm", "mm", "like", "alright", "right", "honestly", "basically", "anyway",
     ]
-    private static let numberWords = [
+    static let numberWords = [
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
     ]
-    private static let orderWords = [
+    static let orderWords = [
         "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
         "eleventh", "twelfth",
     ]
@@ -625,10 +625,11 @@ nonisolated enum DictationCleanup {
         }
     }
 
+    static let links = #"[\w.+-]+@[\w-]+(\.[\w-]+)+|(https?://|www\.)[^\s,]*[\w/]|\b[\w-]+\.(com|org|net|io|dev|ai|app|edu|gov)\b(/[^\s,]*[\w/])?"#
+
     private static func keepsNumbersNamesAndLinks(
         _ got: String, heard: String, names: Bool, respelled: Set<String> = [], left: TakenBack? = nil
     ) -> Bool {
-        let links = #"[\w.+-]+@[\w-]+(\.[\w-]+)+|(https?://|www\.)[^\s,]*[\w/]|\b[\w-]+\.(com|org|net|io|dev|ai|app|edu|gov)\b(/[^\s,]*[\w/])?"#
         // A name, number or link before the last "no, I mean …" may rightly be gone. What comes after it must stay.
         var final = DictationPattern.replace(#"^[\s\S]*"# + corrections, in: heard, with: "")
         var startsSentence = final == heard
@@ -741,16 +742,16 @@ nonisolated enum DictationCleanup {
             name: #"(?:une\s+)?liste\s+(?:numérotée|à\s+puces)"#, link: "de|avec"
         ),
     ]
-    private static let listRequest = listWords
+    static let listRequest = listWords
         .map { #"\b(?:\#($0.verb))?\#($0.name)(?:\s+(?:\#($0.link)))?(?![\w-])"# }.joined(separator: "|")
     /// "Make a bullet list of bugs" may be an order for an AI, with a topic and no items. It stays a sentence.
-    private static let listOrder = listWords
+    static let listOrder = listWords
         .map { #"\b\#($0.verb)\#($0.name)\s+(?:\#($0.link))(?![\w-])"# }.joined(separator: "|")
     /// A request that begins its sentence. "Ask Claude to make a bullet list" is meant for someone else.
-    private static let ownListRequest = #"(?:^|[.,;:!?…—\n])\s*(?:(?:"#
+    static let ownListRequest = #"(?:^|[.,;:!?…—\n])\s*(?:(?:"#
         + openers.union(listGlue).sorted().joined(separator: "|") + #")\b[\s,.…]*)*(?:"# + listRequest + ")"
     /// "First, buy milk": the list's own numbers say it. "First class tickets" is something else.
-    private static let listNumbers =
+    static let listNumbers =
         #"(^|[.,;:!?]\s*|\band\s+)(?:"# + orderWords.dropFirst().map { $0 + "(?:ly)?" }.joined(separator: "|")
         + #"|erstens|zweitens|drittens|viertens|fünftens|primero|segundo|tercero|cuarto|quinto|premièrement|"#
         + #"deuxièmement|troisièmement|quatrièmement|cinquièmement)\s*,"#
@@ -761,7 +762,7 @@ nonisolated enum DictationCleanup {
     ]
 
     /// True for a list the person asked for that has all their words, in their order, and none of its own.
-    private static func keepsList(_ answer: String, heard: String, taken: [TakenBack]) -> Bool {
+    static func keepsList(_ answer: String, heard: String, taken: [TakenBack]) -> Bool {
         let items = DictationPattern.matches(bullet, in: answer).count + DictationPattern.matches(number, in: answer).count
         let requests = DictationPattern.matches(listRequest, in: heard).count
         guard items > 1, requests > 0, DictationPattern.matches(ownListRequest, in: heard).count == requests,
