@@ -115,7 +115,14 @@ it("gives each account a line in the medium widget, and counts the rest", () => 
 });
 
 it("shows the two accounts with the least left in the small widget", () => {
-  const shown = texts(full, "systemSmall");
+  const shown = texts(
+    snapshot([
+      { name: "Claude", windows: full.providers[0]!.windows },
+      { name: "Codex", windows: [] },
+    ]),
+    "systemSmall",
+  );
+  expect(shown).not.toContain("Codex");
   expect(shown.filter((text) => text.startsWith("user"))).toEqual([
     "user7 · Claude",
     "user6 · Claude",
