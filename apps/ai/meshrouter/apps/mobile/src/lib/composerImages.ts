@@ -759,7 +759,7 @@ export async function convertPastedFilesToAttachments(input: {
     const name = pastedFileName(uri) ?? file.name;
     try {
       if (input.maxBytes === undefined) {
-        throw new Error(m(msg("This server does not support file attachments.")));
+        throw new Error(m(msg("This computer does not support file attachments.")));
       }
       attachments.push(
         await createComposerFileAttachment({

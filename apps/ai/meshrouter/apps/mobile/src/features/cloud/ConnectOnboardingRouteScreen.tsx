@@ -70,7 +70,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
         title={gt`Set up ${{ product: "MeshRouter Connect" }}`}
         onClose={handleClose}
         refresh={{
-          accessibilityLabel: gt`Refresh environments`,
+          accessibilityLabel: gt`Refresh computers`,
           disabled: isRefreshing,
           onPress: handleRefresh,
         }}
@@ -110,7 +110,7 @@ function ConfiguredConnectOnboardingRouteScreen() {
               <ConnectionTracesSwitch />
             </View>
             <Text className="px-2 text-sm leading-normal text-foreground-muted">
-              {gt`Helps the MeshRouter team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About MeshRouter > Diagnostics.`}
+              {gt`Helps the MeshRouter team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your chats, prompts, or code. You can change this in Settings > About MeshRouter > Diagnostics.`}
             </Text>
           </View>
         ) : null}

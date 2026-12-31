@@ -143,7 +143,7 @@ final class KeyboardModel {
         var next = state
         next.tone = store.settings.tone
         next.hasTone = field?.hasFullAccess == true
-        if next.hasTone { next.tones = writer.tones }
+        if next.hasTone { (next.tones, next.toneObstacle) = (writer.tones, writer.toneObstacle) }
         next.canInsertLast = store.last != nil
         if next.phase == .idle { next.message = nil }
         state = next
@@ -456,7 +456,7 @@ final class KeyboardModel {
             retoning = false
             state.phase = .idle
             // It can bring back a tone that iOS had stopped.
-            state.tones = writer.tones
+            (state.tones, state.toneObstacle) = (writer.tones, writer.toneObstacle)
             isVoiceOpen = false
             guard let result, result.plainBecause == nil else {
                 let why = KeyboardMessage.plainWords(result?.plainBecause ?? .cleanupFailed)

@@ -1,7 +1,7 @@
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { isGateTarget } from "@t3tools/client-runtime/connection";
+import { pairAskingFirst } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
@@ -31,7 +31,7 @@ import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onb
 import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
-  registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its host space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
+  registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its computer space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
   unregistered: msg`It's no longer on your ${{ connect: "MeshRouter Connect" }} account.`,
   unknown: msg`This doesn't change your ${{ connect: "MeshRouter Connect" }} account. To deregister it there, use ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }}.`,
 };
@@ -53,7 +53,7 @@ export function setPendingConnectionError(message: PendingConnectionError): void
 
 export interface PairingOutcome {
   readonly ok: boolean;
-  /** Shown beside the pairing form; null when the failure got its own dialog. */
+  /** Shown beside the pairing form; null when the failure or the question got its own dialog. */
   readonly error: string | null;
 }
 
@@ -63,28 +63,36 @@ export async function pairEnvironment(
   expectedEnvironmentId?: EnvironmentId,
 ): Promise<PairingOutcome> {
   const m = await getMessages();
-  const result = await runAtomCommand(
-    appAtomRegistry,
-    connectPairingUrlCommand,
-    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
-    { reportFailure: false },
+  const result = await pairAskingFirst(
+    (replaceListed) =>
+      runAtomCommand(
+        appAtomRegistry,
+        connectPairingUrlCommand,
+        {
+          pairingUrl,
+          ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
+          ...(replaceListed === undefined ? {} : { replaceListed }),
+        },
+        { reportFailure: false },
+      ),
+    ({ i18nMessage: [told, ...asked] }) =>
+      new Promise((resolve) => {
+        void Dialog.confirm({
+          title: told === undefined ? "" : m(told),
+          message: asked.map((sentence) => m(sentence)).join(" "),
+          confirmText: m(msg("Connect directly")),
+          onConfirm: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      }),
   );
+  if (result === null) return { ok: false, error: null };
   if (AsyncResult.isSuccess(result)) {
-    // The registry saves nothing over a computer the website lists, and still reports its id.
-    const saved = appAtomRegistry
-      .get(environmentCatalog.catalogValueAtom)
-      .entries.get(result.value);
-    if (saved !== undefined && isGateTarget(saved.target)) {
-      return {
-        ok: false,
-        error: m(msg("That computer is already connected through your website.")),
-      };
-    }
     appAtomRegistry.set(connectionPairingUrlAtom, "");
     return { ok: true, error: null };
   }
   const error = Cause.squash(result.cause);
-  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
+  const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the computer."));
   if (
     error !== null &&
     typeof error === "object" &&
@@ -232,7 +240,7 @@ export function useRemoteConnections() {
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
-          msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device.`,
+          msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
         registration === "unregistered" || !hasCloudPublicConfig()
           ? [cancel, remove]
@@ -243,7 +251,7 @@ export function useRemoteConnections() {
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+        msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device. Switch it off instead to keep it saved.`,
       ),
       [{ text: m(msg("Cancel")), style: "cancel" }, remove],
     );

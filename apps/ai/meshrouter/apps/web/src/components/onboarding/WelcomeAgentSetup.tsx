@@ -952,7 +952,7 @@ function StepBody({
           <>
             {title}
             <StepText>
-              <T>This server cannot install it for you. Install it in a terminal here.</T>
+              <T>This computer cannot install it for you. Install it in a terminal here.</T>
             </StepText>
             <StepActions>
               <Button size="xs" disabled={!terminalAvailable} onClick={onOpenTerminal}>

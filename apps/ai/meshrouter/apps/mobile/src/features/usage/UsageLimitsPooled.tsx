@@ -313,10 +313,10 @@ export function UsageLimitsSection({
           )}
         >
           {selected.size > 0
-            ? gt`No provider on the selected environments reports subscription limits.`
+            ? gt`No provider on the selected computers reports subscription limits.`
             : selectedEnvironmentIds === null
-              ? gt`Connect an environment to see usage.`
-              : gt`Select an environment to see limits.`}
+              ? gt`Connect a computer to see usage.`
+              : gt`Select a computer to see limits.`}
         </Text>
       ) : null}
       {wide && cards.length > 1 ? (
@@ -402,7 +402,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
       >
         {!account || !row ? (
           <Text className="text-base text-foreground-muted">
-            <T>This account is no longer reporting limits on the selected environments.</T>
+            <T>This account is no longer reporting limits on the selected computers.</T>
           </Text>
         ) : (
           <>

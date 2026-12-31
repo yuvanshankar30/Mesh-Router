@@ -76,7 +76,7 @@ export function NoProjectsHero() {
               {allFailed ? null : (
                 <EmptyDescription>
                   {scratchTargetEnvironmentId === null
-                    ? gt`Add a project to start your first thread.`
+                    ? gt`Add a project to start your first chat.`
                     : gt`Add a project, or start without one.`}
                 </EmptyDescription>
               )}

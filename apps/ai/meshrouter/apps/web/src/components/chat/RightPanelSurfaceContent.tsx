@@ -295,7 +295,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
         return (
           <PullRequestsUnavailableState
             title={gt`Pull requests unavailable`}
-            error={gt`Update this environment's MeshRouter server to browse pull requests.`}
+            error={gt`Update MeshRouter on this computer to browse pull requests.`}
           />
         );
       }
@@ -358,7 +358,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           <PullRequestsUnavailableState
             icon={<IssueGlyph.issue />}
             title={gt`Issues unavailable`}
-            error={gt`Update this environment's MeshRouter server to browse issues.`}
+            error={gt`Update MeshRouter on this computer to browse issues.`}
           />
         );
       }

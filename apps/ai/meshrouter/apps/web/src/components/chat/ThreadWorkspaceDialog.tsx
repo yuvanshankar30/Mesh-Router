@@ -134,7 +134,7 @@ function ContinueWithoutProjectDialog(props: {
     }
     toastManager.add({
       type: "success",
-      title: gt`Thread workspace updated`,
+      title: gt`Chat workspace updated`,
     });
     onClose();
   };
@@ -152,7 +152,7 @@ function ContinueWithoutProjectDialog(props: {
             <T>Continue without project</T>
           </DialogTitle>
           <DialogDescription>
-            <T>This thread will continue in an empty folder. Its conversation stays here.</T>
+            <T>This chat will continue in an empty folder. Its messages stay here.</T>
           </DialogDescription>
         </DialogHeader>
         {error ? (

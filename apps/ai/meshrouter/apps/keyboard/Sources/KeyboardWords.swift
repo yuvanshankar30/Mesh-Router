@@ -157,22 +157,38 @@ extension KeyboardModel {
 }
 
 extension KeyboardState {
-    /// What `tone` needs before it can be chosen, or nil when it works. Apple Intelligence helps only where speech
-    /// stays on the iPhone, and without a key that is where any tone works.
-    func need(of tone: Tone) -> String? {
+    /// Why `tone` can't be chosen, or nil when it works. Apple Intelligence helps only where speech stays on the
+    /// iPhone, and without a key that is where any tone works.
+    func whyOff(_ tone: Tone) -> String? {
         if tones.contains(tone) { return nil }
-        return !tones.isEmpty && [.casual, .short].contains(tone) ? "a Groq key or Apple Intelligence" : "a Groq key"
+        guard !tones.isEmpty, [.casual, .short].contains(tone) else { return "Needs a Groq key" }
+        return switch toneObstacle {
+        case .stopped: "Off for a day: iOS stopped it twice"
+        case .language(let name): "Needs a Groq key in \(name)"
+        case .noModel, nil: "Needs a Groq key or Apple Intelligence"
+        }
     }
 
     /// Why the saved tone isn't used now.
-    var toneNote: String? { need(of: tone).map { "\(tone.title) \(tone == .own ? "need" : "needs") \($0)" } }
+    var toneNote: String? {
+        guard let why = whyOff(tone) else { return nil }
+        if tone == .own { return "\(tone.title) need a Groq key" }
+        return "\(tone.title) \(why.hasPrefix("Off") ? "is " : "")\(why.prefix(1).lowercased())\(why.dropFirst())"
+    }
 
     /// Under the six tones, when some don't work.
     var tonesNote: String? {
         if tones.isEmpty { return "Tones need a Groq key." }
         if tones.contains(.own) { return nil }
-        let needs = tones.contains(.casual) ? "My own instructions need a Groq key."
-            : "Casual and Short need a Groq key or Apple Intelligence, My own instructions a Groq key."
+        let needs = if tones.contains(.casual) { "My own instructions need a Groq key." } else {
+            switch toneObstacle {
+            case .stopped:
+                "Casual and Short are off for a day: iOS stopped Apple’s model twice. A Groq key turns on all tones."
+            case .language(let name): "In \(name), Casual and Short need a Groq key. So do My own instructions."
+            case .noModel, nil:
+                "Casual and Short need a Groq key or Apple Intelligence, My own instructions a Groq key."
+            }
+        }
         if toneInUse == tone { return needs }
         return "\(needs) Until then, \(tone.title) \(tone == .own ? "write" : "writes") like Clean."
     }

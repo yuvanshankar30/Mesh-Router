@@ -634,11 +634,11 @@ export const previewStreamHostSetupMessage = (
   setup.need === "sandbox"
     ? resolve(
         msg(
-          "This server's host blocks the sandbox its browser runs in. Run this once on the host, then try again:",
+          "This computer blocks the sandbox its browser runs in. Run this once on that computer, then try again:",
         ),
       )
     : resolve(
         msg(
-          "This server's host is missing libraries its browser needs. Run this once on the host, then try again:",
+          "This computer is missing libraries its browser needs. Run this once on that computer, then try again:",
         ),
       );

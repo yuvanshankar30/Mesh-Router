@@ -212,7 +212,7 @@ export function HomeRouteScreen() {
   return (
     <>
       <WorkspaceListHeader
-        accessibilityLabel={gt`MeshRouter, Threads`}
+        accessibilityLabel={gt`MeshRouter, Chats`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
         search={{
           value: searchQuery,

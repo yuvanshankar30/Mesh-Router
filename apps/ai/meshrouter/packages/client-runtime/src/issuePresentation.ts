@@ -9,7 +9,7 @@ export function issueKeyIncludesScope({ scope, displayKey }: IssueKeyFields) {
   return displayKey.startsWith(`${scope}-`);
 }
 
-export function issueDisplayKey(issue: IssueKeyFields) {
+function issueDisplayKey(issue: IssueKeyFields) {
   return issueKeyIncludesScope(issue) ? issue.displayKey : `${issue.scope} ${issue.displayKey}`;
 }
 

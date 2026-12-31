@@ -274,7 +274,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update MeshRouter on it.",
+        message: "This computer does not support this setting. Update MeshRouter on it.",
       },
     ];
 
@@ -304,7 +304,7 @@ describe("scoped settings writes", () => {
       expect(result.failed[0]!.message).not.toContain("Update MeshRouter on it");
     });
 
-    it("accepts a write that matches what the environment already had", async () => {
+    it("accepts a write that matches what the computer already had", async () => {
       expect(
         await outcome(
           planScopedSettingsPatch(all, environments, { reviewGuidesEnabled: false }),
@@ -455,7 +455,7 @@ describe("scoped settings writes", () => {
       planScopedSettingsPatch(project, environments, { enableProviderUpdateChecks: false }),
     ).toMatchObject({
       serverWrites: [],
-      unavailableReason: "This setting is environment-wide and cannot be overridden by a project.",
+      unavailableReason: "This setting is computer-wide and cannot be overridden by a project.",
     });
   });
 
@@ -470,8 +470,7 @@ describe("scoped settings writes", () => {
         clientPatch: {},
         hasClientWrite: false,
         serverWrites: [],
-        unavailableReason:
-          "This setting is environment-wide and cannot be overridden by a project.",
+        unavailableReason: "This setting is computer-wide and cannot be overridden by a project.",
       });
       expect(
         planScopedSettingsPatch(

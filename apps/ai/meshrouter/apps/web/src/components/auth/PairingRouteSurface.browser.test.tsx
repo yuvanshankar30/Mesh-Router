@@ -1,5 +1,11 @@
+import { ListedComputerError } from "@t3tools/client-runtime/connection";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import "~/index.css";
 
 import type { AuthSessionState } from "@t3tools/contracts/auth";
 
@@ -47,6 +53,44 @@ it("sends a link's pairing token only after the user confirms the backend", asyn
       pairingCode: "one-time",
     }),
   );
+});
+
+it("asks before the link takes over a computer the website lists", async () => {
+  const environmentId = EnvironmentId.make("desk");
+  const listed = AsyncResult.failure(
+    Cause.fail(
+      new ListedComputerError({
+        environmentId,
+        detail: "",
+        i18nMessage: [
+          "Desk is already connected through your website.",
+          "Connect to it directly at https://backend.example.com instead?",
+        ],
+      }),
+    ),
+  );
+  const link = { host: "backend.example.com", pairingCode: "one-time" };
+  state.connect.mockReset();
+  state.connect.mockResolvedValue(listed);
+  await using screen = await render(<HostedPairingRouteSurface />);
+  const question = page.getByRole("alertdialog", {
+    name: "Connect to it directly at https://backend.example.com instead?",
+  });
+
+  await screen.getByRole("button", { name: "Add backend" }).click();
+  await expect
+    .element(question.getByText("Desk is already connected through your website."))
+    .toBeVisible();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  // The code is not spent, so the page offers the link again.
+  await expect.element(screen.getByRole("button", { name: "Add backend" })).toBeVisible();
+  expect(state.connect.mock.calls).toEqual([[link]]);
+
+  await screen.getByRole("button", { name: "Add backend" }).click();
+  state.connect.mockResolvedValue(AsyncResult.success(environmentId));
+  await question.getByRole("button", { name: "Connect directly" }).click();
+  await expect.element(screen.getByRole("button", { name: "Open app" })).toBeVisible();
+  expect(state.connect.mock.calls.at(-1)).toEqual([{ ...link, replaceListed: environmentId }]);
 });
 
 it("pairs with a link pasted over the open page", async () => {

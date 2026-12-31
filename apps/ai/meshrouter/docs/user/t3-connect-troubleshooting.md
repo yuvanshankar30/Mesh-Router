@@ -2,13 +2,13 @@
 
 MeshRouter does not include MeshRouter Connect, so there are no steps here. Use your LAN or Tailscale: see [Remote access](./remote-access.md).
 
-## The host's tunnel is offline
+## The computer's tunnel is offline
 
-## Port 7844 is blocked on the host
+## Port 7844 is blocked on the computer
 
 ## The tunnel works, but MeshRouter does not answer
 
-## MeshRouter on the host returned an error
+## MeshRouter on the computer returned an error
 
 ## The MeshRouter Connect address does not resolve or answer
 
@@ -18,7 +18,7 @@ MeshRouter does not include MeshRouter Connect, so there are no steps here. Use 
 
 ## The clock is off
 
-## The host runs an older MeshRouter
+## The computer runs an older MeshRouter
 
 ## MeshRouter Connect returned an error
 

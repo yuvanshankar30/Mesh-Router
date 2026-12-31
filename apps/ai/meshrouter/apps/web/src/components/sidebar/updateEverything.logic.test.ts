@@ -115,7 +115,7 @@ describe("collectServerUpdateTargets", () => {
       ["no-scope", "no permission"],
       ["busy", "already updating"],
       ["manual", "needs a manual update"],
-      ["wsl-backend", "update MeshRouter on that machine"],
+      ["wsl-backend", "update MeshRouter on that computer"],
     ]);
   });
 });
@@ -182,7 +182,7 @@ describe("collectChannelSwitchTargets", () => {
         "new-service",
         "its database has changes 0.1.3 does not support yet; stay on Nightly until Stable has them",
       ],
-      ["old-server", "its server predates database checks; update it on Nightly first"],
+      ["old-server", "its version predates database checks; update it on Nightly first"],
       ["mac-desktop", "switch the Mac app on that Mac"],
       ["preview", "runs a preview build"],
     ]);
@@ -225,8 +225,8 @@ describe("collectChannelSwitchTargets", () => {
         "ahead",
         `its database has changes ${NIGHTLY} does not support yet; stay on Stable until Nightly has them`,
       ],
-      ["old-desktop", "change the update track on that machine"],
-      ["behind-desktop", "update MeshRouter on that machine"],
+      ["old-desktop", "change the update track on that computer"],
+      ["behind-desktop", "update MeshRouter on that computer"],
       [
         "no-nightly",
         "Example Corp manages MeshRouter updates. Only stable releases can be installed.",
@@ -254,7 +254,7 @@ describe("localSwitchBlockReason", () => {
     ).toContain("does not support yet");
     // A WSL backend still starting has no client entry, so its database is unchecked.
     expect(localSwitchBlockReason(nightly, stable, [windows], 2, true)).toBe(
-      "This app cannot switch: its server is not connected, so its database cannot be checked.",
+      "This app cannot switch: its computer is not connected, so its database cannot be checked.",
     );
     // A cached head from a disconnected server proves nothing.
     expect(
@@ -266,12 +266,12 @@ describe("localSwitchBlockReason", () => {
         true,
       ),
     ).toBe(
-      "This app cannot switch: its server is not connected, so its database cannot be checked.",
+      "This app cannot switch: its computer is not connected, so its database cannot be checked.",
     );
     expect(localSwitchBlockReason("0.1.3", stable, [], 1, true)).toBeNull();
     // A primary backend still starting has no entry or bootstrap yet, unless Local environment is off.
     expect(localSwitchBlockReason(nightly, stable, [], 0, true)).toBe(
-      "This app cannot switch: its server is not connected, so its database cannot be checked.",
+      "This app cannot switch: its computer is not connected, so its database cannot be checked.",
     );
     expect(localSwitchBlockReason(nightly, stable, [], 0, false)).toBeNull();
   });

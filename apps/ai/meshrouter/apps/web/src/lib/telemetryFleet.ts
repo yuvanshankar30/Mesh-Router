@@ -110,7 +110,7 @@ const applyDeviceTier = () => {
   );
 };
 
-export const telemetryFleet = createTelemetryFleet({
+const telemetryFleet = createTelemetryFleet({
   registry: appAtomRegistry,
   hostsAtom,
   writeHost: telemetryHostWriter(appAtomRegistry, serverEnvironment.setTelemetryTier),

@@ -43,9 +43,9 @@ final class TonePanel: UIView {
         for (choice, tone) in zip(choices, Tone.allCases) {
             choice.symbol = tone == state.tone ? "checkmark" : nil
             choice.traits = tone == state.tone ? [.button, .selected] : .button
-            let need = state.need(of: tone)
-            choice.isEnabled = need == nil
-            choice.accessibilityValue = need.map { "Needs \($0)" }
+            let why = state.whyOff(tone)
+            choice.isEnabled = why == nil
+            choice.accessibilityValue = why
         }
         guard note.text != state.tonesNote else { return }
         note.text = state.tonesNote

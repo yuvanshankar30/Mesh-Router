@@ -52,7 +52,7 @@ function useMediaPlayback(source: MediaVideoPreviewSource): PlaybackState {
       (connection._tag === "None" || asset._tag === "Failure"),
     unavailableDetail:
       asset._tag === "Failure" && asset.reason === "missing-file-access"
-        ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+        ? gt`This connection cannot read files on the computer. Pair again with a new link to view it.`
         : undefined,
     error: null,
     actionsSource: source.actionsSource,

@@ -751,10 +751,10 @@ export function NewTaskDraftScreen(props: {
         (environment) => environment.environmentId === strandedThread.environmentId,
       )?.environmentLabel;
       Dialog.alert(
-        gt`Attached thread unavailable`,
+        gt`Attached chat unavailable`,
         owner === undefined
-          ? gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to its machine or remove it from the draft.`
-          : gt`"${{ title: strandedThread.title }}" is on another machine. Switch back to ${{ owner }} or remove it from the draft.`,
+          ? gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to its computer or remove it from the draft.`
+          : gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to ${{ owner }} or remove it from the draft.`,
       );
       return null;
     }
@@ -811,7 +811,7 @@ export function NewTaskDraftScreen(props: {
       ? cloneBlocksStart
         ? gt`Wait for the project clone to finish.`
         : flow.submitting
-          ? gt`Starting the thread…`
+          ? gt`Starting the chat…`
           : flow.workspaceMode === "worktree" &&
               (!flow.isGitRepoKnown || (flow.isGitRepo && !flow.selectedBranchName))
             ? gt`Choose a base branch before creating a worktree.`
@@ -994,8 +994,8 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityLabel={
             connectionState === "connected"
-              ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
-              : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Offline`
+              ? gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Connected`
+              : gt`Choose computer, ${{ label: selectedEnvironmentLabel }}, Offline`
           }
           chevronDirection="right"
           disabled={isComposerInteractionLocked}
@@ -1134,7 +1134,7 @@ export function NewTaskDraftScreen(props: {
                 </T>
               ) : (
                 <T>
-                  Your draft is saved on this device. Connect to an environment to choose its first
+                  Your draft is saved on this device. Connect to a computer to choose its first
                   model.
                 </T>
               )}

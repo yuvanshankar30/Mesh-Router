@@ -96,7 +96,7 @@ function T3ConnectEnvironmentRow(props: {
               aria-label={gt`Confirm deregistration of ${{ environment: environment.label }}`}
             >
               <h4 className="text-sm leading-4.5 font-semibold text-foreground">
-                <T>Deregister server</T>
+                <T>Deregister computer</T>
               </h4>
               <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
                 <T>
@@ -106,7 +106,7 @@ function T3ConnectEnvironmentRow(props: {
               <p className="mt-4 max-w-xl text-xs leading-4.5 text-muted-foreground">
                 <T>
                   MeshRouter Connect access will be revoked, any managed tunnel will be removed, and
-                  a host space will become available. Local connections on your devices are not
+                  a computer space will become available. Local connections on your devices are not
                   changed.
                 </T>
               </p>
@@ -230,8 +230,8 @@ export function T3ConnectUserProfilePage() {
       void refreshRelayEnvironments();
       toastManager.add({
         type: "success",
-        title: gt`Server deregistered`,
-        description: gt`MeshRouter Connect access was revoked and a host space is now available.`,
+        title: gt`Computer deregistered`,
+        description: gt`MeshRouter Connect access was revoked and a computer space is now available.`,
       });
       return;
     }
@@ -240,7 +240,7 @@ export function T3ConnectUserProfilePage() {
     // The relay may have removed it before failing.
     environmentsState.refresh();
     const cause = squashAtomCommandFailure(result);
-    const message = thrownErrorMessage(cause, m) ?? gt`Could not deregister the server.`;
+    const message = thrownErrorMessage(cause, m) ?? gt`Could not deregister the computer.`;
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not deregister environment", {
       environmentId: environment.environmentId,
@@ -251,7 +251,7 @@ export function T3ConnectUserProfilePage() {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: gt`Could not deregister server`,
+        title: gt`Could not deregister computer`,
         description: relayFailureReason(cause, m) ?? message,
         ...(traceId
           ? {
@@ -287,7 +287,7 @@ export function T3ConnectUserProfilePage() {
   return (
     <ClerkUserProfilePage
       title="MeshRouter Connect"
-      description={gt`Environments registered to your account.`}
+      description={gt`Computers registered to your account.`}
       action={
         <ClerkUserProfileRefreshButton
           disabled={deregisteringEnvironmentId !== null}
@@ -302,7 +302,7 @@ export function T3ConnectUserProfilePage() {
         {environmentsState.error ? (
           <div className="mb-4 border-t border-destructive/35 py-3 text-xs" role="alert">
             <p className="font-medium text-destructive-foreground">
-              <T>Could not load MeshRouter Connect environments</T>
+              <T>Could not load MeshRouter Connect computers</T>
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{environmentsState.error}</p>
           </div>
@@ -310,7 +310,7 @@ export function T3ConnectUserProfilePage() {
 
         {isInitialLoad ? (
           <p className="border-t py-4 text-xs text-muted-foreground" role="status">
-            <T>Loading environments…</T>
+            <T>Loading computers…</T>
           </p>
         ) : environments.length > 0 ? (
           <ul className="border-t">
@@ -335,12 +335,12 @@ export function T3ConnectUserProfilePage() {
               </EmptyMedia>
               <EmptyHeader>
                 <EmptyTitle>
-                  <T>No MeshRouter Connect environments</T>
+                  <T>No MeshRouter Connect computers</T>
                 </EmptyTitle>
                 <EmptyDescription>
                   <T>
-                    Link an environment from its local Settings to make it available through
-                    MeshRouter Connect.
+                    Link a computer from its local Settings to make it available through MeshRouter
+                    Connect.
                   </T>
                 </EmptyDescription>
               </EmptyHeader>

@@ -42,10 +42,10 @@ export function formatUsageContractMismatch(
 ): string {
   return mismatch.direction === "serverBehind"
     ? resolve(
-        msg`${{ environment: environmentLabel }} runs an older server version and is excluded from totals.`,
+        msg`${{ environment: environmentLabel }} runs an older MeshRouter version and is excluded from totals.`,
       )
     : resolve(
-        msg`This client is older than the server on ${{ environment: environmentLabel }}; its usage is excluded from totals.`,
+        msg`This client is older than MeshRouter on ${{ environment: environmentLabel }}; its usage is excluded from totals.`,
       );
 }
 

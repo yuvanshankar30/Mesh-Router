@@ -30,7 +30,7 @@ export function derivePhoneHomeEmptyState(
   if (!catalogState.hasLoadedShellSnapshot || projectCount === 0) return emptyState;
   return {
     title: resolve(msg("No chats yet")),
-    detail: hasStartField ? resolve(msg("Start a session below.")) : emptyState.detail,
+    detail: hasStartField ? resolve(msg("Start a chat below.")) : emptyState.detail,
     loading: false,
     showsAddEnvironment: false,
   };

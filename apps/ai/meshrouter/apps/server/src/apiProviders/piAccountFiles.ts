@@ -10,7 +10,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 /** Pi stores this provider id in saved sessions, so it must never change. */
-export const PI_API_PROVIDER = "meshrouter";
+const PI_API_PROVIDER = "meshrouter";
 
 export interface PiAccountModel {
   readonly slug: string;

@@ -426,7 +426,7 @@ export function PullRequestListFilters(props: {
       {props.filters.environmentLabel !== null ? (
         <ListFilterMenu
           label={props.filters.environmentLabel}
-          accessibilityLabel={gt`Choose pull request environment`}
+          accessibilityLabel={gt`Choose pull request computer`}
           actions={props.filters.environmentActions}
           onSelect={select}
         />

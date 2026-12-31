@@ -41,14 +41,14 @@ export const accessConfig: Record<
 > = {
   "read-only": {
     label: msg("Read only"),
-    description: msg("Read projects and threads. Cannot start, message or change anything."),
+    description: msg("Read projects and chats. Cannot start, message or change anything."),
     icon: EyeIcon,
   },
   ...runtimeModeConfig,
 };
 
 const ARM_DELAY_MS = 700;
-const UNSAFE_REDIRECT = msg("The environment returned an address this page will not open.");
+const UNSAFE_REDIRECT = msg("The computer returned an address this page will not open.");
 
 function followRedirect(url: string): boolean {
   const safe = agentRedirectUrl(url);
@@ -69,7 +69,7 @@ type Loaded =
     }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = msg("Could not reach this environment. Try again.");
+const UNREACHABLE = msg("Could not reach this computer. Try again.");
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
 export type McpApprovalAnswer<A> =
@@ -243,7 +243,7 @@ export function McpConsent({
       <StandalonePage>
         <ConnectAgentHeading
           title={gt`Checking the sign-in request`}
-          description={gt`One moment while this environment verifies the agent's request.`}
+          description={gt`One moment while this computer verifies the agent's request.`}
         />
         <Spinner className="mt-6" size="lg" tone="muted" />
       </StandalonePage>
@@ -270,7 +270,7 @@ export function McpConsent({
               <code>
                 t3 auth connect-device approve <Var>{loaded.deviceCode}</Var>
               </code>{" "}
-              on the environment's machine. Then reload this page.
+              on that computer. Then reload this page.
             </T>
           )}
         </p>
@@ -296,7 +296,7 @@ export function McpConsent({
         description={
           environmentLabel ? (
             <T>
-              This agent wants to use the threads in every project on{" "}
+              This agent wants to use the chats in every project on{" "}
               <span className="font-medium text-foreground">
                 <Var>{environmentLabel}</Var>
               </span>{" "}
@@ -304,7 +304,7 @@ export function McpConsent({
             </T>
           ) : (
             <T>
-              This agent wants to use the threads in every project on{" "}
+              This agent wants to use the chats in every project on{" "}
               <span className="font-medium text-foreground">
                 <Var>{environmentLabel ?? details.environmentHost}</Var>
               </span>
@@ -378,7 +378,7 @@ export function McpConsent({
             <p className="text-xs text-muted-foreground">
               <T>
                 Get one from Use MeshRouter in another app (MCP), or run{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                <code>t3 auth pairing create</code> on this computer.
               </T>
             </p>
           </div>
@@ -412,7 +412,7 @@ export function McpConsent({
             </RadioGroup>
             <p className="text-xs text-muted-foreground">
               <T>
-                Beyond read only, it can start, message and stop threads, and none of them can run
+                Beyond read only, it can start, message and stop chats, and none of them can run
                 with more than the mode you pick.
               </T>
             </p>

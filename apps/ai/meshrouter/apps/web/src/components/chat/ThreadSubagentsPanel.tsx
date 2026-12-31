@@ -486,7 +486,7 @@ const LeadRowItem = memo(function LeadRowItem({ row }: { readonly row: JobLeadRo
             status={row.status}
           />
         }
-        title={nonEmptyTitle(thread.title) ?? gt`Untitled thread`}
+        title={nonEmptyTitle(thread.title) ?? gt`Untitled chat`}
         titleBadge={
           <>
             <span className="shrink-0 text-2xs text-muted-foreground">
@@ -636,7 +636,7 @@ function RemoteSubagentRow(props: {
             <span className="block font-medium">{title}</span>
             <span className="block text-muted-foreground">
               {opener?.mode === "linked"
-                ? gt`Read the thread on ${{ label: remoteChild.label }}`
+                ? gt`Read the chat on ${{ label: remoteChild.label }}`
                 : gt`Open on ${{ label: remoteChild.label }}`}
             </span>
           </TooltipPopup>

@@ -200,8 +200,8 @@ it("keeps the empty state blank until it has lasted", () => {
   state.waited = true;
   const markup = renderLimits();
   expect(markup).not.toContain("opacity-0");
-  expect(markup).toContain("Connect an environment to see usage.");
-  expect(markup).not.toContain("Select an environment");
+  expect(markup).toContain("Connect a computer to see usage.");
+  expect(markup).not.toContain("Select a computer");
 });
 
 it("opens an account on its 5-hour line above its Weekly one", () => {

@@ -218,7 +218,7 @@ function ConnectionTracesSetting() {
         <ConnectionTracesSwitch />
       </SettingsSection>
       <Text className="px-[8px] text-sm leading-normal text-foreground-muted">
-        {gt`When the app connects to a computer through ${{ product: "MeshRouter Connect" }}, it sends the MeshRouter team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
+        {gt`When the app connects to a computer through ${{ product: "MeshRouter Connect" }}, it sends the MeshRouter team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your chats, prompts, or code.`}
       </Text>
     </View>
   );

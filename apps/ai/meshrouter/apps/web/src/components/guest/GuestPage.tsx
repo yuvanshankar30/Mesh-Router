@@ -157,7 +157,7 @@ async function fetchGuestHistoryPage(
     }
     return Option.getOrElse(decodeHistoryPage(json), () => failed);
   } catch {
-    return m(msg("Could not reach the server."));
+    return m(msg("Could not reach the computer."));
   }
 }
 
@@ -185,7 +185,7 @@ async function postGuest(
       onSome: ({ message }) => message,
     });
   } catch {
-    return (await getMessages())(msg("Could not reach the server."));
+    return (await getMessages())(msg("Could not reach the computer."));
   }
 }
 
@@ -358,7 +358,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
   if (stream.ended || (rejected && stream.view !== null)) {
     return (
-      <Notice title={gt`This link has ended`} detail={gt`The owner stopped sharing this thread.`} />
+      <Notice title={gt`This link has ended`} detail={gt`The owner stopped sharing this chat.`} />
     );
   }
   if (stream.view !== null) {
@@ -415,7 +415,7 @@ function NameForm({
     <main className="m-auto w-full max-w-xs">
       <form className="flex flex-col gap-3 p-6" onSubmit={submit}>
         <h1 className="text-base font-medium">
-          <T>Join a shared thread</T>
+          <T>Join a shared chat</T>
         </h1>
         <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
           {gt`Your name`}

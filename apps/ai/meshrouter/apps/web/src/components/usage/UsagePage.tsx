@@ -1381,7 +1381,7 @@ function UsageCoverageNotice({
       ))}
       {duplicateSources.length > 0 ? (
         <span>
-          {gt`Counted once across environments sharing a transcript directory: ${{ sources: duplicateSources.join(", ") }}`}
+          {gt`Counted once across computers sharing a transcript directory: ${{ sources: duplicateSources.join(", ") }}`}
         </span>
       ) : null}
     </div>

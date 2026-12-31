@@ -185,6 +185,7 @@ let rules: [Tone] = [.formal, .clean, .exact]
 let atStart = typing([], inWord: false, atStart: true)
 draw("start-no-key", Shot(state: tones(rules, .casual), typing: atStart))
 draw("tones-no-key", Shot(state: tones(rules, .casual), typing: atStart, after: tap("Tone")))
+draw("tones-stopped", Shot(state: state { $0.tones = rules; $0.toneObstacle = .stopped; $0.tone = .casual }, typing: atStart, after: tap("Tone")))
 draw("tones-no-key-apple", Shot(state: tones(rules + [.casual, .short], .casual), typing: atStart, after: tap("Tone")))
 draw("tones-groq-no-key", Shot(state: tones([], .formal), typing: atStart, after: tap("Tone")))
 draw("settings-no-key", Shot(state: tones(rules, .casual), typing: typing(), after: tap("Keyboard settings")))

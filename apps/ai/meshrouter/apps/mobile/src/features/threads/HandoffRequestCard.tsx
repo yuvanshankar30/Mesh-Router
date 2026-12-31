@@ -39,7 +39,7 @@ import { threadHasQueuedMessages, useQueuedThreadKeys } from "../../state/use-th
 import { useHandoffProject } from "./useHandoffProject";
 import { LINK_ACCESS_CHOICES } from "./LinkRequestCard";
 
-const TITLE = msg("Move this thread");
+const TITLE = msg("Move this chat");
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 
 /** An agent's ask to move its thread: the user picks the machine and moves it, or declines. */
@@ -155,7 +155,7 @@ function PendingHandoffRequest(props: {
     });
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The thread could not be moved.`);
+    setError(failure instanceof Error ? failure.message : gt`The chat could not be moved.`);
   };
 
   /** Links the thread's environment to `machine`; resolves to what went wrong, or null. */
@@ -206,7 +206,7 @@ function PendingHandoffRequest(props: {
     <View className="mb-3">
       <RequestCard
         icon="arrow.left.arrow.right"
-        title={gt`Move this thread to another machine?`}
+        title={gt`Move this chat to another computer?`}
         actions={
           <View className="gap-1">
             <Button
@@ -258,10 +258,10 @@ function PendingHandoffRequest(props: {
           {outboxWaiting
             ? gt`A message is still waiting to send from this device. Send or discard it first.`
             : targets.data === null
-              ? (targets.error ?? gt`Asking linked machines…`)
+              ? (targets.error ?? gt`Asking linked computers…`)
               : options.length === 0 && linkable.length === 0
-                ? gt`This computer has no linked machines.`
-                : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
+                ? gt`This computer has no linked computers.`
+                : gt`It moves with its messages and its code, uncommitted changes included. This copy becomes read-only.`}
         </Text>
         {error !== null ? (
           <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
@@ -274,7 +274,7 @@ function PendingHandoffRequest(props: {
         ) : null}
         {options.length > 0 || linkable.length > 0 ? (
           <View className="-mx-2">
-            <SettingsSection title={gt`Machine`}>
+            <SettingsSection title={gt`Computer`}>
               {options.map((option, index) => (
                 <ListChoiceRow
                   key={option.environmentId}
@@ -312,7 +312,7 @@ function PendingHandoffRequest(props: {
         {toLink !== undefined ? (
           <>
             <Text className="font-sans text-xs text-foreground-muted">
-              {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+              {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the chat links them first, with a code this device creates there. Choose what agents here may do there.`}
             </Text>
             <View className="-mx-2">
               <SettingsSection title={gt`What agents here may do there`}>

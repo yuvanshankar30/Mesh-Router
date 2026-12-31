@@ -511,7 +511,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
                       <PlusIcon className="size-3" />
                       <span className="min-w-0 truncate">
-                        <T>Add to another machine</T>
+                        <T>Add to another computer</T>
                       </span>
                     </span>
                   </MenuSubTrigger>

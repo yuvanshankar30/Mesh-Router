@@ -62,7 +62,7 @@ export function OutdatedServerUpdateSection({
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
       gt`Update ${{ environment: label }}?`,
-      gt`Install ${{ product: "MeshRouter" }} ${{ version: targetVersion }}. ${{ product: "MeshRouter" }} restarts on that machine and reconnects. Running threads may be interrupted.`,
+      gt`Install ${{ product: "MeshRouter" }} ${{ version: targetVersion }}. ${{ product: "MeshRouter" }} restarts on that computer and reconnects. Running chats may be interrupted.`,
       [
         { text: gt`Cancel`, style: "cancel" },
         {

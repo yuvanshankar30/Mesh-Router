@@ -43,7 +43,7 @@ export function ThreadListFilters(props: {
         <ListFilterMenu
           label={selectedEnvironment?.label ?? gt`All computers`}
           selectionIcon={selectedEnvironment?.icon}
-          accessibilityLabel={gt`Filter threads by environment`}
+          accessibilityLabel={gt`Filter chats by computer`}
           active={selectedEnvironment !== undefined}
           actions={[
             {
@@ -75,7 +75,7 @@ export function ThreadListFilters(props: {
       {props.projectFolders && selectedProject === undefined ? null : (
         <ListFilterMenu
           label={selectedProject?.label ?? gt`All projects`}
-          accessibilityLabel={gt`Filter threads by project`}
+          accessibilityLabel={gt`Filter chats by project`}
           active={selectedProject !== undefined}
           actions={[
             {
@@ -105,7 +105,7 @@ export function ThreadListFilters(props: {
       props.needsYouActive === true ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Reset thread filters`}
+          accessibilityLabel={gt`Reset chat filters`}
           hitSlop={6}
           className="h-8 w-8 items-center justify-center"
           onPress={() => {

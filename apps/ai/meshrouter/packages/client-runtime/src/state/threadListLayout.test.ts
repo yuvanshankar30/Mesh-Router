@@ -333,7 +333,7 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
   const threads = [
     { ...pinned!, pinnedAt, group },
     { ...active!, group },
-    // Pinned on a machine the list filters out: it would keep the group in Pinned.
+    // Pinned on a computer the list filters out: it would keep the group in Pinned.
     { ...settledOther!, environmentId: EnvironmentId.make("hidden"), pinnedAt, group },
   ];
   const headingIn = (environmentId: EnvironmentId | null, list = threads) =>
@@ -390,7 +390,7 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
     }),
   ).toMatchObject({
     kind: "cannot-snooze",
-    reason: "A guest sent this thread a message. Review it before snoozing the thread.",
+    reason: "A guest sent this chat a message. Review it before snoozing the chat.",
   });
 });
 

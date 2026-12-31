@@ -34,7 +34,7 @@ const titlesIn =
 const japanese: M = (encodedMsg, options) => {
   const english = mSource(encodedMsg, options);
   return (
-    english === "Thread no longer available" ? "スレッドは利用できなくなりました" : english
+    english === "Chat no longer available" ? "スレッドは利用できなくなりました" : english
   ) as typeof english;
 };
 
@@ -93,7 +93,7 @@ describe("thread links", () => {
         local,
         () => undefined,
       ),
-    ).toBe("Thread on another machine, Thread no longer available, Old title");
+    ).toBe("Chat on another computer, Chat no longer available, Old title");
     expect(relabelThreadLinks("[Old](t3-thread://v1/t1)", local, () => undefined)).toBe(
       "[Old](t3-thread://v1/t1)",
     );
@@ -335,7 +335,7 @@ describe("hosted thread links", () => {
     expect(threadLinkCandidates(parseThreadLinkHref(literalUrl)!, local)).toEqual([literal]);
     expect(threadLinkRefs(literalUrl, local)).toEqual([literal]);
     expect(relabelThreadLinks(literalUrl, local, titlesIn({ local: { "task:1": "Other" } }))).toBe(
-      "Thread no longer available",
+      "Chat no longer available",
     );
     expect(
       relabelThreadLinks(
@@ -416,7 +416,7 @@ describe("hosted thread links", () => {
     );
     expect(
       relabelThreadLinks("https://meshrouter.example.com/threads/there/t1", local, () => undefined),
-    ).toBe("Thread on another machine");
+    ).toBe("Chat on another computer");
     expect(
       threadLinkRefs("Open https://meshrouter.example.com/threads/there/t%3A1", local),
     ).toEqual([ref("there", "t:1")]);

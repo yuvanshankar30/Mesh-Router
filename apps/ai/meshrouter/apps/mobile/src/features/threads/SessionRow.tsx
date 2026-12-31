@@ -48,7 +48,7 @@ const TITLE_CLASS_NAME = {
  * A short name keeps its width while a longer one beside it can still give some up, and a long
  * one stops at a width that still says something. Under ten letters a name can be narrower.
  */
-export function sessionRowPartStyle(part: string, minWidth = PART_MIN_WIDTH) {
+function sessionRowPartStyle(part: string, minWidth = PART_MIN_WIDTH) {
   return {
     flexShrink: part.length > 14 ? 100 : 1,
     ...(part.length < 10 ? {} : { minWidth }),

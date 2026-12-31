@@ -143,7 +143,7 @@ import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequ
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as Plugins from "./plugins/Plugins.ts";
-import { listAgentTools } from "./mcp/resolveAgentTools.ts";
+import { listAgentTools, scanWorkspaceTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import { CanChangeJobTokenBudget } from "./orchestration-v2/JobTokenUsage.ts";
@@ -4464,16 +4464,7 @@ const layerWsRpc = (
                   ));
             if (cwd !== undefined) {
               const scanCwd = yield* projectService.workspaceScanDirectory(cwd);
-              yield* Effect.forEach(
-                (yield* providerRegistry.getProviders).filter((provider) => provider.enabled),
-                (provider) =>
-                  providerRegistry.refreshWorkspaceSnapshot({
-                    instanceId: provider.instanceId,
-                    cwd,
-                    scanCwd,
-                  }),
-                { concurrency: "unbounded", discard: true },
-              );
+              yield* scanWorkspaceTools(providerRegistry, { cwd, scanCwd });
             }
             return listAgentTools({
               settings: yield* serverSettings.getSettings,

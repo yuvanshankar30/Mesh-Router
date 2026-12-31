@@ -10,7 +10,7 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
 - **Use it from anywhere**: Your agents run on your computer. You steer them from a browser, a Mac, an iPhone or an Apple Watch.
-- **Native iPhone app**: Approve steps, review PRs, and steer threads from your phone.
+- **Native iPhone app**: Approve steps, review PRs, and steer chats from your phone.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use MeshRouter with my Claude Code subscription?
@@ -27,11 +27,11 @@ Yes. The code has the [MIT License](https://github.com/yuvanshankar30/Mesh-Route
 
 ## Why is my Claude 5-hour limit draining so fast?
 
-Since v0.1.7, Claude in MeshRouter drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update MeshRouter](./updating.md) on the machine running your agents.
+Since v0.1.7, Claude in MeshRouter drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update MeshRouter](./updating.md) on the computer running your agents.
 
 ## How do I use MeshRouter remotely?
 
-Your agents run wherever the MeshRouter server runs. To reach it from anywhere, [set up your own website](../../../../../docs/guides/web-app.md) with your own Google sign-in. There is no website run by MeshRouter. On your own network, you can also pair a browser directly: see [Remote access](./remote-access.md).
+Your agents run wherever MeshRouter runs. To reach it from anywhere, [set up your own website](../../../../../docs/guides/web-app.md) with your own Google sign-in. There is no website run by MeshRouter. On your own network, you can also pair a browser directly: see [Remote access](./remote-access.md).
 
 ## How do I use MeshRouter on my phone?
 
@@ -73,4 +73,4 @@ The server and the web app are built from source on all three. The Mac app is fo
 
 ## Why is my provider not showing up?
 
-Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **server machine** (especially with version managers). Authenticate on the server machine first (e.g. `codex login` or `claude auth login`) and set **Command** in **Settings → Providers** if needed.
+Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **computer** (especially with version managers). Authenticate on that computer first (e.g. `codex login` or `claude auth login`) and set **Command** in **Settings → Providers** if needed.

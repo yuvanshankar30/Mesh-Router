@@ -462,7 +462,7 @@ const SLIM_MENU_ACTIONS: UnresolvedMenuAction[] = [
 ];
 
 const SNOOZED_MENU_ACTIONS: UnresolvedMenuAction[] = [
-  { id: "unsnooze", title: msg("Wake thread"), image: "clock" },
+  { id: "unsnooze", title: msg("Wake chat"), image: "clock" },
   {
     id: "delete",
     title: msg({ context: "verb, thread action" })`Delete`,
@@ -528,12 +528,12 @@ const SHELF_COPY = {
       msg`${plural(
         { count },
         {
-          one: part`${{ count }} working thread`,
-          other: part`${{ count }} working threads`,
+          one: part`${{ count }} working chat`,
+          other: part`${{ count }} working chats`,
         },
       )}`,
-    collapse: msg("Collapses the working threads."),
-    expand: msg("Expands the working threads."),
+    collapse: msg("Collapses the working chats."),
+    expand: msg("Expands the working chats."),
   },
   snoozed: {
     label: msg({ context: "thread list section" })`Snoozed`,
@@ -541,12 +541,12 @@ const SHELF_COPY = {
       msg`${plural(
         { count },
         {
-          one: part`${{ count }} snoozed thread`,
-          other: part`${{ count }} snoozed threads`,
+          one: part`${{ count }} snoozed chat`,
+          other: part`${{ count }} snoozed chats`,
         },
       )}`,
-    collapse: msg("Collapses the snoozed threads."),
-    expand: msg("Expands the snoozed threads."),
+    collapse: msg("Collapses the snoozed chats."),
+    expand: msg("Expands the snoozed chats."),
   },
   settled: {
     label: msg({ context: "thread list section" })`Settled`,
@@ -554,12 +554,12 @@ const SHELF_COPY = {
       msg`${plural(
         { count },
         {
-          one: part`${{ count }} settled thread`,
-          other: part`${{ count }} settled threads`,
+          one: part`${{ count }} settled chat`,
+          other: part`${{ count }} settled chats`,
         },
       )}`,
-    collapse: msg("Collapses the settled threads."),
-    expand: msg("Expands the settled threads."),
+    collapse: msg("Collapses the settled chats."),
+    expand: msg("Expands the settled chats."),
   },
 } as const;
 
@@ -1050,7 +1050,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     },
     {
       id: GROUP_MENU_ACTION_IDS.ungroup,
-      title: gt`Ungroup threads`,
+      title: gt`Ungroup chats`,
       image: "list.bullet.indent",
       attributes: { disabled: !props.canEdit, destructive: true },
     },
@@ -1107,8 +1107,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     gt`${plural(
       { count: heading.count },
       {
-        one: part`${{ shown: countLabel }} thread`,
-        other: part`${{ shown: countLabel }} threads`,
+        one: part`${{ shown: countLabel }} chat`,
+        other: part`${{ shown: countLabel }} chats`,
       },
     )}`,
     ...(props.sharedWakeLabelText ? [props.sharedWakeLabelText] : []),
@@ -1145,8 +1145,8 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           accessibilityHint={
             onToggle
               ? heading.collapsed
-                ? gt`Shows the group's threads.`
-                : gt`Hides the group's threads.`
+                ? gt`Shows the group's chats.`
+                : gt`Hides the group's chats.`
               : undefined
           }
           accessibilityLabel={accessibilityLabel}
@@ -1340,7 +1340,7 @@ export const ThreadListShowMoreRow = memo(function ThreadListShowMoreRow(props: 
     props.state === "loading"
       ? gt({ context: "older threads are loading" })`Loading`
       : props.state === "failed"
-        ? gt`Could not load older threads. Retry`
+        ? gt`Could not load older chats. Retry`
         : gt`${plural(
             { count: nextPageCount },
             {
@@ -1648,7 +1648,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
                 accessibilityHint={
                   isDraft
                     ? gt`Opens the draft in the new task composer.`
-                    : gt`Sends when the environment reconnects. Opens the task for editing.`
+                    : gt`Sends when the computer reconnects. Opens the task for editing.`
                 }
                 accessibilityLabel={accessibilityLabel}
                 accessibilityRole="button"
@@ -2342,7 +2342,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ? [
             {
               id: "continue-elsewhere",
-              title: gt`Continue on another machine`,
+              title: gt`Continue on another computer`,
               image: "arrow.up.right",
               // The server refuses a move while a turn runs.
               attributes: { disabled: !threadCanArchive(thread.runtime) },
@@ -2492,9 +2492,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           if (result._tag === "Success") return;
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
-            m(msg("Could not mark thread unread")),
+            m(msg("Could not mark chat unread")),
             (error instanceof Error ? errorDisplayMessage(error, m) : null) ??
-              m(msg("The thread could not be marked unread.")),
+              m(msg("The chat could not be marked unread.")),
           );
         });
       }
@@ -2506,7 +2506,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           m,
         );
         void copyThreadReference(target).then((didCopy) => {
-          if (!didCopy) Dialog.alert(target.failureTitle, gt`Try copying this thread again.`);
+          if (!didCopy) Dialog.alert(target.failureTitle, gt`Try copying this chat again.`);
         });
       }
       if (nativeEvent.event === "copy-thread-id") {
@@ -2547,7 +2547,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         handleSnooze(snoozeSelection.preset.snoozedUntil);
       } else if (snoozeSelection._tag === "expired") {
         Dialog.alert(
-          gt`Could not snooze thread`,
+          gt`Could not snooze chat`,
           gt`That snooze time has passed. Choose another time.`,
         );
       }
@@ -2580,7 +2580,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       props.snoozePresets,
     ],
   );
-  const defaultAction = useMemo(() => {
+  // Not memoized by hand: React Compiler cannot keep that here, and memoizes it itself.
+  function resolveDefaultAction() {
     if (swipeActions.primary === "archive") {
       return {
         accessibilityLabel: gt`Archive ${{ title }}`,
@@ -2610,15 +2611,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           label: gt({ context: "verb, thread action" })`Settle`,
           onPress: handleSettle,
         };
-  }, [
-    gt,
-    handleArchive,
-    handleSettle,
-    handleUnsettle,
-    handleUnsnooze,
-    swipeActions.primary,
-    title,
-  ]);
+  }
+  const defaultAction = resolveDefaultAction();
   const buttons = resolveThreadSwipeButtons(
     swipeActions,
     props.threadSwipes,
@@ -3007,7 +3001,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     ...(hostPressure ? [{ name: "hostPressure", label: hostPressure.title }] : []),
   ];
 
-  const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
+  const selectionHint = multiSelected ? gt`Deselects this chat.` : gt`Selects this chat.`;
   const rowBackgroundClassName = rowAppearance.className;
   const cardStyle =
     multiSelected && !selected
@@ -3138,7 +3132,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           grouped && "min-h-[44px] justify-center android:min-h-[48px]",
         )}
         accessibilityHint={
-          selectionMode ? selectionHint : props.preview ? undefined : gt`Opens the thread`
+          selectionMode ? selectionHint : props.preview ? undefined : gt`Opens the chat`
         }
         accessibilityLabel={rowAccessibilityLabel}
         accessibilityRole={selectionMode ? "checkbox" : "button"}
@@ -3170,7 +3164,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         interactionClassName={rowAppearance.interactionClassName}
         interactionOpacity={rowAppearance.interactionOpacity}
         accessibilityHint={
-          selectionMode ? selectionHint : props.preview ? undefined : gt`Opens the thread`
+          selectionMode ? selectionHint : props.preview ? undefined : gt`Opens the chat`
         }
         accessibilityLabel={rowAccessibilityLabel}
         accessibilityRole={selectionMode ? "checkbox" : "button"}

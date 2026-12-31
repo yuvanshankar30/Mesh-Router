@@ -975,7 +975,7 @@ function useChatMarkdownState(
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
       return Promise.resolve(
         AsyncResult.failure<void, Error>(
-          Cause.fail(new Error(gt`This connection cannot reveal files on this environment.`)),
+          Cause.fail(new Error(gt`This connection cannot reveal files on this computer.`)),
         ),
       );
     }
@@ -1087,7 +1087,7 @@ function useChatMarkdownState(
         AsyncResult.failure<void, BrowserPreviewUnavailableError>(
           Cause.fail(
             new BrowserPreviewUnavailableError({
-              message: gt`Environment is not connected.`,
+              message: gt`Computer is not connected.`,
             }),
           ),
         ),
@@ -1679,7 +1679,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           label={label}
         />
       ) : (
-        <span>{label ?? gt`Thread`}</span>
+        <span>{label ?? gt`Chat`}</span>
       );
     }
     const contextReference = href ? parseComposerContextHref(href) : null;

@@ -95,5 +95,5 @@ it("offers no port without terminal rights or with the tunnel off", () => {
   };
 
   expect(text({ canOperate: false })).toBe("");
-  expect(text({ tunnelOff: true })).toBe("the environment doesn't share its localhost");
+  expect(text({ tunnelOff: true })).toBe("the computer doesn't share its localhost");
 });

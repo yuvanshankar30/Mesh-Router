@@ -93,7 +93,7 @@ vi.mock("../state/entities", async (original) => ({
 
 function setup(state: Partial<typeof entities> = {}) {
   // Earlier browser test files share this origin's localStorage; a remembered project
-  // that is not listed here hides the default "New thread in <project>" row.
+  // that is not listed here hides the default "New chat in <project>" row.
   removeLocalStorageItem(LAST_USED_PROJECT_STORAGE_KEY);
   useCommandPaletteStore.setState(useCommandPaletteStore.getInitialState(), true);
   entities.projects = state.projects ?? [];
@@ -240,7 +240,7 @@ describe("CommandPalette open intents", () => {
     setup({ environments: [machine("pc", true), machine("mac", true), machine("old", false)] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
     openCommandPalette({ query: ">thread groups" });
-    await userEvent.click(page.getByRole("option", { name: "Turn on thread groups" }));
+    await userEvent.click(page.getByRole("option", { name: "Turn on chat groups" }));
     const input = { patch: { threadGroupsEnabled: true } };
     await vi.waitFor(() =>
       expect(entities.updateSettings.mock.calls).toEqual([
@@ -248,6 +248,25 @@ describe("CommandPalette open intents", () => {
         [{ environmentId: "mac", input }],
       ]),
     );
+  });
+
+  it("lists the computers to add a project on by name, never by id", async () => {
+    const machine = (id: string, label: string) => ({
+      environmentId: EnvironmentId.make(id),
+      label,
+      connection: { phase: "connected" },
+      entry: { enabled: true, target: { _tag: "BearerConnectionTarget", connectionId: id } },
+      serverConfig: {
+        environment: { capabilities: {}, platform: { os: "linux", arch: "x64" } },
+        settings: { ...DEFAULT_SERVER_SETTINGS },
+      },
+    });
+    setup({ environments: [machine("id-one", "Desk"), machine("id-two", "Studio")] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ open: "add-project" });
+    await expect.element(page.getByRole("option", { name: /Desk/ })).toBeVisible();
+    await expect.element(page.getByText("Computers", { exact: true })).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/id-one|id-two|Environments/);
   });
 
   it("does not offer other apps a connection the gate refuses", async () => {
@@ -270,7 +289,7 @@ describe("CommandPalette open intents", () => {
     await expect.element(page.getByText("No matching actions.")).toBeVisible();
   });
 
-  it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {
+  it("numbers filtered New chat in... rows from 1 and jumps to them", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     setup({ projects: [makeProject("server"), makeProject("lima")] });
     await using _screen = await render(<CommandPalette>{null}</CommandPalette>);

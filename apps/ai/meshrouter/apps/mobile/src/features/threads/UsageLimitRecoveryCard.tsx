@@ -106,7 +106,7 @@ export function UsageLimitRecoveryCard({
   async function toggle(action: "resume" | "snooze") {
     if (!resetAt || !runId || !canSchedule) return;
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
-      setError(gt`The reset time has passed. Retry the thread manually.`);
+      setError(gt`The reset time has passed. Retry the chat manually.`);
       return;
     }
     setPending(true);

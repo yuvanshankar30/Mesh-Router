@@ -153,9 +153,9 @@ export function V2LifecycleRow(props: {
     const relatedThreadId = item.source.type === "run" ? item.source.threadId : item.targetThreadId;
     return (
       <TimelineSystemDivider
-        label={item.source.type === "run" ? gt`Forked from conversation` : gt`Conversation fork`}
+        label={item.source.type === "run" ? gt`Forked from chat` : gt`Chat fork`}
         icon={GitForkIcon}
-        actionLabel={item.source.type === "run" ? gt`Open source conversation` : gt`Open fork`}
+        actionLabel={item.source.type === "run" ? gt`Open the source chat` : gt`Open fork`}
         onAction={() => props.onOpenThread(relatedThreadId)}
       />
     );
@@ -174,13 +174,13 @@ export function V2LifecycleRow(props: {
             className="min-w-0 flex-1 truncate text-sm font-medium"
             dir={item.title ? textDirection(item.title) : undefined}
           >
-            {item.title ?? gt`Created thread`}
+            {item.title ?? gt`Created chat`}
           </span>
           <Button
             size="xs"
             variant="outline"
             aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
+              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created chat`
             }
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >
@@ -196,16 +196,16 @@ export function V2LifecycleRow(props: {
         label={
           item.title ? (
             <T>
-              Created thread · <Var>{item.title}</Var>
+              Created chat · <Var>{item.title}</Var>
             </T>
           ) : (
-            <T>Created thread</T>
+            <T>Created chat</T>
           )
         }
         trailing={
           <InlineButton
             aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
+              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created chat`
             }
             onClick={() => props.onOpenThread(item.targetThreadId)}
           >

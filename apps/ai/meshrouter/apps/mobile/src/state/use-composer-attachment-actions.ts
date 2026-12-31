@@ -137,7 +137,7 @@ export function useComposerAttachmentActions(props: {
     if (maxBytes === undefined) {
       Dialog.alert(
         m(msg("Could not attach file")),
-        m(msg("This server does not support file attachments.")),
+        m(msg("This computer does not support file attachments.")),
       );
       return;
     }
@@ -213,7 +213,7 @@ export function useComposerAttachmentActions(props: {
         // Videos, PDFs and other files take the file picker's path.
         if (maxBytes === undefined) {
           file.dispose();
-          throw new Error(m(msg("This server does not support file attachments.")));
+          throw new Error(m(msg("This computer does not support file attachments.")));
         }
         const attachment = await createComposerFileAttachment({
           uri: file.uri,

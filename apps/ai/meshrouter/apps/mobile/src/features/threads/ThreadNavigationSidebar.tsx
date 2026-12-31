@@ -823,7 +823,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   };
   const header = (
     <WorkspaceListHeader
-      accessibilityLabel={gt`${{ appName: "MeshRouter" }}, Threads`}
+      accessibilityLabel={gt`${{ appName: "MeshRouter" }}, Chats`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
       onOpenSettings={props.onOpenSettings}
       search={{

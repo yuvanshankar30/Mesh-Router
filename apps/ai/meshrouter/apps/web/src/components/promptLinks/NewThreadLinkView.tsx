@@ -151,7 +151,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     }).catch(() => null);
     if (opened === null) {
       openedLinkKeys.delete(locationKey);
-      setState({ status: "failed", message: gt`MeshRouter could not open a new thread.` });
+      setState({ status: "failed", message: gt`MeshRouter could not open a new chat.` });
       return;
     }
     setState({ status: "opened" });
@@ -196,7 +196,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       openedLinkKeys.delete(locationKey);
       setState({
         status: "failed",
-        message: gt`None of your machines can start a thread without a project right now.`,
+        message: gt`None of your computers can start a chat without a project right now.`,
       });
       return;
     }
@@ -228,7 +228,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
       setState({
         status: "failed",
-        message: gt`This machine cannot clone from a link. Update MeshRouter on it, or clone the repository from the command palette.`,
+        message: gt`This computer cannot clone from a link. Update MeshRouter on it, or clone the repository from the command palette.`,
       });
       return;
     }

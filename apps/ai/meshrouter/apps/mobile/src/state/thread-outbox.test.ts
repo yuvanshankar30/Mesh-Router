@@ -446,7 +446,7 @@ describe("thread outbox", () => {
       serverConfig: { maxFileUploadBytes: undefined },
     });
     expect(unsupported.step === "restore" && unsupported.reason(mSource)).toBe(
-      "This server does not support file attachments.",
+      "This computer does not support file attachments.",
     );
     const oversized = resolveThreadOutboxDispatchStep({
       deliveryAction: "send",

@@ -48,6 +48,7 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var warmed = 0
     /// The tones that work.
     var tones = Tone.allCases
+    var toneObstacle: ToneObstacle?
     var writes: [Bool] = []
     var retones = 0
     var cancelled = 0
@@ -267,9 +268,9 @@ do {
     rig.writer.tones = [.formal, .clean, .exact]
     rig.model.appear()
     check(rig.state.hasTone && rig.state.tones == [.formal, .clean, .exact], "the writer says which, at each opening")
-    check(rig.state.toneInUse == .formal && rig.state.need(of: .formal) == nil, "a tone that works")
-    check(rig.state.need(of: .casual) == "a Groq key or Apple Intelligence" && rig.state.need(of: .short) == rig.state.need(of: .casual), "why not")
-    check(rig.state.need(of: .own) == "a Groq key", "Apple's model never writes these")
+    check(rig.state.toneInUse == .formal && rig.state.whyOff(.formal) == nil, "a tone that works")
+    check(rig.state.whyOff(.casual) == "Needs a Groq key or Apple Intelligence" && rig.state.whyOff(.short) == rig.state.whyOff(.casual), "why not")
+    check(rig.state.whyOff(.own) == "Needs a Groq key", "Apple's model never writes these")
     check(rig.state.tonesNote?.hasPrefix("Casual and Short need") == true, "the note names them")
     rig.store.settings.tone = .casual
     rig.model.appear()
@@ -277,18 +278,30 @@ do {
     check(rig.state.tone == .casual && rig.state.toneInUse == .clean, "a saved tone that doesn't work writes as Clean")
     check(rig.store.settings.tone == .casual, "and stays saved for when it does")
 
+    // The true reason: iOS stopped Apple's model, or it doesn't know the language.
+    rig.writer.toneObstacle = .language("Polish")
+    rig.model.appear()
+    check(rig.state.toneNote == "Casual needs a Groq key in Polish" && rig.state.whyOff(.own) == "Needs a Groq key", "an unknown language: \(rig.state.toneNote ?? "nothing")")
+    check(rig.state.tonesNote?.contains("Apple Intelligence") == false, "which Apple Intelligence can't change")
+    rig.writer.toneObstacle = .stopped
+    rig.model.appear()
+    check(rig.state.whyOff(.short) == "Off for a day: iOS stopped it twice", "stopped by iOS")
+    check(rig.state.toneNote == "Casual is off for a day: iOS stopped it twice", "in the settings too: \(rig.state.toneNote ?? "nothing")")
+    check(rig.state.tonesNote?.hasPrefix("Casual and Short are off for a day") == true, "and under the tones")
+
     // Try tone again can bring one back.
     rig.writer.plain = .cleanupFailed
     await rig.dictate()
     rig.writer.tones = [.formal, .clean, .casual, .short, .exact]
+    rig.writer.toneObstacle = nil
     rig.model.handle(.tryToneAgain)
     await rig.settle()
-    check(rig.state.toneInUse == .casual, "it works again")
+    check(rig.state.toneInUse == .casual && rig.state.toneObstacle == nil, "it works again")
     check(rig.state.tonesNote == "My own instructions need a Groq key.", "only one left")
 
     rig.writer.tones = []
     rig.model.appear()
-    check(rig.state.toneInUse == .casual && rig.state.need(of: .casual) == "a Groq key", "with Groq and no key nothing is written")
+    check(rig.state.toneInUse == .casual && rig.state.whyOff(.casual) == "Needs a Groq key", "with Groq and no key nothing is written")
     check(rig.state.tonesNote == "Tones need a Groq key.", "so all need one")
 }
 

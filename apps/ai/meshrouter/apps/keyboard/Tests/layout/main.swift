@@ -395,8 +395,12 @@ for width in widths {
         check(screen.label("Tone") != nil && screen.reaches("Show keys"), "title \(at)")
         screen.checkBar("tones")
         // Without a key the note takes some of their height, and none of it is cut.
-        for tones in [[], [.formal, .clean, .exact], [.formal, .clean, .casual, .short, .exact]] as [[Tone]] {
-            screen.show(state { $0.tones = tones; $0.tone = tones.contains(.casual) ? .own : .casual })
+        let some: [Tone] = [.formal, .clean, .exact]
+        let without: [([Tone], ToneObstacle?)] = [
+            ([], nil), (some, .noModel), (some, .language("Vietnamese")), (some, .stopped), (some + [.casual, .short], nil),
+        ]
+        for (tones, obstacle) in without {
+            screen.show(state { $0.tones = tones; $0.toneObstacle = obstacle; $0.tone = tones.contains(.casual) ? .own : .casual })
             let note = screen.label(screen.keyboard.state.tonesNote ?? "")
             check(note != nil, "note for \(tones.count) tones \(at)")
             guard let note else { continue }
@@ -539,6 +543,11 @@ do {
     check(row.value == "Clean" && row.note == "Casual needs a Groq key or Apple Intelligence", "the settings say so too: \(row.note ?? "nothing")")
     let words = screen.label(row.note!)!
     check(row.accessibilityHint == row.note && words.intrinsicContentSize.width <= words.bounds.width, "whole")
+    for obstacle in [.stopped, .language("Vietnamese")] as [ToneObstacle] {
+        screen.show(state { $0.tones = [.formal, .clean, .exact]; $0.toneObstacle = obstacle; $0.tone = .casual })
+        let words = screen.label(row.note!)!
+        check(words.intrinsicContentSize.width <= words.bounds.width, "whole: \(row.note!)")
+    }
     screen.show(state { $0.tones = Tone.allCases; $0.tone = .casual })
     check(row.value == "Casual" && row.note == nil && row.bounds.height == 44, "and stop when it works")
 }

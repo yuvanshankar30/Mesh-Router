@@ -209,10 +209,12 @@ function readSessionClerkToken(
 }
 
 const SIGN_IN_BEFORE = {
-  deregister: msg("Sign in to MeshRouter Connect before deregistering an environment."),
+  deregister: msg("Sign in to MeshRouter Connect before deregistering a computer."),
   "link-t3chat": msg("Sign in to MeshRouter Connect before linking T3 Chat."),
   "unlink-t3chat": msg("Sign in to MeshRouter Connect before unlinking T3 Chat."),
-  "decide-host-request": msg("Sign in to MeshRouter Connect before adding or rejecting a machine."),
+  "decide-host-request": msg(
+    "Sign in to MeshRouter Connect before adding or rejecting a computer.",
+  ),
 };
 
 function requireSessionClerkToken(

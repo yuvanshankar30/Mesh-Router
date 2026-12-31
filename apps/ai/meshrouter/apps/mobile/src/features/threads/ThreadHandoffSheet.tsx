@@ -23,7 +23,7 @@ import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 
-const TITLE = msg("Continue on another machine");
+const TITLE = msg("Continue on another computer");
 
 type HandoffTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -64,7 +64,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     }
     if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`Could not move the thread.`);
+    setError(failure instanceof Error ? failure.message : gt`Could not move the chat.`);
   };
 
   const options = targets.data?.options ?? [];
@@ -86,8 +86,8 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
     >
       <Text className="pb-2 text-sm leading-normal text-foreground-secondary">
         <T>
-          The thread moves with its conversation and its code, including commits you have not pushed
-          and uncommitted changes. This copy becomes read-only.
+          The chat moves with its messages and its code, including commits you have not pushed and
+          uncommitted changes. This copy becomes read-only.
         </T>
       </Text>
       {outboxWaiting ? (
@@ -97,11 +97,11 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       ) : null}
       {targets.data === null ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          {targets.error ?? gt`Asking linked machines…`}
+          {targets.error ?? gt`Asking linked computers…`}
         </Text>
       ) : options.length === 0 ? (
         <Text className="pt-4 text-sm text-foreground-muted">
-          <T>This machine has no linked machines. Link one in Settings on desktop or web.</T>
+          <T>This computer has no linked computers. Link one in Settings on desktop or web.</T>
         </Text>
       ) : (
         options.map((option) => {

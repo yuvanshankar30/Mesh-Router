@@ -43,7 +43,7 @@ export async function preparePdfPreview(uri: string, signal: AbortSignal) {
       if (String.fromCharCode(...header) !== "%PDF-") {
         throw new FileResponseMismatchError({
           message: (await getMessages())(
-            msg("The server did not return a PDF. Check the connection and try again."),
+            msg("The computer did not return a PDF. Check the connection and try again."),
           ),
         });
       }

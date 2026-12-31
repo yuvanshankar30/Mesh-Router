@@ -138,7 +138,7 @@ export function shortcutConflictKey(
   ].join("|");
 }
 
-export function shortcutForContext(
+function shortcutForContext(
   binding: ResolvedKeybindingRule,
   context: Partial<ShortcutMatchContext>,
 ) {

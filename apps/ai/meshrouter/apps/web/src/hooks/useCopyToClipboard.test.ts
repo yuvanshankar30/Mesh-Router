@@ -112,8 +112,8 @@ describe("resolveActiveReferenceCopyTarget", () => {
     ).toMatchObject({
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-1/thread-1",
-      paletteTitle: "Copy thread",
-      successTitle: "Thread copied",
+      paletteTitle: "Copy chat",
+      successTitle: "Chat copied",
     });
   });
 
@@ -284,7 +284,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-1/side-1",
       description: "Side investigation",
-      successTitle: "Thread copied",
+      successTitle: "Chat copied",
     });
 
     expect(
@@ -304,7 +304,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       kind: "thread",
       value: "https://meshrouter.example.com/threads/env-2/remote-1",
       description: "Remote thread",
-      successTitle: "Thread copied",
+      successTitle: "Chat copied",
     });
   });
 

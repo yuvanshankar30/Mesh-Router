@@ -40,7 +40,7 @@ Claude Code and Codex send long instructions and about 100 tool descriptions wit
 
 - **Install.** Each computer needs Pi once. When it is missing, MeshRouter shows the command for that computer. Run it in a terminal there, or select **Open terminal** in the browser or Mac app.
 - **Switch a saved account.** Open **Manage account**, choose **Pi** under **Run it with**, and save. Do this for each account you want on Pi. No account changes by itself.
-- **Old chats** carry on in the new program. The next message starts a new conversation there with a summary of the chat so far. A reply that is running when you switch may stop.
+- **Old chats** carry on in the new program. The next message starts a fresh session there with a summary of the chat so far. A reply that is running when you switch may stop.
 - **Your own Pi.** An API account has a Pi folder of its own, so the sign-ins, extensions, skills and settings in your own Pi are not used, and neither are a project's Pi settings. One exception: Pi always loads the skills in `~/.agents/skills`.
 
 Pi does less than Claude Code and Codex:
@@ -68,13 +68,13 @@ The key is stored on the computer you add the account to, and it is never shown 
 
 ## If something goes wrong
 
-| Message                                    | What to do                                                                                    |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| **rejected the API key**                   | Choose **Manage account → Change key**.                                                       |
-| **no credit left**                         | Add credit on the provider's site.                                                            |
-| **Couldn't reach**                         | Check the internet connection. For your own address, check it and that the server is running. |
-| **took too long to answer**                | Try again, or pick a faster model.                                                            |
-| The conversation is too long for the model | Send `/compact`, or pick a model with a larger context window.                                |
+| Message                            | What to do                                                                                    |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| **rejected the API key**           | Choose **Manage account → Change key**.                                                       |
+| **no credit left**                 | Add credit on the provider's site.                                                            |
+| **Couldn't reach**                 | Check the internet connection. For your own address, check it and that the server is running. |
+| **took too long to answer**        | Try again, or pick a faster model.                                                            |
+| The chat is too long for the model | Send `/compact`, or pick a model with a larger context window.                                |
 
 ## What is different from a subscription
 

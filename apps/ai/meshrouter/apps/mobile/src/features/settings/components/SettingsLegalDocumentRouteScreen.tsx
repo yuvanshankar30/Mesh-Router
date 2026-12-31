@@ -139,7 +139,9 @@ export function SettingsLegalDocumentRouteScreen({
         onHttpError={(event) => {
           if (!isLegalDocumentUrl(event.nativeEvent.url)) return;
           setLoadProgress(0);
-          setLoadError(gt`The server returned status ${{ status: event.nativeEvent.statusCode }}.`);
+          setLoadError(
+            gt`The computer returned status ${{ status: event.nativeEvent.statusCode }}.`,
+          );
         }}
         renderLoading={() => (
           <View className="absolute inset-0 items-center justify-center bg-sheet">

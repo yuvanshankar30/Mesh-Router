@@ -47,8 +47,8 @@ export function planProjectRemoval<
             msg`${plural(
               { count: threadCount },
               {
-                one: part`Remove checkout "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} thread?`,
-                other: part`Remove checkout "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} threads?`,
+                one: part`Remove checkout "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} chat?`,
+                other: part`Remove checkout "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} chats?`,
               },
             )}`,
           )
@@ -56,8 +56,8 @@ export function planProjectRemoval<
             msg`${plural(
               { count: threadCount },
               {
-                one: part`Remove project "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} thread?`,
-                other: part`Remove project "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} threads?`,
+                one: part`Remove project "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} chat?`,
+                other: part`Remove project "${{ label: targetLabel }}" and delete its ${{ count: threadCount }} chats?`,
               },
             )}`,
           )
@@ -68,7 +68,7 @@ export function planProjectRemoval<
       ? [
           resolve(msg`Path: ${{ path: singleMember.workspaceRoot }}`),
           ...(singleMember.environmentLabel
-            ? [resolve(msg`Environment: ${{ environment: singleMember.environmentLabel }}`)]
+            ? [resolve(msg`Computer: ${{ environment: singleMember.environmentLabel }}`)]
             : []),
         ]
       : [resolve(msg`This removes ${{ count: members.length }} grouped project entries.`)]),
@@ -76,13 +76,13 @@ export function planProjectRemoval<
       ? [
           resolve(
             msg(
-              "Those threads and any archived threads are deleted from MeshRouter. Provider sessions are kept.",
+              "Those chats and any archived chats are deleted from MeshRouter. Provider sessions are kept.",
             ),
           ),
         ]
       : [
           resolve(
-            msg("Any archived threads are deleted from MeshRouter. Provider sessions are kept."),
+            msg("Any archived chats are deleted from MeshRouter. Provider sessions are kept."),
           ),
         ]),
     isWholeGroup && !hasOtherMembers

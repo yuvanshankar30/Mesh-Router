@@ -1,18 +1,18 @@
 # MCP servers and skills
 
-MeshRouter can add MCP servers to the agent sessions on an environment and hide skills from its
+MeshRouter can add MCP servers to the agent sessions on a computer and hide skills from its
 agents. Add, edit and remove servers in the phone app's **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to MeshRouter's secret store,
-never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
+never into settings.json. You can also edit the computer's `<t3-home>/userdata/settings.json`
 (`~/.t3/userdata/settings.json` by default) yourself. MeshRouter reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
-The mobile app lists each server once for all your environments. Tap one to sign in, change it, or add
-it to more environments. A server's saved secrets stay on the environment that has them, so adding it
+The mobile app lists each server once for all your computers. Tap one to sign in, change it, or add
+it to more computers. A server's saved secrets stay on the computer that has them, so adding it
 to another one asks for them again.
 
 **Found in your agents** lists the servers Claude, Codex, Grok Build, Kiro,
-GitHub Copilot, Antigravity and fx load from their own config files on that environment. **Add** copies one
+GitHub Copilot, Antigravity and fx load from their own config files on that computer. **Add** copies one
 into MeshRouter's list, so every agent gets it. `${NAME}` references come along; keys and other values
 written into the agent's config don't, so the form asks for them again. MeshRouter never changes those
 files. A server that signs in with OAuth needs signing in again in MeshRouter.
@@ -78,7 +78,7 @@ an agent, keep the server in that agent's own config instead.
 The gateway also starts your MeshRouter command servers on demand, for every agent that gets them. The
 first session starts the server and saves the tool list the agent receives. Later sessions in the same project,
 including other worktrees, see those tools immediately and start the server on first use.
-Changing the server or its environment can require a new list. Servers that return a list
+Changing the server or its computer can require a new list. Servers that return a list
 in multiple pages start with every session because the next page can depend on that process.
 
 After 15 minutes, or longer if the server requests it, the next session that uses the server
@@ -86,7 +86,7 @@ refreshes the list in the background. If the tool list is empty, more than four 
 or the server reported a change and never sent a new list, the next session starts the server
 to get a new list. Each session has its own process, so the server can ask for consent again
 when it starts. If a connected server exits, the next call starts a new process. If startup
-fails, open the command palette and select **Restart agent session**, or start a new thread.
+fails, open the command palette and select **Restart agent session**, or start a new chat.
 
 A server stops soon after the agent that used it disconnects, or after about ten minutes if MeshRouter
 can't tell, and starts again on the next call. Changing or switching off a server stops it in open sessions too;
@@ -115,7 +115,7 @@ supported yet.
 
 ## Skills
 
-`"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
+`"disabledSkills": ["grill-me"]` hides those skills from agents on the computer. Use each skill's
 exact name. Only Claude, Codex, OpenCode and GitHub Copilot apply it; other agents have no way to hide one skill, so they
 can still use it.
 
@@ -139,7 +139,7 @@ file, `projectSettingsOverrides`, keyed by project id, changes these for one pro
 }
 ```
 
-A server with a command or URL is added to the project, replacing an environment server of the same
-name. One with only `"enabled"` switches an environment server off or on for the project. Under
-`disabledSkills`, `true` hides a skill in the project and `false` brings back one the environment
+A server with a command or URL is added to the project, replacing the computer's server of the same
+name. One with only `"enabled"` switches the computer's server off or on for the project. Under
+`disabledSkills`, `true` hides a skill in the project and `false` brings back one the computer
 hides.

@@ -450,7 +450,8 @@ export function useProjectPathSearch(
         ? null
         : canReadFiles
           ? result.error
-          : (fileAccess.error ?? resolve(msg("This connection cannot search host files."))),
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot search files on the computer."))),
     isPending:
       !areProjectPathSearchTargetsEqual(normalizedTarget, debouncedTarget) ||
       (hasTarget && (fileAccess.isPending || result.isPending)),
@@ -564,7 +565,8 @@ export function useProjectContentSearch(
       !hasTarget || isCheckingAccess
         ? null
         : !canReadFiles
-          ? (fileAccess.error ?? resolve(msg("This connection cannot search host files.")))
+          ? (fileAccess.error ??
+            resolve(msg("This connection cannot search files on the computer.")))
           : queryTooLong
             ? resolve(
                 msg`Search is limited to ${{ count: PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH }} characters.`,

@@ -267,6 +267,8 @@ function Build-Server([string]$Version) {
     if ($LASTEXITCODE) { Stop-Here 'The build failed. The installed version was not changed.' }
     pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts $folder | Out-Host
     if ($LASTEXITCODE) { Stop-Here 'Packing the server failed. The installed version was not changed.' }
+    node scripts/trim-server-install.ts $folder | Out-Host
+    if ($LASTEXITCODE) { Stop-Here 'Packing the server failed. The installed version was not changed.' }
   } finally { Pop-Location }
   Set-Content "$folder\meshrouter-version" $Version
   "$folder\dist\bin.mjs"

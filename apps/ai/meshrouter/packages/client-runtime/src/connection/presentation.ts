@@ -122,7 +122,7 @@ export function connectionStatusText(
       return resolve(msg("Connecting..."));
     case "reconnecting":
       if (connection.awaitingApproval) {
-        return error ?? resolve(msg("Waiting for approval on the host"));
+        return error ?? resolve(msg("Waiting for approval on that computer"));
       }
       return error
         ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error }}`)

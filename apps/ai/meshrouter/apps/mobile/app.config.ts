@@ -141,7 +141,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected MeshRouter environments.",
+        description: "Subscription quotas from your connected MeshRouter computers.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -288,7 +288,7 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow MeshRouter to connect to MeshRouter servers on your local network or tailnet.",
+        "Allow MeshRouter to connect to your MeshRouter computers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       // Apple's dictation runs on the iPhone and asks for nothing. iOS closes an app without this

@@ -166,9 +166,9 @@ it.each([["merge", "Could not merge back"]])(
 
     const runAction = async () => {
       if (action === "merge") {
-        await screen.getByRole("button", { name: "Merge back to source conversation" }).click();
+        await screen.getByRole("button", { name: "Merge back to source chat" }).click();
       } else {
-        await screen.getByRole("button", { name: "More thread actions" }).click();
+        await screen.getByRole("button", { name: "More chat actions" }).click();
         await page.getByRole("menuitem", { name: "Disconnect agent session" }).click();
       }
     };
@@ -187,9 +187,7 @@ it.each([["merge", "Could not merge back"]])(
       );
     });
     if (action === "disconnect") {
-      await expect
-        .element(screen.getByRole("button", { name: "More thread actions" }))
-        .toBeEnabled();
+      await expect.element(screen.getByRole("button", { name: "More chat actions" })).toBeEnabled();
     }
   },
 );
@@ -332,7 +330,7 @@ it("shows a queued follow-up to a linked-environment thread in that thread's one
   const remoteChild = {
     environmentId: EnvironmentId.make("linked"),
     threadId: ThreadId.make("remote-thread"),
-    label: "Linked machine",
+    label: "Linked computer",
   };
   const task = (id: string, status: string, startedAt: string, completedAt: string | null) => ({
     id: NodeId.make(id),

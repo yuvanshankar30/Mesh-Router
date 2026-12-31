@@ -262,7 +262,7 @@ export function useProjectEntriesQuery(
       ? null
       : canReadFiles
         ? errorMessage(failureCause(result), resolve)
-        : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
+        : (fileAccess.error ?? resolve(msg("This connection cannot read files on the computer."))),
     isPending: fileAccess.isPending || result.waiting,
     refresh,
   };
@@ -345,7 +345,8 @@ export function useProjectFileQuery(
           ? isMissing && !optimisticFile
             ? resolve(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, resolve)
-          : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
+          : (fileAccess.error ??
+            resolve(msg("This connection cannot read files on the computer."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),
     readError,
     isNotFile,

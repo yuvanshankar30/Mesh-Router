@@ -1,6 +1,6 @@
 # Codex
 
-MeshRouter runs OpenAI's Codex CLI on your environment and uses the CLI's own sign-in.
+MeshRouter runs OpenAI's Codex CLI on your computer and uses the CLI's own sign-in.
 
 ## Set up Codex
 
@@ -10,13 +10,13 @@ Click **Set up** next to Codex on the Welcome page, or select Codex in **Setting
 - **Another device**: MeshRouter shows a code. Open the link, enter the code, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
 - **API key**: Choose **Use API key** instead of **Sign in** and paste your key.
 - **Sign-in end**: With [usage access](./usage.md) allowed, MeshRouter warns a day before a ChatGPT sign-in with a known expiry and no renewal key ends. Sign in again on that computer before then.
-- **Your own login**: You can also run `codex login` on the environment's machine. To use a custom binary or `CODEX_HOME`, set **Command** or **Config folder** in a Codex provider's settings. See [provider setup](./install.md#providers).
+- **Your own login**: You can also run `codex login` on that computer. To use a custom binary or `CODEX_HOME`, set **Command** or **Config folder** in a Codex provider's settings. See [provider setup](./install.md#providers).
 
-If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).
+If provider status checks time out on a slower computer, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).
 
 ## Use multiple accounts
 
-Open the model picker in a chat, select Codex, then **Account → Add account** (or **+**) and choose **Codex** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. MeshRouter gives the new account an **account folder** of its own, so both accounts share settings, skills and history and can continue the same threads. **Account → Manage account** renames an account, sets its color or removes it. After a removal its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
+Open the model picker in a chat, select Codex, then **Account → Add account** (or **+**) and choose **Codex** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. MeshRouter gives the new account an **account folder** of its own, so both accounts share settings, skills and history and can continue the same chats. **Account → Manage account** renames an account, sets its color or removes it. After a removal its folder and saved sign-in stay on the computer, so **Sign out** first if you don't want the sign-in there.
 
 To set up the folder yourself:
 
@@ -46,7 +46,7 @@ MeshRouter can also run its own Codex runtime on a ChatGPT account connection. O
 - **Remote sign-in**: If sign-in doesn't return automatically, paste the full `localhost` redirect URL into the sign-in panel.
 - **Speed options**: Fast and Ultrafast speeds are not available on this connection. Use the Codex CLI sign-in for them.
 - **Use existing CLI** on the connection's settings switches it to the Codex CLI.
-- Signing out stops running threads while preserving history.
+- Signing out stops running chats while preserving history.
 
 ## Use an API key
 
@@ -56,14 +56,14 @@ Codex can also run on an API key from OpenAI or another provider. See [API provi
 
 - Choose **Persistent** under **Reasoning** in the model picker to let Codex work longer on a task. This can use up your limits faster. Choose another level to turn it off. Only models and accounts that offer Persistent show it.
 - **Image generation**: Supported when your Codex version, model, and account allow it. If disabled in Codex config, add `-c features.image_generation=true` to the instance's **Launch arguments** (applies to new sessions).
-- To generate audio, type `$sound` in a Codex thread, select **Sound**, and describe the clip. Try “Make a five-second stereo loop of rain falling on a tent.” MeshRouter saves the WAV in the thread. Open it to play or download it. The Sound plugin must be installed and enabled for the Codex account on that environment.
+- To generate audio, type `$sound` in a Codex chat, select **Sound**, and describe the clip. Try “Make a five-second stereo loop of rain falling on a tent.” MeshRouter saves the WAV in the chat. Open it to play or download it. The Sound plugin must be installed and enabled for the Codex account on that computer.
 - **Async questions**: Codex can ask a question while continuing to work; answer in the question panel (steers the active turn or starts a new one) or dismiss it without sending.
 - **App access approvals**: Respond to external app access requests directly in chat (one-time, session, or permanent depending on the tool).
 - **MCP OAuth sign-in**: Open the phone app's **Settings → Tools**, select **Sign in** next to the server, approve in your browser, and paste the final redirect URL into **Finish sign-in** (requires provider management permission).
 - **Daybreak**: Models with cyber access programs show a **Cyber Access** option (`Standard` or `Daybreak`, initialized from `daybreak = true` in `config.toml`).
 - **Usage limits**: Limit stops display the exhausted window, reset time, and (on workspace plans) whether credits or spend limits need adjustment.
-- **Feedback to OpenAI**: Send `/feedback <description>` in an existing Codex thread to upload conversation and Codex logs to OpenAI.
+- **Feedback to OpenAI**: Send `/feedback <description>` in an existing Codex chat to upload chat and Codex logs to OpenAI.
 
 ## OpenAI Chrome extension
 
-Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL—MeshRouter's built-in preview browser uses its own separate session.
+Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex chat. For remote computers, forward the remote page's port or use a reachable URL—MeshRouter's built-in preview browser uses its own separate session.

@@ -547,7 +547,7 @@ export function buildLocalDraftThread(
   return presentThreadShell(draftThread.environmentId, {
     id: threadId,
     projectId: draftThread.projectId,
-    title: resolve(msg("New thread")),
+    title: resolve(msg("New chat")),
     providerInstanceId: fallbackModelSelection.instanceId,
     modelSelection: fallbackModelSelection,
     runtimeMode: draftThread.runtimeMode,
@@ -745,9 +745,7 @@ export async function resolveFileAttachmentUrl(input: {
   if (result._tag === "Failure") throw squashAtomCommandFailure(result);
   const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
   if (url === null)
-    throw new Error(
-      (await getMessages())(msg("The environment returned an invalid attachment URL.")),
-    );
+    throw new Error((await getMessages())(msg("The computer returned an invalid attachment URL.")));
   return url;
 }
 
@@ -776,8 +774,7 @@ export async function prepareRevertedMessageAttachments(input: {
       });
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       const url = resolveAssetUrl(input.httpBaseUrl, result.value.relativeUrl);
-      if (url === null)
-        throw new Error(m(msg("The environment returned an invalid attachment URL.")));
+      if (url === null) throw new Error(m(msg("The computer returned an invalid attachment URL.")));
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (!response.ok)
         throw new Error(m(msg`Could not restore attachment: ${{ name: attachment.name }}`));
@@ -1092,7 +1089,7 @@ export function getStartedThreadModelChangeBlockReason(
   return {
     title: resolve(msg("Start a new chat to switch providers")),
     description: resolve(
-      msg("This thread does not support switching providers after it has started."),
+      msg("This chat does not support switching providers after it has started."),
     ),
   };
 }
@@ -1126,7 +1123,7 @@ export async function waitForRevertedMessage(
   }, undefined);
   if (witness === undefined) {
     throw new Error(
-      (await getMessages())(msg("The thread has changed. Select a message to rewind again.")),
+      (await getMessages())(msg("The chat has changed. Select a message to rewind again.")),
     );
   }
   return new Promise<ReadonlyArray<string>>((resolve, reject) => {
@@ -1170,7 +1167,7 @@ export async function waitForRevertedMessage(
     };
     unsubscribe = appAtomRegistry.subscribe(threadAtom, inspect);
     timeout = globalThis.setTimeout(() => {
-      finish(translatableError(msg("Timed out waiting for the thread to rewind.")));
+      finish(translatableError(msg("Timed out waiting for the chat to rewind.")));
     }, timeoutMs);
     Promise.resolve()
       .then(revert)
@@ -1534,7 +1531,7 @@ export function makeModelDisabledReason(
       resolve,
     );
     return reason
-      ? resolve(msg`${{ reason: reason.description }} Start a new thread to use this model.`)
+      ? resolve(msg`${{ reason: reason.description }} Start a new chat to use this model.`)
       : null;
   };
 }

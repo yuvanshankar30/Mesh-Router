@@ -1003,6 +1003,9 @@ describe("MessagesTimeline work rows", () => {
     );
     await click(screen.button(/Retrying provider/));
     await act(() => vi.advanceTimersByTimeAsync(100));
+    // The list draws the group's row only once it has been measured, which is late on a busy
+    // computer. Until then the last button is still the group's, and a second click closes it.
+    await vi.waitFor(() => expect(screen.buttons(/Retrying provider/)).toHaveLength(2));
     await click(screen.buttons(/Retrying provider/).at(-1)!);
     expect(screen.text()).toContain("Provider unreachable.");
 

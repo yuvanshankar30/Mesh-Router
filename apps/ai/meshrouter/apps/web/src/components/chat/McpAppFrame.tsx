@@ -490,8 +490,8 @@ export function McpAppFrame(props: {
     return (
       <p className="rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <T>
-          The <Var>{app.server}</Var> app needs a newer <Var>{APP_BASE_NAME}</Var> server on this
-          environment. Update the server to use it.
+          The <Var>{app.server}</Var> app needs a newer <Var>{APP_BASE_NAME}</Var> version on this
+          computer. Update MeshRouter there to use it.
         </T>
       </p>
     );

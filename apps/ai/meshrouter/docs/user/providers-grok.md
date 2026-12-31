@@ -4,29 +4,29 @@ Run Grok Build locally in MeshRouter through the bundled Cursor SDK.
 
 ## Prerequisites and sign-in
 
-- **Node.js 22.13+** on the environment's machine.
+- **Node.js 22.13+** on that computer.
 - A **paid Grok Build plan** via browser sign-in or an API key.
-- Open **Settings → Providers → Grok Build** and choose **Sign in** (works on remote environments and configured mobile instances too), or **Use API key**.
+- Open **Settings → Providers → Grok Build** and choose **Sign in** (works on remote computers and configured mobile instances too), or **Use API key**.
 
-Each Grok Build instance keeps its own login separate from the desktop app and CLI. An API key replaces browser sign-in until you remove it. **Switch account** or **Sign out** stops running threads for that instance while keeping history (to revoke a key early, delete it in your account dashboard).
+Each Grok Build instance keeps its own login separate from the desktop app and CLI. An API key replaces browser sign-in until you remove it. **Switch account** or **Sign out** stops running chats for that instance while keeping history (to revoke a key early, delete it in your account dashboard).
 
 ## Upgrading
 
-Existing Cursor SDK threads, provider settings, and sign-in carry over. If you configure MeshRouter with provider IDs, Grok Build still uses `cursor`. The SDK still uses `CURSOR_API_KEY` and the CLI still accepts `agent` commands.
+Existing Cursor SDK chats, provider settings, and sign-in carry over. If you configure MeshRouter with provider IDs, Grok Build still uses `cursor`. The SDK still uses `CURSOR_API_KEY` and the CLI still accepts `agent` commands.
 
-Threads from the retired Grok Build ACP integration remain readable in MeshRouter. To continue work, choose Grok Build or another provider. MeshRouter can carry conversation context forward, while the new provider starts its own session. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
+Chats from the retired Grok Build ACP integration remain readable in MeshRouter. To continue work, choose Grok Build or another provider. MeshRouter can carry chat context forward, while the new provider starts its own session. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
 
 ## Capabilities and limits
 
 - Supports streaming text, reasoning, tool activity, plans, image attachments, mid-turn text steering (steers with attachments or mode changes restart the run), and **Edit from here** / checkpoint rewind (rewinding to the first message starts a fresh session).
-- **Subagents**: `task` subagents appear as read-only child threads; message the parent thread to interact.
+- **Subagents**: `task` subagents appear as read-only child chats; message the parent chat to interact.
 - **Forking**: Uses a [portable handoff](./portable-handoffs.md) into a fresh Grok Build session.
 - **Cloud agents**: Not yet supported—runs operate locally in your MeshRouter workspace.
 - **Permissions**: **Full access** disables the SDK's sandbox; restricted modes enable it. On Windows, the Cursor SDK has no filesystem sandbox, so **Auto** and **Supervised** run without filesystem isolation when the SDK's Auto-review is enabled, while **Auto-accept edits** cannot start on Windows.
 
 ## Sandbox blocked on Ubuntu
 
-Ubuntu 23.10 and later use AppArmor to block the sandbox that restricted modes need, so turns fail with "Grok Build could not start its command sandbox on this host". Allow it once on the machine that runs MeshRouter:
+Ubuntu 23.10 and later use AppArmor to block the sandbox that restricted modes need, so turns fail with "Grok Build could not start its command sandbox on this host". Allow it once on the computer that runs MeshRouter:
 
 1. Save this as `/etc/apparmor.d/t3-cursor-sandbox`:
 

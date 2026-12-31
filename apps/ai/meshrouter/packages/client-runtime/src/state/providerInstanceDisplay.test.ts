@@ -3,10 +3,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "./models.ts";
-import {
-  resolveProviderInstanceBadges,
-  sharesApiProviderLogo,
-} from "./providerInstanceDisplay.ts";
+import { resolveProviderInstanceBadges, sharesApiProviderLogo } from "./providerInstanceDisplay.ts";
 import type { ThreadListProvider } from "./threadListEnvironments.ts";
 import { resolveThreadProviderInstance } from "./threadProviderInstance.ts";
 
@@ -59,7 +56,10 @@ describe("Pi API account badges", () => {
     expect(badges.get("api-deepseek")).toBeDefined();
     expect(badges.get("api-sandbox")).toBeDefined();
     expect(badges.get("api-nebius")).toBe("TF");
-    expect(new Set([badges.get("api-deepseek"), badges.get("api-sandbox"), badges.get("api-nebius")]).size).toBe(3);
+    expect(
+      new Set([badges.get("api-deepseek"), badges.get("api-sandbox"), badges.get("api-nebius")])
+        .size,
+    ).toBe(3);
     expect(badges.get("api-openrouter-work")).toBe("OW");
     expect(badges.get("api-openrouter-personal")).toBe("OP");
     expect(sharesApiProviderLogo(entries[0]!, entries[1]!)).toBe(false);

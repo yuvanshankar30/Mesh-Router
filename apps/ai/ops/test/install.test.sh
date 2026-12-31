@@ -47,6 +47,10 @@ tool npx <<'END'
 echo "npx must not run in a test" >&2
 exit 1
 END
+tool cp <<'END'
+echo "$*" >>"$fake/cp.log"
+exec /bin/cp "$@"
+END
 # The server answers when its service is loaded, unless this version is the one set to fail.
 tool curl <<'END'
 [ -f "$fake/loaded/com.example.meshrouter.server" ] || exit 7
@@ -76,6 +80,9 @@ tool node <<'END'
 case $1 in
   -p) echo 26.0.0 ;;
   -v) echo v26.0.0 ;;
+  scripts/trim-server-install.ts)
+    [ ! -f "$fake/trim-fails" ] || exit 1
+    touch "$2/trimmed" ;;
   *) FAKE_DIR=$fake exec "$node" "$@" ;;
 esac
 END
@@ -213,6 +220,8 @@ check "install works" ok
 check "install runs the server" loaded $server
 check "the server's pairing output is discarded" grep -qx /dev/null \
   <(plutil -extract StandardOutPath raw -o - "$agents/$server.plist")
+check "the server is trimmed before it is installed" test -f "$runner/app/trimmed"
+check "Node takes no second room on the disk" grep -qF -- "-c $bin/node $runner/MeshRouter.new" "$fake/cp.log"
 check "the reminder folder is private without a tunnel" test "$(stat -f %Lp "$app")" = 700
 check "install has nothing to back up" backups 0
 mkdir -p "$runner/data/userdata"
@@ -262,6 +271,11 @@ run install
 check "a failed build stops the update" failed
 check "with the version unchanged" installed "$v2"
 rm "$fake/build-fails"
+touch "$fake/trim-fails"
+run install
+check "a failed trim stops the update" failed
+check "with the version unchanged" installed "$v2"
+rm "$fake/trim-fails"
 
 echo "$v3" >"$fake/broken"
 run install

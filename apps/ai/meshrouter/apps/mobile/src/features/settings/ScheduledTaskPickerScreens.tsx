@@ -194,7 +194,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     onChangeText: setQuery,
     placeholder: m(THREAD_SEARCH_PLACEHOLDER),
     accessibilityLabel: gt`Search chats`,
-    clearAccessibilityLabel: gt`Clear thread search`,
+    clearAccessibilityLabel: gt`Clear chat search`,
     mode: "inline" as const,
     compactToolbar: true,
   };
@@ -215,7 +215,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     projectId,
     current: threadId === null ? null : { id: threadId, title: currentLabel },
     query,
-    untitledTitle: gt`Untitled thread`,
+    untitledTitle: gt`Untitled chat`,
   });
 
   return (
@@ -242,7 +242,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         }}
         ListEmptyComponent={
           <Text className="p-4 text-center text-sm text-foreground-muted">
-            <T>No matching threads</T>
+            <T>No matching chats</T>
           </Text>
         }
         renderItem={({ item, index }) => (

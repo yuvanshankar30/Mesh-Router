@@ -344,7 +344,7 @@ export class ServerUpdateResumeTimeoutError extends Schema.TaggedError<ServerUpd
 
   get i18nMessage(): MarkedText {
     return [
-      msg`Could not confirm that the server resumed on t3@${{ version: this.targetVersion }}. Reconnect to check the update outcome.`,
+      msg`Could not confirm that MeshRouter resumed on t3@${{ version: this.targetVersion }}. Reconnect to check the update outcome.`,
     ];
   }
 }
@@ -361,7 +361,7 @@ export class ServerUpdateProgressIncompleteError extends Schema.TaggedError<Serv
 
   get i18nMessage(): MarkedText {
     return [
-      msg`The t3@${{ version: this.targetVersion }} update ended before the server accepted the restart.`,
+      msg`The t3@${{ version: this.targetVersion }} update ended before the computer accepted the restart.`,
     ];
   }
 }
@@ -593,7 +593,7 @@ function serverUpdateStateForServerVersion(
 function serverUpdateFailureMessage(error: unknown, resolve: M = mSource): string {
   return error instanceof Error
     ? (thrownErrorMessage(error, resolve) ?? error.message)
-    : resolve(msg("Server update failed."));
+    : resolve(msg("Computer update failed."));
 }
 
 /** The failed state's `message` and, when the text is ours, its marked text. */
@@ -602,7 +602,7 @@ export function serverUpdateFailure(error: unknown): {
   readonly i18nMessage?: MarkedText;
 } {
   const i18nMessage =
-    error instanceof Error ? errorI18nMessage(error) : [msg("Server update failed.")];
+    error instanceof Error ? errorI18nMessage(error) : [msg("Computer update failed.")];
   return i18nMessage === undefined
     ? { message: serverUpdateFailureMessage(error) }
     : { message: serverUpdateFailureMessage(error), i18nMessage };
@@ -623,7 +623,7 @@ export function localizeServerSelfUpdateError<E>(error: E): E {
   if (!isServerSelfUpdateError(error) || error.trackMismatch === undefined) return error;
   return withI18nMessage(
     error,
-    msg("Server update failed:"),
+    msg("Computer update failed:"),
     desktopTrackMismatchText(error.trackMismatch),
   );
 }
@@ -1331,6 +1331,7 @@ export function createServerEnvironmentAtoms<R, E>(
             instanceId: provider.instanceId,
             enabled: provider.enabled,
             skills: provider.skills,
+            workspaceRescannedAt: provider.workspaceRescannedAt,
             workspaceSnapshots: provider.workspaceSnapshots?.map((snapshot) => ({
               cwd: snapshot.cwd,
               skills: snapshot.skills,

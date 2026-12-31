@@ -3,8 +3,8 @@ import { reloadSignedOut } from "../session";
 import { keyOf, type Computer, type SavedSession, type SessionStatus, type WriteOp } from "./logic";
 
 /** What the gate takes in one POST. */
-export const MAX_ENTRIES = 50;
-export const MAX_BYTES = 128 * 1024;
+const MAX_ENTRIES = 50;
+const MAX_BYTES = 128 * 1024;
 // One request at a time, so one that never ends would stop all saving until a reload.
 const TIMEOUT_MS = 30_000;
 

@@ -1,19 +1,19 @@
-# Session types
+# Chat types
 
-A session type tells the agent what kind of work a thread is for. It gives the agent a short set of instructions, on top of your own messages and your project's rules. A thread is **Normal** until you choose something else, and Normal adds nothing.
+A chat type tells the agent what kind of work a chat is for. It gives the agent a short set of instructions, on top of your own messages and your project's rules. A chat is **Normal** until you choose something else, and Normal adds nothing.
 
 ## Choose one
 
 - **Web and Mac**: open the model picker in the composer and use **Works as** in its bottom row.
-- **Mobile**: tap the model in the composer, then **Works as** under **Options**. It is there for a new thread too.
+- **Mobile**: tap the model in the composer, then **Works as** under **Options**. It is there for a new chat too.
 
-The choice belongs to the thread. You can change it at any time, and the next turn uses it. When it isn't Normal, its name shows beside the model.
+The choice belongs to the chat. You can change it at any time, and the next turn uses it. When it isn't Normal, its name shows beside the model.
 
-New threads and forks start as Normal. A subagent doesn't take over the type of its parent thread. The agent can give it one of its own when it [delegates a task](./subagents.md).
+New chats and forks start as Normal. A subagent doesn't take over the type of its parent chat. The agent can give it one of its own when it [delegates a task](./subagents.md).
 
-**Plan** is the exception. While a thread is in Plan, the subagents it starts are in Plan too, and the picker shows that. If the agent gives such a subagent another type, it gets those instructions as well, but is still told only to plan. How firmly that holds depends on the subagent's provider: one without a plan mode of its own gets Plan as instructions only, even when its parent runs in a real plan mode ([see below](#what-each-one-does)).
+**Plan** is the exception. While a chat is in Plan, the subagents it starts are in Plan too, and the picker shows that. If the agent gives such a subagent another type, it gets those instructions as well, but is still told only to plan. How firmly that holds depends on the subagent's provider: one without a plan mode of its own gets Plan as instructions only, even when its parent runs in a real plan mode ([see below](#what-each-one-does)).
 
-You don't see **Works as** when the thread's server is older than this feature.
+You don't see **Works as** when the chat's server is older than this feature.
 
 ## What each one does
 
@@ -27,7 +27,7 @@ You don't see **Works as** when the thread's server is older than this feature.
 
 These are instructions, not limits. An agent usually follows them, but they don't stop it from running a command. To control what it may do, use [permission modes](./permission-modes.md).
 
-**Plan** goes further where the provider has a plan mode of its own, such as Claude and Codex: the thread runs in that mode. OpenCode 1.x runs its own **Plan** agent, unless you picked another agent. Kiro, Muse Code, Pi, fx and Antigravity get the instructions only.
+**Plan** goes further where the provider has a plan mode of its own, such as Claude and Codex: the chat runs in that mode. OpenCode 1.x runs its own **Plan** agent, unless you picked another agent. Kiro, Muse Code, Pi, fx and Antigravity get the instructions only.
 
 **Ultracode** is a separate Claude setting. You can use it with any type.
 
@@ -35,7 +35,7 @@ These are instructions, not limits. An agent usually follows them, but they don'
 
 Write a Markdown file and put it in one of these folders:
 
-- `~/.t3/session-types/` on the computer that runs the thread, for all your projects.
+- `~/.t3/session-types/` on the computer that runs the chat, for all your projects.
 - `.t3/session-types/` in a project's main folder, for that project. Commit it to share it with your team.
 
 The next time you open the picker, it is in the list. There is no restart. With no files, you see only the built-in types.
@@ -59,9 +59,9 @@ Put the worst problem first. If you find none, say so, and say what you did not 
 
 - `name` is what the picker shows. Without it, the picker shows the file name.
 - `description` is the line under the name. You can leave it out.
-- The text can be up to 32 KB. Short works better, because it is sent along with the thread.
+- The text can be up to 32 KB. Short works better, because it is sent along with the chat.
 
-A change to the file counts from the next turn. If you remove or rename a file that a thread uses, the picker says that it wasn't found, and the thread works as Normal.
+A change to the file counts from the next turn. If you remove or rename a file that a chat uses, the picker says that it wasn't found, and the chat works as Normal.
 
 The picker also names a file it can't use, which folder it came from, and why, for example when the header isn't valid.
 

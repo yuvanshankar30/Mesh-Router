@@ -1437,6 +1437,35 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
         let nativeStreamFailure: OrchestrationV2ProviderFailure | null = null;
         const threads = new Map<string, OpenCodeThreadState>();
         const variantCache: OpenCodeRuntime.OpenCodeVariantCache = new Map();
+        // OpenCode 1 lists commands only once every MCP server of the folder has answered or given up,
+        // and refuses the list from then on to whoever hangs up. So a read outlives the message that
+        // asked for it, and the next /command waits for the same one.
+        let commandRead:
+          | Fiber.Fiber<
+              ReadonlyArray<OpenCodeRuntime.OpenCodeSlashCommand>,
+              OpenCodeRuntime.OpenCodeRuntimeError
+            >
+          | undefined;
+        const readCommands = (signal: AbortSignal) =>
+          Effect.uninterruptibleMask((restore) =>
+            Effect.gen(function* () {
+              commandRead ??= yield* OpenCodeRuntime.loadOpenCodeCommands(client).pipe(
+                Effect.interruptible,
+                Effect.ensuring(Effect.sync(() => (commandRead = undefined))),
+                Effect.forkIn(scope),
+              );
+              const stopped = Effect.callback<ReadonlyArray<never>>((resume) => {
+                const stop = () => resume(Effect.succeed([]));
+                if (signal.aborted) return stop();
+                signal.addEventListener("abort", stop, { once: true });
+                return Effect.sync(() => signal.removeEventListener("abort", stop));
+              });
+              return yield* restore(Effect.raceFirst(Fiber.join(commandRead), stopped));
+            }),
+          ).pipe(
+            Effect.timeout("10 seconds"),
+            Effect.orElseSucceed(() => []),
+          );
         // OpenCode reads its config once per server; undefined until read.
         let compactionConfig: { readonly value: OpenCodeCompactionConfig | undefined } | undefined;
         // A server MeshRouter did not start may run with another output cap; OpenCode does not report it.
@@ -4147,10 +4176,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           };
           const match = messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
           const command = match
-            ? (yield* OpenCodeRuntime.loadOpenCodeCommands(client, abortController.signal).pipe(
-                Effect.timeout("10 seconds"),
-                Effect.orElseSucceed(() => []),
-              )).find((entry) => entry.name === match[1])
+            ? (yield* readCommands(abortController.signal)).find((entry) => entry.name === match[1])
             : undefined;
           yield* onPromptOffer;
           if (!command) {

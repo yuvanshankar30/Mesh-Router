@@ -147,3 +147,20 @@ Check 'a plain install says what Tailscale still passes on' ($said -like '*tailn
 Reset; Show-Offer
 Check 'and nothing about it otherwise' ($said -notlike '*tailnet*')
 'Windows link and lan passed.'
+
+# Build-Server: trims the packed server, and a failed step stops before the version is named.
+$ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) |
+  Where-Object Name -eq 'Build-Server' | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+$source = $PSScriptRoot
+function pnpm { $script:steps += "pnpm $args"; $global:LASTEXITCODE = 0 }
+function node { $script:steps += "node $args"; $global:LASTEXITCODE = $script:trimExit }
+function Set-Content($Path, $Value) { $script:steps += "version $Value" }
+$steps = @(); $trimExit = 0
+$program = Build-Server 'v1'
+$folder = $program -replace '\\dist\\bin\.mjs$'
+Check 'the packed server is trimmed' ($steps[-3] -like "pnpm*deploy*$folder" -and $steps[-2] -eq "node scripts/trim-server-install.ts $folder")
+Check 'and then named' ($steps[-1] -eq 'version v1')
+$steps = @(); $trimExit = 1; $failed = ''
+try { Build-Server 'v2' } catch { $failed = "$_" }
+Check 'a failed trim stops the install' ($failed -like 'Packing the server failed*' -and $steps -notcontains 'version v2')
+'Windows build passed.'

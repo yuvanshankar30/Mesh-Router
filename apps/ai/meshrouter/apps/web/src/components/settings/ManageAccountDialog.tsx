@@ -246,6 +246,11 @@ function ManageForm({
               <p className="truncate text-xs text-muted-foreground">
                 {summary.headline} · {environmentLabel}
               </p>
+              {provider?.status === "error" && summary.detail ? (
+                <p dir="auto" className="text-xs text-muted-foreground wrap-anywhere">
+                  {summary.detail}
+                </p>
+              ) : null}
             </div>
             {canManage && savedEnabled && provider && canManageProviderAccount(provider) ? (
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onSignIn}>

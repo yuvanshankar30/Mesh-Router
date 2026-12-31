@@ -613,8 +613,8 @@ export function ThreadMcpApp(props: {
         <View className="flex-1 items-center justify-center rounded-[12px] bg-grouped-card px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
-              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
-              environment. Update the server to use it.
+              The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> version on
+              this computer. Update MeshRouter there to use it.
             </T>
           </Text>
         </View>

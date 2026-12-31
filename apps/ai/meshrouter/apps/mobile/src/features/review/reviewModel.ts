@@ -720,7 +720,7 @@ export function buildReviewParsedDiff(
   }
 
   const notice = truncated
-    ? resolve(msg("Diff output hit the server size cap. Showing the available excerpt."))
+    ? resolve(msg("Diff output hit the size limit. Showing the available excerpt."))
     : null;
 
   try {

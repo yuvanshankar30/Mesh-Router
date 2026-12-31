@@ -538,7 +538,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     assetUrl.reason === "missing-file-access" &&
     fallbackSrc === undefined;
   const unavailableDetail = missingFileAccess
-    ? gt`This connection cannot read host files. Pair again with a new link to view it.`
+    ? gt`This connection cannot read files on the computer. Pair again with a new link to view it.`
     : undefined;
   const src =
     assetUrl._tag === "Success"

@@ -33,6 +33,8 @@
         "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
+        // .github/apple/phone-tests.sh starts it by path.
+        "phone-tests/computer.ts",
         "setup-worktree.ts",
         "prepare-server-compile-cache.cjs",
       ],
@@ -48,6 +50,8 @@
         "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
+        // linked-delegation.test.ts starts it by path.
+        "testkit/LinkedReplayAgent.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",

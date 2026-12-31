@@ -292,7 +292,7 @@ export function AttachmentFilePreview(props: {
         const target = await reauthorize();
         if (controller.signal.aborted) return;
         if (!target)
-          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
+          throw new Error(readMessages()(msg("Reconnect to the computer and try again.")));
         authorizedAt.current = Date.now();
         if (target !== url) {
           setRemoteUrl(target);
@@ -357,7 +357,7 @@ export function AttachmentFilePreview(props: {
         if (cancelled) return;
         if (!next) {
           if (isOpen) return;
-          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
+          throw new Error(readMessages()(msg("Reconnect to the computer and try again.")));
         }
         authorizedAt.current = Date.now();
         openRequest.current = request;
@@ -390,7 +390,7 @@ export function AttachmentFilePreview(props: {
   const readFile = async () => {
     if (props.file) return props.file;
     const target = await prepareDownload();
-    if (!target) throw new Error(gt`Reconnect to the environment and try again.`);
+    if (!target) throw new Error(gt`Reconnect to the computer and try again.`);
     const response = await fetch(target);
     if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
     return response.blob();

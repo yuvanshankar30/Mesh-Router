@@ -53,7 +53,7 @@ const render = (element: ReactElement) => renderToStaticMarkup(element);
 it("is one button, with the microphone as a second", () => {
   const markup = render(<StartSessionBar dock={dock} onStart={() => {}} />);
   expect(markup).toContain(
-    'aria-label="Start a session" aria-description="Opens a new chat" data-testid="start-session"',
+    'aria-label="Start a chat" aria-description="Opens a new chat" data-testid="start-session"',
   );
   expect(markup).toContain('aria-label="Start by voice" data-testid="start-by-voice"');
   expect(markup.split('role="button"')).toHaveLength(3);

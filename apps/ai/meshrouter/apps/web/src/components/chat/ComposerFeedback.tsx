@@ -39,7 +39,7 @@ export function feedbackBannerItem(
             }).catch((error: unknown) => {
               toastManager.add({
                 type: "error",
-                title: resolve(msg("Could not copy thread ID")),
+                title: resolve(msg("Could not copy chat ID")),
                 description:
                   error instanceof Error ? error.message : resolve(msg("An error occurred.")),
               });

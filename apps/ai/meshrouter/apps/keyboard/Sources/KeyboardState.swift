@@ -16,6 +16,8 @@ struct KeyboardState: Equatable {
     var tone = Tone.formal
     /// The tones that work now. The others show, but can't be chosen.
     var tones = Tone.allCases
+    /// Why the iPhone can't write Casual and Short itself.
+    var toneObstacle: ToneObstacle?
     /// False without Full Access: the keyboard can't dictate then.
     var hasTone = true
     /// Done was pressed before the speech model on the iPhone was loaded.

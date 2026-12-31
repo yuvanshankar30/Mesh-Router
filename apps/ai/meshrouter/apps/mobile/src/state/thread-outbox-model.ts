@@ -245,7 +245,7 @@ export function resolveThreadOutboxDispatchStep(input: {
   if (maxBytes === undefined) {
     return {
       step: "restore",
-      reason: (m) => m(msg("This server does not support file attachments.")),
+      reason: (m) => m(msg("This computer does not support file attachments.")),
     };
   }
   const effectiveMaxBytes = clampFileAttachmentUploadBytes(maxBytes);

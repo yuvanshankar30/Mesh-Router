@@ -351,6 +351,25 @@ it("switches a skill off in the computer's settings and puts the switch back on 
   expect(patches).toEqual([{ disabledSkills: ["summarize"] }]);
 });
 
+it("names the plugins that stay when one that uses them is removed", async () => {
+  await using _app = await openPlugins("/plugins?view=installed", {
+    [WS_METHODS.pluginsInstalled]: succeed(
+      installed({ plugins: [plugin("Alpha", { uses: ["Beta", "Gamma"] }), plugin("Beta")] }),
+    ),
+  });
+  const stays = page.getByRole("alertdialog").getByText(/stay installed/);
+  await button(/^More for Alpha/).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect.element(stays).toMatchTextContent("Plugins it uses stay installed: Beta, Gamma.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+
+  await button(/^More for Beta/).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  expect(stays.query()).toBeNull();
+});
+
 it("opens one line per account for a plugin in several", async () => {
   const sent: Array<PluginsChange> = [];
   const work = ProviderInstanceId.make("claude-work");
