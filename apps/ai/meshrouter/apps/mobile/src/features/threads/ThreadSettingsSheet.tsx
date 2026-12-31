@@ -1,8 +1,4 @@
-import {
-  accountFavoriteChanges,
-  tightestUsageWindow,
-} from "@t3tools/client-runtime/model-picker-accounts";
-import { remainingPercent } from "@t3tools/shared/usageLimits";
+import { accountFavoriteChanges } from "@t3tools/client-runtime/model-picker-accounts";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { useNowMinuteMs } from "../../lib/clock";
 import {
@@ -109,7 +105,7 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -140,6 +136,9 @@ import {
   pendingModelAfterPress,
   searchCatalogModels,
   providerSectionIsCollapsed,
+  accountUsageLine,
+  chosenModelName,
+  initialModelScroll,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import type { MessageResolver } from "../../i18n/messages";
@@ -243,6 +242,8 @@ function OptionMenu(props: {
   }>;
   readonly isLast?: boolean;
   readonly compact?: boolean;
+  /** Lines the value may wrap to before it is cut. */
+  readonly valueLines?: number;
   /** Drawn before the value: a native menu row can't hold the logo itself. */
   readonly leading?: ReactNode;
   readonly extraAction?: { readonly label: string; readonly onPress: () => void } | undefined;
@@ -257,7 +258,7 @@ function OptionMenu(props: {
             ? "min-w-0 shrink text-xs text-foreground-muted"
             : "min-w-0 shrink text-[15px] text-foreground-muted"
         }
-        numberOfLines={stacked ? undefined : 1}
+        numberOfLines={stacked ? undefined : (props.valueLines ?? 1)}
       >
         {props.value}
       </Text>
@@ -339,6 +340,7 @@ function AccountMenu(props: {
   const gt = useGT();
   const m = useMessages();
   const now = useNowMinuteMs();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const group = session.catalog.byId.get(props.id);
   const accounts =
     group?.accounts.filter(
@@ -354,13 +356,10 @@ function AccountMenu(props: {
     const provider = entry.snapshot;
     const option = props.options?.find((model) => model.selection.instanceId === entry.instanceId);
     const disabled = !entry.selectable || !!option?.isUnavailable || !!option?.isHidden;
-    const limit = tightestUsageWindow(provider, props.model, now);
     const usage =
       entry.apiProviderId !== undefined
         ? `${apiHarnessLabel(entry.driverKind, m)} · ${gt`Usage limits unknown`}`
-        : limit
-          ? gt`${{ remaining: remainingPercent(limit) }}% left`
-          : undefined;
+        : accountUsageLine(provider, props.model, now, showUsed, m);
     const reason = !disabled
       ? undefined
       : !provider.installed
@@ -382,6 +381,7 @@ function AccountMenu(props: {
     <OptionMenu
       compact={!!props.options}
       isLast
+      valueLines={props.options ? 1 : 2}
       label={gt`Account`}
       value={
         props.options
@@ -504,6 +504,8 @@ type ThreadSettingsSessionValue = {
   readonly pressModel: (option: ModelOption) => void;
   readonly setSearchQuery: (query: string) => void;
   readonly toggleProvider: (providerKey: string) => void;
+  /** Closes the whole sheet. */
+  readonly onClose: () => void;
   /** The provider whose catalog for this folder the picker keeps fresh. */
   readonly workspaceScan: { readonly instanceId: ProviderInstanceId; readonly cwd: string } | null;
 };
@@ -830,7 +832,7 @@ function ThreadSettingsSessionProvider(
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
-    currentModelLabel: appliedModel?.shortName ?? props.selectedModel?.model,
+    currentModelLabel: chosenModelName(appliedModel, props.selectedModel),
     reportedModelSelection: props.reportedModelSelection ?? null,
     favoriteKeys,
     favoritesLoaded,
@@ -853,6 +855,7 @@ function ThreadSettingsSessionProvider(
     toggleProvider,
     toggleFavorite,
     workspaceScan,
+    onClose: props.onClose,
   } satisfies ThreadSettingsSessionValue;
 
   return (
@@ -1404,6 +1407,11 @@ function ThreadSettingsMainContent(props: {
   const options = (
     <ThreadSettingsOptionsItem animationsReady={animationsReady} showModel={showModel} />
   );
+  const initialScroll = initialModelScroll(
+    listItems,
+    (item) => item.kind === "model" && session.isApplied(item.option),
+    searching,
+  );
   // Rows recycle without an entering fade: keyed fades remounted every row scrolled into view and
   // showed it half transparent. The list's item layout animation still moves rows on filter changes.
   const renderCatalogItem = (itemProps: LegendListRenderItemProps<ThreadSettingsCatalogItem>) => {
@@ -1520,12 +1528,14 @@ function ThreadSettingsMainContent(props: {
       <View className="my-2 w-px bg-foreground/[0.08]" />
       <View className="flex-1" onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         <View className="flex-1">
-          {
+          {/* Drawn once measured: the pinned options and the start row both depend on the height. */}
+          {height > 0 ? (
             // oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; sheets sit outside workspace columns and keep their own header handling.
             <AnimatedLegendList
               alwaysBounceVertical
               automaticallyAdjustsScrollIndicatorInsets
               key={searching ? "search" : session.rail}
+              {...(initialScroll === undefined ? {} : { initialScrollIndex: initialScroll })}
               className="flex-1"
               contentContainerStyle={{ paddingTop: 6, paddingBottom: pinsOptions ? 20 : 16 }}
               contentInsetAdjustmentBehavior="never"
@@ -1551,7 +1561,7 @@ function ThreadSettingsMainContent(props: {
               showImmediately
               showsVerticalScrollIndicator={false}
             />
-          }
+          ) : null}
           {props.topInset > 0 ? <PickerFade edge="top" colorClassName="accent-screen" /> : null}
           {pinsOptions ? <PickerFade edge="bottom" colorClassName="accent-screen" /> : null}
         </View>
@@ -1566,7 +1576,6 @@ const ThreadSettingsPickerStack = createNativeStackNavigator<{ ThreadSettingsMod
 function ThreadSettingsModelsScreen() {
   const gt = useGT();
   const session = useThreadSettingsSession();
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const overlap = useBarOverlap();
   const search: AppBarSearch = {
@@ -1581,10 +1590,9 @@ function ThreadSettingsModelsScreen() {
   return (
     <>
       <AppBar
-        title=""
-        onBack={() => navigation.goBack()}
+        title={gt`Model`}
+        actions={[{ accessibilityLabel: gt`Close`, icon: "xmark", onPress: session.onClose }]}
         search={search}
-        hideBarWithBottomSearch
         hideBottomBorder
       />
       <ScreenContent surface="screen" avoidsKeyboard>

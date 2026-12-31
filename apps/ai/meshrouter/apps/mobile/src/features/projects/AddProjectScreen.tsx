@@ -307,7 +307,8 @@ function ListRow(props: {
         <View className="flex-1 gap-0.5">
           <Text className="text-base leading-snug font-t3-medium">{props.title}</Text>
           {props.subtitle ? (
-            <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={2}>
+            // Four lines, so a hint that says what to install is read to its end.
+            <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={4}>
               {props.subtitle}
             </Text>
           ) : null}
@@ -564,7 +565,7 @@ function EmptyEnvironmentState() {
       </Text>
       <View className="mt-1">
         <Button
-          label={gt`Add environment`}
+          label={gt`Add computer`}
           tone="primary"
           onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
         />
@@ -659,7 +660,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
 
       {environmentOptions.length > 1 || (selectedEnvironment !== null && !isConnected) ? (
         <>
-          <SectionTitle>{gt`Environments`}</SectionTitle>
+          <SectionTitle>{gt`Computers`}</SectionTitle>
           <ListSection>
             {environmentOptions.map((environment) => (
               <EnvironmentOptionRow
@@ -760,7 +761,8 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                     ? gt`This connection cannot clone projects.`
                     : readiness(candidate).ready
                       ? addProjectRemoteSourcePathHint(candidate, messages)
-                      : (readiness(candidate).hint ?? "")
+                      : // The hint marks commands in backticks, which plain text shows as they are.
+                        (readiness(candidate).hint ?? "").replaceAll("`", "")
                 }
               />
             ))}
@@ -1414,7 +1416,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             onSubmitEditing={() => void submit()}
           />
           {pathPreview !== null ? (
-            <Text className="px-1 text-sm leading-snug text-foreground-muted" numberOfLines={2}>
+            // Never cut: the end of the path is the folder being made.
+            <Text className="px-1 text-sm leading-snug text-foreground-muted">
               {trimmedName.length > 0
                 ? showMachines
                   ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
@@ -1841,7 +1844,11 @@ export function AddProjectDestinationScreen(props: {
       {repositoryTitle ? (
         <View className="rounded-[24px] bg-grouped-card px-4 py-3">
           <Text className="text-base font-t3-medium">{repositoryTitle}</Text>
-          <Text className="mt-0.5 text-xs text-foreground-muted" numberOfLines={2}>
+          <Text
+            className="mt-0.5 text-xs text-foreground-muted"
+            numberOfLines={2}
+            ellipsizeMode="middle"
+          >
             {remoteUrl}
           </Text>
         </View>

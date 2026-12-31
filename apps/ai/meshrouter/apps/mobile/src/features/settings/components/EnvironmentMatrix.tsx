@@ -300,10 +300,10 @@ function StateMark({ state }: { readonly state: MatrixState }) {
   }
 }
 
-/** The icon column every settings row has. */
+/** The icon column, wide enough for a provider's logo with an account's letters beside it. */
 function LeadingIcon(props: { readonly children: ReactNode }) {
   return props.children == null ? null : (
-    <View className="size-6 items-center justify-center">{props.children}</View>
+    <View className="h-6 w-9 items-center justify-center">{props.children}</View>
   );
 }
 

@@ -587,7 +587,7 @@ function PreviewStreamDocumentView({
               {control.dialog.type === "prompt" ? (
                 <TextInput
                   accessibilityLabel={gt`Dialog response`}
-                  className="rounded-lg border border-input-border bg-input px-3 py-2 text-foreground"
+                  className="rounded-[16px] bg-input px-3 py-2 text-foreground"
                   placeholderTextColorClassName="accent-placeholder"
                   selectionColorClassName="accent-focus/32"
                   value={promptText}
@@ -600,7 +600,7 @@ function PreviewStreamDocumentView({
                     accessibilityLabel={gt`Username`}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    className="min-h-[48px] rounded-[16px] bg-input px-3 py-2 text-foreground android:min-h-[50px]"
                     placeholder={gt`Username`}
                     placeholderTextColorClassName="accent-placeholder"
                     selectionColorClassName="accent-focus/32"
@@ -612,7 +612,7 @@ function PreviewStreamDocumentView({
                     autoCapitalize="none"
                     autoCorrect={false}
                     secureTextEntry
-                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    className="min-h-[48px] rounded-[16px] bg-input px-3 py-2 text-foreground android:min-h-[50px]"
                     placeholder={gt`Password`}
                     placeholderTextColorClassName="accent-placeholder"
                     selectionColorClassName="accent-focus/32"

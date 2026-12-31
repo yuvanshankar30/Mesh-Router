@@ -6,7 +6,14 @@ import UIKit
 final class T3LayoutMetricsView: ExpoView {
   let onMetricsChange = EventDispatcher()
   private var lastMetrics: NSDictionary?
-  private var hasHinge: Bool? = false
+  /// One answer for the whole app, so a view mounted later starts with it. `nil` until the first one.
+  private static var processHasHinge: Bool? = {
+    #if canImport(UIKit, _version: 9127.0.85)
+    if #available(iOS 27.1, *) { return nil }
+    #endif
+    return false
+  }()
+  private static let foldingModel = t3FoldingModels.contains(t3ModelIdentifier())
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -18,14 +25,9 @@ final class T3LayoutMetricsView: ExpoView {
     // Xcode 27.0 has Swift 6.4 but the 27.0 SDK (UIKit 9127.0.84), so gate on the SDK.
     #if canImport(UIKit, _version: 9127.0.85)
     if #available(iOS 27.1, *) {
-      hasHinge = nil
       addInteraction(UIHingeInteraction { [weak self] _, update in
         guard let self, self.window != nil else { return }
-        // Capability survives temporary detachment and does not follow the hinge angle.
-        let hasHinge = self.hasHinge == true || update.hinge != nil
-        guard self.hasHinge != hasHinge else { return }
-        self.hasHinge = hasHinge
-        self.publishMetrics()
+        self.answerHinge(reported: update.hinge != nil)
       })
       registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (view: T3LayoutMetricsView, _: UITraitCollection) in
         view.publishMetrics()
@@ -41,14 +43,25 @@ final class T3LayoutMetricsView: ExpoView {
     publishMetrics()
   }
 
-  /// UIKit only sends hinge updates on devices that have a hinge. Without this,
-  /// an ordinary iPhone never publishes and the navigator never attaches.
+  /// Capability survives temporary detachment and does not follow the hinge angle.
+  /// `publishMetrics` drops repeats.
+  private func answerHinge(reported: Bool) {
+    Self.processHasHinge = hingeAnswer(
+      known: Self.processHasHinge, reported: reported, foldingModel: Self.foldingModel)
+    publishMetrics()
+  }
+
+  /// An ordinary iPhone may send no hinge update at launch. Without this it never
+  /// publishes and the navigator never attaches.
   private func assumeNoHingeIfSilent() {
-    guard window != nil, hasHinge == nil else { return }
+    guard window != nil, Self.processHasHinge == nil else { return }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-      guard let self, self.window != nil, self.hasHinge == nil else { return }
-      self.hasHinge = false
-      self.publishMetrics()
+      guard let self, self.window != nil else { return }
+      if Self.processHasHinge == nil {
+        self.answerHinge(reported: false)
+      } else {
+        self.publishMetrics()
+      }
     }
   }
 
@@ -63,7 +76,7 @@ final class T3LayoutMetricsView: ExpoView {
   }
 
   private func publishMetrics() {
-    guard let window, bounds.width > 0, bounds.height > 0, let hasHinge else { return }
+    guard let window, bounds.width > 0, bounds.height > 0, let hasHinge = Self.processHasHinge else { return }
     if hasHinge {
       T3WorkspaceOrientationSubscriber.allowHingeOrientations(in: window)
     }

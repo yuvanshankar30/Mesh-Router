@@ -17,6 +17,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`connect`,
   ],
   SettingsEnvironments: [
+    msg({ context: "settings search keyword" })`environments`,
+    msg({ context: "settings search keyword" })`add computer`,
     msg({ context: "settings search keyword" })`servers`,
     msg({ context: "settings search keyword" })`connections`,
     msg({ context: "settings search keyword" })`pair`,
@@ -74,6 +76,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`final answers only`,
   ],
   SettingsThreadRows: [
+    msg({ context: "settings search keyword" })`thread rows`,
     msg("Swipe actions"),
     msg("Full swipe"),
     msg({ context: "settings search keyword" })`thread list`,
@@ -183,6 +186,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`last project`,
   ],
   SettingsThreads: [
+    msg({ context: "settings search keyword" })`threads`,
     msg("Auto-settle"),
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`default workspace`,
@@ -209,6 +213,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`while the agent is running`,
     msg("Opening threads"),
     msg("Open threads at your last message"),
+    msg("Opening chats"),
+    msg("Open chats at your last message"),
     msg({ context: "settings search keyword" })`attachments`,
     msg({ context: "settings search keyword" })`resize image attachments`,
     msg({ context: "settings search keyword" })`image resizing`,
@@ -286,6 +292,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`version`,
     msg({ context: "settings search keyword" })`diagnostics`,
     msg({ context: "settings search keyword" })`client storage`,
+    msg("Storage on this phone"),
     msg({ context: "settings search keyword" })`cache`,
     msg({ context: "settings search keyword" })`legal`,
     msg({ context: "settings search keyword" })`privacy`,

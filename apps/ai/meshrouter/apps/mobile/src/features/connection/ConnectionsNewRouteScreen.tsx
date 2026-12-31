@@ -251,12 +251,12 @@ function PairingForm({
 
   return (
     <SettingsScreen
-      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add environment`}
+      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add computer`}
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : gt`Add computer`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,

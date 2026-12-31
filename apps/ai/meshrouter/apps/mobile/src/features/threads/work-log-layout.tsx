@@ -74,18 +74,22 @@ export function WorkLogLabel({
   children,
   tone = "default",
   wrap = false,
+  ellipsize = "tail",
 }: {
   children: ReactNode;
   tone?: "default" | "danger" | "warning";
   wrap?: boolean;
+  /** "middle" for a label ending in a file name. */
+  ellipsize?: "tail" | "middle";
 }) {
   return (
     <Text
       selectable={false}
       numberOfLines={wrap ? 0 : 1}
-      ellipsizeMode="tail"
+      ellipsizeMode={ellipsize}
+      // No flex-1: the row's chevron follows the words instead of sitting at the far edge.
       className={cn(
-        "min-w-0 flex-1 text-row-detail text-foreground-muted",
+        "min-w-0 shrink text-row-detail text-foreground-muted",
         tone === "danger" && "text-status-failed",
         tone === "warning" && "text-status-waiting",
       )}

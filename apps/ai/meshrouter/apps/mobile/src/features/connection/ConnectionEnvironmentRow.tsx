@@ -53,6 +53,8 @@ export function ConnectionEnvironmentRow(props: {
   readonly environment: ConnectedEnvironmentSummary;
   readonly expanded: boolean;
   readonly opensDetails?: boolean;
+  /** On the computer's own page, where the address is not cut. */
+  readonly wholeAddress?: boolean;
   readonly onToggle: () => void;
   readonly onReconnect: (environmentId: EnvironmentId) => void;
   readonly onRemove: (environmentId: EnvironmentId) => void;
@@ -105,10 +107,10 @@ export function ConnectionEnvironmentRow(props: {
     }
     const error = Cause.squash(result.cause);
     Dialog.alert(
-      gt`Could not update environment`,
+      gt`Could not update computer`,
       error instanceof Error
         ? (errorDisplayMessage(error, m) ?? error.message)
-        : gt`The environment could not be updated.`,
+        : gt`The computer could not be updated.`,
     );
   };
 
@@ -147,8 +149,15 @@ export function ConnectionEnvironmentRow(props: {
               {props.environment.environmentLabel}
             </Text>
             {!props.environment.isRelayManaged && props.environment.displayUrl.trim() ? (
-              // In full: the port at its end tells two servers on one computer apart.
-              <Text textRole="rowDetail" className="text-foreground-muted">
+              // Cut in the middle: the port at its end tells two servers on one computer apart.
+              <Text
+                textRole="rowDetail"
+                className="text-foreground-muted"
+                numberOfLines={
+                  props.wholeAddress || props.expanded ? undefined : lineLimit(1, fontScale)
+                }
+                ellipsizeMode="middle"
+              >
                 {props.environment.displayUrl}
               </Text>
             ) : null}
@@ -293,7 +302,7 @@ export function ConnectionEnvironmentRow(props: {
               </View>
             )}
             <IconButton
-              accessibilityLabel={gt`Reconnect environment`}
+              accessibilityLabel={gt`Reconnect computer`}
               icon="arrow.clockwise"
               variant="tonal"
               disabled={!enabled}
@@ -301,7 +310,7 @@ export function ConnectionEnvironmentRow(props: {
             />
             {props.environment.isGate ? null : (
               <IconButton
-                accessibilityLabel={gt`Remove environment`}
+                accessibilityLabel={gt`Remove computer`}
                 icon="trash"
                 variant="danger"
                 onPress={() => props.onRemove(props.environment.environmentId)}

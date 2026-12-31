@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { threadDragGapOffset } from "./threadDragGap";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -51,6 +52,8 @@ import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
 import { useThreadListActions } from "../home/useThreadListActions";
 import {
   createThreadMovePlanner,
+  arrangementDropSection,
+  showsArrangementSection,
   threadDragAction,
   type ThreadMoveDestination,
 } from "./threadOrder";
@@ -271,7 +274,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const result: Row[] = [];
     let offset = 0;
     for (const section of ["pinned", "active", "snoozed", "settled"] as const) {
-      if (section === "snoozed" && sections[section].length === 0) continue;
+      if (!showsArrangementSection(section, sections[section].length)) continue;
       result.push({ key: section, section, offset, height: headerHeight });
       offset += headerHeight;
       if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
@@ -331,17 +334,18 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const target =
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
+    const section = target && arrangementDropSection(target, contentY);
     let destination: Destination | null = null;
     let assignments: ReturnType<typeof planners.pinned> = null;
     if (
       target &&
       y >= 0 &&
       y <= height &&
-      (target.section === "pinned" || target.section === "active" || target.section === "settled")
+      (section === "pinned" || section === "active" || section === "settled")
     ) {
       // A follower holds no place, so a drop on it lands after the pin above it.
       const anchor =
-        target.section === "pinned" && target.thread && target.thread.pinnedAt == null
+        section === "pinned" && target.thread && target.thread.pinnedAt == null
           ? latest.current.rows.findLast(
               (row) => row.thread?.pinnedAt != null && row.offset < target.offset,
             )
@@ -349,22 +353,19 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       const candidate: Destination = anchor
         ? { section: "pinned", targetId: anchor.key, placement: "after" }
         : {
-            section: target.section,
+            section,
             targetId: target.thread ? target.key : null,
             placement:
               !target.thread || contentY < target.offset + target.height / 2 ? "before" : "after",
           };
-      if (
-        target.section === "settled" ||
-        (target.section === "active" && latest.current.activeAutoSorted)
-      ) {
+      if (section === "settled" || (section === "active" && latest.current.activeAutoSorted)) {
         if (
-          current.sourceSection !== target.section &&
+          current.sourceSection !== section &&
           latest.current.configs.has(current.thread.environmentId)
         )
-          destination = { section: target.section, targetId: null, placement: "before" };
+          destination = { section, targetId: null, placement: "before" };
       } else {
-        assignments = latest.current.planners[target.section](keyOf(current.thread), candidate);
+        assignments = latest.current.planners[section](keyOf(current.thread), candidate);
         if (assignments) destination = candidate;
       }
     }
@@ -479,9 +480,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
             <SafeAreaView style={{ flex: 1 }}>
               <SheetHeader
                 presentation="inline"
-                title={gt`Arrange threads`}
+                title={gt`Arrange chats`}
                 onClose={props.onClose}
-                accessibilityLabel={gt`Close arrange threads`}
+                accessibilityLabel={gt`Close arrange chats`}
               />
               <Text className="px-6 pb-3 text-sm text-foreground-muted">
                 <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
@@ -576,10 +577,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                         {thread ? (
                           <>
                             <Text numberOfLines={2} className="flex-1 text-base">
-                              {thread.title}
+                              {shownThreadTitle(thread.title, m)}
                             </Text>
                             <DragHandle
-                              title={thread.title}
+                              title={shownThreadTitle(thread.title, m)}
                               disabled={
                                 dropBusy ||
                                 pendingOrder !== null ||
@@ -649,7 +650,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                               {olderSettledShelf.loading
                                 ? gt({ context: "older threads are loading" })`Loading`
                                 : olderSettledFailed
-                                  ? gt`Could not load older threads. Retry`
+                                  ? gt`Could not load older chats. Retry`
                                   : gt`${plural(
                                       { count: settledCount - visibleSettled.length },
                                       {
@@ -693,7 +694,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                       numberOfLines={visiblePreview.destination?.section ? 1 : 2}
                       className="text-base font-t3-medium"
                     >
-                      {visiblePreview.thread.title}
+                      {shownThreadTitle(visiblePreview.thread.title, m)}
                     </Text>
                     {visiblePreview.destination?.section ? (
                       <Text className="text-xs text-foreground-muted">

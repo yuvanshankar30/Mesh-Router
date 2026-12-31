@@ -86,22 +86,27 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
     input: { state: "open" as const },
   }));
   let latest: ReturnType<typeof usePullRequestList>;
-  function Probe() {
-    const result = usePullRequestList(targets);
+  function Probe({ input }: { readonly input?: PullRequestListInput }) {
+    const result = usePullRequestList(
+      input ? targets.map((target) => ({ ...target, input })) : targets,
+    );
     useLayoutEffect(() => {
       latest = result;
     });
     return null;
   }
   const root = createRoot(document.createElement("div"));
-  act(() => {
-    root.render(
-      <RegistryContext.Provider value={registry}>
-        <Probe />
-      </RegistryContext.Provider>,
-    );
-  });
+  const ask = (input?: PullRequestListInput) =>
+    act(() => {
+      root.render(
+        <RegistryContext.Provider value={registry}>
+          <Probe {...(input ? { input } : {})} />
+        </RegistryContext.Provider>,
+      );
+    });
+  ask();
   return {
+    ask,
     refreshHead: () => registry.refresh(composerPullRequests.list(targets[0]!)),
     get latest() {
       return latest;
@@ -142,4 +147,40 @@ it("keeps load-more failures retryable", async () => {
   expect(probe.latest.loadMoreError).toBeNull();
   expect(probe.latest.hasMore).toBe(false);
   expect(probe.latest.continued).toBe(true);
+});
+
+it("keeps the rows of the last filter until the new one answers, but not those of another project", async () => {
+  const row = (number: number, state: "open" | "closed") =>
+    ({
+      projectId: "project",
+      host: "github.com",
+      repository: "org/repo",
+      number,
+      state,
+      title: `Pull request ${number}`,
+      additions: 1,
+      deletions: 1,
+      labels: [],
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    }) as unknown as PullRequestListResult["entries"][number];
+  const answers = new Map<string, (page: Partial<PullRequestListResult>) => void>();
+  using probe = setup(["healthy"], (input) =>
+    input.state === "open" && !input.projectId
+      ? { entries: [row(1, "open")] }
+      : new Promise((resolve) => answers.set(`${input.state} ${input.projectId}`, resolve)),
+  );
+  const numbers = () => probe.latest.entries.map((entry) => entry.number);
+  await act(async () => {});
+  expect(numbers()).toEqual([1]);
+
+  probe.ask({ state: "closed" });
+  expect(numbers()).toEqual([1]);
+  expect(probe.latest.isPending).toBe(true);
+  await act(async () => answers.get("closed undefined")!({ entries: [row(2, "closed")] }));
+  expect(numbers()).toEqual([2]);
+  expect(probe.latest.isPending).toBe(false);
+
+  const projectId = "other" as NonNullable<PullRequestListInput["projectId"]>;
+  probe.ask({ state: "closed", projectId });
+  expect(numbers()).toEqual([]);
 });

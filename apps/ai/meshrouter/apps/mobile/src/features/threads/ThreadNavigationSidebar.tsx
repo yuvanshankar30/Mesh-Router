@@ -831,7 +831,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         onChangeText: props.onSearchQueryChange,
         onActiveChange: setSearchActive,
         placeholder: gt({ context: "search field placeholder" })`Search`,
-        accessibilityLabel: gt`Search threads`,
+        accessibilityLabel: gt`Search chats`,
       }}
       filter={{
         customized: options.selectedEnvironmentId !== null || selectedProjectKey !== null,
@@ -871,18 +871,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         }
       >
         {catalogState.isLoadingConnections
-          ? gt`Loading threads…`
+          ? gt`Loading chats…`
           : showAddEnvironment
-            ? gt`No environments connected`
+            ? gt`No computers connected`
             : props.searchQuery.trim().length > 0
               ? threadSearch.isPending
-                ? gt`Searching thread messages…`
+                ? gt`Searching messages…`
                 : threadSearch.failed
-                  ? gt`Couldn't search thread messages`
-                  : gt`No matching threads`
+                  ? gt`Couldn't search messages`
+                  : gt`No matching chats`
               : selectedProjectScope !== null
-                ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : gt`No threads yet`}
+                ? gt`No chats in ${{ project: selectedProjectScope.title }}`
+                : gt`No chats yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>
@@ -890,7 +890,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             tone="primary"
             size="compact"
             icon="plus"
-            label={gt`Add environment`}
+            label={gt`Add computer`}
             onPress={props.onOpenEnvironmentSettings}
           />
         </View>

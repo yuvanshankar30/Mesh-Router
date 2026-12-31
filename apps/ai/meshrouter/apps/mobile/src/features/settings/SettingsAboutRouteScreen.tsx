@@ -124,19 +124,24 @@ function AppSettingsSection() {
               : null;
 
   const versionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="info.circle"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
+    // The size of the rows above it.
+    <View className="min-h-[48px] flex-row items-center gap-3 px-4 py-3">
+      <View className="size-6 items-center justify-center">
+        <SymbolView
+          name="info.circle"
+          size={18}
+          tintColorClassName="accent-icon"
+          type="monochrome"
+          weight="regular"
+        />
+      </View>
+      <Text textRole="rowTitle" className="flex-1 text-foreground">
         <T>Version</T>
       </Text>
       <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
+        <Text textRole="rowDetail" className="text-foreground-muted">
+          {versionLabel}
+        </Text>
         {statusLabel ? (
           <Text className="text-xs text-foreground-muted/70">{statusLabel}</Text>
         ) : null}
@@ -160,7 +165,11 @@ function AppSettingsSection() {
           onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
         />
       )}
-      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
+      <SettingsRow
+        icon="internaldrive"
+        label={gt`Storage on this phone`}
+        target="SettingsClientStorage"
+      />
       <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow
         icon="doc.on.doc"

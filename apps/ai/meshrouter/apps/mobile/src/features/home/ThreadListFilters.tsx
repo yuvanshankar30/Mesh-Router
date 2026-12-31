@@ -41,14 +41,14 @@ export function ThreadListFilters(props: {
     <>
       {props.environments.length > 1 || selectedEnvironment !== undefined ? (
         <ListFilterMenu
-          label={selectedEnvironment?.label ?? gt`All environments`}
+          label={selectedEnvironment?.label ?? gt`All computers`}
           selectionIcon={selectedEnvironment?.icon}
           accessibilityLabel={gt`Filter threads by environment`}
           active={selectedEnvironment !== undefined}
           actions={[
             {
               id: "all",
-              title: gt`All environments`,
+              title: gt`All computers`,
               state: props.selectedEnvironmentId === null ? "on" : "off",
             },
             ...props.environments.map((environment) => ({
@@ -131,7 +131,7 @@ export function ThreadListFilters(props: {
       {props.onToggleSelectionMode ? (
         <Chip
           label={gt({ context: "verb, enters multi-select mode for threads" })`Select`}
-          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select threads`}
+          accessibilityLabel={props.selectionActive ? gt`Cancel selection` : gt`Select chats`}
           icon="checkmark.circle"
           selected={props.selectionActive}
           glass

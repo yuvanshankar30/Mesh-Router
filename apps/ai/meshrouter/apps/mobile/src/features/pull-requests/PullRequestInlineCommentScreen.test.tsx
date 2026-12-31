@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { act, type ReactNode } from "react";
+import { act, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => {
     uuid: () => `comment-${++ids}`,
     loaded,
     markLoaded,
+    refresh: vi.fn(),
+    focus: () => {},
   };
 });
 vi.mock("expo-file-system", () => ({
@@ -50,7 +52,11 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: mocks.goBack, isFocused: mocks.isFocused }),
-  useFocusEffect: () => {},
+  // Focus runs the effect at mount; calling `focus` again stands for leaving and coming back.
+  useFocusEffect: (effect: () => void) => {
+    mocks.focus = effect;
+    useEffect(effect, [effect]);
+  },
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -80,7 +86,7 @@ vi.mock("../../state/query", () => ({
     data: { headSha: "head", capabilities: null },
     isPending: false,
     error: null,
-    refresh: () => {},
+    refresh: mocks.refresh,
   }),
 }));
 vi.mock("./usePullRequestDiff", () => ({ pullRequestTarget: () => null }));
@@ -147,4 +153,12 @@ it("keeps a new comment open after a failed save and saves it once on retry", as
   expect(
     Object.values(written.drafts).flatMap((draft) => (draft as { comments: unknown[] }).comments),
   ).toEqual([expect.objectContaining({ id: "comment-1", body: "Rename this" })]);
+});
+
+it("leaves the mount fetch alone and reads again when the screen is focused again", () => {
+  mocks.refresh.mockClear();
+  using _screen = renderScreen();
+  expect(mocks.refresh).not.toHaveBeenCalled();
+  act(() => mocks.focus());
+  expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });

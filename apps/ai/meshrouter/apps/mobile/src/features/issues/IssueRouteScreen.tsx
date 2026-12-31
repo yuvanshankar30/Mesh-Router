@@ -334,7 +334,7 @@ function LinkedThreads(props: { readonly params: IssueParams; readonly host: str
           <Pressable
             key={thread.id}
             accessibilityRole="button"
-            accessibilityLabel={gt`Open thread ${{ title }}`}
+            accessibilityLabel={gt`Open chat ${{ title }}`}
             onPress={() =>
               openThread({ environmentId: props.params.environmentId, threadId: thread.id })
             }
@@ -347,7 +347,7 @@ function LinkedThreads(props: { readonly params: IssueParams; readonly host: str
               </Text>
               {thread.archivedAt !== null ? (
                 <Text className="text-2xs text-foreground-muted" numberOfLines={1}>
-                  <T>Archived thread</T>
+                  <T>Archived chat</T>
                 </Text>
               ) : null}
             </View>

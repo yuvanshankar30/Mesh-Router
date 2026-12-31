@@ -446,7 +446,7 @@ function ProjectOverviewContent(props: {
                     : "text-lg text-foreground"
                 }
               >
-                {environment?.label ?? gt`Environment`}
+                {environment?.label ?? gt`Computer`}
               </Text>
               {environment?.displayUrl ? (
                 <Text className="text-sm leading-normal text-foreground-muted">
@@ -478,7 +478,7 @@ function ProjectOverviewContent(props: {
             title={
               props.members.length === 1
                 ? gt`Repositories`
-                : gt`Repositories · ${{ environment: environment ?? gt`Environment` }}`
+                : gt`Repositories · ${{ environment: environment ?? gt`Computer` }}`
             }
           />
         );

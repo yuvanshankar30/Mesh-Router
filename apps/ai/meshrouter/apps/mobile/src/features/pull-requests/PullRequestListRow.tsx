@@ -21,7 +21,6 @@ import {
   PullRequestDiffStats,
 } from "./PullRequestPresentation";
 import {
-  pullRequestLabelColor,
   pullRequestListDiffStatsLabel,
   pullRequestListReviewStatus,
   pullRequestListRowsAreEqual,
@@ -34,21 +33,19 @@ import {
 } from "./pullRequestStatus";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 
-/** A label as list rows show it: its color as a dot, truncating. */
+/** A label as list rows show it: its name alone, truncating. */
 export function ListRowLabel(props: {
-  readonly label: { readonly name: string; readonly color: string | null };
+  readonly label: { readonly name: string };
   readonly textClassName: string;
 }) {
-  const color = pullRequestLabelColor(props.label.color);
   return (
-    <View className="min-w-0 shrink flex-row items-center gap-1" style={{ maxWidth: 160 }}>
-      {color ? (
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
-      ) : null}
-      <Text className={cn("shrink text-2xs", props.textClassName)} numberOfLines={1}>
-        {props.label.name}
-      </Text>
-    </View>
+    <Text
+      className={cn("min-w-0 shrink text-2xs", props.textClassName)}
+      numberOfLines={1}
+      style={{ maxWidth: 160 }}
+    >
+      {props.label.name}
+    </Text>
   );
 }
 

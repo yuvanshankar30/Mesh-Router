@@ -8,6 +8,8 @@ import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.t
 const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/browser/browser-preview-button.test.tsx",
+  "src/features/browser/BrowserBar.test.tsx",
+  "src/features/threads/ThreadLocalServers.test.tsx",
   "src/features/dictation/DictationScreen.test.tsx",
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
@@ -28,6 +30,8 @@ const reactTests = [
   "src/features/files/source-file-document.test.ts",
   "src/features/projects/AddProjectScreen.test.ts",
   "src/lib/useMediaVideoPlayback.test.tsx",
+  "src/lib/useHeldAnswer.test.tsx",
+  "src/features/home/useSearchOutcome.test.tsx",
   "src/features/pull-requests/usePullRequestEnvironmentFallback.test.tsx",
   "src/lib/filePreview.test.ts",
   "src/features/threads/thread-inspector-navigation.test.tsx",
@@ -39,10 +43,13 @@ const reactTests = [
   "src/components/ui/AppBar.android.test.tsx",
   "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
+  "src/components/LoadingScreen.test.tsx",
+  "src/components/ui/ScreenScrollView.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
   "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
+  "src/features/usage/UsageRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",
@@ -67,6 +74,9 @@ const reactTests = [
   "src/features/browser/preview-stream-marks.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
   "src/widgets/SubscriptionUsageCoordinator.test.tsx",
+  "src/features/review/ReviewSheet.test.tsx",
+  "src/features/files/FilePreviewFeedback.test.tsx",
+  "src/lib/usePulledRefresh.test.ts",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;

@@ -129,7 +129,7 @@ type ScheduledTaskRoutes = {
 const DAYS = [1, 2, 3, 4, 5, 6, 0].map((index) => ({ index }));
 
 const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
-  new_thread: msg("New thread each run"),
+  new_thread: msg("New chat each run"),
   continue: msg("One thread, same conversation"),
   fresh_session: msg("One thread, fresh session"),
 };
@@ -1728,7 +1728,7 @@ function EnvironmentTasks({
               actions={[
                 { id: "edit", title: gt`Edit` },
                 ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                  ? [{ id: "thread", title: gt`Open thread` }]
+                  ? [{ id: "thread", title: gt`Open chat` }]
                   : []),
                 {
                   id: "toggle",

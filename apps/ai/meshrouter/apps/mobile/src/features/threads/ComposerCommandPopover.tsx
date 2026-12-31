@@ -94,17 +94,13 @@ interface ComposerCommandPopoverProps {
 function PopoverSurface(props: { readonly children: React.ReactNode; readonly style?: ViewStyle }) {
   const baseStyle: ViewStyle = {
     flexShrink: 1,
-    borderRadius: 16,
+    borderRadius: 24,
     overflow: "hidden",
     ...props.style,
   };
 
   return (
-    <GlassSurface
-      glassEffectStyle="clear"
-      tintColorClassName="accent-glass-surface"
-      style={baseStyle}
-    >
+    <GlassSurface tintColorClassName="accent-glass-surface" style={baseStyle}>
       {props.children}
     </GlassSurface>
   );
@@ -274,6 +270,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       {props.items.length > 0 ? (
         <ScrollView
           className="max-h-[180px]"
+          // Keeps the last row clear of the rounded corners.
+          contentContainerStyle={{ paddingBottom: 8 }}
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
         >

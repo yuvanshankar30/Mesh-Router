@@ -57,7 +57,7 @@ export function HostRequestsSection() {
       </Text>
       {requests.error ? (
         <View className="flex-row items-center gap-3 px-6 py-4">
-          <Text className="min-w-0 flex-1 text-sm text-red-500">{requests.error}</Text>
+          <Text className="min-w-0 flex-1 text-sm text-danger-foreground">{requests.error}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={requests.refresh}
@@ -103,7 +103,7 @@ export function HostRequestsSection() {
                 </Text>
               </>
             ) : (
-              <Text className="pt-1 text-sm text-red-500">
+              <Text className="pt-1 text-sm text-danger-foreground">
                 <T>This request's key does not match. Reject it.</T>
               </Text>
             )}

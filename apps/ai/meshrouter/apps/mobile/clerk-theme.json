@@ -2,9 +2,9 @@
   "colors": {
     "primary": "#1c1c1c",
     "background": "#ffffff",
-    "input": "#ffffff",
+    "input": "#ededed",
     "danger": "#b42318",
-    "success": "#059669",
+    "success": "#298036",
     "warning": "#8a5200",
     "foreground": "#1c1c1c",
     "mutedForeground": "#666666",
@@ -19,9 +19,9 @@
   "darkColors": {
     "primary": "#eeeeee",
     "background": "#191919",
-    "input": "#212121",
+    "input": "#2d2d2d",
     "danger": "#ff7a7a",
-    "success": "#34d399",
+    "success": "#2fb344",
     "warning": "#f0b429",
     "foreground": "#eeeeee",
     "mutedForeground": "#9c9c9c",

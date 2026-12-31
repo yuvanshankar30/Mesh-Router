@@ -93,6 +93,7 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         className="flex-1"
         contentContainerStyle={{
           paddingBottom,
+          paddingHorizontal: 16,
         }}
         contentInsetAdjustmentBehavior="automatic"
         data={filteredEntries}

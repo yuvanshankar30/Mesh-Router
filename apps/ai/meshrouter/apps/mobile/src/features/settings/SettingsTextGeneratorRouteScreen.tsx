@@ -164,7 +164,7 @@ export function SettingsTextGeneratorRouteScreen({
               </SettingsSection>
             )}
             {single ? null : (
-              <SettingsSection separated title={gt`Environments`}>
+              <SettingsSection separated title={gt`Computers`}>
                 {sortMatrixEnvironments(row, environments).map((environment) => {
                   const lock = lockOf(environment);
                   return (

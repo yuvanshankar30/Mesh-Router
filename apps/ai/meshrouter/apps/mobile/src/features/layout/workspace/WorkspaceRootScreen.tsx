@@ -3,6 +3,9 @@ import { isSharedSlotTab } from "./navigation-tab-order";
 import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
+import { ScreenScrollViewPageTitle } from "../../../components/ui/ScreenScrollView";
+import { SECTION_GAP } from "../../settings/components/SettingsScreen";
+import { WORKSPACE_PAGE_TITLES } from "./WorkspacePageTitle";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
 import { WorkspaceSectionToolbar, useSectionHeaderCompose } from "./WorkspaceSectionToolbar";
 import { Toolbar } from "../../../components/ui/Toolbar";
@@ -58,10 +61,6 @@ import { holdLaunchSplashForHomeRows } from "../../home/home-launch-splash";
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
-
-function renderHomeHeaderTitle() {
-  return <HomeHeaderTitle />;
-}
 
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
@@ -162,6 +161,23 @@ function WorkspaceRootContent() {
   const context = { ...controls, bottomClearance, ...(phoneDock ? { phoneDock } : {}) };
   const chatsShown = enabled.length > 0 && !settingsOpen && state.selectedTab === "threads";
   const phoneChats = phoneChatList && chatsShown;
+  const shownTab = settingsOpen ? "settings" : state.selectedTab;
+  // The phone's pages start with a large title; the header names them once it has scrolled away.
+  const pageTab =
+    (enabled.length > 0 || settingsOpen) && shownTab !== "workflows" && (phoneDock || phoneChats)
+      ? shownTab
+      : null;
+  const renderPageHeaderTitle =
+    pageTab === null
+      ? undefined
+      : () => (
+          <HomeHeaderTitle key={pageTab} tab={pageTab} title={m(WORKSPACE_PAGE_TITLES[pageTab])} />
+        );
+  const settingsTitle = {
+    tab: "settings",
+    title: tab.searchMode === "resting" ? m(WORKSPACE_PAGE_TITLES.settings) : null,
+    gap: SECTION_GAP,
+  } as const;
   // The toolbar writes the account button there.
   const listHasAccount = Platform.OS === "ios" && !layout.usesSplitView && chatsShown;
 
@@ -178,7 +194,7 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
-            phoneChats,
+            pageTab,
             listHasAccount,
           ]}
           options={{
@@ -203,11 +219,11 @@ function WorkspaceRootContent() {
             ...(listHasAccount ? {} : { unstable_headerLeftItems: () => [] }),
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
-            headerTitle: phoneChats
-              ? renderHomeHeaderTitle
-              : sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+            headerTitle:
+              renderPageHeaderTitle ??
+              (sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
                 ? renderHeaderTitle
-                : undefined,
+                : undefined),
           }}
         />
         <SafeAreaInsetsContext value={phoneDock ? { ...insets, bottom: 0 } : insets}>
@@ -216,7 +232,9 @@ function WorkspaceRootContent() {
           (settingsOpen ||
             (state.selectedTab !== "usage" &&
               state.selectedTab !== "dictation")) ? null : settingsOpen ? (
-            <WorkspaceSettingsList />
+            <ScreenScrollViewPageTitle value={phoneDock ? settingsTitle : null}>
+              <WorkspaceSettingsList />
+            </ScreenScrollViewPageTitle>
           ) : enabled.length === 0 ? (
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (

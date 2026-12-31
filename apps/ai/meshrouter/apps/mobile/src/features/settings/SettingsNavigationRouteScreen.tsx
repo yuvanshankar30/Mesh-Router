@@ -13,6 +13,7 @@ import {
 } from "../layout/workspace/navigation-tab-order";
 import { AppText as Text } from "../../components/ui/AppText";
 import { IconButton } from "../../components/ui/IconButton";
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -68,8 +69,8 @@ export function SettingsNavigationRouteScreen() {
                   tintColorClassName="accent-icon"
                 />
                 <View className="flex-1">
-                  <Text>{m(WORKSPACE_TAB_LABELS[tab])}</Text>
-                  <Text className="text-xs text-foreground-muted">
+                  <Text textRole="rowTitle">{m(WORKSPACE_TAB_LABELS[tab])}</Text>
+                  <Text textRole="rowDetail" className="text-foreground-muted">
                     {hidden.includes(tab)
                       ? gt({ context: "navigation tab visibility status" })`Hidden`
                       : !customizable
@@ -79,15 +80,11 @@ export function SettingsNavigationRouteScreen() {
                           : gt`In Settings`}
                   </Text>
                 </View>
-                <IconButton
-                  icon={hidden.includes(tab) ? "eye.slash" : "eye"}
-                  accessibilityLabel={
-                    hidden.includes(tab)
-                      ? gt`Show ${{ tab: m(WORKSPACE_TAB_LABELS[tab]) }}`
-                      : gt`Hide ${{ tab: m(WORKSPACE_TAB_LABELS[tab]) }}`
-                  }
+                <ThemedSwitch
+                  accessibilityLabel={gt`Show ${{ tab: m(WORKSPACE_TAB_LABELS[tab]) }}`}
+                  value={!hidden.includes(tab)}
                   disabled={!ready}
-                  onPress={() => {
+                  onValueChange={() => {
                     void save({
                       transform: (current) => ({
                         hiddenNavigationTabs: toggleNavigationTabVisibility(
