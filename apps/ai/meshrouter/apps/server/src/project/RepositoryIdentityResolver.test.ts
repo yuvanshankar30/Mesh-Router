@@ -43,7 +43,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolvedCwd = NodeFS.realpathSync.native(cwd);
 
       expect(identity).not.toBeNull();
-      expect(identity?.canonicalKey).toBe("github.com/acme/meshrouter");
+      expect(identity?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
       expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(normalizeResolvedPath(resolvedCwd));
       expect(identity?.displayName).toBe("MeshRouter/meshrouter");
       expect(identity?.provider).toBe("github");
@@ -153,7 +153,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(identity?.canonicalKey).toBe(
         fetchUrl.includes("/old-owner/")
           ? "github.com/old-owner/old-repo"
-          : "github.com/acme/meshrouter",
+          : "github.com/meshrouter/meshrouter",
       );
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
@@ -179,7 +179,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolvedRepoRoot = NodeFS.realpathSync.native(repoRoot);
 
       expect(identity).not.toBeNull();
-      expect(identity?.canonicalKey).toBe("github.com/acme/meshrouter");
+      expect(identity?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
       expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(
         normalizeResolvedPath(resolvedRepoRoot),
       );
@@ -335,7 +335,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         env: { ...process.env, ...env },
       });
       yield* TestClock.adjust("2 minutes");
-      expect((yield* resolver.resolve(cwd))?.canonicalKey).toBe("github.com/acme/meshrouter");
+      expect((yield* resolver.resolve(cwd))?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
@@ -371,7 +371,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
         expect(identity).not.toBeNull();
         expect(identity?.locator.remoteName).toBe("upstream");
-        expect(identity?.canonicalKey).toBe("github.com/acme/meshrouter");
+        expect(identity?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
         expect(identity?.displayName).toBe("MeshRouter/meshrouter");
         expect(yield* resolver.resolve(cwd)).toEqual(identity);
       }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
@@ -391,7 +391,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);
 
-      expect(identity?.canonicalKey).toBe("github.com/acme/meshrouter");
+      expect(identity?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
       expect(identity?.displayName).toBe("MeshRouter/meshrouter");
       expect(identity?.origin).toEqual({
         canonicalKey: "github.com/jordan/meshrouter-fork",
@@ -481,7 +481,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         );
 
         const resolved = yield* resolver.resolve(cwd);
-        expect(resolved?.canonicalKey).toBe("github.com/acme/meshrouter");
+        expect(resolved?.canonicalKey).toBe("github.com/meshrouter/meshrouter");
 
         stalled = true;
         const exit = yield* Effect.exit(resolver.resolve(cwd, { refresh: true }));
