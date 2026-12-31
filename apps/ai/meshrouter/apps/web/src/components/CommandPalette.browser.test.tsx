@@ -263,6 +263,13 @@ describe("CommandPalette open intents", () => {
     await expect.element(page.getByText("No matching actions.")).toBeVisible();
   });
 
+  it("offers no Wrapped action", async () => {
+    setup();
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ query: ">wrapped" });
+    await expect.element(page.getByText("No matching actions.")).toBeVisible();
+  });
+
   it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     setup({ projects: [makeProject("server"), makeProject("lima")] });

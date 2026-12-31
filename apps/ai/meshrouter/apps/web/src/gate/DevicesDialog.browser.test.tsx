@@ -193,7 +193,7 @@ it.each([
     </SidebarProvider>,
   );
   await userEvent.click(page.getByRole("button", { name: "Account" }));
-  await expect.element(page.getByRole("menuitem", { name: "Wrapped 2026" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   for (const name of ["Devices", "Sign out", "Sign out everywhere"]) {
     await expect.element(page.getByRole("menuitem", { name, exact: true })).toHaveLength(count);
   }
